@@ -41,6 +41,35 @@
   --skill-completed:     #22C55E;
   --skill-in-progress:   #EFC028;
 
+  /* ── pop palette: one hue per zone, used with restraint ── */
+  --pop-blue:    #3B82F6;   /* trace / learn */
+  --pop-gold:    #EFC028;   /* nest / prove */
+  --pop-green:   #22C55E;   /* spark / progress */
+  --pop-purple:  #A855F7;   /* drift / discover */
+  --pop-orange:  #F97316;   /* flare / events */
+  --pop-pink:    #EC4899;   /* huddle / social */
+  --pop-cyan:    #22D3EE;   /* field / career */
+
+  /* soft tints (12%) — card fills, chips, glows */
+  --pop-blue-soft:   rgba(59, 130, 246, 0.14);
+  --pop-gold-soft:   rgba(239, 192, 40, 0.14);
+  --pop-green-soft:  rgba(34, 197, 94, 0.14);
+  --pop-purple-soft: rgba(168, 85, 247, 0.14);
+  --pop-orange-soft: rgba(249, 115, 22, 0.14);
+  --pop-pink-soft:   rgba(236, 72, 153, 0.14);
+  --pop-cyan-soft:   rgba(34, 211, 238, 0.14);
+
+  /* ── app chrome (floating-panel shell, cloned from the reference) ── */
+  --app-canvas:          #08080A;   /* darkest: the padded canvas panels float on */
+  --app-sidebar-bg:      #101013;   /* nav rail panel */
+  --app-panel:           #141417;   /* main content + card panels */
+  --app-panel-2:         #191A1D;   /* nested surfaces inside a panel */
+  --app-sidebar-border:  rgba(255, 255, 255, 0.05);
+  --app-topbar-bg:       rgba(10, 10, 11, 0.72);
+  --nav-active-bg:       rgba(255, 255, 255, 0.06);
+  --nav-active-fg:       #EDEDEF;
+  --nav-idle-fg:         #8A8A93;
+
   /* ── polar scene (nest background) ── */
   --scene-bg:            #141417;  /* chrome black */
   --scene-ice:           #F1FAEE;  /* frost white */
@@ -121,6 +150,34 @@
   --skill-unlocked:      #2563EB;
   --skill-completed:     #16A34A;
   --skill-in-progress:   #D4A017;
+
+  /* ── pop palette (light) — slightly deeper for contrast on white ── */
+  --pop-blue:    #2563EB;
+  --pop-gold:    #E5A500;
+  --pop-green:   #16A34A;
+  --pop-purple:  #9333EA;
+  --pop-orange:  #EA580C;
+  --pop-pink:    #DB2777;
+  --pop-cyan:    #0891B2;
+
+  --pop-blue-soft:   rgba(37, 99, 235, 0.10);
+  --pop-gold-soft:   rgba(229, 165, 0, 0.12);
+  --pop-green-soft:  rgba(22, 163, 74, 0.10);
+  --pop-purple-soft: rgba(147, 51, 234, 0.10);
+  --pop-orange-soft: rgba(234, 88, 12, 0.10);
+  --pop-pink-soft:   rgba(219, 39, 119, 0.10);
+  --pop-cyan-soft:   rgba(8, 145, 178, 0.10);
+
+  /* ── app chrome (light) ── */
+  --app-canvas:          #ECEAE4;   /* warm neutral canvas the panels float on */
+  --app-sidebar-bg:      #FFFFFF;
+  --app-panel:           #FFFFFF;
+  --app-panel-2:         #F5F4F1;
+  --app-sidebar-border:  rgba(0, 0, 0, 0.06);
+  --app-topbar-bg:       rgba(247, 247, 248, 0.72);
+  --nav-active-bg:       rgba(0, 0, 0, 0.05);
+  --nav-active-fg:       #18181B;
+  --nav-idle-fg:         #71717A;
 
   /* ── polar scene (nest background) — inverted ── */
   --scene-bg:            #F1FAEE;  /* frost white */
@@ -339,4 +396,177 @@ html:not([style*="--disable-transitions"]) textarea {
   body {
     @apply bg-background text-foreground;
   }
+}
+
+/* ── unified app shell utilities ── */
+
+/* iOS-style continuous corners; degrades to normal radius off-Chromium */
+.squircle {
+  corner-shape: superellipse(3);
+}
+
+/* Solid floating panel — the reference silhouette: a rounded solid surface that
+   lifts off the darker canvas. This is the primary card/region surface. */
+.panel {
+  background: var(--app-panel);
+  border: 1px solid var(--app-sidebar-border);
+}
+
+/* Frosty glass card — kept for ambient/overlay surfaces */
+.app-card {
+  background: var(--scene-card);
+  border: 1px solid var(--scene-card-border);
+  backdrop-filter: var(--scene-card-blur);
+  -webkit-backdrop-filter: var(--scene-card-blur);
+  box-shadow: var(--scene-card-shadow);
+  position: relative;
+}
+/* light catching the top edge */
+.app-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--scene-card-highlight), transparent);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+/* hide scrollbars on nav/rail scroll regions */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* zone-tinted soft glow behind hero cards */
+.pop-glow {
+  position: relative;
+}
+.pop-glow::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  background: radial-gradient(120% 80% at 0% 0%, var(--pop, transparent) 0%, transparent 55%);
+  opacity: 0.5;
+  pointer-events: none;
+  z-index: 0;
+}
+
+@keyframes app-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.app-rise {
+  animation: app-rise 0.5s cubic-bezier(0.21, 0.6, 0.35, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-rise { animation: none; }
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   .napp — the internal app world. A self-contained warm-cream palette adapted
+   from the reference dashboards, independent of the global dark/light theme so
+   the internal product always reads as the playful, colorful reference look.
+   ────────────────────────────────────────────────────────────────────────── */
+.napp {
+  font-family: var(--font-app), system-ui, -apple-system, sans-serif;
+
+  /* surfaces */
+  --canvas:   #FAF4E6;   /* warm cream page */
+  --panel:    #FFFFFF;   /* white cards */
+  --panel-2:  #F4EDE6;   /* soft cream nested surface */
+  --rail:     #FCF9F3;   /* sidebar / rail panel */
+
+  /* ink */
+  --ink:      #1B1917;
+  --ink-2:    rgba(27, 25, 23, 0.56);
+  --ink-3:    rgba(27, 25, 23, 0.40);
+  --line:     rgba(27, 25, 23, 0.10);
+  --line-2:   rgba(27, 25, 23, 0.16);
+
+  /* active accent (black lens + CTAs, as in both references) */
+  --active:    #1B1917;
+  --active-fg: #FFFFFF;
+
+  /* pop pastels — the exact reference hues */
+  --c-yellow: #F6D869;  --c-yellow-d: #E7C84C;
+  --c-pink:   #F5B8DA;  --c-pink-d:   #E19DC3;
+  --c-green:  #9BAB64;  --c-green-d:  #808E53;
+  --c-blue:   #AFC0DE;  --c-blue-d:   #8AA2C8;
+  --c-purple: #CFCBFF;  --c-purple-d: #B4AEF0;
+  --c-salmon: #F5C6BC;  --c-salmon-d: #E6A99C;
+  --c-peach:  #FADFC1;  --c-peach-d:  #F0C79A;
+  --c-mint:   #9FE3C4;  --c-mint-d:   #79C9A4;
+
+  color: var(--ink);
+  background: var(--canvas);
+  letter-spacing: -0.01em;
+
+  /* ── legacy-token bridge ──
+     Existing zone components read the old chrome-black North tokens. Remap them
+     to the cream world so every zone adopts the new look without a per-component
+     rewrite; priority zones then get bespoke reference-faithful layouts. */
+  --background:          var(--canvas);
+  --background-secondary: var(--panel-2);
+  --background-primary:  var(--canvas);
+  --foreground:          var(--ink);
+  --surface-1:           var(--panel);
+  --surface-2:           var(--panel-2);
+  --surface-3:           #E9E2D4;
+  --text-primary:        var(--ink);
+  --text-secondary:      var(--ink-2);
+  --text-muted:          var(--ink-3);
+  --border-color:        var(--line);
+  --border-hover:        var(--line-2);
+  --card-bg:             var(--panel);
+  --card-hover:          var(--panel-2);
+  --grid-line:           rgba(27, 25, 23, 0.05);
+
+  --accent:              #1B1917;
+  --accent-hover:        #000000;
+  --accent-fg:           #FFFFFF;
+  --accent-text:         #B26B00;
+  --accent-muted:        rgba(27, 25, 23, 0.06);
+
+  --scene-bg:            var(--canvas);
+  --scene-ice:           var(--ink);
+  --scene-card:          var(--panel);
+  --scene-card-border:   var(--line);
+  --scene-card-blur:     none;
+  --scene-card-highlight: rgba(27, 25, 23, 0.06);
+  --scene-card-sheen:    rgba(255, 255, 255, 0.4);
+  --scene-card-shadow:   0 8px 24px rgba(27, 25, 23, 0.06);
+
+  --skill-unlocked:      #6BA0D8;
+  --skill-completed:     #6F9A4E;
+  --skill-in-progress:   #E0A93B;
+
+  /* shadcn tokens (admin, dialogs) mapped to cream */
+  --card: var(--panel);
+  --card-foreground: var(--ink);
+  --popover: var(--panel);
+  --popover-foreground: var(--ink);
+  --primary: #1B1917;
+  --primary-foreground: #FFFFFF;
+  --secondary: var(--panel-2);
+  --secondary-foreground: var(--ink);
+  --muted: var(--panel-2);
+  --muted-foreground: var(--ink-2);
+  --border: var(--line);
+  --input: var(--line-2);
+  --ring: #1B1917;
+}
+
+/* rounded floating panel inside the app world */
+.napp-panel {
+  background: var(--panel);
+  border-radius: 24px;
+}
+.napp-soft {
+  background: var(--panel-2);
+  border-radius: 24px;
 }

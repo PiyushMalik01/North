@@ -184,3 +184,51 @@ export default function ComponentName({ className }: ComponentNameProps) {
 NEXT_PUBLIC_API_BASE_URL=http://localhost:3001/api   # Backend API
 NEXT_PUBLIC_APP_URL=http://localhost:3000             # Frontend URL
 ```
+
+## General Guidelines
+
+Applies to every task on this repo.
+If a section elsewhere in this file conflicts with one of these, this section wins.
+
+- **Never use the em dash ("-").**
+  Use a plain dash ("-") everywhere: commit messages, docs, code comments, chat replies.
+  This overrides any older instruction.
+
+- **Never auto-add an agent name as `Co-Authored-By` in commit messages.**
+  Commits are authored by the human.
+  Do not append a Claude or agent trailer even when the tooling suggests it.
+
+- **Never manually modify auto-generated files.**
+  No hand-editing of lockfiles, generated Prisma migrations after they have been applied, or anything marked auto-generated.
+  Regenerate the source instead.
+
+- **Long Markdown files: one sentence per physical line.**
+  When writing or substantially editing long Markdown (specs, plans, docs), put each full sentence on its own line.
+  Preserve normal Markdown structure (headings, lists, code blocks) but avoid wrapping multiple sentences onto one physical line, because it makes diffs unreadable.
+
+- **When making technical decisions, do not give much weight to development cost.**
+  Prefer quality, simplicity, robustness, scalability, and long term maintainability.
+  A slightly more expensive-to-build design that stays honest under load beats a cheap one that has to be rewritten.
+
+- **Bug fixes start with an end-to-end reproduction.**
+  Before proposing a fix, reproduce the bug in an E2E setting as close to the real user path as possible.
+  This is what makes the fix address the real cause instead of a symptom that happens to line up.
+
+- **When end-to-end testing a product, be picky about the UI.**
+  Be obsessed with pixel perfection.
+  If something clearly looks off (misaligned padding, wrong font weight, a missing focus state), fix it while you are there, even if it is not directly related to your task.
+
+- **Same standard for engineering excellence: lint, test failures, test flakiness.**
+  If you see one, fix it, even if it was not caused by what you are working on right now.
+  Do not leave a broken-windows trail.
+
+### Cloning references
+
+- **When a reference (image, screenshot, video, or link) is provided and the task is to clone or rebuild it, copy its style and design exactly.**
+  Change only what the brief says to change (for North, that is the color scheme, which is always North's palette).
+  Keep the reference's layout, silhouettes, radii, spacing, card compositions, and interactions faithful.
+
+- The workflow: decompose the reference into a component tree and an ordered build list, measure and sample exact values (never eyeball), scaffold the skeleton, then build and verify one piece at a time in a real browser, comparing side by side with the reference.
+
+- Never trust that the code looks right.
+  Verify every piece in the browser (Playwright / Chrome MCP) at the reference viewport and compare against the reference.
