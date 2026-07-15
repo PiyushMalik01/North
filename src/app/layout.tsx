@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Roboto_Condensed, Oswald, Geist } from "next/font/google";
+import { Roboto_Condensed, Oswald, Geist, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/shared/ThemeProvider";
 import { ThemeTransition } from "@/components/shared/ThemeTransition";
@@ -7,6 +7,13 @@ import { Providers } from "@/components/providers/Providers";
 import { cn } from "@/lib/utils";
 
 const geist = Geist({subsets:['latin'],variable:'--font-sans'});
+
+// Friendly geometric sans for the internal app UI (nav, cards, dashboards).
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-app",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+});
 
 const robotoCondensed = Roboto_Condensed({
   variable: "--font-roboto-condensed",
@@ -59,7 +66,7 @@ export default function RootLayout({
         />
       </head>
       <body
-        className={`${robotoCondensed.variable} ${oswald.variable} antialiased`}
+        className={`${robotoCondensed.variable} ${oswald.variable} ${jakarta.variable} antialiased`}
         suppressHydrationWarning
       >
         <ThemeProvider>

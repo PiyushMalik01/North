@@ -1,10 +1,10 @@
-import { NestHome } from '@/components/nest/NestHome';
+import { NestDashboard } from '@/components/nest/dash/NestDashboard';
 
 export const metadata = {
-  title: 'nest — North',
+  title: 'nest - North',
   description: 'Your home in the cold. Find your north.',
 };
 
 export default function NestPage() {
-  return <NestHome />;
+  return <NestDashboard />;
 }

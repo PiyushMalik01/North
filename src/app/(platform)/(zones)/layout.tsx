@@ -1,10 +1,10 @@
-import { Shell } from '@/components/nest/Shell';
+import { AppShell } from '@/components/app/AppShell';
 
 /**
- * Persistent polar shell for all zones. Because this layout stays mounted while
- * only the page content swaps, the nav (and its rolling ball) animate across
- * navigations instead of remounting. The scene keeps running too.
+ * Unified internal shell for all zones: fixed left nav rail, polar canvas,
+ * sticky topbar, and per-zone sub-tabs. Stays mounted across navigation so the
+ * nav's spring indicator glides between zones instead of remounting.
  */
 export default function ZonesLayout({ children }: { children: React.ReactNode }) {
-  return <Shell>{children}</Shell>;
+  return <AppShell>{children}</AppShell>;
 }

@@ -9,7 +9,7 @@ interface BarProps {
 }
 
 /** A progress bar that fills from 0 to `value` when it scrolls into view. */
-export function Bar({ value, height = 6, color = 'var(--text-primary)' }: BarProps) {
+export function Bar({ value, height = 6, color = 'var(--pop-gold)' }: BarProps) {
   return (
     <span
       className="block w-full overflow-hidden rounded-full"
