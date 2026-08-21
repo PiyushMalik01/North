@@ -2,150 +2,188 @@
 
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
-import { useSyncExternalStore } from 'react';
-import { Bell, Settings, UserRound, ChevronRight, Code2, Briefcase, Star } from 'lucide-react';
-import { useOnboardingStore } from '@/store/onboardingStore';
-import { mockPlayer } from '@/data/gameData';
-import { INK, PASTEL } from './palette';
+import { ArrowUpRight, Bell, Settings, Trophy, Users, Zap } from 'lucide-react';
+import { useIdentity } from '@/lib/app/identity';
+import { Meter } from '@/components/app/ui/Meter';
+import { Explain } from '@/components/app/ui/Explain';
+import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
 import { ActivityCard } from './ActivityCard';
-
-const subscribeName = (cb: () => void) => useOnboardingStore.subscribe(cb);
-const getName = () => useOnboardingStore.getState().data.name?.trim() || mockPlayer.name;
-const getServerName = () => mockPlayer.name;
+import type { Snapshot } from '@/lib/dashboard/metrics';
 
 /**
- * The right rail, cloned from the education dashboard: a profile header, a flock
- * pill, the activity card, and "your courses" gradient cards. Recolored to
- * North's pop pastels and wired to the player's identity + progress.
+ * The right rail: who you are, how far into this level you are, what is waiting
+ * for you, and your day-by-day activity. Everything here is either the signed
+ * in user's own data or a link — no invented follower counts, no placeholder
+ * courses with fake ratings.
  */
-export function ProfileRail() {
-  const name = useSyncExternalStore(subscribeName, getName, getServerName);
+export function ProfileRail({ snap }: { snap: Snapshot }) {
+  const { name, initial, signedIn } = useIdentity();
   const reduce = useReducedMotion();
-  const initial = (name[0] ?? '?').toUpperCase();
 
   return (
     <motion.aside
-      className="flex w-full shrink-0 flex-col rounded-[24px] px-5 pb-5 pt-5 lg:w-[340px]"
+      className="flex w-full flex-col rounded-[24px] p-5"
       style={{ background: 'var(--panel-2)' }}
-      initial={reduce ? false : { x: 24, opacity: 0 }}
+      initial={reduce ? false : { x: 20, opacity: 0 }}
       animate={{ x: 0, opacity: 1 }}
-      transition={{ duration: 0.5, delay: 0.1, ease: [0.21, 0.6, 0.35, 1] }}
+      transition={{ duration: 0.45, delay: 0.1, ease: [0.21, 0.6, 0.35, 1] }}
     >
-      {/* header row */}
       <div className="flex items-center justify-between">
-        <Link href="/ping" aria-label="Notifications" className="text-[var(--ink)] transition-transform hover:scale-110">
-          <Bell size={19} strokeWidth={1.8} />
+        <Link
+          href="/ping"
+          aria-label="Inbox"
+          title="Inbox"
+          className="text-[var(--ink-2)] transition-colors hover:text-[var(--ink)]"
+        >
+          <Bell size={18} strokeWidth={1.9} />
         </Link>
-        <Link href="/settings" aria-label="Settings" className="text-[var(--ink)] transition-transform hover:rotate-45">
-          <Settings size={19} strokeWidth={1.8} />
+        <Link
+          href="/settings"
+          aria-label="Settings"
+          title="Settings"
+          className="text-[var(--ink-2)] transition-transform hover:rotate-45"
+        >
+          <Settings size={18} strokeWidth={1.9} />
         </Link>
       </div>
 
-      {/* profile */}
+      {/* identity */}
       <div
-        className="mx-auto mt-2 flex h-[76px] w-[76px] items-center justify-center rounded-full text-[26px] font-bold"
+        className="mx-auto mt-1 flex h-[72px] w-[72px] items-center justify-center rounded-full text-[25px] font-extrabold"
         style={{ background: PASTEL.purple.fill, color: INK }}
       >
         {initial}
       </div>
-      <p className="mt-3 text-center text-[19px] font-bold" style={{ color: 'var(--ink)' }}>
-        {name}
+      <p className="mt-3 text-center text-[18px] font-bold text-[var(--ink)]">
+        {name || 'Your profile'}
+      </p>
+      <p className="mt-0.5 text-center text-[12px] font-semibold text-[var(--ink-2)]">
+        Level {snap.level} · {snap.xp.toLocaleString()} xp
       </p>
 
-      {/* flock pill */}
-      <Link
-        href="/huddle/flock"
-        className="mt-4 flex h-12 items-center rounded-full px-2 transition-transform hover:scale-[1.01]"
-        style={{ background: 'var(--panel)' }}
-      >
-        <span className="flex h-9 w-9 items-center justify-center rounded-full" style={{ border: `1.5px solid ${PASTEL.purple.fill}` }}>
-          <UserRound size={16} strokeWidth={1.8} style={{ color: INK }} />
-        </span>
-        <span className="ml-3 text-[14px] font-bold" style={{ color: 'var(--ink)' }}>274</span>
-        <span className="ml-1.5 text-[13px] font-medium text-[var(--ink-2)]">in your flock</span>
-        <span className="ml-auto flex">
-          {['A', 'R', 'M'].map((c, i) => (
-            <span
-              key={c}
-              className="flex h-[26px] w-[26px] items-center justify-center rounded-full border-2 border-white text-[9px] font-bold"
-              style={{ background: PASTEL.blue.fill, color: INK, marginLeft: i === 0 ? 0 : -9, zIndex: i }}
-            >
-              {c}
-            </span>
-          ))}
-        </span>
-        <ChevronRight size={15} strokeWidth={2} className="ml-2 mr-1.5 text-[var(--ink-2)]" />
-      </Link>
+      {!signedIn && (
+        <p className="mt-2 text-center text-[11.5px] leading-[1.45] text-[var(--ink-3)]">
+          You are browsing signed out. Progress is saved on this device only.
+        </p>
+      )}
 
-      {/* activity */}
-      <div className="mt-3.5">
+      <div className="mt-4 rounded-[16px] p-3.5" style={{ background: 'var(--panel)' }}>
+        <Meter
+          value={snap.levelPct}
+          height={7}
+          hue="purple"
+          label={`Level ${snap.level}`}
+          caption={`${snap.xpToNext} xp to level ${snap.level + 1}`}
+        />
+      </div>
+
+      {/* what is waiting */}
+      <div className="mt-3 grid grid-cols-2 gap-2.5">
+        <RailStat
+          href="/spark"
+          hue="mint"
+          icon={Zap}
+          value={snap.questsReady > 0 ? snap.questsReady : snap.questXpAvailable}
+          label={
+            snap.questsReady > 0
+              ? snap.questsReady === 1
+                ? 'quest ready'
+                : 'quests ready'
+              : 'xp in quests'
+          }
+          hint={
+            snap.questsReady > 0
+              ? 'You have finished every step of these quests. Claim them to bank the XP.'
+              : 'XP you could still earn from quests you have not claimed yet.'
+          }
+        />
+        <RailStat
+          href="/trace/map"
+          hue="salmon"
+          icon={Trophy}
+          value={snap.nodes.available.length}
+          label={snap.nodes.available.length === 1 ? 'skill open' : 'skills open'}
+          hint="Nodes on your skill path whose prerequisites are all done, so you can start them right now."
+        />
+      </div>
+
+      <div className="mt-3">
         <ActivityCard />
       </div>
 
-      {/* your courses */}
-      <p className="mt-5 text-[14px] font-bold" style={{ color: 'var(--ink)' }}>Your courses</p>
+      {/* branch progress — the honest version of "your courses" */}
+      <p className="mt-5 flex items-center gap-1.5 text-[13.5px] font-bold text-[var(--ink)]">
+        Your branches
+        <Explain text="The skill tree is split into branches. This is how much of each one you have proven." />
+      </p>
+      <div className="mt-2.5 flex flex-col gap-3 rounded-[16px] p-3.5" style={{ background: 'var(--panel)' }}>
+        {snap.branches.map((b) => (
+          <Meter
+            key={b.id}
+            value={b.pct}
+            hue={b.pct === 100 ? 'mint' : 'blue'}
+            height={5}
+            label={b.name}
+            caption={`${b.done}/${b.total}`}
+          />
+        ))}
+      </div>
 
-      <RailCourse
-        href="/trace"
-        icon={Code2}
-        category="Web Dev"
-        title="Next.js App Router, End to End"
-        learners="9,530"
-        rating={4.8}
-        fill="salmon"
-      />
-      <RailCourse
-        href="/trace"
-        icon={Briefcase}
-        category="Career"
-        title="Land Your First Frontend Internship"
-        learners="1,463"
-        rating={4.9}
-        fill="peach"
-      />
+      <Link
+        href="/huddle"
+        className="mt-3 flex items-center gap-3 rounded-[16px] p-3.5 transition-transform hover:scale-[1.01]"
+        style={{ background: 'var(--panel)' }}
+      >
+        <span
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+          style={{ background: PASTEL.pink.fill, color: INK }}
+        >
+          <Users size={16} strokeWidth={2} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] font-bold text-[var(--ink)]">Find your flock</span>
+          <span className="block text-[11.5px] text-[var(--ink-2)]">
+            Rooms and chat with people on the same path
+          </span>
+        </span>
+        <ArrowUpRight size={15} strokeWidth={2.2} className="shrink-0 text-[var(--ink-3)]" />
+      </Link>
     </motion.aside>
   );
 }
 
-function RailCourse({
+function RailStat({
   href,
+  hue,
   icon: Icon,
-  category,
-  title,
-  learners,
-  rating,
-  fill,
+  value,
+  label,
+  hint,
 }: {
   href: string;
-  icon: typeof Code2;
-  category: string;
-  title: string;
-  learners: string;
-  rating: number;
-  fill: keyof typeof PASTEL;
+  hue: 'mint' | 'salmon';
+  icon: typeof Zap;
+  value: number;
+  label: string;
+  hint: string;
 }) {
-  const pal = PASTEL[fill];
   return (
-    <Link href={href} className="mt-3 block">
-      <motion.div
-        whileHover={{ y: -3 }}
-        transition={{ type: 'spring', stiffness: 300, damping: 24 }}
-        className="relative flex h-[176px] flex-col rounded-[24px] p-[18px]"
-        style={{ background: pal.fill, color: INK }}
+    <Link
+      href={href}
+      className="flex flex-col justify-between rounded-[16px] p-3 transition-transform hover:scale-[1.02]"
+      style={{ background: PASTEL[hue].fill, color: INK }}
+    >
+      <Icon size={16} strokeWidth={2.1} />
+      <span className="mt-3 block text-[20px] font-extrabold leading-none tabular-nums">
+        {value}
+      </span>
+      <span
+        className="mt-1 flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.06em]"
+        style={{ color: inkAlpha(0.55) }}
       >
-        <div className="flex items-start">
-          <span className="flex h-11 w-11 items-center justify-center rounded-[15px] bg-white">
-            <Icon size={18} strokeWidth={1.9} style={{ color: INK }} />
-          </span>
-          <span className="ml-3 mt-3 text-[12.5px] font-semibold">{category}</span>
-          <span className="ml-auto flex h-[30px] items-center gap-1 rounded-full bg-white px-2.5 text-[12px] font-bold">
-            <Star size={11} fill="#F2A93B" strokeWidth={0} />
-            {rating.toFixed(1)}
-          </span>
-        </div>
-        <p className="mt-auto text-[18px] font-bold leading-[1.25]">{title}</p>
-        <p className="mt-1.5 text-[12px] font-medium" style={{ color: `${INK}99` }}>{learners} learners</p>
-      </motion.div>
+        {label}
+        <Explain text={hint} on="ink" />
+      </span>
     </Link>
   );
 }

@@ -3,8 +3,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Check, X, Clock, ChevronRight, RotateCcw, Trophy } from 'lucide-react';
-import { Bar } from '@/components/nest/cards/Bar';
+import { Meter } from '@/components/app/ui/Meter';
 import { cn } from '@/lib/utils';
+import { INK, PASTEL } from '@/components/app/ui/palette';
 import type { Assessment } from '@/data/platform/prove';
 
 interface AssessmentRunnerProps {
@@ -15,6 +16,14 @@ interface AssessmentRunnerProps {
 
 type Phase = 'quiz' | 'result';
 
+/**
+ * Runs one assessment.
+ *
+ * The mechanics were sound; what it lacked was legibility. Right and wrong now
+ * read as green and red instead of two shades of grey, the result screen says
+ * in words what the score means and what it changed, and everything sits in the
+ * app's own type rather than the display face used on the landing page.
+ */
 export default function AssessmentRunner({ assessment, onExit, onPassed }: AssessmentRunnerProps) {
   const { questions, passPct, durationSec, xp } = assessment;
   const total = questions.length;
@@ -30,7 +39,9 @@ export default function AssessmentRunner({ assessment, onExit, onPassed }: Asses
   const correctRef = useRef(0); // mirror for use inside interval
 
   // Keep ref in sync so the interval can read without stale closure
-  useEffect(() => { correctRef.current = correctCount; }, [correctCount]);
+  useEffect(() => {
+    correctRef.current = correctCount;
+  }, [correctCount]);
 
   // Countdown for rapid kind
   useEffect(() => {
@@ -67,46 +78,74 @@ export default function AssessmentRunner({ assessment, onExit, onPassed }: Asses
   }
 
   function handleNext() {
-    if (index + 1 >= total) { setFinalCorrect(correctCount); setPhase('result'); }
-    else { setIndex((n) => n + 1); setSelected(null); }
+    if (index + 1 >= total) {
+      setFinalCorrect(correctCount);
+      setPhase('result');
+    } else {
+      setIndex((n) => n + 1);
+      setSelected(null);
+    }
   }
 
   function handleRetry() {
-    setIndex(0); setSelected(null); setCorrectCount(0);
-    setFinalCorrect(0); setPhase('quiz'); setTimeLeft(durationSec ?? null);
+    setIndex(0);
+    setSelected(null);
+    setCorrectCount(0);
+    setFinalCorrect(0);
+    setPhase('quiz');
+    setTimeLeft(durationSec ?? null);
     passCalledRef.current = false;
   }
 
   if (phase === 'result') {
     return (
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
-        className="flex flex-col items-center gap-6 py-8 text-center">
-        {passed
-          ? <Trophy size={48} strokeWidth={1.5} style={{ color: 'var(--text-primary)', opacity: 0.9 }} />
-          : <X size={48} strokeWidth={1.5} style={{ color: 'var(--text-muted)' }} />}
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="flex flex-col items-center gap-5 py-8 text-center"
+      >
+        <span
+          className="flex h-16 w-16 items-center justify-center rounded-full"
+          style={{
+            background: passed ? PASTEL.mint.fill : PASTEL.salmon.fill,
+            color: INK,
+          }}
+        >
+          {passed ? <Trophy size={26} strokeWidth={1.8} /> : <X size={26} strokeWidth={2} />}
+        </span>
+
         <div>
-          <p className="text-5xl font-[family-name:var(--font-oswald)] leading-none" style={{ color: 'var(--text-primary)' }}>
+          <p className="text-[44px] font-extrabold leading-none tabular-nums text-[var(--ink)]">
             {resultPct}%
           </p>
-          <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-            {finalCorrect} / {total} correct · pass at {passPct}%
+          <p className="mt-1.5 text-[13px] font-semibold text-[var(--ink-2)]">
+            {finalCorrect} of {total} correct · {passPct}% needed to pass
           </p>
         </div>
-        <p className="text-lg font-[family-name:var(--font-oswald)] uppercase tracking-wide"
-          style={{ color: passed ? 'var(--text-primary)' : 'var(--text-muted)' }}>
-          {passed ? 'passed' : 'not quite'}
+
+        <p className="max-w-[44ch] text-[13.5px] leading-[1.55] text-[var(--ink-2)]">
+          {passed
+            ? `Passed. ${xp} xp added, and "${assessment.title}" is now marked proven on your skill path — that cannot be taken away.`
+            : `Not this time. Nothing is lost: your streak, XP and skills are untouched. Review the explanations above and retake it whenever you like.`}
         </p>
-        {passed && <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>+{xp} xp awarded</p>}
-        <div className="flex gap-3">
-          <button onClick={handleRetry}
-            className="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm font-medium transition-opacity hover:opacity-70"
-            style={{ borderColor: 'var(--scene-card-border)', color: 'var(--text-secondary)' }}>
-            <RotateCcw size={14} /> retry
+
+        <div className="flex gap-2.5">
+          <button
+            type="button"
+            onClick={handleRetry}
+            className="flex items-center gap-2 rounded-full px-4 py-2.5 text-[12.5px] font-bold transition-colors"
+            style={{ background: 'var(--panel-2)', color: 'var(--ink)' }}
+          >
+            <RotateCcw size={13} strokeWidth={2.3} /> Try again
           </button>
-          <button onClick={onExit}
-            className="rounded-lg px-5 py-2 text-sm font-semibold transition-opacity hover:opacity-80"
-            style={{ background: 'var(--text-primary)', color: 'var(--scene-bg)' }}>
-            back to prove
+          <button
+            type="button"
+            onClick={onExit}
+            className="rounded-full px-5 py-2.5 text-[12.5px] font-bold transition-transform hover:scale-105"
+            style={{ background: 'var(--active)', color: 'var(--active-fg)' }}
+          >
+            Back to assessments
           </button>
         </div>
       </motion.div>
@@ -114,65 +153,118 @@ export default function AssessmentRunner({ assessment, onExit, onPassed }: Asses
   }
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
-          {index + 1} / {total}
+        <span className="text-[12px] font-bold text-[var(--ink-2)]">
+          Question {index + 1} of {total}
         </span>
         {isRapid && timeLeft !== null && (
-          <span className="flex items-center gap-1.5 text-xs font-semibold tabular-nums"
-            style={{ color: timeLeft <= 10 ? 'var(--text-primary)' : 'var(--text-secondary)' }}>
-            <Clock size={13} /> {timeLeft}s
+          <span
+            className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-bold tabular-nums"
+            style={{
+              background: timeLeft <= 10 ? PASTEL.salmon.fill : 'var(--panel-2)',
+              color: timeLeft <= 10 ? INK : 'var(--ink-2)',
+            }}
+          >
+            <Clock size={12} strokeWidth={2.4} /> {timeLeft}s left
           </span>
         )}
       </div>
 
-      <Bar value={Math.round((index / total) * 100)} height={4} />
+      <Meter value={Math.round((index / total) * 100)} height={5} hue="salmon" />
 
       <AnimatePresence mode="wait">
-        <motion.div key={index}
-          initial={{ opacity: 0, x: 24 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -24 }}
-          transition={{ duration: 0.25 }} className="flex flex-col gap-4">
-          <p className="text-base font-medium leading-snug sm:text-lg" style={{ color: 'var(--text-primary)' }}>
+        <motion.div
+          key={index}
+          initial={{ opacity: 0, x: 24 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -24 }}
+          transition={{ duration: 0.25 }}
+          className="flex flex-col gap-4"
+        >
+          <p className="text-[16.5px] font-bold leading-snug text-[var(--ink)]">
             {currentQ.prompt}
           </p>
+
           <div className="flex flex-col gap-2">
             {currentQ.options.map((opt, i) => {
               const isCorrect = i === currentQ.answer;
               const isPicked = i === selected;
-              const borderColor = selected !== null
-                ? isCorrect ? 'var(--text-primary)' : isPicked ? 'var(--text-muted)' : 'var(--scene-card-border)'
-                : 'var(--scene-card-border)';
-              const bg = selected !== null
-                ? isCorrect ? 'color-mix(in srgb, var(--text-primary) 10%, transparent)'
-                  : isPicked ? 'color-mix(in srgb, var(--text-muted) 14%, transparent)' : 'transparent'
-                : 'transparent';
+              const answered = selected !== null;
+
+              const background = !answered
+                ? 'var(--panel)'
+                : isCorrect
+                  ? PASTEL.mint.wash
+                  : isPicked
+                    ? PASTEL.salmon.wash
+                    : 'var(--panel)';
+              const borderColor = !answered
+                ? 'var(--line-2)'
+                : isCorrect
+                  ? PASTEL.mint.deco
+                  : isPicked
+                    ? PASTEL.salmon.deco
+                    : 'var(--line)';
+
               return (
-                <button key={i} onClick={() => handleSelect(i)} disabled={selected !== null}
-                  className={cn('flex items-center gap-3 rounded-lg border px-4 py-3 text-left text-sm transition-colors',
-                    selected === null && 'hover:border-[var(--text-secondary)]')}
-                  style={{ borderColor, background: bg, color: 'var(--text-primary)' }}>
-                  <span className="shrink-0 text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => handleSelect(i)}
+                  disabled={answered}
+                  className={cn(
+                    'flex items-center gap-3 rounded-[14px] px-4 py-3 text-left text-[13.5px] font-medium transition-colors',
+                    !answered && 'hover:bg-[var(--panel-2)]',
+                  )}
+                  style={{
+                    border: `1.5px solid ${borderColor}`,
+                    background,
+                    color: 'var(--ink)',
+                    opacity: answered && !isCorrect && !isPicked ? 0.55 : 1,
+                  }}
+                >
+                  <span
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+                    style={{ background: 'var(--panel-2)', color: 'var(--ink-2)' }}
+                  >
                     {String.fromCharCode(65 + i)}
                   </span>
                   <span className="flex-1">{opt}</span>
-                  {selected !== null && isCorrect && <Check size={14} strokeWidth={2.5} />}
-                  {selected !== null && isPicked && !isCorrect && <X size={14} strokeWidth={2.5} style={{ color: 'var(--text-muted)' }} />}
+                  {answered && isCorrect && <Check size={16} strokeWidth={3} />}
+                  {answered && isPicked && !isCorrect && <X size={16} strokeWidth={3} />}
                 </button>
               );
             })}
           </div>
+
           {selected !== null && (
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }}
-              className="flex flex-col gap-3">
-              <p className="text-sm leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                {currentQ.explain}
-              </p>
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.2 }}
+              className="flex flex-col gap-3"
+            >
+              <div
+                className="rounded-[14px] px-4 py-3"
+                style={{ background: 'var(--panel-2)' }}
+              >
+                <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--ink-3)]">
+                  {selected === currentQ.answer ? 'Correct' : 'Why the answer is ' + String.fromCharCode(65 + currentQ.answer)}
+                </p>
+                <p className="mt-1 text-[13px] leading-[1.55] text-[var(--ink-2)]">
+                  {currentQ.explain}
+                </p>
+              </div>
               <div className="flex justify-end">
-                <button onClick={handleNext}
-                  className="flex items-center gap-1.5 rounded-lg px-5 py-2 text-sm font-semibold transition-opacity hover:opacity-80"
-                  style={{ background: 'var(--text-primary)', color: 'var(--scene-bg)' }}>
-                  {index + 1 >= total ? 'finish' : 'next'} <ChevronRight size={14} />
+                <button
+                  type="button"
+                  onClick={handleNext}
+                  className="flex items-center gap-1.5 rounded-full px-5 py-2.5 text-[12.5px] font-bold transition-transform hover:scale-105"
+                  style={{ background: 'var(--active)', color: 'var(--active-fg)' }}
+                >
+                  {index + 1 >= total ? 'See your score' : 'Next question'}
+                  <ChevronRight size={14} strokeWidth={2.4} />
                 </button>
               </div>
             </motion.div>

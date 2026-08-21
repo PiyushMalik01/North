@@ -34,9 +34,9 @@ export const ZONES: NavZone[] = [
     group: 'main',
     hint: 'the route north — your skill path and roadmap.',
     subs: [
-      { label: 'tree', href: '/trace' },
-      { label: 'map', href: '/trace/roadmap' },
-      { label: 'notes', href: '/trace/notes' },
+      { label: 'roadmaps', href: '/trace' },
+      { label: 'courses', href: '/trace/courses' },
+      { label: 'skill map', href: '/trace/map' },
     ],
   },
   {
@@ -45,10 +45,6 @@ export const ZONES: NavZone[] = [
     href: '/dive',
     group: 'main',
     hint: 'go deep — codespaces, where you build and make things.',
-    subs: [
-      { label: 'editor', href: '/dive' },
-      { label: 'box', href: '/dive/sandbox' },
-    ],
   },
   {
     id: 'prove',
@@ -56,11 +52,6 @@ export const ZONES: NavZone[] = [
     href: '/prove',
     group: 'main',
     hint: "don't claim the skill — prove it. coding, reasoning, rapid-fire.",
-    subs: [
-      { label: 'code', href: '/prove' },
-      { label: 'logic', href: '/prove/logic' },
-      { label: 'quiz', href: '/prove/quiz' },
-    ],
   },
   {
     id: 'spark',
@@ -109,9 +100,9 @@ export const ZONES: NavZone[] = [
     group: 'main',
     hint: 'career & market — where the field is heading.',
     subs: [
-      { label: 'jobs', href: '/field' },
-      { label: 'trend', href: '/field/market' },
-      { label: 'firms', href: '/field/firms' },
+      { label: 'open roles', href: '/field' },
+      { label: 'companies', href: '/field/firms' },
+      { label: 'skill demand', href: '/field/market' },
     ],
   },
   {
@@ -121,10 +112,10 @@ export const ZONES: NavZone[] = [
     group: 'main',
     hint: 'plan your terms — subjects, timetable, pyqs, mock exams.',
     subs: [
-      { label: 'subs', href: '/chart' },
-      { label: 'plan', href: '/chart/plan' },
-      { label: 'pyqs', href: '/chart/pyqs' },
-      { label: 'mock', href: '/chart/mock' },
+      { label: 'subjects', href: '/chart' },
+      { label: 'timetable', href: '/chart/timetable' },
+      { label: 'past papers', href: '/chart/pyqs' },
+      { label: 'mock exams', href: '/chart/mock' },
     ],
   },
 
@@ -142,12 +133,6 @@ export const ZONES: NavZone[] = [
     href: '/halo',
     group: 'utility',
     hint: 'you — your record, trail, stats, and gleams.',
-    subs: [
-      { label: 'you', href: '/halo' },
-      { label: 'trail', href: '/halo/trail' },
-      { label: 'stats', href: '/halo/stats' },
-      { label: 'crest', href: '/halo/crest' },
-    ],
   },
 ];
 

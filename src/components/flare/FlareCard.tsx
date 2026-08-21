@@ -2,11 +2,9 @@
 
 import { Check } from 'lucide-react';
 import { motion } from 'framer-motion';
-
-import { Card } from '@/components/nest/cards/Card';
-import { item } from '@/components/nest/cards/motion';
 import { cn } from '@/lib/utils';
 import type { FlareEvent } from '@/data/platform/flare';
+import { Chip } from '@/components/app/ui/Chip';
 import { KindPill, SpotsBar } from './FlareAtoms';
 
 interface FlareCardProps {
@@ -15,75 +13,67 @@ interface FlareCardProps {
   onToggle: (id: string) => void;
 }
 
+/** One event. Kind, when, who runs it, what it is, and whether you can get in. */
 export function FlareCard({ ev, isReg, onToggle }: FlareCardProps) {
   const isFull = ev.spotsLeft === 0;
 
   return (
-    <motion.div variants={item}>
-      <Card hover className="h-full">
-        <div className="flex h-full flex-col gap-3">
-          <div className="flex items-start justify-between gap-2">
-            <KindPill kind={ev.kind} />
-            <span className="text-[10px] font-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
-              {ev.date}
-            </span>
-          </div>
-          <div>
-            <h3
-              className="font-[family-name:var(--font-oswald)] text-lg font-bold lowercase leading-tight"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              {ev.title}
-            </h3>
-            <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-              {ev.host}
-            </p>
-          </div>
-          <p className="flex-1 text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-            {ev.blurb}
-          </p>
-          <div className="flex flex-wrap gap-1">
-            {ev.tags.map((tag) => (
-              <span
-                key={tag}
-                className="rounded px-1.5 py-0.5 text-[10px]"
-                style={{
-                  background: 'color-mix(in srgb, var(--scene-card-border) 50%, transparent)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
-          <SpotsBar spots={ev.spots} spotsLeft={ev.spotsLeft} />
-          <button
-            disabled={isFull && !isReg}
-            onClick={() => !isFull && onToggle(ev.id)}
-            className={cn(
-              'w-full rounded-md py-2 text-xs font-semibold transition-all duration-200',
-              isFull && !isReg ? 'cursor-not-allowed opacity-40' : 'hover:opacity-90 active:scale-95',
-            )}
-            style={
-              isReg
-                ? { background: 'color-mix(in srgb, var(--scene-card-border) 60%, transparent)', color: 'var(--text-muted)' }
-                : isFull
-                  ? { background: 'color-mix(in srgb, var(--scene-card-border) 40%, transparent)', color: 'var(--text-muted)' }
-                  : { background: 'color-mix(in srgb, var(--brand-blue) 80%, transparent)', color: 'white' }
-            }
-          >
-            {isReg ? (
-              <span className="flex items-center justify-center gap-1.5">
-                <Check size={11} /> registered
-              </span>
-            ) : isFull ? (
-              'full'
-            ) : (
-              'register'
-            )}
-          </button>
-        </div>
-      </Card>
-    </motion.div>
+    <motion.article
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      className="flex h-full flex-col gap-3 rounded-[22px] p-[18px]"
+      style={{
+        background: 'var(--panel)',
+        border: `1px solid ${isReg ? 'var(--active)' : 'var(--line)'}`,
+      }}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <KindPill kind={ev.kind} />
+        <span className="text-[11.5px] font-bold tabular-nums text-[var(--ink-2)]">{ev.date}</span>
+      </div>
+
+      <div>
+        <h3 className="text-[16px] font-bold leading-tight text-[var(--ink)]">{ev.title}</h3>
+        <p className="mt-0.5 text-[11.5px] font-semibold text-[var(--ink-3)]">Run by {ev.host}</p>
+      </div>
+
+      <p className="flex-1 text-[12.5px] leading-[1.55] text-[var(--ink-2)]">{ev.blurb}</p>
+
+      <div className="flex flex-wrap gap-1.5">
+        {ev.tags.map((tag) => (
+          <Chip key={tag}>{tag}</Chip>
+        ))}
+      </div>
+
+      <SpotsBar spots={ev.spots} spotsLeft={ev.spotsLeft} />
+
+      <button
+        type="button"
+        disabled={isFull && !isReg}
+        onClick={() => !isFull && onToggle(ev.id)}
+        className={cn(
+          'w-full rounded-full py-2.5 text-[12.5px] font-bold transition-transform',
+          isFull && !isReg ? 'cursor-not-allowed' : 'hover:scale-[1.02]',
+        )}
+        style={
+          isReg
+            ? { background: 'var(--panel-2)', color: 'var(--ink)' }
+            : isFull
+              ? { background: 'var(--panel-2)', color: 'var(--ink-3)' }
+              : { background: 'var(--active)', color: 'var(--active-fg)' }
+        }
+      >
+        {isReg ? (
+          <span className="flex items-center justify-center gap-1.5">
+            <Check size={13} strokeWidth={2.6} /> You are in — tap to cancel
+          </span>
+        ) : isFull ? (
+          'No places left'
+        ) : (
+          'Register'
+        )}
+      </button>
+    </motion.article>
   );
 }

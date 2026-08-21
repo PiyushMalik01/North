@@ -1,61 +1,71 @@
 'use client';
 
 import { Award, Lock } from 'lucide-react';
-import { motion } from 'framer-motion';
-import { Card, CardLabel } from '@/components/nest/cards/Card';
-import { item } from '@/components/nest/cards/motion';
-import { cn } from '@/lib/utils';
-import type { GleamDef } from '@/data/platform/gleams';
+import { Meter } from '@/components/app/ui/Meter';
+import { INK, PASTEL } from '@/components/app/ui/palette';
+import type { GleamState } from '@/lib/platform/gleam-rules';
 
-interface GleamGridProps {
-  gleams: GleamDef[];
-  earnedGleamIds: string[];
-}
+/**
+ * The badge case. A locked gleam shows how close it is rather than just going
+ * grey, because "3 of 7 days" is a reason to come back and a padlock is not.
+ */
+export function GleamGrid({ states }: { states: GleamState[] }) {
+  const earned = states.filter((g) => g.earned).length;
 
-export function GleamGrid({ gleams, earnedGleamIds }: GleamGridProps) {
   return (
-    <motion.div variants={item}>
-      <Card>
-        <CardLabel className="mb-4">gleams</CardLabel>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-          {gleams.map((g) => {
-            const earned = earnedGleamIds.includes(g.id);
-            return (
-              <div
-                key={g.id}
-                className={cn(
-                  'flex flex-col items-center gap-1.5 rounded-xl p-3 text-center transition-opacity',
-                  'border border-[var(--scene-card-border)]',
-                  !earned && 'opacity-45',
-                )}
-                style={{ background: 'color-mix(in srgb, var(--scene-bg) 60%, transparent)' }}
-              >
-                {earned ? (
-                  <Award size={18} style={{ color: 'var(--text-primary)' }} />
-                ) : (
-                  <Lock size={16} style={{ color: 'var(--text-muted)' }} />
-                )}
-                <span
-                  className="text-[11px] font-semibold leading-tight"
-                  style={{ color: earned ? 'var(--text-primary)' : 'var(--text-secondary)' }}
-                >
-                  {g.name}
-                </span>
-                {!earned && (
-                  <span className="text-[9px] leading-tight" style={{ color: 'var(--text-muted)' }}>
-                    {g.how}
-                  </span>
-                )}
-                {earned && (
-                  <span className="text-[9px] leading-tight" style={{ color: 'var(--text-secondary)' }}>
-                    {g.desc}
-                  </span>
-                )}
+    <section
+      className="rounded-[24px] p-5"
+      style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
+    >
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-[15px] font-bold text-[var(--ink)]">Gleams</h2>
+        <span className="text-[12px] font-semibold text-[var(--ink-2)]">
+          {earned} of {states.length} earned
+        </span>
+      </div>
+      <p className="mt-0.5 text-[12.5px] text-[var(--ink-2)]">
+        Badges for things North can verify. Every one is awarded automatically the moment its
+        condition is true.
+      </p>
+
+      <ul className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+        {states.map(({ def, earned: isEarned, progress, caption }) => (
+          <li
+            key={def.id}
+            className="flex flex-col rounded-[16px] p-3.5"
+            style={{
+              background: isEarned ? PASTEL.gold.wash : 'var(--panel-2)',
+              border: `1px solid ${isEarned ? PASTEL.gold.deco : 'transparent'}`,
+            }}
+          >
+            <span
+              className="flex h-9 w-9 items-center justify-center rounded-full"
+              style={{
+                background: isEarned ? PASTEL.gold.fill : 'var(--panel)',
+                color: isEarned ? INK : 'var(--ink-3)',
+              }}
+            >
+              {isEarned ? <Award size={17} strokeWidth={2} /> : <Lock size={14} strokeWidth={2.2} />}
+            </span>
+
+            <p
+              className="mt-2.5 text-[13px] font-bold leading-tight"
+              style={{ color: isEarned ? 'var(--ink)' : 'var(--ink-2)' }}
+            >
+              {def.name}
+            </p>
+            <p className="mt-1 flex-1 text-[11.5px] leading-[1.4] text-[var(--ink-2)]">
+              {isEarned ? def.desc : def.how}
+            </p>
+
+            {!isEarned && (
+              <div className="mt-2.5">
+                <Meter value={progress} hue="gold" height={4} caption={caption} />
               </div>
-            );
-          })}
-        </div>
-      </Card>
-    </motion.div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

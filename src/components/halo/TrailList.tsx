@@ -1,52 +1,87 @@
 'use client';
 
-import { motion } from 'framer-motion';
-import { Card, CardLabel } from '@/components/nest/cards/Card';
-import { item } from '@/components/nest/cards/motion';
-import type { TrailItem } from '@/data/platform/gleams';
+import { Award, BookOpen, CheckCircle2, Sparkles, Zap } from 'lucide-react';
+import { EmptyState } from '@/components/app/ui/EmptyState';
+import { INK, PASTEL, type PastelKey } from '@/components/app/ui/palette';
+import { relativeTime, type ActivityEvent } from '@/lib/platform/activity';
 
-interface TrailListProps {
-  trail: TrailItem[];
-}
+const KIND: Record<ActivityEvent['kind'], { icon: typeof Zap; hue: PastelKey }> = {
+  material: { icon: BookOpen, hue: 'blue' },
+  course: { icon: CheckCircle2, hue: 'mint' },
+  prove: { icon: Award, hue: 'salmon' },
+  quest: { icon: Zap, hue: 'gold' },
+  node: { icon: Sparkles, hue: 'purple' },
+  xp: { icon: Zap, hue: 'gold' },
+};
 
-export function TrailList({ trail: items }: TrailListProps) {
+/**
+ * The trail: what you actually did, newest first.
+ *
+ * It used to render a fixed list of five events with hardcoded timestamps, the
+ * same for everyone. These come from the activity log, which means a new
+ * account correctly shows nothing at all.
+ */
+export function TrailList({ events }: { events: ActivityEvent[] }) {
   return (
-    <motion.div variants={item}>
-      <Card>
-        <CardLabel className="mb-4">trail</CardLabel>
-        <ol className="flex flex-col gap-0">
-          {items.map((t, i) => (
-            <li key={t.id} className="flex items-start gap-3">
-              {/* connector column */}
-              <div className="flex flex-col items-center" style={{ minWidth: 16 }}>
-                <span
-                  className="mt-1 h-2 w-2 shrink-0 rounded-full"
-                  style={{ background: 'var(--text-primary)' }}
-                />
-                {i < items.length - 1 && (
+    <section
+      className="rounded-[24px] p-5"
+      style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
+    >
+      <h2 className="text-[15px] font-bold text-[var(--ink)]">Your trail</h2>
+      <p className="mt-0.5 text-[12.5px] text-[var(--ink-2)]">
+        The last things you finished, in order.
+      </p>
+
+      {events.length === 0 ? (
+        <div className="mt-4">
+          <EmptyState
+            icon={BookOpen}
+            hue="blue"
+            size="inline"
+            title="Nothing on the trail yet"
+            body="Every lesson, assessment and quest you finish lands here with the XP it paid."
+            action={{ label: 'Start a course', href: '/trace/courses' }}
+          />
+        </div>
+      ) : (
+        <ol className="mt-4 flex flex-col">
+          {events.slice(0, 12).map((ev, i, arr) => {
+            const meta = KIND[ev.kind];
+            const Icon = meta.icon;
+            return (
+              <li key={ev.id} className="flex gap-3">
+                <span className="relative flex w-7 shrink-0 flex-col items-center">
                   <span
-                    className="w-px grow"
-                    style={{
-                      minHeight: 24,
-                      background:
-                        'color-mix(in srgb, var(--text-muted) 28%, transparent)',
-                    }}
-                  />
-                )}
-              </div>
-              {/* content */}
-              <div className="pb-4">
-                <p className="text-[13px] leading-snug" style={{ color: 'var(--text-primary)' }}>
-                  {t.text}
-                </p>
-                <p className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  {t.ago}
-                </p>
-              </div>
-            </li>
-          ))}
+                    className="z-[1] flex h-7 w-7 items-center justify-center rounded-full"
+                    style={{ background: PASTEL[meta.hue].fill, color: INK }}
+                  >
+                    <Icon size={13} strokeWidth={2.1} />
+                  </span>
+                  {i < Math.min(arr.length, 12) - 1 && (
+                    <span
+                      className="absolute top-7 h-[calc(100%-1.75rem)] w-[2px]"
+                      style={{ background: 'var(--line)' }}
+                    />
+                  )}
+                </span>
+                <div className="min-w-0 flex-1 pb-4">
+                  <p className="text-[13px] font-semibold leading-snug text-[var(--ink)]">
+                    {ev.text}
+                    {ev.xp > 0 && (
+                      <span className="ml-1.5 text-[12px] font-bold text-[var(--ink-2)]">
+                        +{ev.xp} xp
+                      </span>
+                    )}
+                  </p>
+                  <p className="mt-0.5 text-[11.5px] font-semibold text-[var(--ink-3)]">
+                    {relativeTime(ev.at)}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
         </ol>
-      </Card>
-    </motion.div>
+      )}
+    </section>
   );
 }

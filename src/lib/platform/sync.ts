@@ -66,17 +66,15 @@ async function safeFetch<T>(
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
-/** Fetch the full content library (public). */
-export async function fetchContent(): Promise<ContentResponse> {
-  const data = await safeFetch<ContentResponse>(`${BASE}/content`);
-  return (
-    data ?? {
-      topics: [],
-      courses: [],
-      materials: [],
-      roadmaps: [],
-    }
-  );
+/**
+ * Fetch the full content library (public).
+ *
+ * Returns `null` when the server is unreachable or errors, so callers can keep
+ * whatever content they already have. Returning empty arrays here used to blank
+ * the whole app the moment the API hiccuped.
+ */
+export async function fetchContent(): Promise<ContentResponse | null> {
+  return safeFetch<ContentResponse>(`${BASE}/content`);
 }
 
 /**
@@ -107,10 +105,14 @@ export async function contentMutate(
   }
 }
 
-/** Fetch the authenticated user's progress (returns empty defaults if not logged in). */
-export async function fetchProgress(): Promise<ProgressResponse> {
-  const data = await safeFetch<ProgressResponse>(`${BASE}/progress`);
-  return data ?? { xp: 0, completedMaterialIds: [], completedCourseIds: [] };
+/**
+ * Fetch the authenticated user's progress.
+ *
+ * `null` means "we could not ask" (offline, signed out, server error) — which is
+ * not the same as "you have no progress", so the caller keeps its local state.
+ */
+export async function fetchProgress(): Promise<ProgressResponse | null> {
+  return safeFetch<ProgressResponse>(`${BASE}/progress`);
 }
 
 /**

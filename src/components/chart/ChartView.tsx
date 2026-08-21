@@ -1,13 +1,17 @@
 'use client';
 
-import { useState } from 'react';
-import { motion } from 'framer-motion';
+import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { GraduationCap, CalendarDays, FileText, Download, ClipboardCheck } from 'lucide-react';
-import { Card, CardLabel } from '@/components/nest/cards/Card';
-import { Bar } from '@/components/nest/cards/Bar';
-import { container, item } from '@/components/nest/cards/motion';
-import { cn } from '@/lib/utils';
+import { motion } from 'framer-motion';
+import { CalendarDays, ClipboardCheck, Download, FileText, GraduationCap } from 'lucide-react';
+import { Page, Section } from '@/components/app/ui/Page';
+import { PageHeader } from '@/components/app/ui/PageHeader';
+import { ZoneTabs } from '@/components/app/ZoneSubnav';
+import { Meter } from '@/components/app/ui/Meter';
+import { Chip } from '@/components/app/ui/Chip';
+import { Explain } from '@/components/app/ui/Explain';
+import { EmptyState } from '@/components/app/ui/EmptyState';
+import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
 import {
   subjects,
   timetable,
@@ -17,145 +21,185 @@ import {
   type Subject,
 } from '@/data/platform/chart';
 
-// ── helpers ───────────────────────────────────────────────────────────────────
-
-type TabId = 'subjects' | 'timetable' | 'pyqs' | 'mock';
+/**
+ * chart — the academic side.
+ *
+ * Four real routes now, matching the four things a student actually keeps in
+ * one place: what they are taking, when it happens, what came up last year, and
+ * a way to rehearse. The GPA card explains its own arithmetic, because a number
+ * out of ten with no method behind it is worth nothing.
+ */
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const;
 
-function computeGPA(subjectList: Subject[]): { gpa: string; totalCredits: number } {
+function computeGPA(subjectList: Subject[]) {
   const graded = subjectList.filter((s) => s.grade !== undefined);
-  if (graded.length === 0) return { gpa: '—', totalCredits: 0 };
   const totalCredits = subjectList.reduce((sum, s) => sum + s.credits, 0);
-  const weightedPoints = graded.reduce((sum, s) => sum + (gradePoints[s.grade!] ?? 0) * s.credits, 0);
+  if (graded.length === 0) return { gpa: '—', totalCredits, gradedCredits: 0, gradedCount: 0 };
+  const weightedPoints = graded.reduce(
+    (sum, s) => sum + (gradePoints[s.grade!] ?? 0) * s.credits,
+    0,
+  );
   const gradedCredits = graded.reduce((sum, s) => sum + s.credits, 0);
-  return { gpa: (weightedPoints / gradedCredits).toFixed(2), totalCredits };
+  return {
+    gpa: (weightedPoints / gradedCredits).toFixed(2),
+    totalCredits,
+    gradedCredits,
+    gradedCount: graded.length,
+  };
 }
 
-// ── sub-views ─────────────────────────────────────────────────────────────────
+export function ChartView() {
+  const pathname = usePathname();
+  const tab = pathname.startsWith('/chart/timetable')
+    ? 'timetable'
+    : pathname.startsWith('/chart/pyqs')
+      ? 'pyqs'
+      : pathname.startsWith('/chart/mock')
+        ? 'mock'
+        : 'subjects';
 
-function SubjectsView() {
-  const { gpa, totalCredits } = computeGPA(subjects);
+  const lead = {
+    subjects: 'Everything you are taking this term, how far through each one you are, and the GPA those grades add up to.',
+    timetable: 'Your week at a glance. Rooms and times as your college publishes them.',
+    pyqs: 'Past exam papers by subject and year. The fastest way to find out what a paper actually asks.',
+    mock: 'Timed practice papers. Same shape as the real thing, with a score at the end and no consequences.',
+  }[tab];
 
   return (
-    <div className="space-y-4">
-      {/* GPA summary */}
-      <Card>
-        <div className="flex items-center gap-4">
-          <GraduationCap
-            size={28}
-            style={{ color: 'var(--text-primary)', flexShrink: 0 }}
-            strokeWidth={1.5}
-          />
-          <div>
-            <CardLabel>current gpa</CardLabel>
-            <p
-              className="mt-0.5 font-[family-name:var(--font-oswald)] text-3xl font-bold leading-none"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              {gpa}
-              <span
-                className="ml-1.5 text-base font-normal"
-                style={{ color: 'var(--text-secondary)' }}
-              >
-                / 10
-              </span>
-            </p>
-          </div>
-          <div className="ml-auto text-right">
-            <CardLabel>total credits</CardLabel>
-            <p
-              className="mt-0.5 font-[family-name:var(--font-oswald)] text-2xl font-bold leading-none"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              {totalCredits}
-            </p>
-          </div>
-        </div>
-      </Card>
+    <Page rail={<ChartRail />}>
+      <PageHeader zone="chart" title="Your semester" lead={lead} />
+      <ZoneTabs />
 
-      {/* Subject rows */}
-      <div className="space-y-2.5">
-        {subjects.map((s) => (
-          <motion.div key={s.id} variants={item}>
-            <Card hover>
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
-                <div className="min-w-0 flex-1">
-                  <p
-                    className="truncate text-sm font-medium"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    {s.name}
-                  </p>
-                  <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-                    {s.code} · {s.credits} cr
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 items-center gap-3 sm:w-56">
-                  <div className="flex-1">
-                    <Bar value={s.progress} height={5} />
-                  </div>
-                  <span
-                    className="w-7 shrink-0 text-right text-xs"
-                    style={{ color: 'var(--text-muted)' }}
-                  >
-                    {s.progress}%
-                  </span>
-                </div>
-
-                {/* grade badge */}
-                {s.grade ? (
-                  <span
-                    className="shrink-0 rounded-md px-2.5 py-0.5 text-xs font-semibold"
-                    style={{
-                      background: 'color-mix(in srgb, var(--text-primary) 10%, transparent)',
-                      color: 'var(--text-primary)',
-                    }}
-                  >
-                    {s.grade}
-                  </span>
-                ) : (
-                  <span
-                    className="shrink-0 rounded-md px-2.5 py-0.5 text-xs"
-                    style={{
-                      background: 'color-mix(in srgb, var(--text-muted) 15%, transparent)',
-                      color: 'var(--text-muted)',
-                    }}
-                  >
-                    ongoing
-                  </span>
-                )}
-              </div>
-            </Card>
-          </motion.div>
-        ))}
-      </div>
-    </div>
+      {tab === 'subjects' && <Subjects />}
+      {tab === 'timetable' && <Timetable />}
+      {tab === 'pyqs' && <PastPapers />}
+      {tab === 'mock' && <Mocks />}
+    </Page>
   );
 }
 
-function TimetableView() {
-  // build a map: day → sorted slots
+/* ── subjects ─────────────────────────────────────────────────────────────── */
+
+function Subjects() {
+  const { gpa, totalCredits, gradedCount } = computeGPA(subjects);
+
+  return (
+    <>
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+        <div className="rounded-[22px] p-[18px]" style={{ background: PASTEL.green.fill, color: INK }}>
+          <p
+            className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.12em]"
+            style={{ color: inkAlpha(0.55) }}
+          >
+            Current GPA
+            <Explain
+              on="ink"
+              text="Each grade is worth points, weighted by that subject's credits, then divided by the credits that have been graded. Ungraded subjects are left out."
+            />
+          </p>
+          <p className="mt-2 text-[30px] font-extrabold leading-none tabular-nums">
+            {gpa}
+            <span className="ml-1.5 text-[15px] font-bold">/ 10</span>
+          </p>
+          <p className="mt-1.5 text-[11.5px] font-semibold" style={{ color: inkAlpha(0.6) }}>
+            From {gradedCount} graded subject{gradedCount === 1 ? '' : 's'}
+          </p>
+        </div>
+
+        <div className="rounded-[22px] p-[18px]" style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}>
+          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--ink-3)]">
+            Credits this term
+          </p>
+          <p className="mt-2 text-[30px] font-extrabold leading-none tabular-nums text-[var(--ink)]">
+            {totalCredits}
+          </p>
+          <p className="mt-1.5 text-[11.5px] font-semibold text-[var(--ink-2)]">
+            Across {subjects.length} subjects
+          </p>
+        </div>
+
+        <div className="rounded-[22px] p-[18px]" style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}>
+          <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--ink-3)]">
+            Syllabus covered
+          </p>
+          <p className="mt-2 text-[30px] font-extrabold leading-none tabular-nums text-[var(--ink)]">
+            {Math.round(subjects.reduce((s, x) => s + x.progress, 0) / Math.max(1, subjects.length))}
+            <span className="text-[15px] font-bold">%</span>
+          </p>
+          <p className="mt-1.5 text-[11.5px] font-semibold text-[var(--ink-2)]">
+            Average across all subjects
+          </p>
+        </div>
+      </div>
+
+      <Section title="Subjects" hint="Progress is how much of the published syllabus you have covered.">
+        <ul className="overflow-hidden rounded-[24px]" style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}>
+          {subjects.map((s, i) => (
+            <motion.li
+              key={s.id}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: i * 0.03 }}
+              className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:gap-5"
+              style={i > 0 ? { borderTop: '1px solid var(--line)' } : undefined}
+            >
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[13.5px] font-bold text-[var(--ink)]">{s.name}</p>
+                <p className="mt-0.5 text-[11.5px] font-semibold text-[var(--ink-3)]">
+                  {s.code} · {s.credits} credits
+                </p>
+              </div>
+              <div className="w-full shrink-0 sm:w-[190px]">
+                <Meter
+                  value={s.progress}
+                  hue={s.progress === 100 ? 'mint' : 'green'}
+                  height={5}
+                  caption={`${s.progress}% covered`}
+                />
+              </div>
+              <div className="shrink-0">
+                {s.grade ? (
+                  <Chip variant="solid" hue="mint">
+                    Graded {s.grade}
+                  </Chip>
+                ) : (
+                  <Chip>In progress</Chip>
+                )}
+              </div>
+            </motion.li>
+          ))}
+        </ul>
+      </Section>
+    </>
+  );
+}
+
+/* ── timetable ────────────────────────────────────────────────────────────── */
+
+function Timetable() {
   const byDay = DAYS.reduce<Record<string, typeof timetable>>((acc, d) => {
     acc[d] = timetable.filter((s) => s.day === d).sort((a, b) => a.time.localeCompare(b.time));
     return acc;
   }, {});
+  const maxRows = Math.max(1, ...DAYS.map((d) => byDay[d].length));
 
   return (
-    <Card padded={false}>
+    <div
+      className="overflow-hidden rounded-[24px]"
+      style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
+    >
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[560px] border-collapse text-sm">
+        <table className="w-full min-w-[600px] border-collapse text-left">
+          <caption className="sr-only">Weekly class timetable</caption>
           <thead>
             <tr>
               {DAYS.map((d) => (
                 <th
                   key={d}
-                  className="border-b px-4 py-3 text-left text-xs font-semibold uppercase tracking-widest"
-                  style={{
-                    borderColor: 'var(--scene-card-border)',
-                    color: 'var(--text-muted)',
-                  }}
+                  scope="col"
+                  className="px-4 py-3 text-[11px] font-bold uppercase tracking-[0.1em] text-[var(--ink-3)]"
+                  style={{ borderBottom: '1px solid var(--line)' }}
                 >
                   {d}
                 </th>
@@ -163,33 +207,30 @@ function TimetableView() {
             </tr>
           </thead>
           <tbody>
-            {/* max 3 slots per day in mock data */}
-            {[0, 1, 2].map((rowIdx) => (
+            {Array.from({ length: maxRows }, (_, rowIdx) => (
               <tr key={rowIdx}>
                 {DAYS.map((d) => {
                   const slot = byDay[d][rowIdx];
                   return (
                     <td
                       key={d}
-                      className="border-b px-4 py-3 align-top"
-                      style={{ borderColor: 'color-mix(in srgb, var(--scene-card-border) 50%, transparent)' }}
+                      className="px-4 py-3 align-top"
+                      style={{ borderBottom: '1px solid var(--line)' }}
                     >
                       {slot ? (
-                        <div>
-                          <p
-                            className="font-medium"
-                            style={{ color: 'var(--text-primary)' }}
-                          >
+                        <div
+                          className="rounded-[12px] px-3 py-2"
+                          style={{ background: PASTEL.green.wash }}
+                        >
+                          <p className="text-[12.5px] font-bold text-[var(--ink)]">
                             {slot.subject}
                           </p>
-                          <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
+                          <p className="mt-0.5 text-[11px] font-semibold text-[var(--ink-2)]">
                             {slot.time} · {slot.room}
                           </p>
                         </div>
                       ) : (
-                        <span style={{ color: 'color-mix(in srgb, var(--text-muted) 40%, transparent)' }}>
-                          —
-                        </span>
+                        <span className="text-[12px] text-[var(--ink-3)]">Free</span>
                       )}
                     </td>
                   );
@@ -199,157 +240,150 @@ function TimetableView() {
           </tbody>
         </table>
       </div>
-    </Card>
+    </div>
   );
 }
 
-function PYQsView() {
+/* ── past papers ──────────────────────────────────────────────────────────── */
+
+function PastPapers() {
+  if (pyqs.length === 0) {
+    return (
+      <EmptyState
+        icon={FileText}
+        hue="green"
+        title="No past papers uploaded yet"
+        body="Papers appear here as your college adds them. Ask a senior for a scan and it can be uploaded from the admin panel."
+      />
+    );
+  }
+
   return (
-    <div className="space-y-2.5">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       {pyqs.map((p) => (
-        <motion.div key={p.id} variants={item}>
-          <Card hover>
-            <div className="flex items-center gap-3">
-              <FileText
-                size={18}
-                strokeWidth={1.5}
-                className="shrink-0"
-                style={{ color: 'var(--text-muted)' }}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                  {p.title}
-                </p>
-                <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-                  {p.subject} · {p.year}
-                </p>
-              </div>
-              <Link
-                href="#"
-                aria-label={`Download ${p.title}`}
-                className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-70"
-                style={{
-                  background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                <Download size={13} strokeWidth={1.5} />
-                download
-              </Link>
-            </div>
-          </Card>
-        </motion.div>
-      ))}
-    </div>
-  );
-}
-
-function MockView() {
-  return (
-    <div className="space-y-2.5">
-      {mockExams.map((m) => (
-        <motion.div key={m.id} variants={item}>
-          <Card hover>
-            <div className="flex items-center gap-3">
-              <ClipboardCheck
-                size={18}
-                strokeWidth={1.5}
-                className="shrink-0"
-                style={{ color: 'var(--text-muted)' }}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                  {m.subject} Mock
-                </p>
-                <p className="mt-0.5 text-xs" style={{ color: 'var(--text-muted)' }}>
-                  {m.questions} Qs · {m.durationMin}m
-                </p>
-              </div>
-              <Link
-                href="/prove"
-                className="flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-70"
-                style={{
-                  background: 'color-mix(in srgb, var(--text-primary) 12%, transparent)',
-                  color: 'var(--text-primary)',
-                }}
-              >
-                start
-              </Link>
-            </div>
-          </Card>
-        </motion.div>
-      ))}
-    </div>
-  );
-}
-
-// ── main view ─────────────────────────────────────────────────────────────────
-
-const TABS: { id: TabId; label: string; icon: React.ReactNode }[] = [
-  { id: 'subjects', label: 'subjects', icon: <GraduationCap size={14} strokeWidth={1.5} /> },
-  { id: 'timetable', label: 'timetable', icon: <CalendarDays size={14} strokeWidth={1.5} /> },
-  { id: 'pyqs', label: 'pyqs', icon: <FileText size={14} strokeWidth={1.5} /> },
-  { id: 'mock', label: 'mock', icon: <ClipboardCheck size={14} strokeWidth={1.5} /> },
-];
-
-export function ChartView() {
-  const [activeTab, setActiveTab] = useState<TabId>('subjects');
-
-  return (
-    <motion.div
-      variants={container}
-      initial="hidden"
-      animate="show"
-      className="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6 lg:py-8"
-    >
-      {/* header */}
-      <motion.div variants={item} className="mb-6">
-        <h1
-          className="font-[family-name:var(--font-oswald)] text-4xl font-bold lowercase leading-none sm:text-5xl"
-          style={{ color: 'var(--text-primary)' }}
+        <li
+          key={p.id}
+          className="flex items-center gap-3 rounded-[20px] p-4"
+          style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
         >
-          chart
-        </h1>
-        <p className="mt-1.5 text-sm" style={{ color: 'var(--text-secondary)' }}>
-          plan your terms
+          <span
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px]"
+            style={{ background: PASTEL.peach.fill, color: INK }}
+          >
+            <FileText size={17} strokeWidth={1.9} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13.5px] font-bold text-[var(--ink)]">{p.title}</p>
+            <p className="mt-0.5 text-[11.5px] font-semibold text-[var(--ink-3)]">
+              {p.subject} · {p.year}
+            </p>
+          </div>
+          <a
+            href={'#'}
+            aria-label={`Download ${p.title}`}
+            className="flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-[12px] font-bold transition-colors"
+            style={{ background: 'var(--panel-2)', color: 'var(--ink)' }}
+          >
+            <Download size={13} strokeWidth={2.2} />
+            PDF
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/* ── mocks ────────────────────────────────────────────────────────────────── */
+
+function Mocks() {
+  return (
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      {mockExams.map((m) => (
+        <li
+          key={m.id}
+          className="flex items-center gap-3 rounded-[20px] p-4"
+          style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
+        >
+          <span
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px]"
+            style={{ background: PASTEL.blue.fill, color: INK }}
+          >
+            <ClipboardCheck size={17} strokeWidth={1.9} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-[13.5px] font-bold text-[var(--ink)]">{m.subject} mock</p>
+            <p className="mt-0.5 text-[11.5px] font-semibold text-[var(--ink-3)]">
+              {m.questions} questions · {m.durationMin} minutes
+            </p>
+          </div>
+          <Link
+            href="/prove"
+            className="shrink-0 rounded-full px-4 py-2 text-[12px] font-bold transition-transform hover:scale-105"
+            style={{ background: 'var(--active)', color: 'var(--active-fg)' }}
+          >
+            Start
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/* ── rail ─────────────────────────────────────────────────────────────────── */
+
+function ChartRail() {
+  const today = DAYS[Math.min(Math.max(new Date().getDay() - 1, 0), 4)];
+  const todaySlots = timetable
+    .filter((s) => s.day === today)
+    .sort((a, b) => a.time.localeCompare(b.time));
+
+  return (
+    <>
+      <div className="rounded-[24px] p-[18px]" style={{ background: 'var(--panel-2)' }}>
+        <p className="flex items-center gap-2 text-[13.5px] font-bold text-[var(--ink)]">
+          <CalendarDays size={15} strokeWidth={2.1} />
+          {today} classes
         </p>
-      </motion.div>
+        {todaySlots.length === 0 ? (
+          <p className="mt-2 text-[12px] leading-[1.5] text-[var(--ink-2)]">
+            Nothing timetabled. A clear day is a good day to clear a course.
+          </p>
+        ) : (
+          <ul className="mt-3 flex flex-col gap-2.5">
+            {todaySlots.map((s, i) => (
+              <li key={i} className="flex items-baseline justify-between gap-3">
+                <span className="min-w-0 truncate text-[12.5px] font-bold text-[var(--ink)]">
+                  {s.subject}
+                </span>
+                <span className="shrink-0 text-[11.5px] font-semibold text-[var(--ink-2)]">
+                  {s.time}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
-      {/* tab pills */}
-      <motion.div variants={item} className="mb-5 flex flex-wrap gap-2">
-        {TABS.map((tab) => {
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={cn(
-                'flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-xs font-semibold transition-all duration-200',
-              )}
-              style={{
-                borderColor: isActive
-                  ? 'color-mix(in srgb, var(--text-primary) 60%, transparent)'
-                  : 'var(--scene-card-border)',
-                background: isActive
-                  ? 'color-mix(in srgb, var(--text-primary) 10%, transparent)'
-                  : 'transparent',
-                color: isActive ? 'var(--text-primary)' : 'var(--text-secondary)',
-              }}
-            >
-              {tab.icon}
-              {tab.label}
-            </button>
-          );
-        })}
-      </motion.div>
-
-      {/* tab content */}
-      <motion.div key={activeTab} variants={container} initial="hidden" animate="show">
-        {activeTab === 'subjects' && <SubjectsView />}
-        {activeTab === 'timetable' && <TimetableView />}
-        {activeTab === 'pyqs' && <PYQsView />}
-        {activeTab === 'mock' && <MockView />}
-      </motion.div>
-    </motion.div>
+      <Link
+        href="/chart/mock"
+        className="flex items-center gap-3 rounded-[24px] p-[18px] transition-transform hover:scale-[1.01]"
+        style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
+      >
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px]"
+          style={{ background: PASTEL.gold.fill, color: INK }}
+        >
+          <GraduationCap size={18} strokeWidth={1.9} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] font-bold text-[var(--ink)]">
+            {mockExams.length} mock papers ready
+          </span>
+          <span className="block text-[11.5px] leading-[1.4] text-[var(--ink-2)]">
+            Rehearse under time before the real one
+          </span>
+        </span>
+      </Link>
+    </>
   );
 }

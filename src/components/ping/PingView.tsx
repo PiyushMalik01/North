@@ -1,174 +1,227 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Bell, Users, Flame, Award, Zap, CheckCheck } from 'lucide-react';
-import { CardLabel } from '@/components/nest/cards/Card';
-import { Squircle } from '@/components/nest/ui/Squircle';
-import { container, item } from '@/components/nest/cards/motion';
+import { Award, Bell, CheckCheck, Flame, Users, Zap } from 'lucide-react';
+import { Page } from '@/components/app/ui/Page';
+import { PageHeader } from '@/components/app/ui/PageHeader';
+import { Pills, type PillOption } from '@/components/app/ui/Pills';
+import { EmptyState } from '@/components/app/ui/EmptyState';
+import { INK, PASTEL, inkAlpha, type PastelKey } from '@/components/app/ui/palette';
+import { pingKinds, type PingKind } from '@/data/platform/ping';
+import { useInbox, type InboxItem } from '@/lib/platform/notifications';
 import { cn } from '@/lib/utils';
-import { pings as initialPings, pingKinds, type Ping, type PingKind } from '@/data/platform/ping';
 
-const kindIcon: Record<PingKind, React.ReactNode> = {
-  system:      <Bell size={16} />,
-  social:      <Users size={16} />,
-  streak:      <Flame size={16} />,
-  achievement: <Award size={16} />,
-  event:       <Zap size={16} />,
+/**
+ * ping — the inbox.
+ *
+ * Two kinds of message live here and they are labelled as such: things you did,
+ * generated from your own activity, and announcements sent to everyone. Read
+ * state is per-session, which is honest about what it is rather than pretending
+ * to sync.
+ */
+
+const KIND_META: Record<PingKind, { icon: typeof Bell; hue: PastelKey }> = {
+  system: { icon: Bell, hue: 'blue' },
+  social: { icon: Users, hue: 'pink' },
+  streak: { icon: Flame, hue: 'gold' },
+  achievement: { icon: Award, hue: 'mint' },
+  event: { icon: Zap, hue: 'purple' },
 };
 
-const kindAccent: Record<PingKind, string> = {
-  system:      'var(--text-secondary)',
-  social:      'var(--brand-blue)',
-  streak:      'var(--accent)',
-  achievement: '#22C55E',
-  event:       '#A855F7',
-};
-
-type FilterTab = 'all' | 'unread' | PingKind;
-
-function iconBg(kind: PingKind) {
-  return `color-mix(in srgb, ${kindAccent[kind]} 18%, transparent)`;
-}
+type FilterTab = 'all' | 'unread' | 'you' | PingKind;
 
 export default function PingView() {
-  const [items, setItems] = useState<Ping[]>(initialPings);
-  const [activeTab, setActiveTab] = useState<FilterTab>('all');
+  const inbox = useInbox();
+  const [readOverrides, setReadOverrides] = useState<Record<string, boolean>>({});
+  const [tab, setTab] = useState<FilterTab>('all');
+
+  const items = useMemo(
+    () => inbox.map((p) => ({ ...p, read: readOverrides[p.id] ?? p.read })),
+    [inbox, readOverrides],
+  );
 
   const unreadCount = items.filter((p) => !p.read).length;
+  const personalCount = items.filter((p) => p.personal).length;
 
-  function markAllRead() {
-    setItems((prev) => prev.map((p) => ({ ...p, read: true })));
-  }
+  const markAllRead = () =>
+    setReadOverrides(Object.fromEntries(items.map((p) => [p.id, true])));
 
-  function markRead(id: string) {
-    setItems((prev) => prev.map((p) => (p.id === id ? { ...p, read: true } : p)));
-  }
-
-  const tabs: { id: FilterTab; label: string }[] = [
-    { id: 'all', label: 'all' },
-    { id: 'unread', label: 'unread' },
-    ...pingKinds,
+  const options: PillOption[] = [
+    { value: 'all', label: 'All', count: items.length },
+    { value: 'unread', label: 'Unread', count: unreadCount },
+    { value: 'you', label: 'What you did', count: personalCount },
+    ...pingKinds
+      .map((k) => ({
+        value: k.id,
+        label: k.label,
+        count: items.filter((p) => p.kind === k.id).length,
+      }))
+      .filter((o) => o.count > 0),
   ];
 
   const visible = items.filter((p) => {
-    if (activeTab === 'all') return true;
-    if (activeTab === 'unread') return !p.read;
-    return p.kind === activeTab;
+    if (tab === 'all') return true;
+    if (tab === 'unread') return !p.read;
+    if (tab === 'you') return p.personal;
+    return p.kind === tab;
   });
 
   return (
-    <motion.div
-      variants={container}
-      initial="hidden"
-      animate="show"
-      className="mx-auto w-full max-w-2xl px-4 py-6 sm:px-6 lg:py-8"
+    <Page rail={<PingRail personalCount={personalCount} unreadCount={unreadCount} />}>
+      <PageHeader
+        zone="ping"
+        title="Your inbox"
+        lead="Everything North has to tell you: what you finished, what is opening, and the occasional announcement."
+        actions={
+          unreadCount > 0 ? (
+            <button
+              type="button"
+              onClick={markAllRead}
+              className="flex items-center gap-1.5 rounded-full px-4 py-2.5 text-[12.5px] font-bold transition-transform hover:scale-105"
+              style={{ background: 'var(--active)', color: 'var(--active-fg)' }}
+            >
+              <CheckCheck size={14} strokeWidth={2.3} />
+              Mark all read
+            </button>
+          ) : undefined
+        }
+      />
+
+      <Pills
+        options={options}
+        value={tab}
+        onChange={(v) => setTab(v as FilterTab)}
+        layoutId="ping-filter"
+        ariaLabel="Filter your inbox"
+        className="mb-5"
+      />
+
+      {visible.length === 0 ? (
+        <EmptyState
+          icon={Bell}
+          hue="pink"
+          title={tab === 'you' ? 'Nothing from you yet' : 'Nothing here'}
+          body={
+            tab === 'you'
+              ? 'Once you finish a lesson, pass an assessment or claim a quest, it shows up here with the XP it paid.'
+              : 'No messages match this filter. Switch to All to see everything.'
+          }
+          action={tab === 'you' ? { label: 'Find something to do', href: '/trace' } : undefined}
+        />
+      ) : (
+        <ul className="flex flex-col gap-2.5">
+          {visible.map((p) => (
+            <PingRow
+              key={p.id}
+              ping={p}
+              onRead={() => setReadOverrides((r) => ({ ...r, [p.id]: true }))}
+            />
+          ))}
+        </ul>
+      )}
+    </Page>
+  );
+}
+
+function PingRow({ ping, onRead }: { ping: InboxItem; onRead: () => void }) {
+  const meta = KIND_META[ping.kind];
+  const Icon = meta.icon;
+
+  return (
+    <motion.li
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.25 }}
     >
-      {/* Header */}
-      <motion.div variants={item} className="mb-6 flex items-end justify-between gap-4">
-        <div>
-          <h1 className="font-[family-name:var(--font-oswald)] text-4xl font-bold lowercase tracking-tight text-[var(--text-primary)] sm:text-5xl">
-            ping
-          </h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            messages in
-            {unreadCount > 0 && (
-              <span className="ml-2 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--accent)] px-1.5 text-[11px] font-semibold text-[var(--accent-fg)]">
-                {unreadCount}
+      <button
+        type="button"
+        onClick={onRead}
+        className={cn(
+          'flex w-full items-start gap-3 rounded-[20px] p-4 text-left transition-colors',
+          !ping.read && 'hover:brightness-[0.99]',
+        )}
+        style={{
+          background: 'var(--panel)',
+          border: `1px solid ${ping.read ? 'var(--line)' : 'var(--line-2)'}`,
+        }}
+      >
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px]"
+          style={{ background: PASTEL[meta.hue].fill, color: INK }}
+        >
+          <Icon size={17} strokeWidth={1.9} />
+        </span>
+
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span
+              className="text-[13.5px] font-bold text-[var(--ink)]"
+              style={{ opacity: ping.read ? 0.75 : 1 }}
+            >
+              {ping.title}
+            </span>
+            {ping.personal && (
+              <span
+                className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+                style={{ background: 'var(--panel-2)', color: 'var(--ink-2)' }}
+              >
+                you
               </span>
             )}
-          </p>
-        </div>
-        {unreadCount > 0 && (
-          <button
-            onClick={markAllRead}
-            className="flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] px-3 py-1.5 text-xs text-[var(--text-secondary)] transition-colors hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]"
-          >
-            <CheckCheck size={13} />
-            mark all read
-          </button>
-        )}
-      </motion.div>
-
-      {/* Filter pills */}
-      <motion.div variants={item} className="mb-5 flex flex-wrap gap-2">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveTab(tab.id)}
-            className={cn(
-              'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-              activeTab === tab.id
-                ? 'border-[var(--accent)] bg-[var(--accent-muted)] text-[var(--accent-text)]'
-                : 'border-[var(--border-color)] text-[var(--text-secondary)] hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]',
+            {!ping.read && (
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: PASTEL.pink.deco }} />
             )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </motion.div>
+          </span>
+          <span className="mt-1 block text-[12.5px] leading-[1.5] text-[var(--ink-2)]">
+            {ping.body}
+          </span>
+          <span className="mt-1.5 block text-[11px] font-semibold text-[var(--ink-3)]">
+            {ping.ago}
+          </span>
+        </span>
+      </button>
+    </motion.li>
+  );
+}
 
-      {/* List */}
-      {visible.length === 0 ? (
-        <motion.div
-          variants={item}
-          className="flex flex-col items-center justify-center py-20 text-center"
+function PingRail({
+  personalCount,
+  unreadCount,
+}: {
+  personalCount: number;
+  unreadCount: number;
+}) {
+  return (
+    <>
+      <div className="rounded-[24px] p-[18px]" style={{ background: PASTEL.pink.fill, color: INK }}>
+        <p
+          className="text-[10px] font-bold uppercase tracking-[0.12em]"
+          style={{ color: inkAlpha(0.55) }}
         >
-          <Bell size={28} className="mb-3 text-[var(--text-muted)]" />
-          <p className="text-sm text-[var(--text-muted)]">you&apos;re all caught up</p>
-        </motion.div>
-      ) : (
-        <motion.ul variants={container} initial="hidden" animate="show" className="space-y-2">
-          {visible.map((ping) => (
-            <motion.li key={ping.id} variants={item}>
-              <button onClick={() => markRead(ping.id)} className="w-full text-left" aria-label={`Mark "${ping.title}" as read`}>
-                <Squircle
-                  hover
-                  radius={16}
-                  style={
-                    !ping.read
-                      ? { background: `color-mix(in srgb, ${kindAccent[ping.kind]} 8%, var(--scene-card))` }
-                      : undefined
-                  }
-                  className={cn(!ping.read && 'ring-1 ring-[var(--scene-card-border)]')}
-                >
-                  <div className="flex items-start gap-3 p-4">
-                    <span
-                      className="mt-0.5 flex-shrink-0 rounded-md p-1.5 text-[var(--text-secondary)]"
-                      style={{ background: iconBg(ping.kind) }}
-                    >
-                      {kindIcon[ping.kind]}
-                    </span>
+          Unread
+        </p>
+        <p className="mt-2 text-[26px] font-extrabold leading-none tabular-nums">{unreadCount}</p>
+        <p className="mt-2.5 text-[12px] leading-[1.5]" style={{ color: inkAlpha(0.66) }}>
+          {personalCount === 0
+            ? 'Nothing of your own here yet. Finish a lesson and it lands in this inbox.'
+            : `${personalCount} of these are things you did.`}
+        </p>
+      </div>
 
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <p
-                          className={cn(
-                            'truncate text-sm',
-                            ping.read
-                              ? 'font-normal text-[var(--text-secondary)]'
-                              : 'font-medium text-[var(--text-primary)]',
-                          )}
-                        >
-                          {ping.title}
-                        </p>
-                        <CardLabel className="flex-shrink-0">{ping.ago}</CardLabel>
-                      </div>
-                      <p className="mt-0.5 line-clamp-2 text-xs text-[var(--text-muted)]">
-                        {ping.body}
-                      </p>
-                    </div>
-
-                    {!ping.read && (
-                      <span className="mt-2 h-2 w-2 flex-shrink-0 rounded-full bg-[var(--accent)]" />
-                    )}
-                  </div>
-                </Squircle>
-              </button>
-            </motion.li>
-          ))}
-        </motion.ul>
-      )}
-    </motion.div>
+      <div className="rounded-[24px] p-[18px]" style={{ background: 'var(--panel-2)' }}>
+        <p className="text-[13.5px] font-bold text-[var(--ink)]">Where these come from</p>
+        <ul className="mt-2.5 flex flex-col gap-2 text-[12px] leading-[1.5] text-[var(--ink-2)]">
+          <li>
+            <span className="font-bold text-[var(--ink)]">Tagged “you”</span> — generated from your
+            own activity log. Nothing else can create one.
+          </li>
+          <li>
+            <span className="font-bold text-[var(--ink)]">Everything else</span> — announcements and
+            event notices sent to every student on North.
+          </li>
+        </ul>
+      </div>
+    </>
   );
 }

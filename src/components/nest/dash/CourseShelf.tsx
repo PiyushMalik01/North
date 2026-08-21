@@ -1,175 +1,126 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import {
-  GraduationCap,
-  Code2,
-  Terminal,
-  Sparkles,
-  Briefcase,
-  Compass,
-  Star,
-  type LucideIcon,
-} from 'lucide-react';
-import { INK, PASTEL, type PastelKey } from './palette';
+import { motion, AnimatePresence } from 'framer-motion';
+import { ArrowRight, BookOpen } from 'lucide-react';
+import { useContentStore } from '@/store/contentStore';
+import { Section } from '@/components/app/ui/Page';
+import { Pills, type PillOption } from '@/components/app/ui/Pills';
+import { EmptyState } from '@/components/app/ui/EmptyState';
+import { CourseTile, topicHue } from '@/components/trace/CourseTile';
+import type { Snapshot } from '@/lib/dashboard/metrics';
 
 /**
- * The course grid, cloned from the education dashboard: category pills with a
- * black active lens driving an animated grid of colorful course cards (icon
- * chip, category, rating, title, learner count, avatar stack). Recolored to
- * North's pop pastels and wired to filter by category.
+ * The course area of the dashboard, wired to the real library.
+ *
+ * It used to be six invented tracks with invented ratings and learner counts
+ * ("9,530 learners", "4.8"), every one of them linking to the same page. These
+ * are the courses that actually exist, filtered by the topics that actually
+ * exist, showing what helps you choose: length, reward, and how far in you are.
  */
+export function CourseShelf({ snap }: { snap: Snapshot }) {
+  const topics = useContentStore((s) => s.topics);
+  const [topicId, setTopicId] = useState('all');
 
-interface Cat {
-  key: string;
-  label: string;
-  icon: LucideIcon;
-}
-const CATS: Cat[] = [
-  { key: 'all', label: 'All', icon: GraduationCap },
-  { key: 'web', label: 'Web', icon: Code2 },
-  { key: 'systems', label: 'Systems', icon: Terminal },
-  { key: 'ai', label: 'AI', icon: Sparkles },
-  { key: 'career', label: 'Career', icon: Briefcase },
-  { key: 'design', label: 'Design', icon: Compass },
-];
+  const topicIds = useMemo(() => topics.map((t) => t.id), [topics]);
 
-interface Track {
-  id: string;
-  cat: string;
-  catLabel: string;
-  icon: LucideIcon;
-  title: string;
-  learners: string;
-  rating: number;
-  fill: PastelKey;
-  href: string;
-  top?: boolean;
-}
-const TRACKS: Track[] = [
-  { id: 'app-router', cat: 'web', catLabel: 'Web Dev', icon: Code2, title: 'Next.js App Router, End to End', learners: '9,530', rating: 4.8, fill: 'salmon', href: '/trace', top: true },
-  { id: 'dsa', cat: 'systems', catLabel: 'Systems', icon: Terminal, title: 'DSA & Problem Solving for Interviews', learners: '2,208', rating: 4.9, fill: 'gold', href: '/trace' },
-  { id: 'llm-apps', cat: 'ai', catLabel: 'AI', icon: Sparkles, title: 'Build LLM Apps with the AI SDK', learners: '6,726', rating: 4.7, fill: 'purple', href: '/trace' },
-  { id: 'sql', cat: 'systems', catLabel: 'Data', icon: Terminal, title: 'SQL & Databases from Scratch', learners: '3,982', rating: 4.6, fill: 'mint', href: '/trace' },
-  { id: 'interview', cat: 'career', catLabel: 'Career', icon: Briefcase, title: 'Land Your First Frontend Internship', learners: '1,463', rating: 4.9, fill: 'peach', href: '/field', top: true },
-  { id: 'design-sys', cat: 'design', catLabel: 'Design', icon: Compass, title: 'Design Systems for Engineers', learners: '4,110', rating: 4.5, fill: 'blue', href: '/trace' },
-];
+  const options: PillOption[] = useMemo(
+    () => [
+      { value: 'all', label: 'All', count: snap.courses.all.length },
+      ...topics.map((t) => ({
+        value: t.id,
+        label: t.name,
+        count: snap.courses.all.filter((c) => c.course.topicId === t.id).length,
+      })),
+    ],
+    [topics, snap.courses.all],
+  );
 
-export function CourseShelf() {
-  const [cat, setCat] = useState('all');
-  const reduce = useReducedMotion();
-  const tracks = cat === 'all' ? TRACKS : TRACKS.filter((t) => t.cat === cat);
+  const shown =
+    topicId === 'all'
+      ? snap.courses.all
+      : snap.courses.all.filter((c) => c.course.topicId === topicId);
+  const activeTopic = topics.find((t) => t.id === topicId);
 
   return (
-    <section className="mt-7">
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-[17px] font-bold" style={{ color: 'var(--ink)' }}>
-          Keep climbing
-        </h2>
-        <Link href="/trace" className="text-[12.5px] font-semibold text-[var(--ink-2)] transition-colors hover:text-[var(--ink)]">
-          See all
-        </Link>
-      </div>
+    <>
+      {snap.courses.inProgress.length > 0 && (
+        <Section
+          title="Pick up where you left off"
+          hint="Courses you have started but not finished."
+          action={<SeeAll href="/trace/courses" />}
+        >
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            {snap.courses.inProgress.slice(0, 2).map((cp) => (
+              <CourseTile
+                key={cp.course.id}
+                cp={cp}
+                hue={topicHue(topicIds, cp.course.topicId)}
+                resume
+              />
+            ))}
+          </div>
+        </Section>
+      )}
 
-      {/* category pills */}
-      <div className="no-scrollbar -mx-1 mb-4 flex gap-2 overflow-x-auto px-1">
-        {CATS.map((c) => {
-          const Icon = c.icon;
-          const active = cat === c.key;
-          return (
-            <button
-              key={c.key}
-              onClick={() => setCat(c.key)}
-              aria-pressed={active}
-              className="relative flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-[13px] font-semibold transition-colors"
-              style={{ color: active ? 'var(--active-fg)' : 'var(--ink)' }}
-            >
-              {active && (
-                <motion.span
-                  layoutId="cat-pill"
-                  className="absolute inset-0 -z-0 rounded-full"
-                  style={{ background: 'var(--active)' }}
-                  transition={{ type: 'spring', stiffness: 480, damping: 40 }}
-                />
-              )}
-              {!active && <span className="absolute inset-0 -z-0 rounded-full" style={{ background: 'var(--panel)', border: '1px solid var(--line)' }} />}
-              <Icon size={15} strokeWidth={2} className="relative z-[1]" />
-              <span className="relative z-[1]">{c.label}</span>
-            </button>
-          );
-        })}
-      </div>
+      <Section
+        title={snap.courses.inProgress.length > 0 ? 'More from the library' : 'Start a course'}
+        hint={
+          activeTopic
+            ? activeTopic.blurb
+            : 'Every course is a short set of lessons that ends in an assessment.'
+        }
+        action={<SeeAll href="/trace/courses" />}
+      >
+        <Pills
+          options={options}
+          value={topicId}
+          onChange={setTopicId}
+          layoutId="dash-topic-pill"
+          ariaLabel="Filter courses by topic"
+          className="mb-4"
+        />
 
-      {/* course cards */}
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-        <AnimatePresence mode="popLayout">
-          {tracks.map((t) => (
-            <motion.div
-              key={t.id}
-              layout
-              initial={reduce ? false : { opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={reduce ? undefined : { opacity: 0, scale: 0.96 }}
-              transition={{ duration: 0.25, ease: [0.21, 0.6, 0.35, 1] }}
-            >
-              <CourseCard track={t} />
-            </motion.div>
-          ))}
-        </AnimatePresence>
-      </div>
-    </section>
+        {shown.length === 0 ? (
+          <EmptyState
+            icon={BookOpen}
+            title="No courses in this topic yet"
+            body="Nothing has been published here. Try another topic, or follow a roadmap to get an ordered path instead."
+            action={{ label: 'Browse roadmaps', href: '/trace' }}
+            size="inline"
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <AnimatePresence mode="popLayout">
+              {shown.slice(0, 6).map((cp) => (
+                <motion.div
+                  key={cp.course.id}
+                  layout
+                  initial={{ opacity: 0, scale: 0.97 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.97 }}
+                  transition={{ duration: 0.22, ease: [0.21, 0.6, 0.35, 1] }}
+                >
+                  <CourseTile cp={cp} hue={topicHue(topicIds, cp.course.topicId)} />
+                </motion.div>
+              ))}
+            </AnimatePresence>
+          </div>
+        )}
+      </Section>
+    </>
   );
 }
 
-function CourseCard({ track }: { track: Track }) {
-  const Icon = track.icon;
-  const pal = PASTEL[track.fill];
+function SeeAll({ href }: { href: string }) {
   return (
-    <Link href={track.href} className="block">
-      <motion.div
-        whileHover={{ y: -4 }}
-        transition={{ type: 'spring', stiffness: 300, damping: 24 }}
-        className="relative flex h-[172px] flex-col overflow-hidden rounded-[24px] p-[18px]"
-        style={{ background: pal.fill, color: INK }}
-      >
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-[15px] bg-white">
-            <Icon size={18} strokeWidth={1.9} style={{ color: INK }} />
-          </span>
-          <span className="mt-3 text-[12.5px] font-semibold">{track.catLabel}</span>
-          <div className="ml-auto flex items-center gap-1.5">
-            {track.top && (
-              <span className="flex h-[30px] items-center rounded-full bg-white/80 px-2.5 text-[11px] font-bold">
-                Top 10
-              </span>
-            )}
-            <span className="flex h-[30px] items-center gap-1 rounded-full bg-white px-2.5 text-[12px] font-bold">
-              <Star size={11} fill="#F2A93B" strokeWidth={0} />
-              {track.rating.toFixed(1)}
-            </span>
-          </div>
-        </div>
-
-        <h3 className="mt-auto text-[18px] font-bold leading-[1.25]">{track.title}</h3>
-        <p className="mt-1.5 text-[12px] font-medium" style={{ color: `${INK}99` }}>
-          {track.learners} learners
-        </p>
-
-        {/* decorative learner chips */}
-        <span className="absolute bottom-4 right-4 flex">
-          {['A', 'R', 'M'].map((c, i) => (
-            <span
-              key={c}
-              className="flex h-7 w-7 items-center justify-center rounded-full border-2 text-[10px] font-bold"
-              style={{ background: pal.deco, borderColor: pal.fill, color: INK, marginLeft: i === 0 ? 0 : -9, zIndex: i }}
-            >
-              {c}
-            </span>
-          ))}
-        </span>
-      </motion.div>
+    <Link
+      href={href}
+      className="flex items-center gap-1 text-[12.5px] font-bold text-[var(--ink-2)] transition-colors hover:text-[var(--ink)]"
+    >
+      See all
+      <ArrowRight size={13} strokeWidth={2.4} />
     </Link>
   );
 }

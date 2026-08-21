@@ -532,14 +532,17 @@ html:not([style*="--disable-transitions"]) textarea {
   --accent-text:         #B26B00;
   --accent-muted:        rgba(27, 25, 23, 0.06);
 
+  /* The cream world is flat and matte: no glass, no diagonal sheen, no glowing
+     top edge. Legacy Squircle cards read these, so neutralising them here makes
+     every old card match the new flat panels without touching each component. */
   --scene-bg:            var(--canvas);
   --scene-ice:           var(--ink);
   --scene-card:          var(--panel);
   --scene-card-border:   var(--line);
   --scene-card-blur:     none;
-  --scene-card-highlight: rgba(27, 25, 23, 0.06);
-  --scene-card-sheen:    rgba(255, 255, 255, 0.4);
-  --scene-card-shadow:   0 8px 24px rgba(27, 25, 23, 0.06);
+  --scene-card-highlight: var(--line);
+  --scene-card-sheen:    transparent;
+  --scene-card-shadow:   0 1px 2px rgba(27, 25, 23, 0.04);
 
   --skill-unlocked:      #6BA0D8;
   --skill-completed:     #6F9A4E;

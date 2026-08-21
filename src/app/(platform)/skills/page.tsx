@@ -1,19 +1,10 @@
-import SkillTreeCanvas from '@/components/skill-tree/SkillTreeCanvas';
-import {
-  webDevelopmentTree,
-  mockProgress,
-} from '@/data/skill-trees/web-development';
+import { redirect } from 'next/navigation';
 
-export const metadata = {
-  title: 'Skill Trees — North',
-  description:
-    'Explore your learning path through interactive skill trees. Track progress and unlock new skills.',
-};
-
+/**
+ * North had two skill trees: this canvas, fed by its own fixture and its own
+ * idea of progress, and the one every other zone scores you against. The second
+ * is the real one, so this route now points at it.
+ */
 export default function SkillsPage() {
-  return (
-    <div className="h-[calc(100vh-3.5rem)]">
-      <SkillTreeCanvas tree={webDevelopmentTree} progress={mockProgress} />
-    </div>
-  );
+  redirect('/trace/map');
 }

@@ -72,14 +72,21 @@ export const useContentStore = create<ContentState>()(
       hydrate: async () => {
         if (hydrating || get().hydrated) return;
         hydrating = true;
-        const content = await fetchContent();
-        set({
-          topics: content.topics,
-          courses: content.courses,
-          materials: content.materials,
-          roadmaps: content.roadmaps,
-          hydrated: true,
-        });
+        try {
+          const content = await fetchContent();
+          // A failed fetch (or a server that has no content yet) must never blank
+          // the library — keep the seed so the app still has something to show.
+          if (!content || content.courses.length === 0) return;
+          set({
+            topics: content.topics,
+            courses: content.courses,
+            materials: content.materials,
+            roadmaps: content.roadmaps,
+            hydrated: true,
+          });
+        } finally {
+          hydrating = false;
+        }
       },
 
       addTopic: (data) => {

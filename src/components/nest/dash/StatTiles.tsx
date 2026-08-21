@@ -1,181 +1,321 @@
 'use client';
 
-import { useState } from 'react';
+import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
-import { INK, PASTEL } from './palette';
+import { ArrowUpRight, Flame, Lock, Unlock } from 'lucide-react';
+import { Stat } from '@/components/app/ui/Stat';
+import { Meter } from '@/components/app/ui/Meter';
+import { Explain } from '@/components/app/ui/Explain';
+import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
+import { formatMinutes, type Snapshot } from '@/lib/dashboard/metrics';
 
 /**
- * The four dashboard stat tiles, cloned from the reference intelly cards:
- * solid pastel fills, a decorative glyph bleeding from a corner, a title with a
- * colon, a row of three mini-stats, and a mini chart. Recolored to North's pop
- * hues and filled with real learning stats.
+ * The four dashboard tiles, each answering one question and nothing else:
+ *
+ *   consistency — am I showing up?        (streak)
+ *   volume      — how much did I do?      (this week, vs last week)
+ *   progress    — how far along am I?     (skill path)
+ *   standing    — what have I earned?     (level)
+ *
+ * The old tiles were four hardcoded groups of three figures. Every number here
+ * comes from the snapshot, and anything a first-time reader could misread
+ * carries a one-sentence explanation.
  */
-export function StatTiles() {
+export function StatTiles({ snap }: { snap: Snapshot }) {
   return (
     <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
-      <StreakCard />
-      <WeekCard />
-      <SkillsCard />
-      <FocusCard />
+      <StreakTile snap={snap} />
+      <WeekTile snap={snap} />
+      <PathTile snap={snap} />
+      <LevelTile snap={snap} />
     </div>
   );
 }
 
-function Stat({ value, unit, label }: { value: string; unit?: string; label: string }) {
+function Tile({
+  fill,
+  title,
+  hint,
+  children,
+  glyph,
+}: {
+  fill: string;
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+  glyph?: React.ReactNode;
+}) {
   return (
-    <div>
-      <p className="text-[15.5px] leading-none" style={{ color: INK }}>
-        <span className="font-bold">{value}</span>
-        {unit && <span className="ml-1 text-[13px] font-medium">{unit}</span>}
-      </p>
-      <p className="mt-1.5 text-[9.5px] font-semibold uppercase tracking-[0.06em]" style={{ color: `${INK}73` }}>
-        {label}
-      </p>
-    </div>
-  );
-}
-
-function CardTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <h2 className="text-[19px] font-bold tracking-[-0.01em]" style={{ color: INK }}>
-      {children}
-    </h2>
-  );
-}
-
-/* ---- gold: streak, with weekly-range tabs driving the bar chart ---- */
-
-const RANGES: { value: string; unit: string; label: string; bars: number[] }[] = [
-  { value: '7', unit: 'days', label: 'this week', bars: [60, 80, 40, 90, 70, 100, 85] },
-  { value: '5', unit: 'days', label: 'last week', bars: [40, 60, 80, 30, 70, 50, 90] },
-  { value: '23', unit: 'days', label: 'this month', bars: [70, 50, 90, 60, 80, 40, 75] },
-];
-
-function StreakCard() {
-  const [range, setRange] = useState(0);
-  const reduce = useReducedMotion();
-  const bars = RANGES[range].bars;
-
-  return (
-    <div className="relative overflow-hidden rounded-[24px] p-5" style={{ background: PASTEL.gold.fill }}>
-      <svg className="pointer-events-none absolute right-[-34px] top-[-30px] rotate-[18deg]" width="150" height="150" viewBox="0 0 100 100" fill={PASTEL.gold.deco} aria-hidden>
-        <path d="M35 5 h30 v30 h30 v30 h-30 v30 h-30 v-30 h-30 v-30 h30 z" />
-      </svg>
-      <div className="relative">
-        <CardTitle>Streak:</CardTitle>
-        <div className="mt-4 flex gap-6">
-          {RANGES.map((r, i) => (
-            <button key={r.label} onClick={() => setRange(i)} aria-pressed={range === i} className="text-left">
-              <Stat value={r.value} unit={r.unit} label={r.label} />
-              <span
-                className="mt-2 block h-[2px] w-full rounded-full transition-colors duration-300"
-                style={{ background: range === i ? INK : `${INK}26` }}
-              />
-            </button>
-          ))}
-        </div>
-        <div className="mt-4 flex h-[70px] items-end justify-between gap-2 px-0.5">
-          {bars.map((h, i) => (
-            <div key={`${range}-${i}`} className="flex h-full flex-1 items-end justify-center">
-              <motion.span
-                className="w-[11px] rounded-full"
-                style={{ background: i === bars.length - 1 ? INK : PASTEL.gold.deco }}
-                initial={reduce ? false : { height: '8%' }}
-                animate={{ height: `${h}%` }}
-                transition={{ type: 'spring', stiffness: 260, damping: 26, delay: i * 0.03 }}
-              />
-            </div>
-          ))}
-        </div>
+    <section
+      className="relative flex flex-col overflow-hidden rounded-[24px] p-5"
+      style={{ background: fill, color: INK }}
+    >
+      {glyph}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <h2 className="flex items-center gap-1.5 text-[17px] font-bold tracking-[-0.01em]">
+          {title}
+          {hint && <Explain text={hint} on="ink" />}
+        </h2>
+        {children}
       </div>
-    </div>
+    </section>
   );
 }
 
-/* ---- pink: this week, with a line that draws to today's dot ---- */
+/* ── consistency ──────────────────────────────────────────────────────────── */
 
-const DAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-
-function WeekCard() {
+function StreakTile({ snap }: { snap: Snapshot }) {
   const reduce = useReducedMotion();
+  const max = Math.max(1, ...snap.week.map((d) => d.day.xp));
+
   return (
-    <div className="relative overflow-hidden rounded-[24px] p-5" style={{ background: PASTEL.pink.fill }}>
-      <svg className="pointer-events-none absolute right-[-24px] top-[-30px] rotate-[-10deg]" width="160" height="160" viewBox="0 0 100 100" fill={PASTEL.pink.deco} aria-hidden>
-        <path d="M50 2 L60 30 L90 30 L66 48 L75 78 L50 60 L25 78 L34 48 L10 30 L40 30 Z" />
-      </svg>
-      <div className="relative">
-        <CardTitle>This week:</CardTitle>
-        <div className="mt-4 flex gap-6">
-          <Stat value="540" unit="xp" label="Earned" />
-          <Stat value="4" unit="proofs" label="Passed" />
-          <Stat value="3" unit="dives" label="Shipped" />
-        </div>
-        <svg viewBox="0 0 320 96" className="mt-2 h-[80px] w-full" fill="none" aria-hidden>
+    <Tile
+      fill={PASTEL.gold.fill}
+      title="Streak"
+      hint="A day counts once you finish a lesson, pass an assessment or claim a quest. Miss a whole day and the streak resets to zero."
+      glyph={
+        <svg
+          className="pointer-events-none absolute -right-8 -top-7 rotate-[18deg]"
+          width="140"
+          height="140"
+          viewBox="0 0 100 100"
+          fill={PASTEL.gold.deco}
+          aria-hidden
+        >
+          <path d="M35 5 h30 v30 h30 v30 h-30 v30 h-30 v-30 h-30 v-30 h30 z" />
+        </svg>
+      }
+    >
+      <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
+        <Stat
+          value={snap.streak}
+          unit={snap.streak === 1 ? 'day' : 'days'}
+          label="Running now"
+        />
+        <Stat value={snap.bestStreak} unit="days" label="Your best" />
+        <Stat value={`${snap.weekActiveDays}/7`} label="Days this week" />
+      </div>
+
+      {/* one bar per day of the last seven, today last */}
+      <div className="mt-5 flex items-end justify-between gap-1.5">
+        {snap.week.map(({ key, label, day }, i) => {
+          const isToday = i === snap.week.length - 1;
+          const active = day.xp > 0 || day.materials > 0;
+          const h = active ? 16 + (day.xp / max) * 40 : 6;
+          return (
+            <div key={key} className="flex flex-1 flex-col items-center gap-2">
+              <motion.span
+                className="w-full max-w-[16px] rounded-full"
+                style={{
+                  background: active ? (isToday ? INK : PASTEL.gold.deco) : inkAlpha(0.12),
+                  height: h,
+                }}
+                initial={reduce ? false : { height: 6 }}
+                animate={{ height: h }}
+                transition={{ type: 'spring', stiffness: 260, damping: 26, delay: i * 0.03 }}
+                title={`${label} — ${day.xp} xp`}
+              />
+              <span
+                className="text-[10px] font-bold"
+                style={{ color: isToday ? INK : inkAlpha(0.45) }}
+              >
+                {label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <p className="mt-2 text-[11px] font-medium" style={{ color: inkAlpha(0.5) }}>
+        {snap.activeToday
+          ? 'Today is logged. The streak holds.'
+          : 'Nothing logged today yet — bar height is XP earned.'}
+      </p>
+    </Tile>
+  );
+}
+
+/* ── volume ───────────────────────────────────────────────────────────────── */
+
+function delta(now: number, before: number): { text: string; up: boolean } | null {
+  if (before === 0) return now > 0 ? { text: 'first week of activity', up: true } : null;
+  const change = Math.round(((now - before) / before) * 100);
+  if (change === 0) return { text: 'same as last week', up: true };
+  return { text: `${change > 0 ? '+' : ''}${change}% vs last week`, up: change > 0 };
+}
+
+function WeekTile({ snap }: { snap: Snapshot }) {
+  const reduce = useReducedMotion();
+  const d = delta(snap.weekTotal.xp, snap.prevWeekTotal.xp);
+  const points = snap.week.map((w) => w.day.xp);
+  const max = Math.max(1, ...points);
+
+  // A plain polyline over the same seven days, so the shape is readable
+  // against the streak tile rather than being a decorative squiggle.
+  const w = 300;
+  const h = 56;
+  const step = points.length > 1 ? w / (points.length - 1) : w;
+  const coords = points.map((v, i) => [i * step, h - (v / max) * (h - 8) - 4] as const);
+  const path = coords.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
+  const last = coords[coords.length - 1];
+
+  return (
+    <Tile
+      fill={PASTEL.pink.fill}
+      title="This week"
+      hint="The last seven days, today included. Time studied is the total length of the lessons you ticked off."
+      glyph={
+        <svg
+          className="pointer-events-none absolute -right-6 -top-8 rotate-[-10deg]"
+          width="150"
+          height="150"
+          viewBox="0 0 100 100"
+          fill={PASTEL.pink.deco}
+          aria-hidden
+        >
+          <path d="M50 2 L60 30 L90 30 L66 48 L75 78 L50 60 L25 78 L34 48 L10 30 L40 30 Z" />
+        </svg>
+      }
+    >
+      <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
+        <Stat value={snap.weekTotal.xp} unit="xp" label="Earned" />
+        <Stat value={snap.weekTotal.materials} label="Lessons done" />
+        <Stat value={formatMinutes(snap.weekTotal.minutes)} label="Time studied" />
+      </div>
+
+      <div className="relative mt-4">
+        <svg viewBox={`0 0 ${w} ${h}`} className="h-[56px] w-full" fill="none" aria-hidden>
+          <line x1="0" y1={h - 4} x2={w} y2={h - 4} stroke={inkAlpha(0.14)} strokeWidth="1" />
           <motion.path
-            d="M8 70 C40 66 52 40 84 44 C116 48 128 30 160 34 C192 38 204 20 236 26"
+            d={path}
             stroke={INK}
             strokeWidth="2.4"
             strokeLinecap="round"
+            strokeLinejoin="round"
             initial={reduce ? undefined : { pathLength: 0 }}
             animate={{ pathLength: 1 }}
-            transition={{ duration: 1.1, ease: 'easeOut', delay: 0.2 }}
+            transition={{ duration: 0.9, ease: 'easeOut', delay: 0.15 }}
           />
-          <path d="M236 26 C268 32 288 30 312 22" stroke={PASTEL.pink.deco} strokeWidth="2.2" strokeLinecap="round" />
-          <motion.circle
-            cx="236" cy="26" r="4.5" fill={INK}
-            initial={reduce ? undefined : { scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ delay: 1.25, type: 'spring', stiffness: 400, damping: 20 }}
-          />
+          {last && <circle cx={last[0]} cy={last[1]} r="4" fill={INK} />}
         </svg>
-        <div className="mt-1 flex justify-between text-[10px] font-medium" style={{ color: `${INK}8c` }}>
-          {DAYS.map((d, i) => (
-            <span key={i} className={i === 5 ? 'font-bold' : undefined} style={i === 5 ? { color: INK } : undefined}>
-              {d}
-            </span>
-          ))}
-        </div>
       </div>
-    </div>
+
+      <p className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: inkAlpha(0.55) }}>
+        {d ? (
+          <>
+            {d.up && <ArrowUpRight size={12} strokeWidth={2.4} />}
+            {d.text}
+          </>
+        ) : (
+          'No activity in the last two weeks'
+        )}
+      </p>
+    </Tile>
   );
 }
 
-/* ---- green: skills ---- */
+/* ── progress ─────────────────────────────────────────────────────────────── */
 
-function SkillsCard() {
+function PathTile({ snap }: { snap: Snapshot }) {
   return (
-    <div className="relative overflow-hidden rounded-[24px] p-5" style={{ background: PASTEL.green.fill }}>
-      <svg className="pointer-events-none absolute right-9 top-[-8px]" width="150" height="150" viewBox="0 0 100 100" fill={PASTEL.green.deco} aria-hidden>
-        <path d="M2 8 L98 2 L58 98 Z" />
-      </svg>
-      <div className="relative">
-        <CardTitle>Skills:</CardTitle>
-        <div className="mt-4 flex gap-6 pb-1">
-          <Stat value="12" unit="proven" label="Complete" />
-          <Stat value="25" unit="total" label="On the tree" />
-          <Stat value="3" unit="lines" label="Branches" />
-        </div>
+    <Tile
+      fill={PASTEL.mint.fill}
+      title="Skill path"
+      hint="Your skill tree has a fixed number of nodes. A node opens once every node it depends on is done, and closes out when you pass its assessment."
+      glyph={
+        <svg
+          className="pointer-events-none absolute -right-4 -top-6 rotate-[8deg]"
+          width="130"
+          height="130"
+          viewBox="0 0 100 100"
+          fill={PASTEL.mint.deco}
+          aria-hidden
+        >
+          <path d="M50 4 L92 50 L50 96 L8 50 Z" />
+        </svg>
+      }
+    >
+      <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
+        <Stat value={snap.nodes.done} unit={`of ${snap.nodes.total}`} label="Skills proven" />
+        <Stat value={snap.nodes.available.length} label="Open to you now" />
+        <Stat value={snap.branches.length} label="Branches" />
       </div>
-    </div>
+
+      <div className="mt-4">
+        <Meter
+          value={snap.nodes.pct}
+          on="ink"
+          label="Whole path"
+          caption={`${snap.nodes.pct}% complete`}
+        />
+      </div>
+
+      <p className="mt-3 flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: inkAlpha(0.62) }}>
+        {snap.nextNode ? (
+          <>
+            <Unlock size={12} strokeWidth={2.3} />
+            Next open node: {snap.nextNode.title}
+          </>
+        ) : (
+          <>
+            <Lock size={12} strokeWidth={2.3} />
+            Nothing open — finish a node to unlock more
+          </>
+        )}
+      </p>
+      <Link
+        href="/trace/map"
+        className="mt-auto inline-flex w-fit items-center gap-1 pt-3 text-[12px] font-bold underline decoration-transparent underline-offset-2 transition-colors hover:decoration-current"
+        style={{ color: INK }}
+      >
+        See the whole map
+        <ArrowUpRight size={13} strokeWidth={2.4} />
+      </Link>
+    </Tile>
   );
 }
 
-/* ---- blue: focus ---- */
+/* ── standing ─────────────────────────────────────────────────────────────── */
 
-function FocusCard() {
+function LevelTile({ snap }: { snap: Snapshot }) {
   return (
-    <div className="relative overflow-hidden rounded-[24px] p-5" style={{ background: PASTEL.blue.fill }}>
-      <svg className="pointer-events-none absolute bottom-[-40px] right-[-28px] rotate-[14deg]" width="160" height="160" viewBox="0 0 100 100" fill={PASTEL.blue.deco} aria-hidden>
-        <path d="M50 0 L61 28 L88 12 L72 39 L100 50 L72 61 L88 88 L61 72 L50 100 L39 72 L12 88 L28 61 L0 50 L28 39 L12 12 L39 28 Z" />
-      </svg>
-      <div className="relative">
-        <CardTitle>Focus:</CardTitle>
-        <div className="mt-4 flex gap-6 pb-1">
-          <Stat value="03:45" unit="h" label="In dive" />
-          <Stat value="00:45" unit="m" label="In prove" />
-          <Stat value="00:20" unit="m" label="In huddle" />
-        </div>
+    <Tile
+      fill={PASTEL.blue.fill}
+      title="Level"
+      hint="Every 500 XP is one level. XP comes from lessons, assessments and quests — there is no way to earn it without finishing something."
+      glyph={
+        <svg
+          className="pointer-events-none absolute -bottom-10 -right-7 rotate-[14deg]"
+          width="150"
+          height="150"
+          viewBox="0 0 100 100"
+          fill={PASTEL.blue.deco}
+          aria-hidden
+        >
+          <path d="M50 0 L61 28 L88 12 L72 39 L100 50 L72 61 L88 88 L61 72 L50 100 L39 72 L12 88 L28 61 L0 50 L28 39 L12 12 L39 28 Z" />
+        </svg>
+      }
+    >
+      <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
+        <Stat value={snap.level} label="Level" />
+        <Stat value={snap.xp.toLocaleString()} unit="xp" label="Earned in total" />
+        <Stat value={snap.proves.passed} unit={`of ${snap.proves.total}`} label="Assessments passed" />
       </div>
-    </div>
+
+      <div className="mt-4">
+        <Meter
+          value={snap.levelPct}
+          on="ink"
+          label={`Level ${snap.level} → ${snap.level + 1}`}
+          caption={`${snap.xpToNext} xp to go`}
+        />
+      </div>
+
+      <p className="mt-3 flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: inkAlpha(0.62) }}>
+        <Flame size={12} strokeWidth={2.3} />
+        {snap.questsReady > 0
+          ? `${snap.questsReady} quest${snap.questsReady > 1 ? 's' : ''} ready to claim`
+          : `${snap.questXpAvailable} xp sitting in open quests`}
+      </p>
+    </Tile>
   );
 }

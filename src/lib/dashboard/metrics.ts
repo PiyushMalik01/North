@@ -1,0 +1,403 @@
+'use client';
+
+/**
+ * Everything the app knows about one learner, derived in one place.
+ *
+ * Before this existed the dashboard hardcoded its figures — "12 proven / 25
+ * total" while the skill tree held 11 nodes, "540 xp this week" with no notion
+ * of a week, "274 in your flock" with no flock. Every tile, chart and sentence
+ * now reads from this snapshot, so two screens can never disagree and nothing
+ * on screen is decoration pretending to be data.
+ */
+import { useMemo } from 'react';
+import { useContentStore } from '@/store/contentStore';
+import { useProgressStore, levelFromXp, xpIntoLevel, xpToNextLevel } from '@/store/progressStore';
+import { traceNodes, traceBranches, type TraceNode } from '@/data/platform/trace';
+import { assessments } from '@/data/platform/prove';
+import { quests } from '@/data/platform/spark';
+import type { Course, Material } from '@/data/platform/content';
+import {
+  activeCount,
+  dayKey,
+  dayOf,
+  lastDays,
+  longestStreak,
+  shiftDay,
+  total,
+  type ActivityLog,
+  type DayActivity,
+} from '@/lib/platform/activity';
+
+export interface CourseProgress {
+  course: Course;
+  materials: Material[];
+  done: number;
+  /** 0-100. */
+  pct: number;
+  minutesLeft: number;
+  started: boolean;
+  complete: boolean;
+}
+
+export interface BranchProgress {
+  id: string;
+  name: string;
+  blurb: string;
+  done: number;
+  total: number;
+  pct: number;
+}
+
+export interface NextStep {
+  /** Plain-language instruction. */
+  title: string;
+  /** Why this, right now. */
+  why: string;
+  href: string;
+  cta: string;
+  /** Rough time cost so the ask is never open-ended. */
+  minutes?: number;
+}
+
+export interface Snapshot {
+  /** True until the learner has done literally anything. */
+  isNewcomer: boolean;
+
+  xp: number;
+  level: number;
+  levelPct: number;
+  xpToNext: number;
+
+  streak: number;
+  bestStreak: number;
+  /** Whether today already counts towards the streak. */
+  activeToday: boolean;
+
+  /** Oldest first, ending today. */
+  week: { key: string; label: string; day: DayActivity }[];
+  weekTotal: DayActivity;
+  weekActiveDays: number;
+  /** Same shape for the previous 7 days, for an honest comparison. */
+  prevWeekTotal: DayActivity;
+
+  nodes: { done: number; total: number; available: TraceNode[]; pct: number };
+  branches: BranchProgress[];
+  nextNode?: TraceNode;
+
+  courses: {
+    all: CourseProgress[];
+    inProgress: CourseProgress[];
+    completed: CourseProgress[];
+    notStarted: CourseProgress[];
+  };
+  materials: {
+    done: number;
+    total: number;
+    /** Lifetime minutes, from the activity log rather than the library. */
+    minutesDone: number;
+    minutesTotal: number;
+  };
+
+  proves: { passed: number; total: number };
+  questsReady: number;
+  questXpAvailable: number;
+
+  nextStep: NextStep;
+}
+
+const DAY_LABEL = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+function labelFor(key: string): string {
+  const [y, m, d] = key.split('-').map(Number);
+  return DAY_LABEL[new Date(y, m - 1, d).getDay()];
+}
+
+/** Which nodes are reachable right now (every prerequisite is done). */
+export function availableNodes(completed: string[]): TraceNode[] {
+  return traceNodes.filter(
+    (n) => !completed.includes(n.id) && n.deps.every((d) => completed.includes(d)),
+  );
+}
+
+function buildCourseProgress(
+  courses: Course[],
+  materials: Material[],
+  doneMaterialIds: string[],
+  completedCourseIds: string[],
+): CourseProgress[] {
+  return courses.map((course) => {
+    const mats = materials.filter((m) => m.courseId === course.id);
+    const done = mats.filter((m) => doneMaterialIds.includes(m.id)).length;
+    const pct = mats.length ? Math.round((done / mats.length) * 100) : 0;
+    const minutesLeft = mats
+      .filter((m) => !doneMaterialIds.includes(m.id))
+      .reduce((sum, m) => sum + m.minutes, 0);
+    return {
+      course,
+      materials: mats,
+      done,
+      pct,
+      minutesLeft,
+      started: done > 0,
+      complete: completedCourseIds.includes(course.id) || (mats.length > 0 && done === mats.length),
+    };
+  });
+}
+
+/** The quickest honest win: the shortest beginner course nobody has started. */
+export function shortestStarter(notStarted: CourseProgress[]): CourseProgress | undefined {
+  const minutes = (c: CourseProgress) => c.materials.reduce((sum, m) => sum + m.minutes, 0);
+  const beginner = notStarted.filter((c) => c.course.level === 'beginner');
+  const pool = beginner.length > 0 ? beginner : notStarted;
+  return [...pool].sort((a, b) => minutes(a) - minutes(b))[0];
+}
+
+/** The single most useful thing to do next, in the learner's own words. */
+function pickNextStep(args: {
+  isNewcomer: boolean;
+  inProgress: CourseProgress[];
+  notStarted: CourseProgress[];
+  nextNode?: TraceNode;
+  questsReady: number;
+  activeToday: boolean;
+  streak: number;
+}): NextStep {
+  const { isNewcomer, inProgress, notStarted, nextNode, questsReady, activeToday, streak } = args;
+
+  if (isNewcomer) {
+    const first = shortestStarter(notStarted);
+    return {
+      title: first ? `Start with ${first.course.title}` : 'Take the diagnostic',
+      why: first
+        ? `${first.materials.length} lesson${first.materials.length === 1 ? '' : 's'}, worth ${first.course.xp} xp. Finishing it puts your first skill on the board.`
+        : 'A ten-minute check tells North what you already know so it can skip you ahead.',
+      href: first ? `/trace/course/${first.course.id}` : '/diagnostic',
+      cta: 'Start learning',
+      minutes: first?.materials[0]?.minutes,
+    };
+  }
+
+  if (questsReady > 0) {
+    return {
+      title: `${questsReady} quest${questsReady > 1 ? 's are' : ' is'} ready to claim`,
+      why: 'You already did the work. Claim it before the day rolls over.',
+      href: '/spark',
+      cta: 'Claim XP',
+    };
+  }
+
+  const resume = inProgress[0];
+  if (resume) {
+    return {
+      title: `Finish ${resume.course.title}`,
+      why: `${resume.done} of ${resume.materials.length} lessons done. About ${resume.minutesLeft} minutes left.`,
+      href: `/trace/course/${resume.course.id}`,
+      cta: 'Resume',
+      minutes: resume.minutesLeft,
+    };
+  }
+
+  if (nextNode) {
+    return {
+      title: `Unlock ${nextNode.title}`,
+      why: `Every prerequisite is done, so this is open. Worth ${nextNode.xp} xp.`,
+      href: nextNode.proveId ? `/prove?a=${nextNode.proveId}` : '/trace/map',
+      cta: nextNode.proveId ? 'Take the assessment' : 'Open the map',
+    };
+  }
+
+  if (!activeToday && streak > 0) {
+    return {
+      title: `Keep your ${streak}-day streak alive`,
+      why: 'Nothing logged today yet. One lesson is enough to hold it.',
+      href: '/trace',
+      cta: 'Pick a course',
+    };
+  }
+
+  return {
+    title: 'Your path is clear for today',
+    why: 'Everything open is done. Go deeper in the editor or look at where the field is heading.',
+    href: '/dive',
+    cta: 'Open the editor',
+  };
+}
+
+/** The one hook every zone uses to talk about the learner. */
+export function useSnapshot(): Snapshot {
+  const xp = useProgressStore((s) => s.xp);
+  const activity = useProgressStore((s) => s.activity);
+  const completedNodeIds = useProgressStore((s) => s.completedNodeIds);
+  const completedMaterialIds = useProgressStore((s) => s.completedMaterialIds);
+  const completedCourseIds = useProgressStore((s) => s.completedCourseIds);
+  const passedAssessmentIds = useProgressStore((s) => s.passedAssessmentIds);
+  const claimedQuestIds = useProgressStore((s) => s.claimedQuestIds);
+  const questSteps = useProgressStore((s) => s.questSteps);
+  const streak = useProgressStore((s) => s.streakDays);
+
+  const courses = useContentStore((s) => s.courses);
+  const materials = useContentStore((s) => s.materials);
+
+  return useMemo(
+    () =>
+      buildSnapshot({
+        xp,
+        activity,
+        completedNodeIds,
+        completedMaterialIds,
+        completedCourseIds,
+        passedAssessmentIds,
+        claimedQuestIds,
+        questSteps,
+        streak,
+        courses,
+        materials,
+      }),
+    [
+      xp,
+      activity,
+      completedNodeIds,
+      completedMaterialIds,
+      completedCourseIds,
+      passedAssessmentIds,
+      claimedQuestIds,
+      questSteps,
+      streak,
+      courses,
+      materials,
+    ],
+  );
+}
+
+/** Pure builder — exported so it can be tested without React. */
+export function buildSnapshot(input: {
+  xp: number;
+  activity: ActivityLog;
+  completedNodeIds: string[];
+  completedMaterialIds: string[];
+  completedCourseIds: string[];
+  passedAssessmentIds: string[];
+  claimedQuestIds: string[];
+  questSteps: Record<string, boolean>;
+  streak: number;
+  courses: Course[];
+  materials: Material[];
+  today?: string;
+}): Snapshot {
+  const {
+    xp,
+    activity,
+    completedNodeIds,
+    completedMaterialIds,
+    completedCourseIds,
+    passedAssessmentIds,
+    claimedQuestIds,
+    questSteps,
+    streak,
+    courses,
+    materials,
+    today = dayKey(),
+  } = input;
+
+  const weekKeys = lastDays(7, today);
+  // The seven days immediately before this week, so "vs last week" compares
+  // equal-length windows rather than overlapping ones.
+  const prevKeys = lastDays(7, shiftDay(weekKeys[0], -1));
+
+  const all = buildCourseProgress(courses, materials, completedMaterialIds, completedCourseIds);
+  const completed = all.filter((c) => c.complete);
+  const inProgress = all.filter((c) => c.started && !c.complete).sort((a, b) => b.pct - a.pct);
+  const notStarted = all.filter((c) => !c.started && !c.complete);
+
+  const available = availableNodes(completedNodeIds);
+  const nextNode = [...available].sort((a, b) => a.tier - b.tier || b.xp - a.xp)[0];
+
+  const branches: BranchProgress[] = traceBranches.map((b) => {
+    const nodes = traceNodes.filter((n) => n.branchId === b.id);
+    const done = nodes.filter((n) => completedNodeIds.includes(n.id)).length;
+    return {
+      id: b.id,
+      name: b.name,
+      blurb: b.blurb,
+      done,
+      total: nodes.length,
+      pct: nodes.length ? Math.round((done / nodes.length) * 100) : 0,
+    };
+  });
+
+  const questsReady = quests.filter(
+    (q) =>
+      q.steps.every((step) => questSteps[`${q.id}:${step.id}`]) && !claimedQuestIds.includes(q.id),
+  ).length;
+  const questXpAvailable = quests
+    .filter((q) => !claimedQuestIds.includes(q.id))
+    .reduce((sum, q) => sum + q.xp, 0);
+
+  const minutesTotal = materials.reduce((sum, m) => sum + m.minutes, 0);
+  // Read minutes back off the activity log, not off the library. A lesson's
+  // length is recorded the day it is ticked, so the total survives the library
+  // being re-published with different ids.
+  const minutesDone = Object.values(activity).reduce((sum, d) => sum + d.minutes, 0);
+
+  const isNewcomer =
+    xp === 0 &&
+    completedMaterialIds.length === 0 &&
+    completedNodeIds.length === 0 &&
+    passedAssessmentIds.length === 0;
+
+  const activeToday = dayOf(activity, today).xp > 0 || dayOf(activity, today).materials > 0;
+
+  return {
+    isNewcomer,
+    xp,
+    level: levelFromXp(xp),
+    levelPct: xpIntoLevel(xp),
+    xpToNext: xpToNextLevel(xp),
+    streak,
+    bestStreak: Math.max(streak, longestStreak(activity)),
+    activeToday,
+    week: weekKeys.map((key) => ({ key, label: labelFor(key), day: dayOf(activity, key) })),
+    weekTotal: total(activity, weekKeys),
+    weekActiveDays: activeCount(activity, weekKeys),
+    prevWeekTotal: total(activity, prevKeys),
+    nodes: {
+      done: completedNodeIds.length,
+      total: traceNodes.length,
+      available,
+      pct: traceNodes.length
+        ? Math.round((completedNodeIds.length / traceNodes.length) * 100)
+        : 0,
+    },
+    branches,
+    nextNode,
+    courses: { all, inProgress, completed, notStarted },
+    materials: {
+      done: completedMaterialIds.length,
+      total: materials.length,
+      minutesDone,
+      minutesTotal,
+    },
+    proves: { passed: passedAssessmentIds.length, total: assessments.length },
+    questsReady,
+    questXpAvailable,
+    nextStep: pickNextStep({
+      isNewcomer,
+      inProgress,
+      notStarted,
+      nextNode,
+      questsReady,
+      activeToday,
+      streak,
+    }),
+  };
+}
+
+/** `95` -> `1h 35m`. Used everywhere a duration is shown. */
+export function formatMinutes(minutes: number): string {
+  if (minutes <= 0) return '0m';
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  if (!h) return `${m}m`;
+  if (!m) return `${h}h`;
+  return `${h}h ${m}m`;
+}

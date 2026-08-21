@@ -1,149 +1,61 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { Check } from 'lucide-react';
-import { Card, CardLabel } from '@/components/nest/cards/Card';
-import { cn } from '@/lib/utils';
+import { ArrowLeft, Check, Clock3, Lock, ShieldCheck } from 'lucide-react';
 import { useProgressStore } from '@/store/progressStore';
+import { useSnapshot } from '@/lib/dashboard/metrics';
 import { assessments, type Assessment } from '@/data/platform/prove';
+import { traceNodes } from '@/data/platform/trace';
+import { Page, Section } from '@/components/app/ui/Page';
+import { PageHeader } from '@/components/app/ui/PageHeader';
+import { Pills, type PillOption } from '@/components/app/ui/Pills';
+import { Meter } from '@/components/app/ui/Meter';
+import { Chip } from '@/components/app/ui/Chip';
+import { EmptyState } from '@/components/app/ui/EmptyState';
+import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
 import AssessmentRunner from './AssessmentRunner';
 
-const KIND_LABEL: Record<string, string> = { quiz: 'quiz', rapid: 'rapid', code: 'code' };
+/**
+ * prove — assessments.
+ *
+ * The list now tells you the things you need before you commit to a test: how
+ * many questions, how long it runs, what score passes, which skill it unlocks,
+ * and whether you have already cleared it. Code challenges say plainly that
+ * they are not built yet rather than sitting there as a dead grey button with
+ * no explanation.
+ */
 
-const GROUPS: { kind: string; label: string }[] = [
-  { kind: 'quiz', label: 'Multiple Choice' },
-  { kind: 'rapid', label: 'Rapid Fire' },
-  { kind: 'code', label: 'Code Challenge' },
-];
-
-function AssessmentCard({
-  assessment,
-  isPassed,
-  onStart,
-}: {
-  assessment: Assessment;
-  isPassed: boolean;
-  onStart: () => void;
-}) {
-  const isCode = assessment.kind === 'code';
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3 }}
-    >
-      <Card hover={!isCode}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-col gap-1.5 min-w-0">
-            <div className="flex items-center gap-2">
-              <span
-                className="rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-widest"
-                style={{
-                  background: 'color-mix(in srgb, var(--text-primary) 10%, transparent)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                {KIND_LABEL[assessment.kind]}
-              </span>
-              {isPassed && (
-                <span
-                  className="flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-widest"
-                  style={{
-                    background: 'color-mix(in srgb, var(--text-primary) 14%, transparent)',
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <Check size={10} strokeWidth={3} />
-                  passed
-                </span>
-              )}
-            </div>
-            <h3
-              className="text-base font-[family-name:var(--font-oswald)] leading-tight"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              {assessment.title}
-            </h3>
-            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              {isCode ? '—' : `${assessment.questions.length} questions`}
-              {assessment.durationSec ? ` · ${assessment.durationSec}s` : ''}
-              {' · '}
-              <span style={{ color: 'var(--text-secondary)' }}>+{assessment.xp} xp</span>
-            </p>
-          </div>
-
-          {isCode ? (
-            <span
-              className="shrink-0 rounded-lg px-4 py-2 text-xs font-semibold opacity-40 cursor-not-allowed"
-              style={{ border: '1px solid var(--scene-card-border)', color: 'var(--text-muted)' }}
-            >
-              coming soon
-            </span>
-          ) : (
-            <button
-              onClick={onStart}
-              className={cn(
-                'shrink-0 rounded-lg px-4 py-2 text-xs font-semibold transition-opacity hover:opacity-80',
-              )}
-              style={{ background: 'var(--text-primary)', color: 'var(--scene-bg)' }}
-            >
-              start
-            </button>
-          )}
-        </div>
-      </Card>
-    </motion.div>
-  );
-}
-
-function ProveList({ onSelect }: { onSelect: (a: Assessment) => void }) {
-  const passed = useProgressStore((s) => s.passedAssessmentIds);
-
-  return (
-    <div className="flex flex-col gap-8">
-      <div>
-        <h1
-          className="text-4xl font-[family-name:var(--font-oswald)] uppercase tracking-wide"
-          style={{ color: 'var(--text-primary)' }}
-        >
-          prove
-        </h1>
-        <p className="mt-1 text-sm" style={{ color: 'var(--text-secondary)' }}>
-          Run assessments to validate what you know and unlock trace nodes.
-        </p>
-      </div>
-
-      {GROUPS.map(({ kind, label }) => {
-        const group = assessments.filter((a) => a.kind === kind);
-        if (group.length === 0) return null;
-        return (
-          <section key={kind} className="flex flex-col gap-3">
-            <CardLabel>{label}</CardLabel>
-            <div className="flex flex-col gap-2">
-              {group.map((a) => (
-                <AssessmentCard
-                  key={a.id}
-                  assessment={a}
-                  isPassed={passed.includes(a.id)}
-                  onStart={() => onSelect(a)}
-                />
-              ))}
-            </div>
-          </section>
-        );
-      })}
-    </div>
-  );
-}
+const KIND: Record<string, { label: string; blurb: string; hue: 'blue' | 'salmon' | 'purple' }> = {
+  quiz: {
+    label: 'Multiple choice',
+    blurb: 'Untimed. Read the question, pick the answer, see why it was right.',
+    hue: 'blue',
+  },
+  rapid: {
+    label: 'Rapid fire',
+    blurb: 'Same questions, on a clock. Tests recall rather than reasoning.',
+    hue: 'salmon',
+  },
+  code: {
+    label: 'Code challenge',
+    blurb: 'Write and run real code against hidden tests.',
+    hue: 'purple',
+  },
+};
 
 export default function ProveView() {
   const searchParams = useSearchParams();
   const passAssessment = useProgressStore((s) => s.passAssessment);
+  const passed = useProgressStore((s) => s.passedAssessmentIds);
+  const completedNodes = useProgressStore((s) => s.completedNodeIds);
+  const snap = useSnapshot();
 
-  // Auto-open from ?a= query param — lazy initial state, no effect (avoids cascading renders).
+  const [filter, setFilter] = useState<string>('all');
+
+  // Auto-open from ?a= — lazy initial state, no effect (avoids cascading renders).
   const [active, setActive] = useState<Assessment | null>(() => {
     const id = searchParams.get('a');
     if (!id) return null;
@@ -151,42 +63,241 @@ export default function ProveView() {
     return found && found.kind !== 'code' ? found : null;
   });
 
-  function handlePassed() {
-    if (!active) return;
-    passAssessment(active.id, active.nodeId, active.xp);
+  const options: PillOption[] = useMemo(
+    () => [
+      { value: 'all', label: 'All', count: assessments.length },
+      ...Object.entries(KIND).map(([kind, meta]) => ({
+        value: kind,
+        label: meta.label,
+        count: assessments.filter((a) => a.kind === kind).length,
+      })),
+      { value: 'todo', label: 'Not passed yet', count: assessments.length - passed.length },
+    ],
+    [passed.length],
+  );
+
+  const shown =
+    filter === 'all'
+      ? assessments
+      : filter === 'todo'
+        ? assessments.filter((a) => !passed.includes(a.id))
+        : assessments.filter((a) => a.kind === filter);
+
+  if (active) {
+    return (
+      <Page>
+        <button
+          type="button"
+          onClick={() => setActive(null)}
+          className="mb-4 flex w-fit items-center gap-1.5 text-[12.5px] font-bold text-[var(--ink-2)] transition-colors hover:text-[var(--ink)]"
+        >
+          <ArrowLeft size={14} strokeWidth={2.4} />
+          All assessments
+        </button>
+        <div
+          className="rounded-[24px] p-5"
+          style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
+        >
+          <AssessmentRunner
+            assessment={active}
+            onExit={() => setActive(null)}
+            onPassed={() => passAssessment(active.id, active.nodeId, active.xp, active.title)}
+          />
+        </div>
+      </Page>
+    );
   }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 lg:py-8">
-      {active ? (
-        <div className="flex flex-col gap-5">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setActive(null)}
-              className="text-xs font-semibold uppercase tracking-widest transition-opacity hover:opacity-60"
-              style={{ color: 'var(--text-muted)' }}
-            >
-              ← prove
-            </button>
-            <span style={{ color: 'var(--scene-card-border)' }}>/</span>
-            <span
-              className="text-xs font-semibold uppercase tracking-widest"
-              style={{ color: 'var(--text-secondary)' }}
-            >
-              {active.title}
-            </span>
-          </div>
-          <Card>
-            <AssessmentRunner
-              assessment={active}
-              onExit={() => setActive(null)}
-              onPassed={handlePassed}
-            />
-          </Card>
-        </div>
+    <Page rail={<ProveRail snap={snap} />}>
+      <PageHeader
+        zone="prove"
+        title="Prove what you know"
+        lead="Claiming a skill is not the same as having it. Pass an assessment and the matching skill on your path is marked proven, for good."
+      />
+
+      <Pills
+        options={options}
+        value={filter}
+        onChange={setFilter}
+        layoutId="prove-filter"
+        ariaLabel="Filter assessments"
+        className="mb-5"
+      />
+
+      {shown.length === 0 ? (
+        <EmptyState
+          icon={ShieldCheck}
+          hue="salmon"
+          title="Every assessment here is passed"
+          body="Nothing left in this filter. Switch to All to review one again, or head back to your path for the next course."
+          action={{ label: 'Back to your path', href: '/trace' }}
+        />
       ) : (
-        <ProveList onSelect={setActive} />
+        Object.entries(KIND).map(([kind, meta]) => {
+          const group = shown.filter((a) => a.kind === kind);
+          if (group.length === 0) return null;
+          return (
+            <Section key={kind} title={meta.label} hint={meta.blurb}>
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                {group.map((a) => (
+                  <AssessmentCard
+                    key={a.id}
+                    assessment={a}
+                    isPassed={passed.includes(a.id)}
+                    unlocksDone={!!a.nodeId && completedNodes.includes(a.nodeId)}
+                    onStart={() => setActive(a)}
+                  />
+                ))}
+              </div>
+            </Section>
+          );
+        })
       )}
-    </div>
+    </Page>
+  );
+}
+
+function AssessmentCard({
+  assessment,
+  isPassed,
+  unlocksDone,
+  onStart,
+}: {
+  assessment: Assessment;
+  isPassed: boolean;
+  unlocksDone: boolean;
+  onStart: () => void;
+}) {
+  const isCode = assessment.kind === 'code';
+  const node = traceNodes.find((n) => n.id === assessment.nodeId);
+
+  return (
+    <motion.article
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+      className="flex flex-col rounded-[22px] p-[18px]"
+      style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="text-[15.5px] font-bold text-[var(--ink)]">{assessment.title}</h3>
+          <p className="mt-1 text-[12px] leading-[1.45] text-[var(--ink-2)]">
+            {node
+              ? `Proves “${node.title}” on your skill path`
+              : 'A standalone check — no skill attached yet'}
+          </p>
+        </div>
+        {isPassed ? (
+          <Chip variant="ink" icon={Check}>
+            passed
+          </Chip>
+        ) : (
+          <Chip variant="solid" hue={KIND[assessment.kind].hue}>
+            +{assessment.xp} xp
+          </Chip>
+        )}
+      </div>
+
+      <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11.5px] font-semibold text-[var(--ink-2)]">
+        {isCode ? (
+          <span>Hidden tests · not released yet</span>
+        ) : (
+          <>
+            <span>{assessment.questions.length} questions</span>
+            <span>{assessment.passPct}% to pass</span>
+            {assessment.durationSec ? (
+              <span className="flex items-center gap-1">
+                <Clock3 size={12} strokeWidth={2.2} />
+                {assessment.durationSec}s on the clock
+              </span>
+            ) : (
+              <span>No time limit</span>
+            )}
+          </>
+        )}
+      </div>
+
+      <div className="mt-4 flex items-center justify-between gap-3">
+        {isPassed ? (
+          <span className="text-[11.5px] font-semibold" style={{ color: 'var(--ink-3)' }}>
+            {unlocksDone ? 'Skill unlocked on your path' : 'Passed — retake any time'}
+          </span>
+        ) : (
+          <span className="text-[11.5px] font-semibold" style={{ color: 'var(--ink-3)' }}>
+            {isCode ? 'Coming in a later release' : 'Roughly a minute a question'}
+          </span>
+        )}
+
+        {isCode ? (
+          <span
+            className="flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[12.5px] font-bold"
+            style={{ background: 'var(--panel-2)', color: 'var(--ink-3)' }}
+          >
+            <Lock size={12} strokeWidth={2.4} />
+            Not yet
+          </span>
+        ) : (
+          <button
+            type="button"
+            onClick={onStart}
+            className="shrink-0 rounded-full px-4 py-2 text-[12.5px] font-bold transition-transform hover:scale-105"
+            style={{ background: 'var(--active)', color: 'var(--active-fg)' }}
+          >
+            {isPassed ? 'Retake' : 'Start'}
+          </button>
+        )}
+      </div>
+    </motion.article>
+  );
+}
+
+function ProveRail({ snap }: { snap: ReturnType<typeof useSnapshot> }) {
+  const pct = snap.proves.total ? Math.round((snap.proves.passed / snap.proves.total) * 100) : 0;
+  return (
+    <>
+      <div className="rounded-[24px] p-[18px]" style={{ background: PASTEL.salmon.fill, color: INK }}>
+        <p
+          className="text-[10px] font-bold uppercase tracking-[0.12em]"
+          style={{ color: inkAlpha(0.55) }}
+        >
+          Assessments
+        </p>
+        <p className="mt-2 text-[26px] font-extrabold leading-none tabular-nums">
+          {snap.proves.passed}
+          <span className="ml-1.5 text-[14px] font-bold">of {snap.proves.total} passed</span>
+        </p>
+        <div className="mt-3">
+          <Meter value={pct} on="ink" caption={`${pct}%`} />
+        </div>
+        <p className="mt-3 text-[12px] leading-[1.5]" style={{ color: inkAlpha(0.66) }}>
+          A pass is permanent. Retaking one never costs you the skill, so there is no risk in
+          checking yourself again later.
+        </p>
+      </div>
+
+      <Link
+        href="/trace/map"
+        className="flex items-center gap-3 rounded-[24px] p-[18px] transition-transform hover:scale-[1.01]"
+        style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
+      >
+        <span
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[14px]"
+          style={{ background: PASTEL.gold.fill, color: INK }}
+        >
+          <ShieldCheck size={18} strokeWidth={1.9} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13px] font-bold text-[var(--ink)]">
+            {snap.nodes.available.length} skill
+            {snap.nodes.available.length === 1 ? '' : 's'} open on your map
+          </span>
+          <span className="block text-[11.5px] leading-[1.4] text-[var(--ink-2)]">
+            See which assessment unlocks what
+          </span>
+        </span>
+      </Link>
+    </>
   );
 }

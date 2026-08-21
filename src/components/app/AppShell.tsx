@@ -2,14 +2,16 @@
 
 import { AppIconRail } from './AppIconRail';
 import { AppTopbar } from './AppTopbar';
-import { ZoneSubnav } from './ZoneSubnav';
 import { PageTransition } from './PageTransition';
 
 /**
  * The internal app shell: a self-contained warm-cream world (.napp) holding the
- * slim icon rail, the search header, per-zone sub-tabs, and page content that
- * scrolls internally. Cloned from the reference dashboards' padded-canvas +
- * floating-panel layout.
+ * icon rail, the search header, and page content that scrolls internally.
+ *
+ * The zone sub-tabs used to live here, above every page title, which put the
+ * navigation for a section on top of the heading that named it. Pages now
+ * render `<ZoneTabs />` themselves, directly under their header, so the reading
+ * order is: where am I, what is in here, then the content.
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
@@ -18,8 +20,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <AppTopbar />
-        <ZoneSubnav />
-        <div className="no-scrollbar relative flex-1 overflow-y-auto pr-0.5">
+        <div className="no-scrollbar relative flex-1 overflow-y-auto px-1 pr-1.5">
           <PageTransition>{children}</PageTransition>
         </div>
       </main>

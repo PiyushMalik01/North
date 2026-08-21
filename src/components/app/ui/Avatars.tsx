@@ -1,62 +1,58 @@
 import { cn } from '@/lib/utils';
-import { POP, type PopHue } from '../nav';
-
-const HUES: PopHue[] = ['blue', 'gold', 'green', 'purple', 'orange', 'pink', 'cyan'];
-
-/** Deterministic hue from a name so an avatar keeps its color. */
-function hueOf(seed: string): PopHue {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return HUES[h % HUES.length];
-}
+import { INK, PASTEL, hueOf } from './palette';
 
 interface AvatarsProps {
-  /** Names — rendered as tinted initials chips (no photo assets needed). */
+  /** Names — rendered as pastel initials chips (no photo assets needed). */
   names: string[];
   max?: number;
   size?: number;
   className?: string;
-  /** Border color of each chip (match the card it sits on). */
+  /** Border colour of each chip — match the surface it sits on. */
   ring?: string;
 }
 
-/** An overlapping stack of initials avatars, each tinted from its name. */
-export function Avatars({ names, max = 3, size = 28, className, ring = 'var(--card-bg)' }: AvatarsProps) {
+/** An overlapping stack of initials avatars, each tinted from its own name. */
+export function Avatars({
+  names,
+  max = 3,
+  size = 26,
+  className,
+  ring = 'var(--panel)',
+}: AvatarsProps) {
   const shown = names.slice(0, max);
   const extra = names.length - shown.length;
 
   return (
-    <div className={cn('flex items-center', className)}>
-      {shown.map((name, i) => {
-        const pop = POP[hueOf(name)];
-        return (
-          <span
-            key={name + i}
-            className="flex items-center justify-center rounded-full text-[11px] font-bold"
-            style={{
-              width: size,
-              height: size,
-              marginLeft: i === 0 ? 0 : -size * 0.32,
-              zIndex: i,
-              background: pop.soft,
-              color: pop.color,
-              border: `2px solid ${ring}`,
-            }}
-            title={name}
-          >
-            {(name[0] ?? '?').toUpperCase()}
-          </span>
-        );
-      })}
-      {extra > 0 && (
+    <div className={cn('flex items-center', className)} aria-label={`${names.length} people`}>
+      {shown.map((name, i) => (
         <span
-          className="flex items-center justify-center rounded-full text-[10px] font-bold text-[var(--text-secondary)]"
+          key={name + i}
+          className="flex items-center justify-center rounded-full font-bold"
           style={{
             width: size,
             height: size,
-            marginLeft: -size * 0.32,
+            fontSize: size * 0.38,
+            marginLeft: i === 0 ? 0 : -size * 0.34,
+            zIndex: i,
+            background: PASTEL[hueOf(name)].fill,
+            color: INK,
+            border: `2px solid ${ring}`,
+          }}
+          title={name}
+        >
+          {(name[0] ?? '?').toUpperCase()}
+        </span>
+      ))}
+      {extra > 0 && (
+        <span
+          className="flex items-center justify-center rounded-full font-bold text-[var(--ink-2)]"
+          style={{
+            width: size,
+            height: size,
+            fontSize: size * 0.34,
+            marginLeft: -size * 0.34,
             zIndex: shown.length,
-            background: 'var(--surface-3)',
+            background: 'var(--panel-2)',
             border: `2px solid ${ring}`,
           }}
         >

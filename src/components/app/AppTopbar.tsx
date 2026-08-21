@@ -1,36 +1,54 @@
 'use client';
 
-import { useState, useRef, useMemo } from 'react';
+import { useState, useRef, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { Search, Bell, Settings, UserRound, CornerDownLeft } from 'lucide-react';
-import { NAV_ITEMS, POP } from './nav';
-
-const SCOPES: { label: string; href: string }[] = [
-  { label: 'Skills', href: '/trace' },
-  { label: 'Courses', href: '/trace/roadmap' },
-  { label: 'People', href: '/huddle' },
-  { label: 'Jobs', href: '/field' },
-];
+import Link from 'next/link';
+import { Search, CornerDownLeft, Flame, Zap } from 'lucide-react';
+import { useContentStore } from '@/store/contentStore';
+import { useProgressStore } from '@/store/progressStore';
+import { buildIndex, search, SCOPES, type SearchScope } from '@/lib/app/search';
+import { INK, PASTEL } from './ui/palette';
 
 /**
- * The search header, cloned from the intelly top row: a pink circular search
- * button, a rounded quick-jump input that filters zones and routes on select,
- * "In:" scope shortcuts, and dark circular account controls on the right.
+ * The app header: one search field and a live status.
+ *
+ * Search used to match zone names only, so typing "hooks" or "vercel" found
+ * nothing, and the "In:" chips navigated away rather than narrowing anything.
+ * It now searches the real library — courses, skills, assessments, quests,
+ * roles — with the scope chips acting as filters, and every result says what it
+ * is and where it lives. The right-hand side dropped three buttons that only
+ * duplicated the rail, and shows your streak and XP instead.
  */
 export function AppTopbar() {
   const router = useRouter();
+  const courses = useContentStore((s) => s.courses);
+  const roadmaps = useContentStore((s) => s.roadmaps);
+  const streak = useProgressStore((s) => s.streakDays);
+  const xp = useProgressStore((s) => s.xp);
 
   const [query, setQuery] = useState('');
+  const [scope, setScope] = useState<SearchScope>('all');
   const [focused, setFocused] = useState(false);
+  const [rawCursor, setCursor] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return NAV_ITEMS.filter(
-      (z) => z.label.toLowerCase().includes(q) || z.hint.toLowerCase().includes(q),
-    ).slice(0, 6);
-  }, [query]);
+  const index = useMemo(() => buildIndex(courses, roadmaps), [courses, roadmaps]);
+  const matches = useMemo(() => search(index, query, scope), [index, query, scope]);
+  // Clamp rather than resetting from an effect: the result list can shrink under
+  // the cursor as you type, and a stale index must never point past the end.
+  const cursor = Math.min(rawCursor, Math.max(0, matches.length - 1));
+
+  // Cmd/Ctrl-K focuses search from anywhere, the way every other tool works.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        inputRef.current?.focus();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const go = (href: string) => {
     setQuery('');
@@ -39,21 +57,20 @@ export function AppTopbar() {
     router.push(href);
   };
 
-  const open = focused && matches.length > 0;
+  const open = focused && query.trim().length > 0;
 
   return (
     <div className="flex items-center gap-3 px-1 pb-3.5">
-      {/* pink search button */}
       <button
+        type="button"
         onClick={() => inputRef.current?.focus()}
-        aria-label="Search"
+        aria-label="Search North"
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform hover:scale-105"
-        style={{ background: 'var(--c-pink)', color: 'var(--ink)' }}
+        style={{ background: PASTEL.pink.fill, color: INK }}
       >
         <Search size={17} strokeWidth={2.2} />
       </button>
 
-      {/* search + scope pills */}
       <div className="relative min-w-0 flex-1">
         <div
           className="flex h-12 items-center rounded-full pl-5 pr-2"
@@ -62,100 +79,164 @@ export function AppTopbar() {
           <input
             ref={inputRef}
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setCursor(0);
+            }}
             onFocus={() => setFocused(true)}
             onBlur={() => setTimeout(() => setFocused(false), 120)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && matches[0]) go(matches[0].href);
-              if (e.key === 'Escape') inputRef.current?.blur();
+              if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                setCursor((c) => Math.min(c + 1, matches.length - 1));
+              } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                setCursor((c) => Math.max(c - 1, 0));
+              } else if (e.key === 'Enter' && matches[cursor]) {
+                go(matches[cursor].href);
+              } else if (e.key === 'Escape') {
+                inputRef.current?.blur();
+              }
             }}
-            placeholder="Search North"
-            aria-label="Search"
+            placeholder="Search courses, skills, assessments, jobs"
+            aria-label="Search North"
             className="min-w-[60px] flex-1 bg-transparent text-[13.5px] font-medium text-[var(--ink)] outline-none placeholder:text-[var(--ink-3)]"
           />
-          <span className="mr-2.5 hidden text-[12px] text-[var(--ink-2)] md:block">In:</span>
-          <div className="hidden items-center gap-1 md:flex">
-            {SCOPES.map((s) => (
-              <button
-                key={s.label}
-                onClick={() => router.push(s.href)}
-                className="rounded-full border border-dashed px-3 py-1.5 text-[11px] font-semibold text-[var(--ink-2)] transition-colors hover:text-[var(--ink)]"
-                style={{ borderColor: 'var(--line-2)' }}
-              >
-                {s.label}
-              </button>
-            ))}
+          <span className="mr-2 hidden text-[11.5px] font-semibold text-[var(--ink-3)] lg:block">
+            In
+          </span>
+          <div className="hidden items-center gap-1 lg:flex">
+            {SCOPES.map((s) => {
+              const active = scope === s.value;
+              return (
+                <button
+                  key={s.value}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => {
+                    setScope(s.value);
+                    setCursor(0);
+                    inputRef.current?.focus();
+                  }}
+                  aria-pressed={active}
+                  className="rounded-full px-3 py-1.5 text-[11px] font-bold transition-colors"
+                  style={
+                    active
+                      ? { background: 'var(--active)', color: 'var(--active-fg)' }
+                      : { color: 'var(--ink-2)', border: '1px solid var(--line-2)' }
+                  }
+                >
+                  {s.label}
+                </button>
+              );
+            })}
           </div>
+          <kbd
+            className="ml-2 hidden shrink-0 rounded-md px-1.5 py-1 text-[10px] font-bold text-[var(--ink-3)] sm:block"
+            style={{ background: 'var(--panel-2)' }}
+          >
+            Ctrl K
+          </kbd>
         </div>
 
         {open && (
           <div
-            className="absolute left-0 right-0 top-14 z-30 overflow-hidden rounded-3xl p-1.5"
-            style={{ background: 'var(--panel)', boxShadow: '0 20px 50px -18px rgba(27,25,23,0.35)', border: '1px solid var(--line)' }}
+            role="listbox"
+            aria-label="Search results"
+            className="absolute left-0 right-0 top-14 z-40 overflow-hidden rounded-3xl p-1.5"
+            style={{
+              background: 'var(--panel)',
+              boxShadow: '0 20px 50px -18px rgba(27,25,23,0.35)',
+              border: '1px solid var(--line)',
+            }}
           >
-            {matches.map((z) => {
-              const Icon = z.icon;
-              return (
+            {matches.length === 0 ? (
+              <p className="px-3.5 py-4 text-[12.5px] text-[var(--ink-2)]">
+                Nothing matches “{query.trim()}”
+                {scope !== 'all' && ' in this filter'}. Try a broader word, or search everything.
+              </p>
+            ) : (
+              matches.map((hit, i) => (
                 <button
-                  key={z.id}
+                  key={hit.id}
+                  role="option"
+                  aria-selected={i === cursor}
                   onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => go(z.href)}
-                  className="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition-colors hover:bg-[var(--panel-2)]"
+                  onMouseEnter={() => setCursor(i)}
+                  onClick={() => go(hit.href)}
+                  className="flex w-full items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition-colors"
+                  style={{ background: i === cursor ? 'var(--panel-2)' : 'transparent' }}
                 >
                   <span
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
-                    style={{ background: POP[z.hue].soft, color: POP[z.hue].color }}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-[11px] font-bold"
+                    style={{ background: PASTEL[hit.hue].fill, color: INK }}
                   >
-                    <Icon size={15} />
+                    {hit.title[0]?.toUpperCase()}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-bold capitalize text-[var(--ink)]">{z.label}</span>
-                    <span className="block truncate text-[11px] text-[var(--ink-3)]">{z.hint}</span>
+                    <span className="block truncate text-[13px] font-bold text-[var(--ink)]">
+                      {hit.title}
+                    </span>
+                    <span className="block truncate text-[11px] text-[var(--ink-3)]">
+                      {hit.context}
+                    </span>
                   </span>
                 </button>
-              );
-            })}
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 text-[10px] text-[var(--ink-3)]">
-              <CornerDownLeft size={11} /> enter to jump
-            </div>
+              ))
+            )}
+            {matches.length > 0 && (
+              <p className="flex items-center gap-1.5 px-3 py-1.5 text-[10px] text-[var(--ink-3)]">
+                <CornerDownLeft size={11} /> enter to open · ↑↓ to move
+              </p>
+            )}
           </div>
         )}
       </div>
 
-      {/* right controls */}
+      {/* live status — the two numbers worth carrying on every screen */}
       <div className="hidden shrink-0 items-center gap-2 sm:flex">
-        <RoundBtn label="Account" onClick={() => router.push('/halo')}>
-          <UserRound size={16} strokeWidth={2} />
-        </RoundBtn>
-        <RoundBtn label="Notifications" onClick={() => router.push('/ping')}>
-          <Bell size={16} strokeWidth={2} />
-        </RoundBtn>
-        <RoundBtn label="Settings" onClick={() => router.push('/settings')}>
-          <Settings size={16} strokeWidth={2} />
-        </RoundBtn>
+        <StatusPill
+          href="/halo"
+          label={`${streak} day streak`}
+          short={`${streak}`}
+          fill={PASTEL.gold.fill}
+          icon={<Flame size={14} strokeWidth={2.2} />}
+        />
+        <StatusPill
+          href="/spark"
+          label={`${xp.toLocaleString()} xp`}
+          short={xp.toLocaleString()}
+          fill={PASTEL.mint.fill}
+          icon={<Zap size={14} strokeWidth={2.2} />}
+        />
       </div>
     </div>
   );
 }
 
-function RoundBtn({
+function StatusPill({
+  href,
   label,
-  onClick,
-  children,
+  short,
+  fill,
+  icon,
 }: {
+  href: string;
   label: string;
-  onClick: () => void;
-  children: React.ReactNode;
+  short: string;
+  fill: string;
+  icon: React.ReactNode;
 }) {
   return (
-    <button
-      onClick={onClick}
-      aria-label={label}
+    <Link
+      href={href}
       title={label}
-      className="flex h-10 w-10 items-center justify-center rounded-full transition-transform hover:scale-105"
-      style={{ background: 'var(--active)', color: 'var(--active-fg)' }}
+      aria-label={label}
+      className="flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-bold transition-transform hover:scale-105"
+      style={{ background: fill, color: INK }}
     >
-      {children}
-    </button>
+      {icon}
+      <span className="tabular-nums">{short}</span>
+    </Link>
   );
 }

@@ -8,18 +8,18 @@ interface PlatformShellProps {
 }
 
 /**
- * Wraps the legacy `(platform)` pages (skills, codespaces, diagnostic, profile)
- * in the same unified AppShell the zones use, so the whole product shares one
- * chrome. Zone routes carry their own AppShell via `(zones)/layout.tsx`, so
- * those pass straight through here to avoid double-wrapping.
+ * Wraps the `(platform)` pages that live outside the `(zones)` group — settings,
+ * codespaces, diagnostic — in the same AppShell the zones use, so the whole
+ * product shares one chrome. Zone routes carry their own AppShell via
+ * `(zones)/layout.tsx`, so those pass straight through to avoid double-wrapping.
  */
 export default function PlatformShell({ children }: PlatformShellProps) {
   const pathname = usePathname();
 
-  const legacyShellPaths = ['/skills', '/codespaces', '/diagnostic', '/profile', '/settings'];
-  const usesLegacyShell = legacyShellPaths.some((p) => pathname.startsWith(p));
+  const shellPaths = ['/codespaces', '/diagnostic', '/settings'];
+  const usesShell = shellPaths.some((p) => pathname.startsWith(p));
 
-  if (!usesLegacyShell) {
+  if (!usesShell) {
     return <>{children}</>;
   }
 
