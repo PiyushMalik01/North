@@ -1,7 +1,10 @@
 import { toast } from 'sonner';
 import type {
+  Provider,
+  SkillTag,
   Topic,
   Course,
+  CourseModule,
   Material,
   Roadmap,
 } from '@/data/platform/content';
@@ -9,8 +12,11 @@ import type {
 // ─── Response shapes ──────────────────────────────────────────────────────────
 
 export interface ContentResponse {
+  providers: Provider[];
   topics: Topic[];
+  skills: SkillTag[];
   courses: Course[];
+  modules: CourseModule[];
   materials: Material[];
   roadmaps: Roadmap[];
 }
@@ -71,8 +77,11 @@ export async function fetchContent(): Promise<ContentResponse> {
   const data = await safeFetch<ContentResponse>(`${BASE}/content`);
   return (
     data ?? {
+      providers: [],
       topics: [],
+      skills: [],
       courses: [],
+      modules: [],
       materials: [],
       roadmaps: [],
     }

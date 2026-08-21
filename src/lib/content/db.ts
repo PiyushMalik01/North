@@ -1,8 +1,11 @@
 import { prisma } from '@/lib/prisma';
 import { CourseLevel, MaterialType } from '@prisma/client';
 import type {
+  Provider,
+  SkillTag,
   Topic,
   Course,
+  CourseModule,
   Material,
   Roadmap,
   RoadmapStep,
@@ -51,14 +54,36 @@ function fromDbMaterialType(type: MaterialType): Material['type'] {
 // ─── getAllContent ────────────────────────────────────────────────────────────
 
 export async function getAllContent(): Promise<{
+  providers: Provider[];
   topics: Topic[];
+  skills: SkillTag[];
   courses: Course[];
+  modules: CourseModule[];
   materials: Material[];
   roadmaps: Roadmap[];
 }> {
-  const [dbTopics, dbCourses, dbMaterials, dbRoadmaps] = await Promise.all([
+  const [
+    dbProviders,
+    dbTopics,
+    dbSkills,
+    dbCourses,
+    dbModules,
+    dbMaterials,
+    dbRoadmaps,
+  ] = await Promise.all([
+    prisma.provider.findMany({ orderBy: { name: 'asc' } }),
     prisma.topic.findMany({ orderBy: { sortOrder: 'asc' } }),
-    prisma.course.findMany({ orderBy: { sortOrder: 'asc' } }),
+    prisma.skillTag.findMany({ orderBy: [{ category: 'asc' }, { name: 'asc' }] }),
+    prisma.course.findMany({
+      orderBy: { sortOrder: 'asc' },
+      include: {
+        skills: { select: { skillId: true } },
+        prerequisites: { select: { prereqId: true } },
+      },
+    }),
+    prisma.courseModule.findMany({
+      orderBy: [{ courseId: 'asc' }, { moduleNumber: 'asc' }],
+    }),
     prisma.material.findMany({ orderBy: { sortOrder: 'asc' } }),
     prisma.roadmap.findMany({
       include: {
@@ -67,11 +92,25 @@ export async function getAllContent(): Promise<{
     }),
   ]);
 
+  const providers: Provider[] = dbProviders.map((p) => ({
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    websiteUrl: p.websiteUrl,
+    ...(p.logoUrl != null ? { logoUrl: p.logoUrl } : {}),
+  }));
+
   const topics: Topic[] = dbTopics.map((t) => ({
     id: t.id,
     name: t.name,
     slug: t.slug,
     blurb: t.blurb,
+  }));
+
+  const skills: SkillTag[] = dbSkills.map((s) => ({
+    id: s.id,
+    name: s.name,
+    category: s.category,
   }));
 
   const courses: Course[] = dbCourses.map((c) => ({
@@ -83,6 +122,25 @@ export async function getAllContent(): Promise<{
     tags: c.tags,
     xp: c.xp,
     ...(c.proveId != null ? { proveId: c.proveId } : {}),
+    ...(c.code != null ? { code: c.code } : {}),
+    ...(c.providerId != null ? { providerId: c.providerId } : {}),
+    workloadHours: c.workloadHours,
+    isFree: c.isFree,
+    certAvailable: c.certAvailable,
+    ...(c.thumbnailUrl != null ? { thumbnailUrl: c.thumbnailUrl } : {}),
+    ...(c.externalUrl != null ? { externalUrl: c.externalUrl } : {}),
+    skillIds: c.skills.map((s) => s.skillId),
+    prereqIds: c.prerequisites.map((p) => p.prereqId),
+  }));
+
+  const modules: CourseModule[] = dbModules.map((m) => ({
+    id: m.id,
+    courseId: m.courseId,
+    moduleNumber: m.moduleNumber,
+    title: m.title,
+    description: m.description,
+    estimatedHours: m.estimatedHours,
+    ...(m.url != null ? { url: m.url } : {}),
   }));
 
   const materials: Material[] = dbMaterials.map((m) => ({
@@ -107,7 +165,7 @@ export async function getAllContent(): Promise<{
     ),
   }));
 
-  return { topics, courses, materials, roadmaps };
+  return { providers, topics, skills, courses, modules, materials, roadmaps };
 }
 
 // ─── mutateContent ───────────────────────────────────────────────────────────
