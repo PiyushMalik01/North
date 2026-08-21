@@ -153,7 +153,7 @@ export default function ProveView() {
 
   function handlePassed() {
     if (!active) return;
-    passAssessment(active.id, active.nodeId, active.xp);
+    passAssessment(active.id, active.nodeId);
   }
 
   return (

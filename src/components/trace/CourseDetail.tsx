@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   ArrowLeft,
   Check,
+  ExternalLink,
 } from 'lucide-react';
 import { useContentStore } from '@/store/contentStore';
 import { useProgressStore } from '@/store/progressStore';
@@ -147,11 +148,12 @@ export function CourseDetail({ id }: CourseDetailProps) {
               {mats.map((m) => {
                 const done = completedMaterialIds.includes(m.id);
                 return (
-                  <li key={m.id}>
+                  <li key={m.id} className="flex items-center gap-2">
                     <button
-                      onClick={() => toggleMaterial(m.id)}
+                      onClick={() => void toggleMaterial(m.id)}
+                      aria-pressed={done}
                       className={cn(
-                        'flex w-full items-center gap-3 py-3 text-left transition-opacity',
+                        'flex min-w-0 flex-1 items-center gap-3 py-3 text-left transition-opacity',
                         'hover:opacity-80',
                       )}
                     >
@@ -187,6 +189,21 @@ export function CourseDetail({ id }: CourseDetailProps) {
                         {m.minutes}m
                       </span>
                     </button>
+
+                    {/* The material itself. Exercises are done in-app and have
+                        no link, so nothing is rendered rather than a dead one. */}
+                    {m.url && (
+                      <a
+                        href={m.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open "${m.title}" in a new tab`}
+                        className="shrink-0 rounded-md p-1.5 transition-opacity hover:opacity-70 focus-visible:outline-2 focus-visible:outline-offset-2"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        <ExternalLink size={14} />
+                      </a>
+                    )}
                   </li>
                 );
               })}
@@ -210,7 +227,7 @@ export function CourseDetail({ id }: CourseDetailProps) {
           </div>
         ) : allDone ? (
           <button
-            onClick={() => completeCourse(id, course.xp)}
+            onClick={() => void completeCourse(id)}
             className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-semibold transition-opacity hover:opacity-85"
             style={{ background: 'var(--text-primary)', color: 'var(--scene-bg)' }}
           >

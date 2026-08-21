@@ -1,12 +1,11 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import Link from 'next/link';
 import { motion } from 'framer-motion';
+import { useSession } from 'next-auth/react';
 import { Flame, Star, Download } from 'lucide-react';
-import { useProgressStore, levelFromXp, xpIntoLevel } from '@/store/progressStore';
-import { useOnboardingStore } from '@/store/onboardingStore';
-import { mockPlayer } from '@/data/gameData';
-import { gleams, trail } from '@/data/platform/gleams';
+import { useProgressStore } from '@/store/progressStore';
+import { gleams } from '@/data/platform/gleams';
 import { Card, CardLabel } from '@/components/nest/cards/Card';
 import { Bar } from '@/components/nest/cards/Bar';
 import { container, item } from '@/components/nest/cards/motion';
@@ -16,33 +15,26 @@ import { GleamGrid } from './GleamGrid';
 import { TrailList } from './TrailList';
 import { cn } from '@/lib/utils';
 
-/* ── helpers ─────────────────────────────────────────────────────────── */
-
-function rankFromLevel(level: number): string {
-  if (level >= 8) return 'Pathfinder';
-  if (level >= 5) return 'Rising Dev';
-  return 'Explorer';
-}
-
-/* ── name hydration (SSR-safe) ───────────────────────────────────────── */
-
-const subscribeName = (cb: () => void) => useOnboardingStore.subscribe(cb);
-const getName = () => useOnboardingStore.getState().data.name?.trim() || mockPlayer.name;
-const getServerName = () => mockPlayer.name;
-
-/* ── component ───────────────────────────────────────────────────────── */
-
+/**
+ * halo — the user's own record.
+ *
+ * Everything shown here is now the signed-in user's real data. It used to mix
+ * a `mockPlayer` object (whose `northStar` was rendered as *your* goal), a
+ * locally-invented XP total, and a hardcoded activity trail.
+ */
 export function HaloView() {
+  const { data: session } = useSession();
+
   const xp = useProgressStore((s) => s.xp);
+  const level = useProgressStore((s) => s.level);
+  const withinLevel = useProgressStore((s) => s.xpIntoLevel);
+  const rank = useProgressStore((s) => s.rank);
   const streakDays = useProgressStore((s) => s.streakDays);
-  const completed = useProgressStore((s) => s.completedNodeIds);
+  const goal = useProgressStore((s) => s.goal);
+  const coursesDone = useProgressStore((s) => s.completedCourseIds);
   const earnedGleamIds = useProgressStore((s) => s.earnedGleamIds);
 
-  const name = useSyncExternalStore(subscribeName, getName, getServerName);
-
-  const level = levelFromXp(xp);
-  const withinLevel = xpIntoLevel(xp);
-  const rank = rankFromLevel(level);
+  const name = session?.user?.name?.trim() || session?.user?.email?.split('@')[0] || 'you';
   const initial = name.charAt(0).toUpperCase();
 
   return (
@@ -80,9 +72,19 @@ export function HaloView() {
               <p className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
                 lv {level} · {rank}
               </p>
-              <p className="text-xs italic" style={{ color: 'var(--text-muted)' }}>
-                {mockPlayer.northStar}
-              </p>
+              {goal ? (
+                <p className="text-xs italic" style={{ color: 'var(--text-muted)' }}>
+                  {goal}
+                </p>
+              ) : (
+                <Link
+                  href="/settings"
+                  className="text-xs italic underline-offset-4 hover:underline"
+                  style={{ color: 'var(--text-muted)' }}
+                >
+                  set your north star →
+                </Link>
+              )}
 
               {/* XP bar */}
               <div className="mt-3 space-y-1">
@@ -97,9 +99,9 @@ export function HaloView() {
                 <span className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
                   <Star size={13} style={{ color: 'var(--text-primary)' }} />
                   <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                    {completed.length}
+                    {coursesDone.length}
                   </span>{' '}
-                  nodes
+                  courses
                 </span>
                 <span className="flex items-center gap-1.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
                   <Flame size={13} style={{ color: 'var(--text-primary)' }} />
@@ -141,7 +143,7 @@ export function HaloView() {
 
       {/* ── Trail ───────────────────────────────────────────────────── */}
       <div className="mb-4">
-        <TrailList trail={trail} />
+        <TrailList />
       </div>
 
       {/* ── Crest teaser ────────────────────────────────────────────── */}

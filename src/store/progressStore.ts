@@ -1,146 +1,173 @@
 import { create } from 'zustand';
 import { devtools, persist } from 'zustand/middleware';
-import { seedCompletedNodeIds } from '@/data/platform/trace';
-import { fetchProgress, progressMutate } from '@/lib/platform/sync';
+import {
+  fetchProgress,
+  progressMutate,
+  type ProgressResponse,
+} from '@/lib/platform/sync';
+import {
+  NEUTRAL_ATTRIBUTES,
+  XP_PER_LEVEL,
+  levelFromXp,
+  xpIntoLevel,
+  type AttributeKey,
+  type Attributes,
+} from '@/lib/progress/shared';
 
-/** XP needed per level (flat curve keeps the math legible). */
-export const XP_PER_LEVEL = 500;
-export const levelFromXp = (xp: number) => Math.floor(xp / XP_PER_LEVEL) + 1;
-export const xpIntoLevel = (xp: number) => Math.round(((xp % XP_PER_LEVEL) / XP_PER_LEVEL) * 100);
+export { XP_PER_LEVEL, levelFromXp, xpIntoLevel };
+export type { AttributeKey };
 
-export type AttributeKey = 'depth' | 'execution' | 'consistency' | 'collaboration' | 'clarity';
+/**
+ * The player's progress.
+ *
+ * Two kinds of state live here:
+ *
+ *  - **server-owned** (xp, rank, streak, attributes, completed materials and
+ *    courses) — read from `/api/progress` and never invented. Every write goes
+ *    through the API, which decides the XP; the response replaces local state.
+ *  - **local-only** (quest steps, saved drift items, assessments passed) — these
+ *    have no backend yet, so they are kept in localStorage and are explicitly
+ *    scoped to the account that produced them.
+ *
+ * Nothing here starts at a flattering number. A new user has zero XP, no
+ * streak, and no badges, because that is true.
+ */
 
-// Module-level guard — prevents concurrent or repeated hydration calls.
-let hydrating = false;
-
-interface ProgressState {
+export interface ServerProgress {
   xp: number;
+  level: number;
+  xpIntoLevel: number;
+  rank: string;
   streakDays: number;
-  completedNodeIds: string[];
+  goal: string | null;
+  onboardingCompleted: boolean;
+  attributes: Attributes;
+  completedMaterialIds: string[];
+  completedCourseIds: string[];
+}
+
+const EMPTY_SERVER: ServerProgress = {
+  xp: 0,
+  level: 1,
+  xpIntoLevel: 0,
+  rank: 'Newcomer',
+  streakDays: 0,
+  goal: null,
+  onboardingCompleted: false,
+  attributes: { ...NEUTRAL_ATTRIBUTES },
+  completedMaterialIds: [],
+  completedCourseIds: [],
+};
+
+interface LocalProgress {
   passedAssessmentIds: string[];
   claimedQuestIds: string[];
   questSteps: Record<string, boolean>; // key `${questId}:${stepId}`
   savedDriftIds: string[];
   earnedGleamIds: string[];
-  completedMaterialIds: string[];
-  completedCourseIds: string[];
-  attributes: Record<AttributeKey, number>;
-
-  /** Fetch server progress once; subsequent calls are no-ops. */
-  hydrate: () => Promise<void>;
-
-  // actions
-  addXp: (amount: number) => void;
-  completeNode: (nodeId: string, xp?: number) => void;
-  toggleMaterial: (id: string, xp?: number) => void;
-  completeCourse: (courseId: string, xp: number) => void;
-  passAssessment: (assessmentId: string, nodeId: string | undefined, xp: number) => void;
-  toggleQuestStep: (questId: string, stepId: string) => void;
-  claimQuest: (questId: string, xp: number) => void;
-  toggleSavedDrift: (id: string) => void;
-  earnGleam: (id: string) => void;
-  reset: () => void;
+  completedNodeIds: string[];
 }
 
-const initial = {
-  xp: 2340,
-  streakDays: 7,
-  completedNodeIds: seedCompletedNodeIds,
-  passedAssessmentIds: [] as string[],
-  claimedQuestIds: [] as string[],
-  questSteps: {} as Record<string, boolean>,
-  savedDriftIds: [] as string[],
-  earnedGleamIds: ['first-breach', 'streak-7'],
-  completedMaterialIds: [] as string[],
-  completedCourseIds: [] as string[],
-  attributes: {
-    depth: 64,
-    execution: 48,
-    consistency: 80,
-    collaboration: 32,
-    clarity: 55,
-  } as Record<AttributeKey, number>,
+const EMPTY_LOCAL: LocalProgress = {
+  passedAssessmentIds: [],
+  claimedQuestIds: [],
+  questSteps: {},
+  savedDriftIds: [],
+  earnedGleamIds: [],
+  completedNodeIds: [],
 };
 
-/**
- * The player's living progress — shared across trace, prove, spark, drift, halo.
- * Completing a prove unlocks a node, grants xp, and can light up gleams; everything
- * reads from here so the zones interconnect. Persisted to localStorage for logged-out
- * users; hydrated from the server when authenticated.
- */
+interface ProgressState extends ServerProgress, LocalProgress {
+  /** Which account the persisted local state belongs to. */
+  ownerId: string | null;
+  loading: boolean;
+  hydrated: boolean;
+
+  /** Pull the server snapshot for `userId`. Clears local state first if the
+   *  persisted data belongs to a different account — otherwise one person's
+   *  progress leaks into the next on a shared browser. */
+  hydrate: (userId: string) => Promise<void>;
+  /** Drop everything on sign-out. */
+  clear: () => void;
+
+  toggleMaterial: (materialId: string) => Promise<void>;
+  completeCourse: (courseId: string) => Promise<void>;
+
+  // local-only
+  passAssessment: (assessmentId: string, nodeId: string | undefined) => void;
+  toggleQuestStep: (questId: string, stepId: string) => void;
+  claimQuest: (questId: string) => void;
+  toggleSavedDrift: (id: string) => void;
+  earnGleam: (id: string) => void;
+}
+
+function applySnapshot(snapshot: ProgressResponse): ServerProgress {
+  return {
+    xp: snapshot.xp,
+    level: snapshot.level,
+    xpIntoLevel: snapshot.xpIntoLevel,
+    rank: snapshot.rank,
+    streakDays: snapshot.streakDays,
+    goal: snapshot.goal,
+    onboardingCompleted: snapshot.onboardingCompleted,
+    attributes: snapshot.attributes,
+    completedMaterialIds: snapshot.completedMaterialIds,
+    completedCourseIds: snapshot.completedCourseIds,
+  };
+}
+
 export const useProgressStore = create<ProgressState>()(
   devtools(
     persist(
       (set, get) => ({
-        ...initial,
+        ...EMPTY_SERVER,
+        ...EMPTY_LOCAL,
+        ownerId: null,
+        loading: false,
+        hydrated: false,
 
-        hydrate: async () => {
-          if (hydrating) return;
-          hydrating = true;
-          try {
-            const data = await fetchProgress();
-            // Only overwrite the server-backed fields; leave local-only fields untouched.
-            set({
-              xp: data.xp,
-              completedMaterialIds: data.completedMaterialIds,
-              completedCourseIds: data.completedCourseIds,
-            });
-          } finally {
-            // Reset so progress re-hydrates when the auth state changes (e.g. login).
-            hydrating = false;
-          }
-        },
+        hydrate: async (userId) => {
+          const { ownerId, loading } = get();
+          if (loading) return;
 
-        addXp: (amount) => {
-          set((s) => ({ xp: s.xp + amount }));
-          void progressMutate({ op: 'addXp', amount });
-        },
-
-        completeNode: (nodeId, xp = 0) =>
-          set((s) =>
-            s.completedNodeIds.includes(nodeId)
-              ? {}
-              : { completedNodeIds: [...s.completedNodeIds, nodeId], xp: s.xp + xp },
-          ),
-
-        toggleMaterial: (id, xp = 0) => {
-          set((s) => {
-            const done = s.completedMaterialIds.includes(id);
-            return {
-              completedMaterialIds: done
-                ? s.completedMaterialIds.filter((m) => m !== id)
-                : [...s.completedMaterialIds, id],
-              xp: done ? Math.max(0, s.xp - xp) : s.xp + xp,
-            };
+          set({
+            loading: true,
+            // A different account is signing in on this browser — the persisted
+            // local-only state is not theirs.
+            ...(ownerId && ownerId !== userId ? EMPTY_LOCAL : {}),
+            ownerId: userId,
           });
-          // xp is read from current state inside set — pass the param directly
-          void progressMutate({ op: 'toggleMaterial', materialId: id, xp });
+
+          const snapshot = await fetchProgress();
+          set({
+            ...(snapshot ? applySnapshot(snapshot) : {}),
+            loading: false,
+            hydrated: !!snapshot,
+          });
         },
 
-        completeCourse: (courseId, xp) => {
-          // Guard: only write-through if not already completed (optimistic matches server)
-          if (!get().completedCourseIds.includes(courseId)) {
-            set((s) => ({
-              completedCourseIds: [...s.completedCourseIds, courseId],
-              xp: s.xp + xp,
-            }));
-            void progressMutate({ op: 'completeCourse', courseId, xp });
-          }
+        clear: () => set({ ...EMPTY_SERVER, ...EMPTY_LOCAL, ownerId: null, hydrated: false }),
+
+        toggleMaterial: async (materialId) => {
+          const snapshot = await progressMutate({ op: 'toggleMaterial', materialId });
+          if (snapshot) set(applySnapshot(snapshot));
         },
 
-        passAssessment: (assessmentId, nodeId, xp) =>
+        completeCourse: async (courseId) => {
+          if (get().completedCourseIds.includes(courseId)) return;
+          const snapshot = await progressMutate({ op: 'completeCourse', courseId });
+          if (snapshot) set(applySnapshot(snapshot));
+        },
+
+        passAssessment: (assessmentId, nodeId) =>
           set((s) => {
-            const alreadyPassed = s.passedAssessmentIds.includes(assessmentId);
-            const completedNodeIds =
-              nodeId && !s.completedNodeIds.includes(nodeId)
-                ? [...s.completedNodeIds, nodeId]
-                : s.completedNodeIds;
+            if (s.passedAssessmentIds.includes(assessmentId)) return {};
             return {
-              passedAssessmentIds: alreadyPassed
-                ? s.passedAssessmentIds
-                : [...s.passedAssessmentIds, assessmentId],
-              completedNodeIds,
-              xp: alreadyPassed ? s.xp : s.xp + xp,
+              passedAssessmentIds: [...s.passedAssessmentIds, assessmentId],
+              completedNodeIds:
+                nodeId && !s.completedNodeIds.includes(nodeId)
+                  ? [...s.completedNodeIds, nodeId]
+                  : s.completedNodeIds,
             };
           }),
 
@@ -150,11 +177,11 @@ export const useProgressStore = create<ProgressState>()(
             return { questSteps: { ...s.questSteps, [key]: !s.questSteps[key] } };
           }),
 
-        claimQuest: (questId, xp) =>
+        claimQuest: (questId) =>
           set((s) =>
             s.claimedQuestIds.includes(questId)
               ? {}
-              : { claimedQuestIds: [...s.claimedQuestIds, questId], xp: s.xp + xp },
+              : { claimedQuestIds: [...s.claimedQuestIds, questId] }
           ),
 
         toggleSavedDrift: (id) =>
@@ -166,13 +193,27 @@ export const useProgressStore = create<ProgressState>()(
 
         earnGleam: (id) =>
           set((s) =>
-            s.earnedGleamIds.includes(id) ? {} : { earnedGleamIds: [...s.earnedGleamIds, id] },
+            s.earnedGleamIds.includes(id) ? {} : { earnedGleamIds: [...s.earnedGleamIds, id] }
           ),
-
-        reset: () => set({ ...initial }),
       }),
-      { name: 'north-progress' },
+      {
+        name: 'north-progress',
+        version: 3,
+        // Only the local-only half is persisted. Server-owned values are always
+        // re-read, so a stale localStorage entry can never show wrong XP.
+        partialize: (s) => ({
+          ownerId: s.ownerId,
+          passedAssessmentIds: s.passedAssessmentIds,
+          claimedQuestIds: s.claimedQuestIds,
+          questSteps: s.questSteps,
+          savedDriftIds: s.savedDriftIds,
+          earnedGleamIds: s.earnedGleamIds,
+          completedNodeIds: s.completedNodeIds,
+        }),
+        // v1/v2 persisted a fabricated 2340 XP and a 7-day streak. Discard it.
+        migrate: () => ({ ...EMPTY_LOCAL, ownerId: null }),
+      }
     ),
-    { name: 'progress' },
-  ),
+    { name: 'progress' }
+  )
 );

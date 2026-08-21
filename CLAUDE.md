@@ -25,14 +25,20 @@ npm run format:check # Check formatting
 | React | 19 |
 | Styling | Tailwind CSS 4 (via @tailwindcss/postcss) |
 | State | Zustand 5 (persist + devtools middleware) |
-| HTTP | Axios (interceptors, token injection) |
-| Animations | Framer Motion, Web Animations API |
+| Server state | TanStack Query (huddle), plain fetch elsewhere |
+| Database | PostgreSQL (Supabase) via Prisma 7 + driver adapter |
+| Auth | Auth.js / NextAuth v5, JWT sessions, credentials + Google |
+| Validation | Zod, on every route handler body |
+| AI | OpenAI (key stored encrypted in `AIConfig`) |
+| Animations | Framer Motion, GSAP |
 | Code Editor | Monaco Editor (@monaco-editor/react) |
-| Icons | react-icons |
+| Icons | lucide-react (app), react-icons (marketing) |
 | Utils | clsx, tailwind-merge |
 | Fonts | Roboto Condensed (body), Oswald (logo/headings) |
 
-**Planned backend**: Node.js + NestJS, PostgreSQL, Redis, Cloudinary/S3, LLM APIs.
+The backend is Next.js route handlers in this repo — there is no separate
+NestJS service, and the Axios client that once pointed at `localhost:3001` has
+been removed.
 
 ## Project Structure
 
@@ -120,13 +126,30 @@ Two modes: **dark** (default) and **light**. All colors are CSS variables in `gl
 - Skip responsive design on any component
 - Modify `globals.css` theme variables without understanding both theme modes
 
-### API Integration
+### Backend rules
 
-- All API calls go through `src/lib/api/client.ts`
-- Base URL: `NEXT_PUBLIC_API_BASE_URL` env var (default: `http://localhost:3001/api`)
-- Auth token stored in localStorage, auto-injected via request interceptor
-- 401 responses auto-redirect to `/login`
-- Timeout: 30 seconds
+Route handlers live in `src/app/api/**`. Every one of them:
+
+- wraps its body in `route()` from `src/lib/api/errors.ts`, so a throw becomes a
+  correct status code and internal detail is logged, never returned;
+- calls `requireUser()` or `requireAdmin()` from `src/lib/api/guard.ts` before
+  touching anything user-scoped. There is no anonymous fallback identity;
+- validates its body with a Zod schema. Never cast `unknown` into Prisma;
+- decides its own numbers. XP, scores, ranks and streaks are derived server-side
+  in `src/lib/progress/service.ts` — a client never sends an amount;
+- uses `enforce()` from `src/lib/api/rate-limit.ts` on anything unauthenticated
+  or expensive.
+
+Authorization is layered: `src/proxy.ts` is a deny-by-default route gate,
+`(zones)/layout.tsx` applies maintenance mode and feature flags, and every
+handler checks again for itself.
+
+Secrets that must live in the database go through `src/lib/crypto/secrets.ts`
+(AES-256-GCM). Never store a provider credential in plaintext.
+
+Schema changes are migrations, not `db push`. See `prisma/migrations/README.md`
+— the database is shared across worktrees, so migrations must be additive and
+idempotent, and new tables need `ENABLE ROW LEVEL SECURITY`.
 
 ### State Management Pattern
 
@@ -174,16 +197,31 @@ export default function ComponentName({ className }: ComponentNameProps) {
 
 ## Current Status
 
-**Completed**: Landing page (Hero, Features, HowItWorks, CTA, Navbar, Footer), theme system, CodeSpaces IDE prototype, type definitions, API client, Zustand stores (auth, skills, theme), utility functions, constants/routes.
+**Real, end to end**: auth (credentials + Google, JWT, role and suspension
+enforced), the CMS content chain (topics → courses → materials → roadmaps),
+per-user progress and XP, streaks and the activity log, huddle (rooms, posts,
+comments, votes, DMs, reports), moderation, the admin panel (users, stats,
+health, feature flags, AI configuration), onboarding persisted to `UserProfile`,
+the leaderboard (opt-in), and the nest dashboard.
 
-**Next**: Authentication pages, Dashboard, Skill Tree visualization, Assessment system, AI chatbot integration.
+**Static content, not yet in the database**: the `prove` assessments, `spark`
+quests, `drift` feed, `flare` events, `ping` notifications, `chart` academics and
+`field` job market all still read from `src/data/platform/*`. The Prisma models
+for assessments and quests exist but nothing writes to them.
+
+**Known gaps**: three separate skill-tree datasets describe the same subject
+(`src/data/curriculum.ts`, `src/data/skill-trees/`, and the DB `Course` chain);
+thirteen zone sub-routes render `ZoneStub`. Both are catalogued in
+`docs/audit/2026-08-22-audit-and-fix-plan.md`.
 
 ## Environment Variables
 
-```env
-NEXT_PUBLIC_API_BASE_URL=http://localhost:3001/api   # Backend API
-NEXT_PUBLIC_APP_URL=http://localhost:3000             # Frontend URL
-```
+See `.env.example`. The ones with no safe default:
+
+- `DATABASE_URL` / `DIRECT_URL` — pooled and direct Postgres connections.
+- `AUTH_SECRET` — `npx auth secret`.
+- `SECRETS_ENCRYPTION_KEY` — 32 bytes; required before any provider credential
+  can be stored.
 
 ## General Guidelines
 

@@ -234,27 +234,33 @@ export const webDevelopmentTree: SkillTreeData = {
   ],
 };
 
-export type MockUserProgress = Record<
+export type SkillProgressMap = Record<
   string,
   'locked' | 'unlocked' | 'in-progress' | 'completed'
 >;
 
-export const mockProgress: MockUserProgress = {
-  'web-fundamentals': 'completed',
-  html: 'completed',
-  css: 'completed',
-  javascript: 'completed',
-  git: 'completed',
-  responsive: 'in-progress',
-  dom: 'in-progress',
-  'async-js': 'unlocked',
-  typescript: 'unlocked',
-  tailwind: 'locked',
-  react: 'locked',
-  'react-hooks': 'locked',
-  'state-mgmt': 'locked',
-  'api-design': 'unlocked',
-  nextjs: 'locked',
-  databases: 'locked',
-  fullstack: 'locked',
-};
+/** @deprecated Kept for the canvas prop type; use `SkillProgressMap`. */
+export type MockUserProgress = SkillProgressMap;
+
+/**
+ * Derive the tree's status map from a set of completed node ids.
+ *
+ * This replaces a hardcoded `mockProgress` constant that marked five nodes
+ * complete and two in progress for every visitor, signed in or not. With no
+ * completions, a node is unlocked when its prerequisites are met and locked
+ * otherwise, which describes the curriculum graph rather than a fake user.
+ */
+export function deriveProgress(
+  tree: SkillTreeData,
+  completed: ReadonlySet<string> = new Set()
+): SkillProgressMap {
+  const map: SkillProgressMap = {};
+  for (const node of tree.nodes) {
+    if (completed.has(node.id)) {
+      map[node.id] = 'completed';
+      continue;
+    }
+    map[node.id] = node.prerequisites.every((p) => completed.has(p)) ? 'unlocked' : 'locked';
+  }
+  return map;
+}

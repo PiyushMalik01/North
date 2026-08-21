@@ -22,7 +22,12 @@ export interface Material {
   courseId: string;
   type: MaterialType;
   title: string;
-  url: string;
+  /**
+   * Where the material lives, or null for an `exercise`, which is completed
+   * in-app. Never a placeholder: if there is nothing to open, there is no URL,
+   * and the UI renders the row without a link rather than a dead one.
+   */
+  url: string | null;
   minutes: number;
 }
 
@@ -81,53 +86,82 @@ export const seedCourses: Course[] = [
   { id: 'c-sql', topicId: 't-backend', title: 'SQL & Modeling', level: 'intermediate', summary: 'Schemas, joins, and indexes that scale.', tags: ['sql', 'db'], xp: 240 },
 ];
 
-const mat = (id: string, courseId: string, type: MaterialType, title: string, minutes: number, url = '#'): Material => ({ id, courseId, type, title, url, minutes });
+/**
+ * `url` is required for everything except `exercise`, which is done in-app.
+ * The signature enforces that so a linked material can never ship without a
+ * destination — the previous helper defaulted every one of these to `'#'`.
+ */
+function mat(
+  id: string,
+  courseId: string,
+  type: Exclude<MaterialType, 'exercise'>,
+  title: string,
+  minutes: number,
+  url: string
+): Material;
+function mat(
+  id: string,
+  courseId: string,
+  type: 'exercise',
+  title: string,
+  minutes: number
+): Material;
+function mat(
+  id: string,
+  courseId: string,
+  type: MaterialType,
+  title: string,
+  minutes: number,
+  url?: string
+): Material {
+  return { id, courseId, type, title, url: url ?? null, minutes };
+}
 
 export const seedMaterials: Material[] = [
   // HTML
-  mat('m-html-1', 'c-html', 'video', 'HTML document structure', 9),
-  mat('m-html-2', 'c-html', 'article', 'Landmarks & semantic tags', 7),
+  mat('m-html-1', 'c-html', 'video', 'HTML document structure', 9, 'https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content/Basic_HTML_syntax'),
+  mat('m-html-2', 'c-html', 'article', 'Landmarks & semantic tags', 7, 'https://developer.mozilla.org/en-US/docs/Glossary/Semantics'),
   mat('m-html-3', 'c-html', 'exercise', 'Mark up a blog post', 15),
   // CSS
-  mat('m-css-1', 'c-css', 'video', 'The box model & the cascade', 12),
-  mat('m-css-2', 'c-css', 'article', 'Flexbox deep dive', 10),
-  mat('m-css-3', 'c-css', 'doc', 'Grid cheat sheet', 5),
+  mat('m-css-1', 'c-css', 'video', 'The box model & the cascade', 12, 'https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics/Box_model'),
+  mat('m-css-2', 'c-css', 'article', 'Flexbox deep dive', 10, 'https://css-tricks.com/snippets/css/a-guide-to-flexbox/'),
+  mat('m-css-3', 'c-css', 'doc', 'Grid cheat sheet', 5, 'https://css-tricks.com/snippets/css/complete-guide-grid/'),
   mat('m-css-4', 'c-css', 'exercise', 'Build a responsive card grid', 20),
   // JS
-  mat('m-js-1', 'c-js', 'video', 'Values, types, and coercion', 14),
-  mat('m-js-2', 'c-js', 'article', 'Scope & closures explained', 11),
-  mat('m-js-3', 'c-js', 'video', 'The event loop', 13),
+  mat('m-js-1', 'c-js', 'video', 'Values, types, and coercion', 14, 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Grammar_and_types'),
+  mat('m-js-2', 'c-js', 'article', 'Scope & closures explained', 11, 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Closures'),
+  mat('m-js-3', 'c-js', 'video', 'The event loop', 13, 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Execution_model'),
   mat('m-js-4', 'c-js', 'exercise', 'Implement debounce & throttle', 18),
   // Async
-  mat('m-async-1', 'c-async', 'video', 'Promises from scratch', 12),
-  mat('m-async-2', 'c-async', 'article', 'async/await patterns', 9),
+  mat('m-async-1', 'c-async', 'video', 'Promises from scratch', 12, 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Using_promises'),
+  mat('m-async-2', 'c-async', 'article', 'async/await patterns', 9, 'https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/async_function'),
   mat('m-async-3', 'c-async', 'exercise', 'Build a retrying fetch', 16),
   // React
-  mat('m-react-1', 'c-react', 'video', 'Thinking in components', 15),
-  mat('m-react-2', 'c-react', 'article', 'Props, state, and re-renders', 10),
+  mat('m-react-1', 'c-react', 'video', 'Thinking in components', 15, 'https://react.dev/learn/thinking-in-react'),
+  mat('m-react-2', 'c-react', 'article', 'Props, state, and re-renders', 10, 'https://react.dev/learn/render-and-commit'),
   mat('m-react-3', 'c-react', 'exercise', 'Build a filterable list', 22),
   // Hooks
-  mat('m-hooks-1', 'c-hooks', 'video', 'useState & useEffect', 13),
-  mat('m-hooks-2', 'c-hooks', 'doc', 'Rules of hooks', 4),
+  mat('m-hooks-1', 'c-hooks', 'video', 'useState & useEffect', 13, 'https://react.dev/reference/react/useState'),
+  mat('m-hooks-2', 'c-hooks', 'doc', 'Rules of hooks', 4, 'https://react.dev/reference/rules/rules-of-hooks'),
   mat('m-hooks-3', 'c-hooks', 'exercise', 'Write a useLocalStorage hook', 18),
   // App Router
-  mat('m-ar-1', 'c-approuter', 'video', 'Server vs client components', 16),
-  mat('m-ar-2', 'c-approuter', 'article', 'Layouts, loading & streaming', 12),
+  mat('m-ar-1', 'c-approuter', 'video', 'Server vs client components', 16, 'https://nextjs.org/docs/app/getting-started/server-and-client-components'),
+  mat('m-ar-2', 'c-approuter', 'article', 'Layouts, loading & streaming', 12, 'https://nextjs.org/docs/app/api-reference/file-conventions/loading'),
   mat('m-ar-3', 'c-approuter', 'exercise', 'Ship a streamed dashboard', 25),
   // TS
-  mat('m-ts-1', 'c-ts', 'video', 'Types & narrowing', 12),
-  mat('m-ts-2', 'c-ts', 'article', 'Generics in practice', 10),
+  mat('m-ts-1', 'c-ts', 'video', 'Types & narrowing', 12, 'https://www.typescriptlang.org/docs/handbook/2/narrowing.html'),
+  mat('m-ts-2', 'c-ts', 'article', 'Generics in practice', 10, 'https://www.typescriptlang.org/docs/handbook/2/generics.html'),
   // DSA arrays
-  mat('m-arr-1', 'c-arrays', 'video', 'Two pointers & sliding window', 14),
+  mat('m-arr-1', 'c-arrays', 'video', 'Two pointers & sliding window', 14, 'https://www.geeksforgeeks.org/dsa/two-pointers-technique/'),
   mat('m-arr-2', 'c-arrays', 'exercise', 'Solve: two sum, group anagrams', 30),
   // DSA trees
-  mat('m-tree-1', 'c-trees', 'video', 'BFS & DFS', 16),
+  mat('m-tree-1', 'c-trees', 'video', 'BFS & DFS', 16, 'https://www.geeksforgeeks.org/dsa/difference-between-bfs-and-dfs/'),
   mat('m-tree-2', 'c-trees', 'exercise', 'Solve: level order, num islands', 35),
   // REST
-  mat('m-rest-1', 'c-rest', 'video', 'Resources, verbs, status codes', 13),
-  mat('m-rest-2', 'c-rest', 'doc', 'API design checklist', 6),
+  mat('m-rest-1', 'c-rest', 'video', 'Resources, verbs, status codes', 13, 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Methods'),
+  mat('m-rest-2', 'c-rest', 'doc', 'API design checklist', 6, 'https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status'),
   // SQL
-  mat('m-sql-1', 'c-sql', 'video', 'Joins & relationships', 15),
+  mat('m-sql-1', 'c-sql', 'video', 'Joins & relationships', 15, 'https://www.postgresql.org/docs/current/tutorial-join.html'),
   mat('m-sql-2', 'c-sql', 'exercise', 'Model a learning platform', 28),
 ];
 

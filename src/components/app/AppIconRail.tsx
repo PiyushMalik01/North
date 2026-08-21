@@ -6,8 +6,7 @@ import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { useSession } from 'next-auth/react';
 import { Settings, type LucideIcon } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { NAV_SECTIONS, POP, type NavItem } from './nav';
+import { NAV_SECTIONS, type NavItem } from './nav';
 import { springIndicator } from './motion';
 
 /**

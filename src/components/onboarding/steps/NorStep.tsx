@@ -6,8 +6,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { computeProfile } from '@/lib/onboarding/profile';
-import { buildNorSystemPrompt, parseNorMessage } from '@/lib/onboarding/norPrompt';
+import { parseNorMessage } from '@/lib/onboarding/norPrompt';
 import { parseSSEStream } from '@/lib/utils/parseSSE';
+import type { OnboardingProfile } from '@/types';
 
 interface Msg {
   id: number;
@@ -33,9 +34,13 @@ export function NorStep() {
   const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [ended, setEnded] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const sysPrompt = useRef('');
-  const apiMsgs = useRef<{ role: string; content: string }[]>([]);
+  // The system prompt is built on the server from this profile. Sending a
+  // prompt string would let any caller replace nor's instructions.
+  const promptContext = useRef<{ name: string; profile: OnboardingProfile } | null>(null);
+  const apiMsgs = useRef<{ role: 'user' | 'assistant'; content: string }[]>([]);
   const userTurns = useRef(0);
   const kicked = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -49,15 +54,21 @@ export function NorStep() {
     if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
   }, [messages, chips, ended, streaming]);
 
-  const stream = useCallback(async (history: { role: string; content: string }[]) => {
+  const stream = useCallback(async (history: { role: 'user' | 'assistant'; content: string }[]) => {
     setStreaming(true);
     setChips([]);
     setMessages((m) => [...m, { id: mid++, role: 'nor', text: '' }]);
     try {
+      const ctx = promptContext.current;
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: history, systemPrompt: sysPrompt.current }),
+        body: JSON.stringify({
+          messages: history,
+          prompt: ctx
+            ? { id: 'nor-onboarding', name: ctx.name, profile: ctx.profile }
+            : { id: 'nor' },
+        }),
       });
       if (!res.ok || !res.body) throw new Error('unreachable');
 
@@ -105,7 +116,7 @@ export function NorStep() {
     if (phase !== 'chat' || kicked.current) return;
     kicked.current = true;
     const data = useOnboardingStore.getState().data;
-    sysPrompt.current = buildNorSystemPrompt(computeProfile(data), data.name);
+    promptContext.current = { name: data.name, profile: computeProfile(data) };
     apiMsgs.current = [{ role: 'user', content: '[start]' }];
     stream(apiMsgs.current);
   }, [phase, stream]);
@@ -124,10 +135,37 @@ export function NorStep() {
     [streaming, ended, stream],
   );
 
-  const enter = () => {
+  /**
+   * Save the profile, then go to the dashboard.
+   *
+   * Everything onboarding infers used to live in localStorage and nowhere else,
+   * so it was lost on a browser clear or a second device. The raw answers go to
+   * the server, which computes and stores the profile itself.
+   */
+  const enter = useCallback(async () => {
+    if (saving) return;
+    setSaving(true);
+    const data = useOnboardingStore.getState().data;
+    try {
+      const res = await fetch('/api/onboarding', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      if (!res.ok) {
+        setSaveError("couldn't save your profile — check your connection and try again.");
+        setSaving(false);
+        return;
+      }
+    } catch {
+      setSaveError("couldn't reach the server — check your connection and try again.");
+      setSaving(false);
+      return;
+    }
     markCompleted();
     router.push('/dashboard');
-  };
+    router.refresh();
+  }, [markCompleted, router, saving]);
 
   // ─── Intro ───
   if (phase === 'intro') {
@@ -234,16 +272,23 @@ export function NorStep() {
       </div>
 
       {ended ? (
-        <div className="p-4 border-t border-[var(--border-color)]/70">
+        <div className="space-y-2 p-4 border-t border-[var(--border-color)]/70">
+          {saveError && (
+            <p className="text-[13px] text-red-500" role="alert">
+              {saveError}
+            </p>
+          )}
           <button
             type="button"
-            onClick={enter}
+            onClick={() => void enter()}
+            disabled={saving}
             className={cn(
               'w-full h-12 rounded-xl font-semibold text-sm cursor-pointer',
               'bg-[var(--accent)] text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] transition-colors duration-150',
+              'disabled:opacity-60 disabled:cursor-not-allowed',
             )}
           >
-            enter &rarr;
+            {saving ? 'saving…' : 'enter →'}
           </button>
         </div>
       ) : (

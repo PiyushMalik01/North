@@ -1,0 +1,47 @@
+# Migrations
+
+Until now this project had no migration history at all: the schema was applied with `prisma db push`, which performs unversioned DDL with implicit data loss and offers no rollback.
+`npm run build` also never applied anything, so a deploy could ship code that expected columns nobody had created.
+
+There are four migrations.
+
+| Migration | Purpose |
+|---|---|
+| `20260822000000_init` | The full current schema. Only ever runs on an empty database. |
+| `20260822000010_enable_rls` | Enables row level security on every public table, matching the convention the existing database already follows. |
+| `20260822000050_upgrade_from_db_push` | Transforms an existing `db push` database into the current schema. Fully idempotent, and a no-op on a fresh one. |
+| `20260822000100_integrity_constraints` | CHECK constraints, partial unique indexes, and partial feed indexes that the Prisma schema language cannot express. |
+
+## A fresh database
+
+```bash
+npm run db:deploy   # prisma migrate deploy
+npm run db:seed
+```
+
+## An existing database (the shared Supabase project)
+
+The tables already exist, so `_init` must be recorded as applied rather than replayed.
+Baseline once, then deploy:
+
+```bash
+npx prisma migrate resolve --applied 20260822000000_init
+npx prisma migrate deploy
+```
+
+`_upgrade_from_db_push` then does the real work:
+
+- adds `User.status`, `Post.removedAt`, `Comment.removedAt`, the new `AIConfig` columns, and a primary key for `Session`;
+- backfills `Quest.key` from each quest's title so the unique index can be created;
+- makes `Material.url` nullable and clears the 33 rows that pointed at `"#"`;
+- splits `Vote` into `PostVote` and `CommentVote`, copying valid rows across and discarding the ones the old NULL-permissive constraints allowed (no target, both targets, or a value outside -1/1);
+- recomputes `Post.score` and `Comment.score` from the vote rows, which had drifted from the invented values the old seed wrote;
+- creates `Report` and `FeatureFlag`, enables RLS on all four new tables;
+- adds every missing index;
+- clamps out-of-range legacy values so the CHECK constraints in the next migration cannot fail.
+
+## Notes
+
+- The database is shared across git worktrees. Assume someone else is using it: migrations here are additive and idempotent by design.
+- New tables need RLS enabled, because every existing public table has it on. `_upgrade_from_db_push` and `_enable_rls` both handle this; do the same for anything added later.
+- `npm run build` now runs `prisma migrate deploy` before `next build`. Use `npm run build:no-migrate` when building without database access.

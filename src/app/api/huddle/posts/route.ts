@@ -1,23 +1,32 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getCurrentUser } from '@/lib/huddle/session';
-import { createPostSchema } from '@/lib/huddle/schemas';
+import { getCurrentUser, requireCommunityMember } from '@/lib/huddle/session';
+import {
+  createPostSchema,
+  decodeCursor,
+  encodeCursor,
+  olderThan,
+} from '@/lib/huddle/schemas';
+import { route, readJson, notFound } from '@/lib/api/errors';
+import { enforce } from '@/lib/api/rate-limit';
 import type { PostDTO, Page } from '@/lib/huddle/types';
 
 const PAGE = 15;
 
-export async function GET(req: Request) {
+export const GET = route(async (req: Request) => {
   const me = await getCurrentUser();
   const url = new URL(req.url);
   const slug = url.searchParams.get('community');
-  const cursor = url.searchParams.get('cursor');
+  const cursor = decodeCursor(url.searchParams.get('cursor'));
 
   const rows = await prisma.post.findMany({
     where: {
+      removedAt: null,
       ...(slug ? { community: { slug } } : {}),
-      ...(cursor ? { createdAt: { lt: new Date(cursor) } } : {}),
+      ...olderThan(cursor),
     },
-    orderBy: { createdAt: 'desc' },
+    // Tie-break on id so rows sharing a timestamp are never skipped.
+    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: PAGE + 1,
     include: {
       author: { select: { id: true, name: true } },
@@ -41,33 +50,30 @@ export async function GET(req: Request) {
     commentCount: p._count.comments,
   }));
 
+  const last = slice[slice.length - 1];
   const page: Page<PostDTO> = {
     items,
-    nextCursor: hasMore ? slice[slice.length - 1].createdAt.toISOString() : null,
+    nextCursor: hasMore && last ? encodeCursor(last.createdAt, last.id) : null,
   };
   return NextResponse.json(page);
-}
+});
 
-export async function POST(req: Request) {
+export const POST = route(async (req: Request) => {
   const me = await getCurrentUser();
-  const parsed = createPostSchema.safeParse(await req.json());
-  if (!parsed.success) return NextResponse.json({ error: 'Invalid body' }, { status: 400 });
+  enforce(`post:${me.id}`, 10, 60_000);
 
-  const { communitySlug, title, body } = parsed.data;
-  const community = await prisma.community.findUnique({ where: { slug: communitySlug }, select: { id: true } });
-  if (!community) return NextResponse.json({ error: 'Community not found' }, { status: 404 });
+  const { communitySlug, title, body } = createPostSchema.parse(await readJson(req));
+
+  const community = await prisma.community.findUnique({
+    where: { slug: communitySlug },
+    select: { id: true, slug: true, name: true },
+  });
+  if (!community) throw notFound('Community not found');
+  await requireCommunityMember(community.id, me.id);
 
   const p = await prisma.post.create({
-    data: {
-      community: { connect: { id: community.id } },
-      author: { connect: { id: me.id } },
-      title,
-      body,
-    },
-    include: {
-      author: { select: { id: true, name: true } },
-      community: { select: { slug: true, name: true } },
-    },
+    data: { communityId: community.id, authorId: me.id, title, body },
+    include: { author: { select: { id: true, name: true } } },
   });
 
   const dto: PostDTO = {
@@ -78,8 +84,8 @@ export async function POST(req: Request) {
     myVote: 0,
     createdAt: p.createdAt.toISOString(),
     author: { id: p.author.id, name: p.author.name ?? 'anon' },
-    community: { slug: p.community.slug, name: p.community.name },
+    community: { slug: community.slug, name: community.name },
     commentCount: 0,
   };
   return NextResponse.json(dto, { status: 201 });
-}
+});

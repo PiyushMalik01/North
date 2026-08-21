@@ -1,17 +1,29 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { getCurrentUser } from '@/lib/huddle/session';
+import { getCurrentUser, requireThreadMember } from '@/lib/huddle/session';
 import { readSchema } from '@/lib/huddle/schemas';
+import { route, readJson, badRequest } from '@/lib/api/errors';
 
-export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
+export const POST = route(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
   const me = await getCurrentUser();
   const { id } = await ctx.params;
-  const parsed = readSchema.safeParse(await req.json());
-  if (!parsed.success) return NextResponse.json({ error: 'Invalid body' }, { status: 400 });
+  await requireThreadMember(id, me.id);
 
-  await prisma.threadParticipant.updateMany({
-    where: { threadId: id, userId: me.id },
-    data: { lastReadMessageId: parsed.data.messageId },
+  const { messageId } = readSchema.parse(await readJson(req));
+
+  // The marker has to point at a message in *this* thread, otherwise the unread
+  // computation compares against an id it will never see again and the thread
+  // stays permanently unread.
+  const message = await prisma.message.findFirst({
+    where: { id: messageId, threadId: id },
+    select: { id: true },
   });
+  if (!message) throw badRequest('That message is not in this conversation');
+
+  await prisma.threadParticipant.update({
+    where: { threadId_userId: { threadId: id, userId: me.id } },
+    data: { lastReadMessageId: messageId },
+  });
+
   return NextResponse.json({ ok: true });
-}
+});

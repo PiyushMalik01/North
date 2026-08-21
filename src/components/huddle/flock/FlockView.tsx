@@ -35,7 +35,9 @@ export function FlockView() {
         {groups.map((g) => (
           <Link
             key={g.id}
-            href="/huddle/chat"
+            // Opens this crew's conversation. It used to link to bare
+            // /huddle/chat, which lands on "select a chat to start".
+            href={`/huddle/chat?thread=${g.id}`}
             className="rounded-2xl border p-4 transition-transform hover:-translate-y-0.5"
             style={{ background: 'var(--scene-card)', borderColor: 'var(--scene-card-border)' }}
           >

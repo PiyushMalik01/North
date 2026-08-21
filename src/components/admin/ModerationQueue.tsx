@@ -1,95 +1,123 @@
 'use client';
 
-import { useState } from 'react';
-import { Check, Trash2, Flag, MessageSquare, FileText, ShieldAlert } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Check, Trash2, Flag, MessageSquare, FileText, Undo2, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
+
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { moderationQueue, type ModItem, type ReportStatus } from '@/data/platform/admin';
+import {
+  adminGet,
+  adminWrite,
+  type ModerationItem,
+  type ModerationResponse,
+} from '@/lib/admin/client';
 
-type TabValue = ReportStatus | 'all';
+type TabValue = 'PENDING' | 'APPROVED' | 'REMOVED';
 
-function KindIcon({ kind }: { kind: ModItem['kind'] }) {
-  return kind === 'post' ? (
-    <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-  ) : (
-    <MessageSquare className="h-4 w-4 shrink-0 text-muted-foreground" />
-  );
-}
+const SEVERE = new Set(['HARASSMENT', 'HATE']);
 
 function ReasonBadge({ reason }: { reason: string }) {
-  const destructiveReasons = ['harassment', 'hate', 'violence'];
-  const variant = destructiveReasons.includes(reason) ? 'destructive' : 'outline';
-  return <Badge variant={variant}>{reason}</Badge>;
-}
-
-function ResolvedBadge({ status }: { status: ReportStatus }) {
-  if (status === 'approved') {
-    return (
-      <Badge variant="outline" className="border-emerald-600 text-emerald-600">
-        approved
-      </Badge>
-    );
-  }
   return (
-    <Badge variant="outline" className="border-destructive text-destructive">
-      removed
+    <Badge variant={SEVERE.has(reason) ? 'destructive' : 'outline'}>
+      {reason.toLowerCase().replace('_', ' ')}
     </Badge>
   );
 }
 
 function ItemCard({
   item,
-  onApprove,
-  onRemove,
+  busy,
+  onResolve,
 }: {
-  item: ModItem;
-  onApprove: (id: string) => void;
-  onRemove: (id: string) => void;
+  item: ModerationItem;
+  busy: boolean;
+  onResolve: (item: ModerationItem, action: 'approve' | 'remove' | 'restore') => void;
 }) {
   return (
     <Card>
       <CardContent className="pt-4">
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <KindIcon kind={item.kind} />
+          {item.kind === 'post' ? (
+            <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+          ) : (
+            <MessageSquare className="h-4 w-4 shrink-0 text-muted-foreground" />
+          )}
           <span className="font-medium text-foreground">{item.author}</span>
-          <ReasonBadge reason={item.reason} />
+          {item.reasons.map((r) => (
+            <ReasonBadge key={r} reason={r} />
+          ))}
           <span className="flex items-center gap-1 text-muted-foreground">
             <Flag className="h-3.5 w-3.5" />
             {item.reports}
           </span>
-          <span className="ml-auto text-xs text-muted-foreground">{item.ago}</span>
+          {item.removed && <Badge variant="destructive">removed</Badge>}
+          <time
+            dateTime={item.firstReportedAt}
+            className="ml-auto text-xs text-muted-foreground"
+            title={new Date(item.firstReportedAt).toLocaleString()}
+          >
+            {new Date(item.firstReportedAt).toLocaleDateString()}
+          </time>
         </div>
 
-        <p className="mt-2 text-sm italic text-muted-foreground">&ldquo;{item.excerpt}&rdquo;</p>
+        <p className="mt-2 line-clamp-3 text-sm italic text-muted-foreground">
+          &ldquo;{item.excerpt}&rdquo;
+        </p>
 
-        <div className="mt-3 flex items-center gap-2">
-          {item.status === 'pending' ? (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {item.status === 'PENDING' && !item.removed ? (
             <>
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => onApprove(item.id)}
+                disabled={busy}
+                onClick={() => onResolve(item, 'approve')}
                 className="gap-1.5"
               >
                 <Check className="h-3.5 w-3.5" />
-                Approve
+                Keep
               </Button>
               <Button
                 size="sm"
                 variant="destructive"
-                onClick={() => onRemove(item.id)}
+                disabled={busy}
+                onClick={() => onResolve(item, 'remove')}
                 className="gap-1.5"
               >
                 <Trash2 className="h-3.5 w-3.5" />
                 Remove
               </Button>
             </>
+          ) : item.removed ? (
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => onResolve(item, 'restore')}
+              className="gap-1.5"
+            >
+              <Undo2 className="h-3.5 w-3.5" />
+              Restore
+            </Button>
           ) : (
-            <ResolvedBadge status={item.status} />
+            <Badge variant="outline" className="border-emerald-600 text-emerald-600">
+              kept
+            </Badge>
+          )}
+
+          {item.postId && (
+            <Link
+              href={`/huddle/post/${item.postId}`}
+              className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground transition-opacity hover:opacity-70"
+            >
+              View in context
+              <ExternalLink className="h-3 w-3" />
+            </Link>
           )}
         </div>
       </CardContent>
@@ -97,76 +125,113 @@ function ItemCard({
   );
 }
 
-function EmptyState({ tab }: { tab: TabValue }) {
-  const messages: Record<TabValue, string> = {
-    pending: 'Nothing pending — queue is clear.',
-    approved: 'No approved items yet.',
-    removed: 'No removed items yet.',
-    all: 'No items in the queue.',
-  };
-  return (
-    <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
-      {messages[tab]}
-    </div>
-  );
-}
-
+/** Backed by the `Report` table. Approve and Remove change the database. */
 export default function ModerationQueue() {
-  const [items, setItems] = useState<ModItem[]>(moderationQueue);
-  const [tab, setTab] = useState<TabValue>('pending');
+  const [data, setData] = useState<ModerationResponse | null>(null);
+  const [tab, setTab] = useState<TabValue>('PENDING');
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
-  const pendingCount = items.filter((i) => i.status === 'pending').length;
+  const load = useCallback(async (status: TabValue) => {
+    const body = await adminGet<ModerationResponse>(
+      `/api/admin/moderation?status=${status}`
+    ).catch((err: unknown) => {
+      setError(err instanceof Error ? err.message : 'Could not load the moderation queue.');
+      return null;
+    });
+    if (body) {
+      setData(body);
+      setError(null);
+    }
+  }, []);
 
-  function handleApprove(id: string) {
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, status: 'approved' } : i)));
-    toast.success('Kept — marked approved');
+  // The fetch is inlined rather than calling `load` directly, so no state is
+  // written synchronously in the effect body.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const body = await adminGet<ModerationResponse>(
+        `/api/admin/moderation?status=${tab}`
+      ).catch((err: unknown) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : 'Could not load the moderation queue.');
+        }
+        return null;
+      });
+      if (body && !cancelled) {
+        setData(body);
+        setError(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [tab]);
+
+  async function resolve(item: ModerationItem, action: 'approve' | 'remove' | 'restore') {
+    setBusy(item.key);
+    const result = await adminWrite<{ ok: true }>('/api/admin/moderation', {
+      kind: item.kind,
+      targetId: item.targetId,
+      action,
+    });
+    setBusy(null);
+    if (!result) return;
+
+    toast.success(
+      action === 'remove' ? 'Content removed' : action === 'restore' ? 'Content restored' : 'Kept'
+    );
+    await load(tab);
   }
 
-  function handleRemove(id: string) {
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, status: 'removed' } : i)));
-    toast('Content removed');
-  }
-
-  const filtered = tab === 'all' ? items : items.filter((i) => i.status === tab);
+  const counts = data?.counts;
 
   return (
     <div>
-      <AdminHeader title="Moderation" description="Review reported huddle content.">
-        <Badge variant="outline" className="gap-1.5 text-xs text-muted-foreground">
-          <ShieldAlert className="h-3.5 w-3.5" />
-          Mock data — DB offline
-        </Badge>
-      </AdminHeader>
+      <AdminHeader title="Moderation" description="Review reported huddle content." />
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as TabValue)}>
         <TabsList className="mb-4">
-          <TabsTrigger value="pending" className="gap-1.5">
+          <TabsTrigger value="PENDING" className="gap-1.5">
             Pending
-            {pendingCount > 0 && (
+            {!!counts?.pending && (
               <Badge variant="destructive" className="h-4 min-w-4 px-1 text-[10px]">
-                {pendingCount}
+                {counts.pending}
               </Badge>
             )}
           </TabsTrigger>
-          <TabsTrigger value="approved">Approved</TabsTrigger>
-          <TabsTrigger value="removed">Removed</TabsTrigger>
-          <TabsTrigger value="all">All</TabsTrigger>
+          <TabsTrigger value="APPROVED">Kept</TabsTrigger>
+          <TabsTrigger value="REMOVED">Removed</TabsTrigger>
         </TabsList>
 
-        {(['pending', 'approved', 'removed', 'all'] as TabValue[]).map((t) => (
+        {(['PENDING', 'APPROVED', 'REMOVED'] as TabValue[]).map((t) => (
           <TabsContent key={t} value={t} className="space-y-3">
-            {filtered.length === 0 ? (
-              <EmptyState tab={tab} />
-            ) : (
-              filtered.map((item) => (
-                <ItemCard
-                  key={item.id}
-                  item={item}
-                  onApprove={handleApprove}
-                  onRemove={handleRemove}
-                />
-              ))
+            {error && (
+              <div className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                {error}
+              </div>
             )}
+
+            {!data && !error && <div className="h-32 animate-pulse rounded-md bg-muted/40" />}
+
+            {data && data.items.length === 0 && (
+              <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
+                {t === 'PENDING'
+                  ? 'Nothing pending — the queue is clear.'
+                  : t === 'APPROVED'
+                    ? 'Nothing has been kept yet.'
+                    : 'Nothing has been removed yet.'}
+              </div>
+            )}
+
+            {data?.items.map((item) => (
+              <ItemCard
+                key={item.key}
+                item={item}
+                busy={busy === item.key}
+                onResolve={(i, action) => void resolve(i, action)}
+              />
+            ))}
           </TabsContent>
         ))}
       </Tabs>

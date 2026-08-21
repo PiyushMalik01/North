@@ -1,10 +1,6 @@
 import { toast } from 'sonner';
-import type {
-  Topic,
-  Course,
-  Material,
-  Roadmap,
-} from '@/data/platform/content';
+import type { Topic, Course, Material, Roadmap } from '@/data/platform/content';
+import type { ProgressSnapshot } from '@/lib/progress/shared';
 
 // ─── Response shapes ──────────────────────────────────────────────────────────
 
@@ -15,15 +11,9 @@ export interface ContentResponse {
   roadmaps: Roadmap[];
 }
 
-export interface ProgressResponse {
-  xp: number;
-  completedMaterialIds: string[];
-  completedCourseIds: string[];
-}
-
-interface ProgressMutateOk extends ProgressResponse {
-  ok: true;
-}
+/** The server's authoritative progress snapshot. Shared with the API so the
+ *  two can never drift. */
+export type ProgressResponse = ProgressSnapshot;
 
 // ─── Content entity / op types ────────────────────────────────────────────────
 
@@ -42,21 +32,34 @@ type ContentData =
 
 // ─── Progress mutate body ─────────────────────────────────────────────────────
 
+/** No XP field: the server decides every amount. */
 export type ProgressMutateBody =
-  | { op: 'toggleMaterial'; materialId: string; xp?: number }
-  | { op: 'completeCourse'; courseId: string; xp: number }
-  | { op: 'addXp'; amount: number };
+  | { op: 'toggleMaterial'; materialId: string }
+  | { op: 'completeCourse'; courseId: string };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const BASE = '/api';
 
-async function safeFetch<T>(
-  url: string,
-  init?: RequestInit,
-): Promise<T | null> {
+interface ErrorBody {
+  error?: string;
+  fields?: Record<string, string[]>;
+}
+
+/** Pull the server's message out of the shared error envelope. */
+async function messageFrom(res: Response, fallback: string): Promise<string> {
   try {
-    const res = await fetch(url, init);
+    const body = (await res.json()) as ErrorBody;
+    const field = body.fields && Object.values(body.fields)[0]?.[0];
+    return field ?? body.error ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function getJson<T>(url: string): Promise<T | null> {
+  try {
+    const res = await fetch(url);
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {
@@ -66,30 +69,32 @@ async function safeFetch<T>(
 
 // ─── Public API ───────────────────────────────────────────────────────────────
 
-/** Fetch the full content library (public). */
-export async function fetchContent(): Promise<ContentResponse> {
-  const data = await safeFetch<ContentResponse>(`${BASE}/content`);
-  return (
-    data ?? {
-      topics: [],
-      courses: [],
-      materials: [],
-      roadmaps: [],
-    }
-  );
+/**
+ * Fetch the full content library (public).
+ * Returns null on failure so the caller can keep what it already had rather
+ * than blanking the catalogue on a transient network error.
+ */
+export async function fetchContent(): Promise<ContentResponse | null> {
+  return getJson<ContentResponse>(`${BASE}/content`);
+}
+
+export interface ContentMutateResult {
+  ok: boolean;
+  /** The server-generated id, present on a successful create. */
+  id?: string;
 }
 
 /**
- * Write a content mutation to the server (admin-only endpoint).
- * Fire-and-forget style — optimistic local update happens before this returns.
- * Returns true if the server accepted the change.
+ * Write a content mutation. Awaited, not fire-and-forget: the caller applies
+ * the change locally only after the server accepts it, so the CMS can never
+ * display an edit that was rejected.
  */
 export async function contentMutate(
   entity: ContentEntity,
   op: ContentOp,
   id?: string,
-  data?: ContentData,
-): Promise<boolean> {
+  data?: ContentData
+): Promise<ContentMutateResult> {
   try {
     const res = await fetch(`${BASE}/content`, {
       method: 'POST',
@@ -97,29 +102,29 @@ export async function contentMutate(
       body: JSON.stringify({ entity, op, id, data }),
     });
     if (!res.ok) {
-      toast.error('Could not save — change not persisted.');
-      return false;
+      toast.error(await messageFrom(res, 'Could not save — change not persisted.'));
+      return { ok: false };
     }
-    return true;
+    const body = (await res.json()) as { id?: string };
+    return { ok: true, id: body.id };
   } catch {
-    toast.error('Could not save — change not persisted.');
-    return false;
+    toast.error('Could not save — you may be offline.');
+    return { ok: false };
   }
 }
 
-/** Fetch the authenticated user's progress (returns empty defaults if not logged in). */
-export async function fetchProgress(): Promise<ProgressResponse> {
-  const data = await safeFetch<ProgressResponse>(`${BASE}/progress`);
-  return data ?? { xp: 0, completedMaterialIds: [], completedCourseIds: [] };
+/** Fetch the signed-in user's progress. Anonymous callers get real zeroes. */
+export async function fetchProgress(): Promise<ProgressResponse | null> {
+  return getJson<ProgressResponse>(`${BASE}/progress`);
 }
 
 /**
- * Write a progress mutation to the server.
- * Fire-and-forget — optimistic local update already applied.
+ * Write a progress mutation and return the server's authoritative snapshot.
+ * XP is never sent; it is derived server-side from the course being completed.
  */
 export async function progressMutate(
-  body: ProgressMutateBody,
-): Promise<ProgressMutateOk | null> {
+  body: ProgressMutateBody
+): Promise<ProgressResponse | null> {
   try {
     const res = await fetch(`${BASE}/progress`, {
       method: 'POST',
@@ -127,13 +132,15 @@ export async function progressMutate(
       body: JSON.stringify(body),
     });
     if (!res.ok) {
-      // 401 = anonymous user; their progress is local-only, so this is expected — stay silent.
-      if (res.status !== 401) toast.error('Could not save — change not persisted.');
+      // 401 = signed out; progress is local-only for them, so stay quiet.
+      if (res.status !== 401) {
+        toast.error(await messageFrom(res, 'Could not save your progress.'));
+      }
       return null;
     }
-    return (await res.json()) as ProgressMutateOk;
+    return (await res.json()) as ProgressResponse;
   } catch {
-    toast.error('Could not save — change not persisted.');
+    toast.error('Could not save your progress — you may be offline.');
     return null;
   }
 }

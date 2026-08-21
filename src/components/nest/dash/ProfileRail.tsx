@@ -2,26 +2,50 @@
 
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
-import { useSyncExternalStore } from 'react';
-import { Bell, Settings, UserRound, ChevronRight, Code2, Briefcase, Star } from 'lucide-react';
-import { useOnboardingStore } from '@/store/onboardingStore';
-import { mockPlayer } from '@/data/gameData';
+import { useSession } from 'next-auth/react';
+import { Bell, Settings, UserRound, ChevronRight, BookOpen } from 'lucide-react';
+import { useContentStore } from '@/store/contentStore';
+import { useProgressStore } from '@/store/progressStore';
 import { INK, PASTEL } from './palette';
 import { ActivityCard } from './ActivityCard';
+import type { DashboardResponse } from '@/lib/dashboard/useDashboard';
 
-const subscribeName = (cb: () => void) => useOnboardingStore.subscribe(cb);
-const getName = () => useOnboardingStore.getState().data.name?.trim() || mockPlayer.name;
-const getServerName = () => mockPlayer.name;
+const FILLS: (keyof typeof PASTEL)[] = ['salmon', 'peach', 'blue'];
 
 /**
- * The right rail, cloned from the education dashboard: a profile header, a flock
- * pill, the activity card, and "your courses" gradient cards. Recolored to
- * North's pop pastels and wired to the player's identity + progress.
+ * The right rail: profile header, flock pill, activity, and the courses this
+ * person actually has open.
+ *
+ * It previously showed a mock player's name, a literal "274 in your flock" with
+ * three decorative initials, and two invented courses with fabricated learner
+ * counts ("9,530 learners · 4.8★") that matched no row in the catalogue.
  */
-export function ProfileRail() {
-  const name = useSyncExternalStore(subscribeName, getName, getServerName);
+export function ProfileRail({ data }: { data: DashboardResponse | null }) {
+  const { data: session } = useSession();
   const reduce = useReducedMotion();
+
+  const courses = useContentStore((s) => s.courses);
+  const materials = useContentStore((s) => s.materials);
+  const completedMaterialIds = useProgressStore((s) => s.completedMaterialIds);
+  const completedCourseIds = useProgressStore((s) => s.completedCourseIds);
+
+  const name = session?.user?.name?.trim() || session?.user?.email?.split('@')[0] || 'you';
   const initial = (name[0] ?? '?').toUpperCase();
+
+  const done = new Set(completedMaterialIds);
+  const open = courses
+    .filter((c) => !completedCourseIds.includes(c.id))
+    .map((c) => {
+      const mats = materials.filter((m) => m.courseId === c.id);
+      const doneCount = mats.filter((m) => done.has(m.id)).length;
+      return { course: c, total: mats.length, done: doneCount };
+    })
+    .filter((c) => c.total > 0 && c.done > 0)
+    .sort((a, b) => b.done / b.total - a.done / a.total)
+    .slice(0, 2);
+
+  const peers = data?.flock.peers ?? 0;
+  const initials = data?.flock.peerInitials ?? [];
 
   return (
     <motion.aside
@@ -33,10 +57,28 @@ export function ProfileRail() {
     >
       {/* header row */}
       <div className="flex items-center justify-between">
-        <Link href="/ping" aria-label="Notifications" className="text-[var(--ink)] transition-transform hover:scale-110">
+        <Link
+          href="/ping"
+          aria-label={
+            data?.flock.unreadThreads
+              ? `Notifications, ${data.flock.unreadThreads} unread`
+              : 'Notifications'
+          }
+          className="relative text-[var(--ink)] transition-transform hover:scale-110"
+        >
           <Bell size={19} strokeWidth={1.8} />
+          {!!data?.flock.unreadThreads && (
+            <span
+              className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full"
+              style={{ background: '#E5484D' }}
+            />
+          )}
         </Link>
-        <Link href="/settings" aria-label="Settings" className="text-[var(--ink)] transition-transform hover:rotate-45">
+        <Link
+          href="/settings"
+          aria-label="Settings"
+          className="text-[var(--ink)] transition-transform hover:rotate-45"
+        >
           <Settings size={19} strokeWidth={1.8} />
         </Link>
       </div>
@@ -58,17 +100,29 @@ export function ProfileRail() {
         className="mt-4 flex h-12 items-center rounded-full px-2 transition-transform hover:scale-[1.01]"
         style={{ background: 'var(--panel)' }}
       >
-        <span className="flex h-9 w-9 items-center justify-center rounded-full" style={{ border: `1.5px solid ${PASTEL.purple.fill}` }}>
+        <span
+          className="flex h-9 w-9 items-center justify-center rounded-full"
+          style={{ border: `1.5px solid ${PASTEL.purple.fill}` }}
+        >
           <UserRound size={16} strokeWidth={1.8} style={{ color: INK }} />
         </span>
-        <span className="ml-3 text-[14px] font-bold" style={{ color: 'var(--ink)' }}>274</span>
-        <span className="ml-1.5 text-[13px] font-medium text-[var(--ink-2)]">in your flock</span>
+        <span className="ml-3 text-[14px] font-bold tabular-nums" style={{ color: 'var(--ink)' }}>
+          {peers}
+        </span>
+        <span className="ml-1.5 text-[13px] font-medium text-[var(--ink-2)]">
+          {peers === 1 ? 'in your flock' : 'in your flock'}
+        </span>
         <span className="ml-auto flex">
-          {['A', 'R', 'M'].map((c, i) => (
+          {initials.map((c, i) => (
             <span
-              key={c}
+              key={`${c}-${i}`}
               className="flex h-[26px] w-[26px] items-center justify-center rounded-full border-2 border-white text-[9px] font-bold"
-              style={{ background: PASTEL.blue.fill, color: INK, marginLeft: i === 0 ? 0 : -9, zIndex: i }}
+              style={{
+                background: PASTEL.blue.fill,
+                color: INK,
+                marginLeft: i === 0 ? 0 : -9,
+                zIndex: i,
+              }}
             >
               {c}
             </span>
@@ -82,49 +136,60 @@ export function ProfileRail() {
         <ActivityCard />
       </div>
 
-      {/* your courses */}
-      <p className="mt-5 text-[14px] font-bold" style={{ color: 'var(--ink)' }}>Your courses</p>
+      {/* courses this person has open */}
+      <p className="mt-5 text-[14px] font-bold" style={{ color: 'var(--ink)' }}>
+        Your courses
+      </p>
 
-      <RailCourse
-        href="/trace"
-        icon={Code2}
-        category="Web Dev"
-        title="Next.js App Router, End to End"
-        learners="9,530"
-        rating={4.8}
-        fill="salmon"
-      />
-      <RailCourse
-        href="/trace"
-        icon={Briefcase}
-        category="Career"
-        title="Land Your First Frontend Internship"
-        learners="1,463"
-        rating={4.9}
-        fill="peach"
-      />
+      {open.length === 0 ? (
+        <Link
+          href="/trace"
+          className="mt-3 flex flex-col rounded-[24px] p-[18px] transition-transform hover:-translate-y-0.5"
+          style={{ background: PASTEL.salmon.fill, color: INK }}
+        >
+          <span className="flex h-11 w-11 items-center justify-center rounded-[15px] bg-white">
+            <BookOpen size={18} strokeWidth={1.9} style={{ color: INK }} />
+          </span>
+          <p className="mt-4 text-[18px] font-bold leading-[1.25]">Nothing open yet</p>
+          <p className="mt-1.5 text-[12px] font-medium" style={{ color: `${INK}99` }}>
+            Pick a course in trace to get going
+          </p>
+        </Link>
+      ) : (
+        open.map((entry, i) => (
+          <RailCourse
+            key={entry.course.id}
+            href={`/trace/course/${entry.course.id}`}
+            title={entry.course.title}
+            level={entry.course.level}
+            done={entry.done}
+            total={entry.total}
+            fill={FILLS[i % FILLS.length]}
+          />
+        ))
+      )}
     </motion.aside>
   );
 }
 
 function RailCourse({
   href,
-  icon: Icon,
-  category,
   title,
-  learners,
-  rating,
+  level,
+  done,
+  total,
   fill,
 }: {
   href: string;
-  icon: typeof Code2;
-  category: string;
   title: string;
-  learners: string;
-  rating: number;
+  level: string;
+  done: number;
+  total: number;
   fill: keyof typeof PASTEL;
 }) {
   const pal = PASTEL[fill];
+  const pct = Math.round((done / total) * 100);
+
   return (
     <Link href={href} className="mt-3 block">
       <motion.div
@@ -135,16 +200,17 @@ function RailCourse({
       >
         <div className="flex items-start">
           <span className="flex h-11 w-11 items-center justify-center rounded-[15px] bg-white">
-            <Icon size={18} strokeWidth={1.9} style={{ color: INK }} />
+            <BookOpen size={18} strokeWidth={1.9} style={{ color: INK }} />
           </span>
-          <span className="ml-3 mt-3 text-[12.5px] font-semibold">{category}</span>
-          <span className="ml-auto flex h-[30px] items-center gap-1 rounded-full bg-white px-2.5 text-[12px] font-bold">
-            <Star size={11} fill="#F2A93B" strokeWidth={0} />
-            {rating.toFixed(1)}
+          <span className="ml-3 mt-3 text-[12.5px] font-semibold capitalize">{level}</span>
+          <span className="ml-auto flex h-[30px] items-center gap-1 rounded-full bg-white px-2.5 text-[12px] font-bold tabular-nums">
+            {pct}%
           </span>
         </div>
         <p className="mt-auto text-[18px] font-bold leading-[1.25]">{title}</p>
-        <p className="mt-1.5 text-[12px] font-medium" style={{ color: `${INK}99` }}>{learners} learners</p>
+        <p className="mt-1.5 text-[12px] font-medium" style={{ color: `${INK}99` }}>
+          {done} of {total} done
+        </p>
       </motion.div>
     </Link>
   );

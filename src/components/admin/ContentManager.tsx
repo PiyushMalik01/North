@@ -15,7 +15,7 @@ import { RoadmapsManager } from './RoadmapsManager';
  * materials) and roadmaps. Everything here is read live by trace + course pages.
  */
 export function ContentManager() {
-  const resetContent = useContentStore((s) => s.resetContent);
+  const refresh = useContentStore((s) => s.refresh);
   const topics = useContentStore((s) => s.topics);
   const courses = useContentStore((s) => s.courses);
   const roadmaps = useContentStore((s) => s.roadmaps);
@@ -26,16 +26,19 @@ export function ContentManager() {
         title="Content studio"
         description="Create and maintain topics, courses, materials, and roadmaps. Changes are live across the platform."
       >
+        {/* This used to be "Reset to seed", which only reset local state and
+            toasted success while the database was untouched. Re-reading the
+            catalogue is the thing it can honestly do. */}
         <Button
           variant="outline"
           size="sm"
-          onClick={() => {
-            resetContent();
-            toast('Content reset to defaults');
+          onClick={async () => {
+            await refresh();
+            toast('Reloaded from the database');
           }}
         >
           <RotateCcw className="size-4" />
-          Reset to seed
+          Reload
         </Button>
       </AdminHeader>
 

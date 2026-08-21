@@ -58,7 +58,12 @@ export function MaterialFormDialog({
     if (open) {
       setForm(
         material
-          ? { type: material.type, title: material.title, url: material.url, minutes: material.minutes }
+          ? {
+              type: material.type,
+              title: material.title,
+              url: material.url ?? '',
+              minutes: material.minutes,
+            }
           : EMPTY,
       );
     }
@@ -68,25 +73,32 @@ export function MaterialFormDialog({
     setForm((prev) => ({ ...prev, [field]: value }));
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  // An exercise is completed in-app and has no link; everything else must have
+  // a real one. The API enforces the same rule.
+  const needsUrl = form.type !== 'exercise';
+
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.title.trim()) return;
+
+    const url = form.url.trim();
+    if (needsUrl && !url) {
+      toast.error('A linked material needs a URL.');
+      return;
+    }
 
     const data = {
       courseId,
       type: form.type,
       title: form.title.trim(),
-      url: form.url.trim() || '#',
+      url: needsUrl ? url : null,
       minutes: form.minutes,
     };
 
-    if (material) {
-      updateMaterial(material.id, data);
-      toast.success('Material updated');
-    } else {
-      addMaterial(data);
-      toast.success('Material added');
-    }
+    const ok = material ? await updateMaterial(material.id, data) : await addMaterial(data);
+    if (!ok) return; // the store already surfaced the failure
+
+    toast.success(material ? 'Material updated' : 'Material added');
     onOpenChange(false);
   }
 
@@ -135,17 +147,20 @@ export function MaterialFormDialog({
             />
           </div>
 
-          {/* URL */}
-          <div className="space-y-1.5">
-            <Label htmlFor="m-url">URL</Label>
-            <Input
-              id="m-url"
-              type="url"
-              value={form.url}
-              onChange={(e) => setField('url', e.target.value)}
-              placeholder="https://..."
-            />
-          </div>
+          {/* URL — not applicable to an in-app exercise */}
+          {needsUrl && (
+            <div className="space-y-1.5">
+              <Label htmlFor="m-url">URL</Label>
+              <Input
+                id="m-url"
+                type="url"
+                value={form.url}
+                onChange={(e) => setField('url', e.target.value)}
+                placeholder="https://..."
+                required
+              />
+            </div>
+          )}
 
           {/* Minutes */}
           <div className="space-y-1.5">

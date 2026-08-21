@@ -5,19 +5,21 @@
 
 ---
 
-## Current State (May 2026)
+## Current State (August 2026)
 
-- [x] Landing page (Hero, Features, HowItWorks, CTA, Navbar, Footer)
-- [x] Dark/light theme system
-- [x] CodeSpaces IDE prototype (Monaco editor, problem panel)
-- [x] TypeScript type definitions for all core entities
-- [x] Zustand stores (auth, skill, theme) — client-side only, no backend
-- [x] API client with interceptors (pointing at non-existent backend)
-- [x] Utility functions, hooks, constants, routes
-- [ ] Database — none
-- [ ] Authentication — none
-- [ ] Backend API — none
-- [ ] Real data flow — none
+- [x] Landing page, blog, intro story, dark/light theme system
+- [x] PostgreSQL (Supabase) via Prisma 7, with a versioned migration history
+- [x] Auth.js: credentials + Google, JWT sessions, role and suspension enforced
+- [x] Deny-by-default route gate (`src/proxy.ts`) plus per-handler authorization
+- [x] Backend API: content, progress, onboarding, profile, activity, dashboard,
+      leaderboard, huddle (rooms, chat, votes, reports), AI, and `/api/admin/*`
+- [x] Real data flow for progress, XP, streaks, the activity log, and the
+      admin panel
+- [ ] Assessments, quests, the drift feed, events, notifications and the job
+      market still read from static modules in `src/data/platform/`
+- [ ] One skill-tree dataset (three incompatible ones exist today)
+
+Audit and remaining work: `docs/audit/2026-08-22-audit-and-fix-plan.md`.
 
 ---
 

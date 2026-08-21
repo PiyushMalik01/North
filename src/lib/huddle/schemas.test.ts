@@ -1,0 +1,92 @@
+import { describe, expect, it } from 'vitest';
+import {
+  decodeCursor,
+  encodeCursor,
+  olderThan,
+  voteSchema,
+  reportSchema,
+  createCommentSchema,
+} from './schemas';
+
+describe('keyset cursor', () => {
+  it('round-trips a timestamp and id', () => {
+    const at = new Date('2026-08-22T10:11:12.345Z');
+    const cursor = decodeCursor(encodeCursor(at, 'ckpost123'));
+    expect(cursor?.createdAt.toISOString()).toBe(at.toISOString());
+    expect(cursor?.id).toBe('ckpost123');
+  });
+
+  it('returns null for missing or malformed cursors', () => {
+    expect(decodeCursor(null)).toBeNull();
+    expect(decodeCursor('')).toBeNull();
+    expect(decodeCursor('no-separator')).toBeNull();
+    expect(decodeCursor('not-a-date_abc')).toBeNull();
+    expect(decodeCursor('_leading-separator')).toBeNull();
+  });
+
+  it('rejects an oversized id rather than passing it to the query planner', () => {
+    const at = new Date('2026-08-22T10:11:12.345Z');
+    expect(decodeCursor(encodeCursor(at, 'x'.repeat(200)))).toBeNull();
+  });
+
+  it('produces no filter without a cursor', () => {
+    expect(olderThan(null)).toEqual({});
+  });
+
+  it('breaks timestamp ties on id, so rows are not skipped across pages', () => {
+    const at = new Date('2026-08-22T10:11:12.345Z');
+    const where = olderThan({ createdAt: at, id: 'b' }) as {
+      OR: [{ createdAt: { lt: Date } }, { createdAt: Date; id: { lt: string } }];
+    };
+    expect(where.OR).toHaveLength(2);
+    expect(where.OR[0].createdAt.lt).toEqual(at);
+    expect(where.OR[1].createdAt).toEqual(at);
+    expect(where.OR[1].id.lt).toBe('b');
+  });
+});
+
+describe('voteSchema', () => {
+  it('accepts exactly one target', () => {
+    expect(voteSchema.safeParse({ postId: 'p1', value: 1 }).success).toBe(true);
+    expect(voteSchema.safeParse({ commentId: 'c1', value: -1 }).success).toBe(true);
+  });
+
+  it('rejects both targets, which would double count', () => {
+    expect(voteSchema.safeParse({ postId: 'p1', commentId: 'c1', value: 1 }).success).toBe(false);
+  });
+
+  it('rejects no target at all', () => {
+    expect(voteSchema.safeParse({ value: 1 }).success).toBe(false);
+  });
+
+  it('rejects a value outside -1..1, which would corrupt the cached score', () => {
+    expect(voteSchema.safeParse({ postId: 'p1', value: 5 }).success).toBe(false);
+    expect(voteSchema.safeParse({ postId: 'p1', value: 1.5 }).success).toBe(false);
+  });
+
+  it('accepts 0 as "clear my vote"', () => {
+    expect(voteSchema.safeParse({ postId: 'p1', value: 0 }).success).toBe(true);
+  });
+});
+
+describe('reportSchema', () => {
+  it('requires exactly one target and a known reason', () => {
+    expect(reportSchema.safeParse({ postId: 'p1', reason: 'SPAM' }).success).toBe(true);
+    expect(reportSchema.safeParse({ postId: 'p1', reason: 'NONSENSE' }).success).toBe(false);
+    expect(reportSchema.safeParse({ reason: 'SPAM' }).success).toBe(false);
+  });
+});
+
+describe('createCommentSchema', () => {
+  it('trims and requires a body', () => {
+    expect(createCommentSchema.safeParse({ postId: 'p1', body: '   ' }).success).toBe(false);
+    const parsed = createCommentSchema.parse({ postId: 'p1', body: '  hi  ' });
+    expect(parsed.body).toBe('hi');
+  });
+
+  it('caps the body length', () => {
+    expect(
+      createCommentSchema.safeParse({ postId: 'p1', body: 'x'.repeat(2001) }).success
+    ).toBe(false);
+  });
+});

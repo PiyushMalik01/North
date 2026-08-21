@@ -1,25 +1,18 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import {
-  contentSeed,
-  type Topic,
-  type Course,
-  type Material,
-  type Roadmap,
-} from '@/data/platform/content';
+import type { Topic, Course, Material, Roadmap } from '@/data/platform/content';
 import { fetchContent, contentMutate } from '@/lib/platform/sync';
 
-/** Short unique id with a readable prefix. */
-function uid(prefix: string): string {
-  const rand =
-    typeof crypto !== 'undefined' && 'randomUUID' in crypto
-      ? crypto.randomUUID().slice(0, 8)
-      : Math.random().toString(36).slice(2, 10);
-  return `${prefix}-${rand}`;
-}
+/**
+ * The content library, mirrored from the database.
+ *
+ * Every mutation is server-first: the API call is awaited and local state is
+ * only updated once the write succeeded. The previous version applied the edit
+ * optimistically, generated the primary key on the client, and never rolled
+ * back on failure — so the CMS could show content the database did not have.
+ */
 
-// Module-level guard — prevents concurrent or repeated hydration calls.
-let hydrating = false;
+let hydrating: Promise<void> | null = null;
 
 interface ContentState {
   topics: Topic[];
@@ -27,145 +20,103 @@ interface ContentState {
   materials: Material[];
   roadmaps: Roadmap[];
   hydrated: boolean;
+  /** True when the last fetch failed, so the UI can say so instead of
+   *  rendering an empty catalogue as if it were the real one. */
+  loadFailed: boolean;
 
-  /** Fetch content from the server once; subsequent calls are no-ops. */
   hydrate: () => Promise<void>;
+  refresh: () => Promise<void>;
 
-  // topics
-  addTopic: (data: Omit<Topic, 'id'>) => string;
-  updateTopic: (id: string, patch: Partial<Omit<Topic, 'id'>>) => void;
-  deleteTopic: (id: string) => void;
+  addTopic: (data: Omit<Topic, 'id'>) => Promise<string | null>;
+  updateTopic: (id: string, patch: Partial<Omit<Topic, 'id'>>) => Promise<boolean>;
+  deleteTopic: (id: string) => Promise<boolean>;
 
-  // courses
-  addCourse: (data: Omit<Course, 'id'>) => string;
-  updateCourse: (id: string, patch: Partial<Omit<Course, 'id'>>) => void;
-  deleteCourse: (id: string) => void;
+  addCourse: (data: Omit<Course, 'id'>) => Promise<string | null>;
+  updateCourse: (id: string, patch: Partial<Omit<Course, 'id'>>) => Promise<boolean>;
+  deleteCourse: (id: string) => Promise<boolean>;
 
-  // materials
-  addMaterial: (data: Omit<Material, 'id'>) => string;
-  updateMaterial: (id: string, patch: Partial<Omit<Material, 'id'>>) => void;
-  deleteMaterial: (id: string) => void;
+  addMaterial: (data: Omit<Material, 'id'>) => Promise<string | null>;
+  updateMaterial: (id: string, patch: Partial<Omit<Material, 'id'>>) => Promise<boolean>;
+  deleteMaterial: (id: string) => Promise<boolean>;
 
-  // roadmaps
-  addRoadmap: (data: Omit<Roadmap, 'id'>) => string;
-  updateRoadmap: (id: string, patch: Partial<Omit<Roadmap, 'id'>>) => void;
-  deleteRoadmap: (id: string) => void;
-
-  resetContent: () => void;
+  addRoadmap: (data: Omit<Roadmap, 'id'>) => Promise<string | null>;
+  updateRoadmap: (id: string, patch: Partial<Omit<Roadmap, 'id'>>) => Promise<boolean>;
+  deleteRoadmap: (id: string) => Promise<boolean>;
 }
 
-/**
- * The editable content library — the single source of truth wired both ways:
- * the admin CMS mutates it, the learner zones (trace, course pages) read it.
- * The DB is now the source of truth; the seed provides the initial paint before
- * hydration completes. Deleting cascades to keep integrity.
- */
 export const useContentStore = create<ContentState>()(
   devtools(
-    (set, get) => ({
-      topics: contentSeed.topics,
-      courses: contentSeed.courses,
-      materials: contentSeed.materials,
-      roadmaps: contentSeed.roadmaps,
-      hydrated: false,
-
-      hydrate: async () => {
-        if (hydrating || get().hydrated) return;
-        hydrating = true;
+    (set, get) => {
+      /** Pull the whole catalogue back from the server. Used after every write
+       *  so cascades (deleting a topic removes its courses) stay accurate
+       *  without the client re-implementing them. */
+      async function refresh(): Promise<void> {
         const content = await fetchContent();
+        if (!content) {
+          set({ loadFailed: true });
+          return;
+        }
         set({
           topics: content.topics,
           courses: content.courses,
           materials: content.materials,
           roadmaps: content.roadmaps,
           hydrated: true,
+          loadFailed: false,
         });
-      },
+      }
 
-      addTopic: (data) => {
-        const id = uid('t');
-        set((s) => ({ topics: [...s.topics, { ...data, id }] }));
-        void contentMutate('topic', 'create', id, data);
-        return id;
-      },
-      updateTopic: (id, patch) => {
-        set((s) => ({ topics: s.topics.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
-        void contentMutate('topic', 'update', id, patch);
-      },
-      deleteTopic: (id) => {
-        set((s) => {
-          const courseIds = s.courses.filter((c) => c.topicId === id).map((c) => c.id);
-          return {
-            topics: s.topics.filter((t) => t.id !== id),
-            courses: s.courses.filter((c) => c.topicId !== id),
-            materials: s.materials.filter((m) => !courseIds.includes(m.courseId)),
-          };
-        });
-        void contentMutate('topic', 'delete', id);
-      },
+      async function write(
+        entity: 'topic' | 'course' | 'material' | 'roadmap',
+        op: 'create' | 'update' | 'delete',
+        id?: string,
+        data?: Parameters<typeof contentMutate>[3]
+      ): Promise<string | null> {
+        const result = await contentMutate(entity, op, id, data);
+        if (!result.ok) return null;
+        await refresh();
+        return result.id ?? id ?? null;
+      }
 
-      addCourse: (data) => {
-        const id = uid('c');
-        set((s) => ({ courses: [...s.courses, { ...data, id }] }));
-        void contentMutate('course', 'create', id, data);
-        return id;
-      },
-      updateCourse: (id, patch) => {
-        set((s) => ({ courses: s.courses.map((c) => (c.id === id ? { ...c, ...patch } : c)) }));
-        void contentMutate('course', 'update', id, patch);
-      },
-      deleteCourse: (id) => {
-        set((s) => ({
-          courses: s.courses.filter((c) => c.id !== id),
-          materials: s.materials.filter((m) => m.courseId !== id),
-          roadmaps: s.roadmaps.map((r) => ({
-            ...r,
-            steps: r.steps.filter((step) => step.courseId !== id),
-          })),
-        }));
-        void contentMutate('course', 'delete', id);
-      },
+      return {
+        // Empty until the server answers. Seeding this with static content made
+        // an unsaved catalogue look real before hydration.
+        topics: [],
+        courses: [],
+        materials: [],
+        roadmaps: [],
+        hydrated: false,
+        loadFailed: false,
 
-      addMaterial: (data) => {
-        const id = uid('m');
-        set((s) => ({ materials: [...s.materials, { ...data, id }] }));
-        void contentMutate('material', 'create', id, data);
-        return id;
-      },
-      updateMaterial: (id, patch) => {
-        set((s) => ({
-          materials: s.materials.map((m) => (m.id === id ? { ...m, ...patch } : m)),
-        }));
-        void contentMutate('material', 'update', id, patch);
-      },
-      deleteMaterial: (id) => {
-        set((s) => ({ materials: s.materials.filter((m) => m.id !== id) }));
-        void contentMutate('material', 'delete', id);
-      },
+        hydrate: async () => {
+          if (get().hydrated) return;
+          // Concurrent callers share the in-flight request instead of racing.
+          hydrating ??= refresh().finally(() => {
+            hydrating = null;
+          });
+          await hydrating;
+        },
 
-      addRoadmap: (data) => {
-        const id = uid('r');
-        set((s) => ({ roadmaps: [...s.roadmaps, { ...data, id }] }));
-        void contentMutate('roadmap', 'create', id, data);
-        return id;
-      },
-      updateRoadmap: (id, patch) => {
-        set((s) => ({ roadmaps: s.roadmaps.map((r) => (r.id === id ? { ...r, ...patch } : r)) }));
-        void contentMutate('roadmap', 'update', id, patch);
-      },
-      deleteRoadmap: (id) => {
-        set((s) => ({ roadmaps: s.roadmaps.filter((r) => r.id !== id) }));
-        void contentMutate('roadmap', 'delete', id);
-      },
+        refresh,
 
-      resetContent: () =>
-        set({
-          topics: contentSeed.topics,
-          courses: contentSeed.courses,
-          materials: contentSeed.materials,
-          roadmaps: contentSeed.roadmaps,
-        }),
-    }),
-    { name: 'content' },
-  ),
+        addTopic: (data) => write('topic', 'create', undefined, data),
+        updateTopic: async (id, patch) => (await write('topic', 'update', id, patch)) !== null,
+        deleteTopic: async (id) => (await write('topic', 'delete', id)) !== null,
+
+        addCourse: (data) => write('course', 'create', undefined, data),
+        updateCourse: async (id, patch) => (await write('course', 'update', id, patch)) !== null,
+        deleteCourse: async (id) => (await write('course', 'delete', id)) !== null,
+
+        addMaterial: (data) => write('material', 'create', undefined, data),
+        updateMaterial: async (id, patch) =>
+          (await write('material', 'update', id, patch)) !== null,
+        deleteMaterial: async (id) => (await write('material', 'delete', id)) !== null,
+
+        addRoadmap: (data) => write('roadmap', 'create', undefined, data),
+        updateRoadmap: async (id, patch) => (await write('roadmap', 'update', id, patch)) !== null,
+        deleteRoadmap: async (id) => (await write('roadmap', 'delete', id)) !== null,
+      };
+    },
+    { name: 'content' }
+  )
 );
