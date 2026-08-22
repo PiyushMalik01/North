@@ -3,6 +3,7 @@
 import { AppIconRail } from './AppIconRail';
 import { AppTopbar } from './AppTopbar';
 import { PageTransition } from './PageTransition';
+import { NorDock } from '@/components/nor/NorDock';
 
 /**
  * The internal app shell: a self-contained warm-cream world (.napp) holding the
@@ -24,6 +25,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <PageTransition>{children}</PageTransition>
         </div>
       </main>
+
+      <NorDock />
     </div>
   );
 }

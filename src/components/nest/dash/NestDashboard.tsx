@@ -52,13 +52,15 @@ export function NestDashboard() {
       <NextStep snap={snap} />
 
       {snap.isNewcomer ? (
+        // FirstRun explains the loop and hands over three beginner picks. The
+        // full shelf still follows it, so the catalog is reachable from the
+        // dashboard on day one rather than only after the first course.
         <FirstRun snap={snap} />
       ) : (
-        <>
-          <StatTiles snap={snap} />
-          <CourseShelf snap={snap} />
-        </>
+        <StatTiles snap={snap} />
       )}
+
+      <CourseShelf snap={snap} />
     </Page>
   );
 }

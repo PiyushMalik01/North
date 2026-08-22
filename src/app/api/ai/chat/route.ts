@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { createChatStream, isAIConnected, type ChatTurn } from '@/lib/ai/openai-client';
 import { NOR_SYSTEM_PROMPT } from '@/lib/ai/nor-system-prompt';
 import { buildNorSystemPrompt } from '@/lib/onboarding/norPrompt';
+import { buildNorContext, renderNorSystemPrompt } from '@/lib/ai/nor-context';
 import { requireUser } from '@/lib/api/guard';
 import { enforce } from '@/lib/api/rate-limit';
 import { route, readJson, HttpError } from '@/lib/api/errors';
@@ -46,6 +47,11 @@ const chatSchema = z.object({
   prompt: z
     .discriminatedUnion('id', [
       z.object({ id: z.literal('nor') }),
+      // The in-app assistant. It carries no payload on purpose: everything it
+      // knows is read from the database against the caller's own session, so a
+      // client cannot inflate its progress or invent a course and have Nor
+      // repeat it back as fact.
+      z.object({ id: z.literal('nor-assistant') }),
       z.object({
         id: z.literal('nor-onboarding'),
         name: z.string().max(80).default(''),
@@ -70,10 +76,14 @@ export const POST = route(async (req: Request) => {
     throw new HttpError(413, 'That conversation is too long. Start a new one.');
   }
 
-  const systemPrompt =
-    prompt.id === 'nor-onboarding'
-      ? buildNorSystemPrompt(prompt.profile, prompt.name)
-      : NOR_SYSTEM_PROMPT;
+  let systemPrompt: string;
+  if (prompt.id === 'nor-onboarding') {
+    systemPrompt = buildNorSystemPrompt(prompt.profile, prompt.name);
+  } else if (prompt.id === 'nor-assistant') {
+    systemPrompt = renderNorSystemPrompt(await buildNorContext(me.id, me.name, me.role));
+  } else {
+    systemPrompt = NOR_SYSTEM_PROMPT;
+  }
 
   const turns: ChatTurn[] = messages.map((m) => ({ role: m.role, content: m.content }));
 

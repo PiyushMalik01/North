@@ -573,3 +573,9 @@ html:not([style*="--disable-transitions"]) textarea {
   background: var(--panel-2);
   border-radius: 24px;
 }
+
+/* Nor's typing indicator. */
+@keyframes norBlink {
+  0%, 80%, 100% { opacity: 0.25; }
+  40%           { opacity: 1; }
+}
