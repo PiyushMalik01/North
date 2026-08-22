@@ -48,9 +48,16 @@ Thumbs.db
 # Playwright MCP
 .playwright-mcp/
 
-# Temp screenshots
+# Working assets kept beside the repo but never part of it: screenshots taken
+# while building, and the progress decks. Root level only, so
+# public/ and docs/ are unaffected.
 video-frame*.png
 video-grid*.png
+/*.png
+/*.jpg
+/*.jpeg
+/*.gif
+/*.pptx
 
 # Vercel
 .vercel
