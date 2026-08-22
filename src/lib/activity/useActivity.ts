@@ -32,12 +32,6 @@ function useActivityQuery() {
   });
 }
 
-/** Fetch the signed-in user's own activity. */
-export function useActivity(): { data: ActivityResponse | null; loading: boolean } {
-  const { data, isPending } = useActivityQuery();
-  return { data: data ?? null, loading: isPending };
-}
-
 /** Which kind of thing an `ActivityLog.action` describes. */
 export function kindOf(action: string): ActivityEvent['kind'] {
   if (action.startsWith('material.')) return 'material';
