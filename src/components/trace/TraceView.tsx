@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { CheckCircle2, Circle, Clock } from 'lucide-react';
+import Image from 'next/image';
+import { Award, CheckCircle2, Circle, Clock, Layers } from 'lucide-react';
 import { useContentStore } from '@/store/contentStore';
 import { useProgressStore } from '@/store/progressStore';
 import { Card, CardLabel } from '@/components/nest/cards/Card';
@@ -32,7 +33,7 @@ function TabToggle({ active, onChange }: { active: Tab; onChange: (t: Tab) => vo
           onClick={() => onChange(t)}
           className={cn(
             'rounded-full px-4 py-1.5 text-[13px] font-semibold transition-all duration-200',
-            'font-[family-name:var(--font-oswald)] lowercase tracking-wide',
+            'font-[family-name:var(--font-oswald)] lowercase tracking-wide'
           )}
           style={
             active === t
@@ -55,7 +56,9 @@ function RoadmapCard({ roadmap }: { roadmap: Roadmap }) {
   const doneCount = roadmap.steps.filter((st) => completedCourseIds.includes(st.courseId)).length;
   const progressPct = total > 0 ? Math.round((doneCount / total) * 100) : 0;
 
-  const firstNotDone = roadmap.steps.find((st) => !completedCourseIds.includes(st.courseId))?.courseId;
+  const firstNotDone = roadmap.steps.find(
+    (st) => !completedCourseIds.includes(st.courseId)
+  )?.courseId;
 
   return (
     <motion.div variants={item}>
@@ -69,7 +72,10 @@ function RoadmapCard({ roadmap }: { roadmap: Roadmap }) {
           <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
             {doneCount}/{total} courses
           </span>
-          <span className="text-[11px] font-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
+          <span
+            className="text-[11px] font-semibold tabular-nums"
+            style={{ color: 'var(--text-muted)' }}
+          >
             {progressPct}%
           </span>
         </div>
@@ -88,21 +94,29 @@ function RoadmapCard({ roadmap }: { roadmap: Roadmap }) {
                   href={`/trace/course/${step.courseId}`}
                   className={cn(
                     'flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-[13px] transition-opacity',
-                    upcoming ? 'opacity-40' : 'hover:opacity-80',
+                    upcoming ? 'opacity-40' : 'hover:opacity-80'
                   )}
                 >
                   <span className="shrink-0">
                     {done ? (
                       <CheckCircle2 size={14} style={{ color: 'var(--text-primary)' }} />
                     ) : available ? (
-                      <Circle size={14} style={{ color: 'var(--text-primary)' }} strokeWidth={2.5} />
+                      <Circle
+                        size={14}
+                        style={{ color: 'var(--text-primary)' }}
+                        strokeWidth={2.5}
+                      />
                     ) : (
                       <Clock size={14} style={{ color: 'var(--text-muted)' }} />
                     )}
                   </span>
                   <span
                     style={{
-                      color: done ? 'var(--text-muted)' : available ? 'var(--text-primary)' : 'var(--text-secondary)',
+                      color: done
+                        ? 'var(--text-muted)'
+                        : available
+                          ? 'var(--text-primary)'
+                          : 'var(--text-secondary)',
                       textDecoration: done ? 'line-through' : 'none',
                     }}
                   >
@@ -126,6 +140,9 @@ function RoadmapCard({ roadmap }: { roadmap: Roadmap }) {
 function CourseCatalog() {
   const topics = useContentStore((s) => s.topics);
   const courses = useContentStore((s) => s.courses);
+  const modules = useContentStore((s) => s.modules);
+  const providers = useContentStore((s) => s.providers);
+  const skills = useContentStore((s) => s.skills);
   const materials = useContentStore((s) => s.materials);
   const completedMaterialIds = useProgressStore((s) => s.completedMaterialIds);
   const completedCourseIds = useProgressStore((s) => s.completedCourseIds);
@@ -149,36 +166,144 @@ function CourseCatalog() {
                 const doneMats = mats.filter((m) => completedMaterialIds.includes(m.id)).length;
                 const pct = mats.length > 0 ? Math.round((doneMats / mats.length) * 100) : 0;
                 const done = completedCourseIds.includes(course.id);
+                const provider = providers.find((p) => p.id === course.providerId);
+                const moduleCount = modules.filter((m) => m.courseId === course.id).length;
+                const courseSkills = (course.skillIds ?? [])
+                  .map((id) => skills.find((s) => s.id === id))
+                  .filter((s): s is NonNullable<typeof s> => Boolean(s));
+
                 return (
                   <motion.div key={course.id} variants={item}>
                     <Link href={`/trace/course/${course.id}`} className="block h-full">
                       <Card hover className="h-full">
-                        <div className="flex items-start justify-between gap-2">
-                          <span
-                            className="text-[10px] font-semibold uppercase tracking-wider rounded-full px-2 py-0.5"
-                            style={{ background: LEVEL_COLOR[course.level], color: 'var(--text-primary)' }}
+                        <div className="flex h-full flex-col">
+                          {course.thumbnailUrl && (
+                            <div
+                              className="relative mb-3 aspect-[16/9] w-full overflow-hidden rounded-2xl"
+                              style={{
+                                background:
+                                  'color-mix(in srgb, var(--text-primary) 6%, transparent)',
+                              }}
+                            >
+                              <Image
+                                src={course.thumbnailUrl}
+                                alt=""
+                                fill
+                                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                                className="object-cover"
+                              />
+                            </div>
+                          )}
+
+                          <div className="flex items-start justify-between gap-2">
+                            <span
+                              className="rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider"
+                              style={{
+                                background: LEVEL_COLOR[course.level],
+                                color: 'var(--text-primary)',
+                              }}
+                            >
+                              {course.level}
+                            </span>
+                            {done && (
+                              <CheckCircle2 size={15} style={{ color: 'var(--text-primary)' }} />
+                            )}
+                          </div>
+
+                          {provider && (
+                            <div className="mt-2 flex items-center gap-1.5">
+                              {provider.logoUrl && (
+                                <Image
+                                  src={provider.logoUrl}
+                                  alt=""
+                                  width={16}
+                                  height={16}
+                                  unoptimized
+                                  className="rounded-[4px]"
+                                />
+                              )}
+                              <span
+                                className="text-[11px] font-medium"
+                                style={{ color: 'var(--text-muted)' }}
+                              >
+                                {provider.name}
+                              </span>
+                            </div>
+                          )}
+
+                          <p
+                            className="mt-1.5 text-[15px] font-semibold leading-snug font-[family-name:var(--font-oswald)]"
+                            style={{ color: 'var(--text-primary)' }}
                           >
-                            {course.level}
-                          </span>
-                          {done && <CheckCircle2 size={15} style={{ color: 'var(--text-primary)' }} />}
-                        </div>
-                        <p
-                          className="mt-2 text-[15px] font-semibold leading-snug font-[family-name:var(--font-oswald)]"
-                          style={{ color: 'var(--text-primary)' }}
-                        >
-                          {course.title}
-                        </p>
-                        <p className="mt-1 text-[12px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                          {course.summary}
-                        </p>
-                        <div className="mt-3 flex items-center justify-between text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                          <span>{mats.length} materials</span>
-                          <span className="font-semibold" style={{ color: 'var(--text-primary)' }}>
-                            +{course.xp} xp
-                          </span>
-                        </div>
-                        <div className="mt-2">
-                          <Bar value={pct} height={4} />
+                            {course.title}
+                          </p>
+                          <p
+                            className="mt-1 text-[12px] leading-snug"
+                            style={{ color: 'var(--text-secondary)' }}
+                          >
+                            {course.summary}
+                          </p>
+
+                          {courseSkills.length > 0 && (
+                            <div className="mt-2.5 flex flex-wrap gap-1">
+                              {courseSkills.slice(0, 3).map((s) => (
+                                <span
+                                  key={s.id}
+                                  className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                                  style={{
+                                    background:
+                                      'color-mix(in srgb, var(--text-primary) 8%, transparent)',
+                                    color: 'var(--text-secondary)',
+                                  }}
+                                >
+                                  {s.name}
+                                </span>
+                              ))}
+                              {courseSkills.length > 3 && (
+                                <span
+                                  className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                                  style={{ color: 'var(--text-muted)' }}
+                                >
+                                  +{courseSkills.length - 3}
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          <div className="mt-auto pt-3">
+                            <div
+                              className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]"
+                              style={{ color: 'var(--text-muted)' }}
+                            >
+                              {course.workloadHours ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <Clock size={11} />
+                                  {course.workloadHours}h
+                                </span>
+                              ) : null}
+                              {moduleCount > 0 && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Layers size={11} />
+                                  {moduleCount} modules
+                                </span>
+                              )}
+                              {course.certAvailable && (
+                                <span className="inline-flex items-center gap-1">
+                                  <Award size={11} />
+                                  certificate
+                                </span>
+                              )}
+                              <span
+                                className="ml-auto font-semibold"
+                                style={{ color: 'var(--text-primary)' }}
+                              >
+                                +{course.xp} xp
+                              </span>
+                            </div>
+                            <div className="mt-2">
+                              <Bar value={pct} height={4} />
+                            </div>
+                          </div>
                         </div>
                       </Card>
                     </Link>
@@ -198,12 +323,7 @@ export function TraceView() {
   const roadmaps = useContentStore((s) => s.roadmaps);
 
   return (
-    <motion.div
-      variants={container}
-      initial="hidden"
-      animate="show"
-      className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-8"
-    >
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:py-8">
       <div className="mb-8 flex flex-col gap-4">
         <div>
           <h1
@@ -219,15 +339,20 @@ export function TraceView() {
         <TabToggle active={tab} onChange={setTab} />
       </div>
 
-      {tab === 'roadmaps' ? (
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {roadmaps.map((rm) => (
-            <RoadmapCard key={rm.id} roadmap={rm} />
-          ))}
-        </div>
-      ) : (
-        <CourseCatalog />
-      )}
-    </motion.div>
+      {/* Keyed per tab so the stagger container re-runs on every switch - without
+          the remount its children mount into a finished orchestration and stay
+          at the `hidden` variant (invisible). */}
+      <motion.div key={tab} variants={container} initial="hidden" animate="show">
+        {tab === 'roadmaps' ? (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {roadmaps.map((rm) => (
+              <RoadmapCard key={rm.id} roadmap={rm} />
+            ))}
+          </div>
+        ) : (
+          <CourseCatalog />
+        )}
+      </motion.div>
+    </div>
   );
 }

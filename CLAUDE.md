@@ -6,85 +6,17 @@ North is an AI-driven skill intelligence and learning platform for college stude
 
 **Target users**: Students (primary), Teachers, Colleges, Recruiters (secondary).
 
-## Quick Start
+## Stack
 
-```bash
-npm install
-npm run dev          # http://localhost:3000
-npm run build        # Production build
-npm run lint         # ESLint
-npm run format       # Prettier
-npm run format:check # Check formatting
-```
-
-## Tech Stack
-
-| Layer | Technology |
-|-------|-----------|
-| Framework | Next.js 16+ (App Router, TypeScript) |
-| React | 19 |
-| Styling | Tailwind CSS 4 (via @tailwindcss/postcss) |
-| State | Zustand 5 (persist + devtools middleware) |
-| Server state | TanStack Query (huddle), plain fetch elsewhere |
-| Database | PostgreSQL (Supabase) via Prisma 7 + driver adapter |
-| Auth | Auth.js / NextAuth v5, JWT sessions, credentials + Google |
-| Validation | Zod, on every route handler body |
-| AI | OpenAI (key stored encrypted in `AIConfig`) |
-| Animations | Framer Motion, GSAP |
-| Code Editor | Monaco Editor (@monaco-editor/react) |
-| Icons | lucide-react (app), react-icons (marketing) |
-| Utils | clsx, tailwind-merge |
-| Fonts | Roboto Condensed (body), Oswald (logo/headings) |
+Scripts live in `package.json`; dependencies are the source of truth for versions.
 
 The backend is Next.js route handlers in this repo — there is no separate
 NestJS service, and the Axios client that once pointed at `localhost:3001` has
 been removed.
 
-## Project Structure
-
-```
-North/
-├── src/
-│   ├── app/                     # Next.js App Router
-│   │   ├── layout.tsx           # Root layout (fonts, theme hydration, metadata)
-│   │   ├── page.tsx             # Landing page
-│   │   ├── globals.css          # CSS variables, theme tokens, utility classes
-│   │   └── codespaces/
-│   │       └── page.tsx         # CodeSpaces IDE page
-│   ├── components/
-│   │   ├── shared/              # Navbar, Footer, ThemeToggle, ThemeProvider, etc.
-│   │   ├── landing/             # Hero, Features, HowItWorks, CTA
-│   │   └── codespaces/          # CodeEditor, ProblemPanel
-│   ├── store/                   # Zustand stores (themeStore, authStore, skillStore)
-│   ├── lib/
-│   │   ├── api/client.ts        # Axios API client with auth interceptors
-│   │   └── utils/index.ts       # cn(), formatDate(), debounce(), etc.
-│   ├── hooks/                   # useMediaQuery, useLogoAnimation
-│   ├── types/index.ts           # All TypeScript interfaces (User, Skill, Assessment, etc.)
-│   ├── constants/index.ts       # Routes, enums, config values
-│   ├── data/menuData.ts         # Navigation menu structure
-│   └── config/                  # theme.config.ts, animation.config.ts
-├── public/                      # Static assets (images, logos)
-├── CLAUDE.md                    # This file
-├── AGENTS.md                    # Multi-agent coordination rules
-├── README.md                    # Public-facing readme
-├── PROJECT-OVERVIEW.md          # Complete feature spec and timeline
-└── CONVENTIONS.md               # Coding standards and rules
-```
-
 ## Theme System
 
-Two modes: **dark** (default) and **light**. All colors are CSS variables in `globals.css`.
-
-| Token | Dark | Light |
-|-------|------|-------|
-| --background-primary | #0D1117 | #FFFFFF |
-| --background-secondary | #161B22 | #F6F8FA |
-| --text-primary | #FFFFFF | #24292F |
-| --text-secondary | #C9D1D9 | #57606A |
-| --brand-blue | #08398C | #0969DA |
-| --brand-purple | #9A6DE3 | #8250DF |
-| --border-color | #30363D | #D0D7DE |
+Two modes: **dark** (default) and **light**. All colors are CSS variables in `globals.css` - read the tokens there, never hardcode a hex.
 
 - State managed by `src/store/themeStore.ts` (Zustand with localStorage persistence)
 - Theme applied via `.light` class on `:root` element
@@ -94,9 +26,8 @@ Two modes: **dark** (default) and **light**. All colors are CSS variables in `gl
 ## Design Language
 
 - **Aesthetic**: Brutalist-modern — thick 3px borders, colored offset shadows, bold type
-- **Gradients**: `gradient-hero`, `gradient-brand`, `gradient-glow`, `gradient-brand-text` (defined in globals.css)
 - **Cards**: `.brutalist-card` class — 3px border, offset box-shadow, hover/active states
-- **Responsive breakpoints**: `min-[400px]` → `sm` (640) → `md` (768) → `lg` (1024) → `xl` (1280) → `2xl` (1536)
+- Gradient utilities and the responsive breakpoints are defined in `globals.css` and the Tailwind config; `min-[400px]` is the narrowest size to test.
 
 ## Rules for AI Assistants
 
@@ -150,78 +81,6 @@ Secrets that must live in the database go through `src/lib/crypto/secrets.ts`
 Schema changes are migrations, not `db push`. See `prisma/migrations/README.md`
 — the database is shared across worktrees, so migrations must be additive and
 idempotent, and new tables need `ENABLE ROW LEVEL SECURITY`.
-
-### State Management Pattern
-
-```typescript
-import { create } from 'zustand';
-import { devtools, persist } from 'zustand/middleware';
-
-interface ExampleState {
-  data: DataType | null;
-  setData: (data: DataType) => void;
-}
-
-export const useExampleStore = create<ExampleState>()(
-  devtools(
-    persist(
-      (set) => ({
-        data: null,
-        setData: (data) => set({ data }),
-      }),
-      { name: 'example-storage' }
-    )
-  )
-);
-```
-
-### Component Pattern
-
-```typescript
-'use client';
-
-import { cn } from '@/lib/utils';
-
-interface ComponentNameProps {
-  className?: string;
-}
-
-export default function ComponentName({ className }: ComponentNameProps) {
-  return (
-    <div className={cn('base-classes', className)}>
-      {/* content */}
-    </div>
-  );
-}
-```
-
-## Current Status
-
-**Real, end to end**: auth (credentials + Google, JWT, role and suspension
-enforced), the CMS content chain (topics → courses → materials → roadmaps),
-per-user progress and XP, streaks and the activity log, huddle (rooms, posts,
-comments, votes, DMs, reports), moderation, the admin panel (users, stats,
-health, feature flags, AI configuration), onboarding persisted to `UserProfile`,
-the leaderboard (opt-in), and the nest dashboard.
-
-**Static content, not yet in the database**: the `prove` assessments, `spark`
-quests, `drift` feed, `flare` events, `ping` notifications, `chart` academics and
-`field` job market all still read from `src/data/platform/*`. The Prisma models
-for assessments and quests exist but nothing writes to them.
-
-**Known gaps**: three separate skill-tree datasets describe the same subject
-(`src/data/curriculum.ts`, `src/data/skill-trees/`, and the DB `Course` chain);
-thirteen zone sub-routes render `ZoneStub`. Both are catalogued in
-`docs/audit/2026-08-22-audit-and-fix-plan.md`.
-
-## Environment Variables
-
-See `.env.example`. The ones with no safe default:
-
-- `DATABASE_URL` / `DIRECT_URL` — pooled and direct Postgres connections.
-- `AUTH_SECRET` — `npx auth secret`.
-- `SECRETS_ENCRYPTION_KEY` — 32 bytes; required before any provider credential
-  can be stored.
 
 ## General Guidelines
 

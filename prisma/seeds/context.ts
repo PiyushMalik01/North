@@ -29,7 +29,7 @@ function assertSafeTarget(url: string): void {
   // A pooled Supabase host is almost always the shared/live project.
   if (/\.pooler\.supabase\.com/.test(url) && !/localhost|127\.0\.0\.1/.test(url)) {
     console.warn(
-      '[seed] Target looks like a hosted Supabase database. Seeding is idempotent and never deletes, but check that this is the right project.'
+      '[seed] Target looks like a hosted Supabase database. The catalog seeder prunes content rows that are no longer in the catalog, so check that this is the right project.'
     );
   }
 }

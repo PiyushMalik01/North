@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { NextConfig } from 'next';
 
 /**
@@ -44,7 +45,12 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  turbopack: { root: workspaceRoot(process.cwd()) },
+  turbopack: { root: workspaceRoot(path.dirname(fileURLToPath(import.meta.url))) },
+
+  images: {
+    // Course thumbnails are hosted on Unsplash's CDN.
+    remotePatterns: [{ protocol: 'https', hostname: 'images.unsplash.com', pathname: '/**' }],
+  },
 
   async headers() {
     return [

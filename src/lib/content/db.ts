@@ -10,7 +10,16 @@ import {
   type RoadmapInput,
   type TopicInput,
 } from '@/lib/content/schemas';
-import type { Topic, Course, Material, Roadmap, RoadmapStep } from '@/data/platform/content';
+import type {
+  Provider,
+  SkillTag,
+  Topic,
+  Course,
+  CourseModule,
+  Material,
+  Roadmap,
+  RoadmapStep,
+} from '@/data/platform/content';
 
 // ─── Enum mappers ────────────────────────────────────────────────────────────
 // The DB uses SCREAMING_CASE enums; the UI uses lowercase strings. These are the
@@ -45,15 +54,38 @@ function fromDbMaterialType(type: MaterialType): Material['type'] {
 const MAX_ROWS = 2_000;
 
 export async function getAllContent(): Promise<{
+  providers: Provider[];
   topics: Topic[];
+  skills: SkillTag[];
   courses: Course[];
+  modules: CourseModule[];
   materials: Material[];
   roadmaps: Roadmap[];
 }> {
-  const [dbTopics, dbCourses, dbMaterials, dbRoadmaps] = await Promise.all([
-    prisma.topic.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], take: MAX_ROWS }),
-    prisma.course.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], take: MAX_ROWS }),
-    prisma.material.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], take: MAX_ROWS }),
+  const [dbProviders, dbTopics, dbSkills, dbCourses, dbModules, dbMaterials, dbRoadmaps] =
+    await Promise.all([
+      prisma.provider.findMany({ orderBy: { name: 'asc' }, take: MAX_ROWS }),
+      prisma.topic.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], take: MAX_ROWS }),
+      prisma.skillTag.findMany({
+        orderBy: [{ category: 'asc' }, { name: 'asc' }, { id: 'asc' }],
+        take: MAX_ROWS,
+      }),
+      prisma.course.findMany({
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        take: MAX_ROWS,
+        include: {
+          skills: { select: { skillId: true } },
+          prerequisites: { select: { prereqId: true } },
+        },
+      }),
+      prisma.courseModule.findMany({
+        orderBy: [{ courseId: 'asc' }, { moduleNumber: 'asc' }],
+        take: MAX_ROWS,
+      }),
+      prisma.material.findMany({
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        take: MAX_ROWS,
+      }),
     prisma.roadmap.findMany({
       include: { steps: { orderBy: { order: 'asc' } } },
       orderBy: { createdAt: 'asc' },
@@ -61,39 +93,80 @@ export async function getAllContent(): Promise<{
     }),
   ]);
 
-  return {
-    topics: dbTopics.map((t) => ({ id: t.id, name: t.name, slug: t.slug, blurb: t.blurb })),
-    courses: dbCourses.map((c) => ({
-      id: c.id,
-      topicId: c.topicId,
-      title: c.title,
-      level: fromDbLevel(c.level),
-      summary: c.summary,
-      tags: c.tags,
-      xp: c.xp,
-      ...(c.proveId != null ? { proveId: c.proveId } : {}),
-    })),
-    materials: dbMaterials.map((m) => ({
-      id: m.id,
-      courseId: m.courseId,
-      type: fromDbMaterialType(m.type),
-      title: m.title,
-      url: m.url,
-      minutes: m.minutes,
-    })),
-    roadmaps: dbRoadmaps.map((r) => ({
-      id: r.id,
-      title: r.title,
-      blurb: r.blurb,
-      ...(r.topicId != null ? { topicId: r.topicId } : {}),
-      steps: r.steps.map(
-        (s): RoadmapStep => ({
-          courseId: s.courseId,
-          ...(s.note != null ? { note: s.note } : {}),
-        })
-      ),
-    })),
-  };
+  const providers: Provider[] = dbProviders.map((p) => ({
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    websiteUrl: p.websiteUrl,
+    ...(p.logoUrl != null ? { logoUrl: p.logoUrl } : {}),
+  }));
+
+  const topics: Topic[] = dbTopics.map((t) => ({
+    id: t.id,
+    name: t.name,
+    slug: t.slug,
+    blurb: t.blurb,
+  }));
+
+  const skills: SkillTag[] = dbSkills.map((s) => ({
+    id: s.id,
+    name: s.name,
+    category: s.category,
+  }));
+
+  const courses: Course[] = dbCourses.map((c) => ({
+    id: c.id,
+    topicId: c.topicId,
+    title: c.title,
+    level: fromDbLevel(c.level),
+    summary: c.summary,
+    tags: c.tags,
+    xp: c.xp,
+    ...(c.proveId != null ? { proveId: c.proveId } : {}),
+    ...(c.code != null ? { code: c.code } : {}),
+    ...(c.providerId != null ? { providerId: c.providerId } : {}),
+    workloadHours: c.workloadHours,
+    isFree: c.isFree,
+    certAvailable: c.certAvailable,
+    ...(c.thumbnailUrl != null ? { thumbnailUrl: c.thumbnailUrl } : {}),
+    ...(c.externalUrl != null ? { externalUrl: c.externalUrl } : {}),
+    skillIds: c.skills.map((s) => s.skillId),
+    prereqIds: c.prerequisites.map((p) => p.prereqId),
+  }));
+
+  const modules: CourseModule[] = dbModules.map((m) => ({
+    id: m.id,
+    courseId: m.courseId,
+    moduleNumber: m.moduleNumber,
+    title: m.title,
+    description: m.description,
+    estimatedHours: m.estimatedHours,
+    ...(m.url != null ? { url: m.url } : {}),
+  }));
+
+  const materials: Material[] = dbMaterials.map((m) => ({
+    id: m.id,
+    courseId: m.courseId,
+    type: fromDbMaterialType(m.type),
+    title: m.title,
+    url: m.url,
+    minutes: m.minutes,
+  }));
+
+  const roadmaps: Roadmap[] = dbRoadmaps.map((r) => ({
+    id: r.id,
+    title: r.title,
+    blurb: r.blurb,
+    ...(r.topicId != null ? { topicId: r.topicId } : {}),
+    steps: r.steps.map(
+      (s): RoadmapStep => ({
+        courseId: s.courseId,
+        ...(s.note != null ? { note: s.note } : {}),
+      })
+    ),
+  }));
+
+  return { providers, topics, skills, courses, modules, materials, roadmaps };
 }
 
 // ─── mutateContent ───────────────────────────────────────────────────────────

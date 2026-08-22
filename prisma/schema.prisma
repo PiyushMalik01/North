@@ -647,9 +647,24 @@ model Course {
   proveId   String? // pointer to an assessment id (prove)
   sortOrder Int         @default(0)
 
+  // catalog metadata (real, externally-sourced courses)
+  code          String?   @unique // stable public identifier, e.g. "CS50X"
+  providerId    String?
+  provider      Provider? @relation(fields: [providerId], references: [id], onDelete: SetNull)
+  workloadHours Float     @default(0)
+  isFree        Boolean   @default(true)
+  certAvailable Boolean   @default(false)
+  thumbnailUrl  String?
+  externalUrl   String? // canonical page on the provider's site
+
   materials Material[]
   steps     RoadmapStep[]
   progress  UserCourseProgress[]
+
+  modules       CourseModule[]
+  skills        CourseSkill[]
+  prerequisites CoursePrerequisite[] @relation("course")
+  dependents    CoursePrerequisite[] @relation("prerequisite")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -741,4 +756,74 @@ model UserCourseProgress {
   @@unique([userId, courseId])
   @@index([userId])
   @@index([courseId])
+}
+
+// ─── Catalog (providers, modules, skill tags, prerequisites) ───────────────
+
+model Provider {
+  id         String  @id @default(cuid())
+  slug       String  @unique
+  name       String
+  websiteUrl String
+  logoUrl    String?
+
+  courses Course[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// A chapter of a course's curriculum - what the accordion / tree view renders.
+model CourseModule {
+  id       String @id @default(cuid())
+  courseId String
+  course   Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  moduleNumber   Int
+  title          String
+  description    String
+  estimatedHours Float
+  url            String? // official page for this module, when one exists
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([courseId, moduleNumber])
+  @@index([courseId, moduleNumber])
+}
+
+model SkillTag {
+  id       String @id @default(cuid())
+  slug     String @unique
+  name     String
+  category String
+
+  courses CourseSkill[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category])
+}
+
+model CourseSkill {
+  courseId String
+  skillId  String
+
+  course Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  skill  SkillTag @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, skillId])
+  @@index([skillId])
+}
+
+model CoursePrerequisite {
+  courseId String
+  prereqId String
+
+  course Course @relation("course", fields: [courseId], references: [id], onDelete: Cascade)
+  prereq Course @relation("prerequisite", fields: [prereqId], references: [id], onDelete: Cascade)
+
+  @@id([courseId, prereqId])
+  @@index([prereqId])
 }

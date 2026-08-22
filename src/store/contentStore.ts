@@ -1,6 +1,14 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
-import type { Topic, Course, Material, Roadmap } from '@/data/platform/content';
+import type {
+  Provider,
+  SkillTag,
+  Topic,
+  Course,
+  CourseModule,
+  Material,
+  Roadmap,
+} from '@/data/platform/content';
 import { fetchContent, contentMutate } from '@/lib/platform/sync';
 
 /**
@@ -15,6 +23,12 @@ import { fetchContent, contentMutate } from '@/lib/platform/sync';
 let hydrating: Promise<void> | null = null;
 
 interface ContentState {
+  /** Catalog reference data. Authored by the catalog seeder, not the CMS, so
+   *  these are read-only here: the store mirrors them but never writes them. */
+  providers: Provider[];
+  skills: SkillTag[];
+  modules: CourseModule[];
+
   topics: Topic[];
   courses: Course[];
   materials: Material[];
@@ -57,6 +71,9 @@ export const useContentStore = create<ContentState>()(
           return;
         }
         set({
+          providers: content.providers,
+          skills: content.skills,
+          modules: content.modules,
           topics: content.topics,
           courses: content.courses,
           materials: content.materials,
@@ -81,6 +98,9 @@ export const useContentStore = create<ContentState>()(
       return {
         // Empty until the server answers. Seeding this with static content made
         // an unsaved catalogue look real before hydration.
+        providers: [],
+        skills: [],
+        modules: [],
         topics: [],
         courses: [],
         materials: [],

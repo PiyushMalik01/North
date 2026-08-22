@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import { createContext } from './seeds/context';
 import { seedUsers } from './seeds/users';
-import { seedContent } from './seeds/content';
+import { seedCatalog } from './catalog-seeder';
 import { seedSkills } from './seeds/skills';
 import { seedCommunities } from './seeds/community';
 import { seedFlags } from './seeds/flags';
@@ -25,7 +25,7 @@ async function main(): Promise<void> {
 
   try {
     const users = await seedUsers(ctx.prisma);
-    await seedContent(ctx.prisma);
+    await seedCatalog(ctx.prisma);
     await seedSkills(ctx.prisma);
     await seedCommunities(ctx.prisma, users, ctx.demo);
     await seedFlags(ctx.prisma);
