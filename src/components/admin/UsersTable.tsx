@@ -1,10 +1,17 @@
 'use client';
 
-import { useState } from 'react';
-import { Search, MoreHorizontal, ShieldCheck, Ban, CheckCircle2, UserCog } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Search, MoreHorizontal, ShieldCheck, Ban, CheckCircle2, UserCog, GraduationCap } from 'lucide-react';
 import { toast } from 'sonner';
-import { adminUsers, type AdminUser, type UserRole } from '@/data/platform/admin';
 import { AdminHeader } from '@/components/admin/AdminHeader';
+import {
+  adminGet,
+  adminWrite,
+  type AdminUserRow,
+  type AdminUsersResponse,
+  type UserRole,
+  type UserStatus,
+} from '@/lib/admin/client';
 import {
   Table,
   TableHeader,
@@ -15,6 +22,7 @@ import {
 } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -31,51 +39,92 @@ function Initials({ name }: { name: string }) {
     .map((w) => w[0]?.toUpperCase() ?? '')
     .join('');
   return (
-    <div className="size-8 rounded-full bg-muted grid place-items-center text-xs font-medium text-muted-foreground shrink-0">
-      {letters}
+    <div className="size-8 shrink-0 rounded-full bg-muted grid place-items-center text-xs font-medium text-muted-foreground">
+      {letters || '?'}
     </div>
   );
 }
 
 function RoleBadge({ role }: { role: UserRole }) {
-  if (role === 'admin') return <Badge>admin</Badge>;
-  if (role === 'teacher') return <Badge variant="secondary">teacher</Badge>;
+  if (role === 'ADMIN') return <Badge>admin</Badge>;
+  if (role === 'TEACHER') return <Badge variant="secondary">teacher</Badge>;
+  if (role === 'RECRUITER') return <Badge variant="secondary">recruiter</Badge>;
   return <Badge variant="outline">student</Badge>;
 }
 
-function StatusBadge({ status }: { status: AdminUser['status'] }) {
-  if (status === 'active')
-    return (
-      <Badge variant="secondary" className="text-emerald-600">
-        active
-      </Badge>
-    );
-  return <Badge variant="destructive">suspended</Badge>;
+function StatusBadge({ status }: { status: UserStatus }) {
+  return status === 'ACTIVE' ? (
+    <Badge variant="secondary" className="text-emerald-600">
+      active
+    </Badge>
+  ) : (
+    <Badge variant="destructive">suspended</Badge>
+  );
 }
 
+/** Every action here writes to the database through `PATCH /api/admin/users`. */
 export function UsersTable() {
-  const [users, setUsers] = useState<AdminUser[]>(adminUsers);
+  const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [query, setQuery] = useState('');
+  const [debounced, setDebounced] = useState('');
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const filtered = users.filter(
-    (u) =>
-      u.name.toLowerCase().includes(query.toLowerCase()) ||
-      u.email.toLowerCase().includes(query.toLowerCase()),
-  );
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(query.trim()), 250);
+    return () => clearTimeout(t);
+  }, [query]);
 
-  function setRole(id: string, role: UserRole) {
-    setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, role } : u)));
-    const user = users.find((u) => u.id === id);
-    if (user) toast.success(`${user.name} is now an ${role}`);
+  const load = useCallback(async (q: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams();
+      if (q) params.set('q', q);
+      const data = await adminGet<AdminUsersResponse>(
+        `/api/admin/users${params.toString() ? `?${params}` : ''}`
+      );
+      setUsers(data.items);
+      setCursor(data.nextCursor);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load users.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load(debounced);
+  }, [debounced, load]);
+
+  async function loadMore() {
+    if (!cursor) return;
+    const params = new URLSearchParams({ cursor });
+    if (debounced) params.set('q', debounced);
+    try {
+      const data = await adminGet<AdminUsersResponse>(`/api/admin/users?${params}`);
+      setUsers((prev) => [...prev, ...data.items]);
+      setCursor(data.nextCursor);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Could not load more.');
+    }
   }
 
-  function toggleStatus(id: string) {
-    const user = users.find((u) => u.id === id);
-    if (!user) return;
-    const next: AdminUser['status'] = user.status === 'active' ? 'suspended' : 'active';
-    setUsers((prev) => prev.map((u) => (u.id === id ? { ...u, status: next } : u)));
-    if (next === 'suspended') toast(`${user.name} suspended`);
-    else toast.success(`${user.name} reactivated`);
+  async function update(user: AdminUserRow, patch: { role?: UserRole; status?: UserStatus }) {
+    setBusyId(user.id);
+    const result = await adminWrite<{ ok: true; user: AdminUserRow }>('/api/admin/users', {
+      userId: user.id,
+      ...patch,
+    });
+    setBusyId(null);
+    if (!result) return; // the helper already explained why
+
+    setUsers((prev) => prev.map((u) => (u.id === user.id ? { ...u, ...patch } : u)));
+    if (patch.role) toast.success(`${user.name} is now ${patch.role.toLowerCase()}`);
+    if (patch.status === 'SUSPENDED') toast.success(`${user.name} suspended`);
+    if (patch.status === 'ACTIVE') toast.success(`${user.name} reactivated`);
   }
 
   return (
@@ -83,19 +132,26 @@ export function UsersTable() {
       <AdminHeader title="Users" description="Manage students, teachers, and admins." />
 
       <div className="mb-4 flex items-center gap-3">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
+        <div className="relative max-w-sm flex-1">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             placeholder="Search by name or email…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="pl-8"
+            aria-label="Search users"
           />
         </div>
-        <span className="text-sm text-muted-foreground whitespace-nowrap">
-          {filtered.length} {filtered.length === 1 ? 'user' : 'users'}
+        <span className="whitespace-nowrap text-sm text-muted-foreground">
+          {loading ? 'loading…' : `${users.length}${cursor ? '+' : ''} shown`}
         </span>
       </div>
+
+      {error && (
+        <div className="mb-4 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+          {error}
+        </div>
+      )}
 
       <div className="overflow-x-auto rounded-md border border-border">
         <Table>
@@ -112,64 +168,84 @@ export function UsersTable() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {filtered.map((user) => (
-              <TableRow key={user.id}>
+            {!loading && users.length === 0 && (
+              <TableRow>
+                <TableCell colSpan={8} className="py-10 text-center text-sm text-muted-foreground">
+                  {debounced ? 'No users match that search.' : 'No users yet.'}
+                </TableCell>
+              </TableRow>
+            )}
+
+            {users.map((user) => (
+              <TableRow key={user.id} data-busy={busyId === user.id || undefined}>
                 <TableCell>
                   <div className="flex items-center gap-2.5">
                     <Initials name={user.name} />
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-foreground leading-tight truncate">
+                      <p className="truncate text-sm font-medium leading-tight text-foreground">
                         {user.name}
                       </p>
-                      <p className="text-xs text-muted-foreground truncate">{user.email}</p>
+                      <p className="truncate text-xs text-muted-foreground">{user.email}</p>
                     </div>
                   </div>
                 </TableCell>
                 <TableCell>
                   <RoleBadge role={user.role} />
                 </TableCell>
-                <TableCell className="text-sm">{user.level}</TableCell>
-                <TableCell className="text-sm">{user.xp.toLocaleString()}</TableCell>
-                <TableCell className="text-sm">{user.streak}d</TableCell>
+                <TableCell className="text-sm tabular-nums">{user.level}</TableCell>
+                <TableCell className="text-sm tabular-nums">{user.xp.toLocaleString()}</TableCell>
+                <TableCell className="text-sm tabular-nums">{user.streak}d</TableCell>
                 <TableCell>
                   <StatusBadge status={user.status} />
                 </TableCell>
-                <TableCell className="text-sm text-muted-foreground">{user.joined}</TableCell>
+                <TableCell className="text-sm text-muted-foreground">
+                  {user.joined.slice(0, 10)}
+                </TableCell>
                 <TableCell>
                   <DropdownMenu>
-                    <DropdownMenuTrigger className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+                    <DropdownMenuTrigger
+                      disabled={busyId === user.id}
+                      className="inline-flex size-8 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                    >
                       <MoreHorizontal className="size-4" />
-                      <span className="sr-only">Open menu</span>
+                      <span className="sr-only">Actions for {user.name}</span>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                       <DropdownMenuLabel>Actions</DropdownMenuLabel>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem
-                        onClick={() => setRole(user.id, 'admin')}
-                        disabled={user.role === 'admin'}
+                        onClick={() => void update(user, { role: 'ADMIN' })}
+                        disabled={user.role === 'ADMIN'}
                       >
-                        <ShieldCheck className="size-4 mr-2" />
+                        <ShieldCheck className="mr-2 size-4" />
                         Promote to admin
                       </DropdownMenuItem>
                       <DropdownMenuItem
-                        onClick={() => setRole(user.id, 'teacher')}
-                        disabled={user.role === 'teacher'}
+                        onClick={() => void update(user, { role: 'TEACHER' })}
+                        disabled={user.role === 'TEACHER'}
                       >
-                        <UserCog className="size-4 mr-2" />
+                        <UserCog className="mr-2 size-4" />
                         Make teacher
                       </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => void update(user, { role: 'STUDENT' })}
+                        disabled={user.role === 'STUDENT'}
+                      >
+                        <GraduationCap className="mr-2 size-4" />
+                        Make student
+                      </DropdownMenuItem>
                       <DropdownMenuSeparator />
-                      {user.status === 'active' ? (
+                      {user.status === 'ACTIVE' ? (
                         <DropdownMenuItem
-                          onClick={() => toggleStatus(user.id)}
+                          onClick={() => void update(user, { status: 'SUSPENDED' })}
                           className="text-destructive focus:text-destructive"
                         >
-                          <Ban className="size-4 mr-2" />
+                          <Ban className="mr-2 size-4" />
                           Suspend
                         </DropdownMenuItem>
                       ) : (
-                        <DropdownMenuItem onClick={() => toggleStatus(user.id)}>
-                          <CheckCircle2 className="size-4 mr-2" />
+                        <DropdownMenuItem onClick={() => void update(user, { status: 'ACTIVE' })}>
+                          <CheckCircle2 className="mr-2 size-4" />
                           Reactivate
                         </DropdownMenuItem>
                       )}
@@ -181,6 +257,14 @@ export function UsersTable() {
           </TableBody>
         </Table>
       </div>
+
+      {cursor && (
+        <div className="mt-4 flex justify-center">
+          <Button variant="outline" size="sm" onClick={() => void loadMore()}>
+            Load more
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

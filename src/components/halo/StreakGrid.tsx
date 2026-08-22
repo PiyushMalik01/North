@@ -6,6 +6,7 @@ import { useProgressStore } from '@/store/progressStore';
 import { Explain } from '@/components/app/ui/Explain';
 import { PASTEL } from '@/components/app/ui/palette';
 import { dayKey, dayOf, shiftDay } from '@/lib/platform/activity';
+import { useActivityLog } from '@/lib/activity/useActivity';
 
 const WEEKS = 10;
 const DAY_LABELS = ['M', '', 'W', '', 'F', '', 'S'];
@@ -18,7 +19,7 @@ const DAY_LABELS = ['M', '', 'W', '', 'F', '', 'S'];
  * shaded by how much XP it earned, with a legend and a readable date on hover.
  */
 export function StreakGrid() {
-  const activity = useProgressStore((s) => s.activity);
+  const { activity } = useActivityLog();
   const streak = useProgressStore((s) => s.streakDays);
   const reduce = useReducedMotion();
 

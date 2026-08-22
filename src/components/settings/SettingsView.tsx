@@ -1,184 +1,303 @@
 'use client';
 
 import { useState } from 'react';
-import Link from 'next/link';
-import { signOut, useSession } from 'next-auth/react';
-import { AlertTriangle, LogOut, Moon, Sun, Trash2 } from 'lucide-react';
-import { useThemeStore } from '@/store/themeStore';
-import { useProgressStore } from '@/store/progressStore';
-import { useIdentity } from '@/lib/app/identity';
-import { useSnapshot, formatMinutes } from '@/lib/dashboard/metrics';
-import { Page, Section } from '@/components/app/ui/Page';
-import { PageHeader } from '@/components/app/ui/PageHeader';
-import { INK, PASTEL } from '@/components/app/ui/palette';
+import { signOut } from 'next-auth/react';
+import { toast } from 'sonner';
+import { LogOut, Save } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ThemeToggle } from '@/components/shared/ThemeToggle';
+import type { UserProfileView } from '@/lib/profile/service';
 
-/**
- * Settings.
- *
- * Three separate places in the app linked to `/settings` and no such route
- * existed, so the gear icon in the rail, the one in the profile card and the
- * one in the topbar all led to an error page. This is the page they meant:
- * appearance, your account, and an honest account of what North stores about
- * you and how to erase it.
- */
-export function SettingsView() {
-  const theme = useThemeStore((s) => s.theme);
-  const setTheme = useThemeStore((s) => s.setTheme);
-  const reset = useProgressStore((s) => s.reset);
-  const snap = useSnapshot();
-  const { name, signedIn } = useIdentity();
-  const { data: session } = useSession();
-  const [confirmingReset, setConfirmingReset] = useState(false);
+const YEARS = [
+  { value: 1, label: '1st year' },
+  { value: 2, label: '2nd year' },
+  { value: 3, label: '3rd year' },
+  { value: 4, label: '4th year' },
+  { value: 5, label: 'Graduate' },
+];
 
+const inputClass = cn(
+  'w-full rounded-lg border border-[var(--border-color)] bg-[var(--surface-1)] px-3 py-2 text-sm',
+  'text-[var(--text-primary)] placeholder:text-[var(--text-muted)]',
+  'outline-none transition-colors focus:border-[var(--accent)]/60'
+);
+
+function Field({
+  label,
+  hint,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  htmlFor: string;
+  children: React.ReactNode;
+}) {
   return (
-    <Page>
-      <PageHeader
-        title="Settings"
-        lead="Appearance, your account, and what North keeps about you."
-      />
-
-      <Section title="Appearance" hint="Applies to the landing pages and the signed-in app alike.">
-        <div
-          className="flex flex-wrap items-center gap-2.5 rounded-[24px] p-5"
-          style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
-        >
-          {(
-            [
-              { value: 'light', label: 'Light', icon: Sun },
-              { value: 'dark', label: 'Dark', icon: Moon },
-            ] as const
-          ).map(({ value, label, icon: Icon }) => {
-            const active = theme === value;
-            return (
-              <button
-                key={value}
-                type="button"
-                onClick={() => setTheme(value)}
-                aria-pressed={active}
-                className="flex items-center gap-2 rounded-full px-4 py-2.5 text-[13px] font-bold transition-transform hover:scale-[1.03]"
-                style={
-                  active
-                    ? { background: 'var(--active)', color: 'var(--active-fg)' }
-                    : { background: 'var(--panel-2)', color: 'var(--ink-2)' }
-                }
-              >
-                <Icon size={14} strokeWidth={2.2} />
-                {label}
-              </button>
-            );
-          })}
-          <p className="ml-1 max-w-[42ch] text-[12px] leading-[1.45] text-[var(--ink-2)]">
-            The signed-in app keeps its warm cream palette in both modes on purpose, so the place
-            you study every day never changes shape under you.
-          </p>
-        </div>
-      </Section>
-
-      <Section title="Account">
-        <div
-          className="flex flex-wrap items-center justify-between gap-4 rounded-[24px] p-5"
-          style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
-        >
-          <div className="min-w-0">
-            <p className="text-[14px] font-bold text-[var(--ink)]">
-              {signedIn ? name || 'Signed in' : 'Not signed in'}
-            </p>
-            <p className="mt-0.5 text-[12.5px] leading-[1.5] text-[var(--ink-2)]">
-              {signedIn
-                ? session?.user?.email ?? 'Your progress syncs to this account.'
-                : 'Your progress is saved in this browser only. Sign in to keep it across devices.'}
-            </p>
-          </div>
-          {signedIn ? (
-            <button
-              type="button"
-              onClick={() => void signOut({ callbackUrl: '/' })}
-              className="flex items-center gap-2 rounded-full px-4 py-2.5 text-[12.5px] font-bold transition-colors"
-              style={{ background: 'var(--panel-2)', color: 'var(--ink)' }}
-            >
-              <LogOut size={14} strokeWidth={2.2} />
-              Sign out
-            </button>
-          ) : (
-            <Link
-              href="/login"
-              className="rounded-full px-5 py-2.5 text-[12.5px] font-bold transition-transform hover:scale-105"
-              style={{ background: 'var(--active)', color: 'var(--active-fg)' }}
-            >
-              Sign in
-            </Link>
-          )}
-        </div>
-      </Section>
-
-      <Section
-        title="Your data"
-        hint="Exactly what North is holding for you right now."
-      >
-        <div
-          className="rounded-[24px] p-5"
-          style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
-        >
-          <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-            <DataStat label="XP earned" value={snap.xp.toLocaleString()} />
-            <DataStat label="Skills proven" value={`${snap.nodes.done} of ${snap.nodes.total}`} />
-            <DataStat label="Lessons finished" value={snap.materials.done} />
-            <DataStat label="Time logged" value={formatMinutes(snap.materials.minutesDone)} />
-          </dl>
-
-          <div
-            className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-[18px] p-4"
-            style={{ background: PASTEL.salmon.wash }}
-          >
-            <div className="min-w-0">
-              <p className="flex items-center gap-1.5 text-[13px] font-bold" style={{ color: INK }}>
-                <AlertTriangle size={14} strokeWidth={2.3} />
-                Erase your progress
-              </p>
-              <p className="mt-1 max-w-[52ch] text-[12px] leading-[1.5]" style={{ color: INK, opacity: 0.7 }}>
-                Clears XP, streak, activity history, finished lessons, quests and badges from this
-                browser. There is no undo.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                if (confirmingReset) {
-                  reset();
-                  setConfirmingReset(false);
-                } else {
-                  setConfirmingReset(true);
-                }
-              }}
-              onBlur={() => setConfirmingReset(false)}
-              className={cn(
-                'flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-[12.5px] font-bold transition-transform hover:scale-105',
-              )}
-              style={{
-                background: confirmingReset ? '#B4453A' : 'var(--panel)',
-                color: confirmingReset ? '#fff' : INK,
-              }}
-            >
-              <Trash2 size={14} strokeWidth={2.2} />
-              {confirmingReset ? 'Tap again to erase' : 'Erase'}
-            </button>
-          </div>
-        </div>
-      </Section>
-    </Page>
+    <div className="space-y-1.5">
+      <label htmlFor={htmlFor} className="text-xs font-medium text-[var(--text-secondary)]">
+        {label}
+      </label>
+      {children}
+      {hint && <p className="text-[11px] text-[var(--text-muted)]">{hint}</p>}
+    </div>
   );
 }
 
-function DataStat({ label, value }: { label: string; value: React.ReactNode }) {
+/**
+ * Account settings.
+ *
+ * `/settings` is linked from the icon rail and the topbar — on every internal
+ * screen — and did not exist, so both gears 404'd. It is also the only place
+ * with a sign-out control: the one `signOut` call in the codebase lived in a
+ * component nothing rendered.
+ */
+export function SettingsView({ profile }: { profile: UserProfileView }) {
+  const [form, setForm] = useState({
+    name: profile.name ?? '',
+    bio: profile.bio ?? '',
+    college: profile.college ?? '',
+    year: profile.year ?? 0,
+    goal: profile.goal ?? '',
+  });
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(profile);
+
+  const dirty =
+    form.name !== (saved.name ?? '') ||
+    form.bio !== (saved.bio ?? '') ||
+    form.college !== (saved.college ?? '') ||
+    form.year !== (saved.year ?? 0) ||
+    form.goal !== (saved.goal ?? '');
+
+  /** Written immediately — a privacy switch that needs a separate Save is a
+   *  switch people believe they have flipped when they have not. */
+  async function toggleLeaderboard() {
+    const next = !saved.leaderboardOptIn;
+    try {
+      const res = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leaderboardOptIn: next }),
+      });
+      if (!res.ok) {
+        toast.error('Could not change that setting.');
+        return;
+      }
+      setSaved((await res.json()) as UserProfileView);
+      toast.success(next ? 'You are on the leaderboard' : 'Removed from the leaderboard');
+    } catch {
+      toast.error('Could not reach the server.');
+    }
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    if (!form.name.trim()) {
+      toast.error('A name is required.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await fetch('/api/profile', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          bio: form.bio.trim() || null,
+          college: form.college.trim() || null,
+          year: form.year > 0 ? form.year : null,
+          goal: form.goal.trim() || null,
+        }),
+      });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        toast.error(body.error ?? 'Could not save your changes.');
+        return;
+      }
+      setSaved((await res.json()) as UserProfileView);
+      toast.success('Saved');
+    } catch {
+      toast.error('Could not reach the server.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <div>
-      <dd className="text-[20px] font-extrabold leading-none tabular-nums text-[var(--ink)]">
-        {value}
-      </dd>
-      <dt className="mt-1.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[var(--ink-3)]">
-        {label}
-      </dt>
+    <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
+      <header className="mb-8">
+        <h1 className="font-[family-name:var(--font-oswald)] text-3xl lowercase text-[var(--text-primary)]">
+          settings
+        </h1>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">
+          Your account, how North addresses you, and what you are working towards.
+        </p>
+      </header>
+
+      <form onSubmit={save} className="space-y-6">
+        <section
+          className="space-y-4 rounded-2xl border p-5"
+          style={{ background: 'var(--scene-card)', borderColor: 'var(--scene-card-border)' }}
+        >
+          <h2 className="text-sm font-semibold text-[var(--text-primary)]">Account</h2>
+
+          <Field label="Email" htmlFor="email" hint="Sign-in email. Contact support to change it.">
+            <input
+              id="email"
+              value={profile.email}
+              disabled
+              className={cn(inputClass, 'cursor-not-allowed opacity-60')}
+            />
+          </Field>
+
+          <Field label="Name" htmlFor="name">
+            <input
+              id="name"
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              maxLength={80}
+              className={inputClass}
+              required
+            />
+          </Field>
+
+          <Field label="Bio" htmlFor="bio" hint={`${form.bio.length}/500`}>
+            <textarea
+              id="bio"
+              value={form.bio}
+              onChange={(e) => setForm((f) => ({ ...f, bio: e.target.value }))}
+              maxLength={500}
+              rows={3}
+              className={cn(inputClass, 'resize-y')}
+              placeholder="A line or two about what you are building."
+            />
+          </Field>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="College" htmlFor="college">
+              <input
+                id="college"
+                value={form.college}
+                onChange={(e) => setForm((f) => ({ ...f, college: e.target.value }))}
+                maxLength={120}
+                className={inputClass}
+              />
+            </Field>
+
+            <Field label="Year" htmlFor="year">
+              <select
+                id="year"
+                value={form.year}
+                onChange={(e) => setForm((f) => ({ ...f, year: Number(e.target.value) }))}
+                className={inputClass}
+              >
+                <option value={0}>Not set</option>
+                {YEARS.map((y) => (
+                  <option key={y.value} value={y.value}>
+                    {y.label}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          </div>
+
+          <Field
+            label="North star"
+            htmlFor="goal"
+            hint="What you are aiming at. Onboarding set this; you can change it any time."
+          >
+            <input
+              id="goal"
+              value={form.goal}
+              onChange={(e) => setForm((f) => ({ ...f, goal: e.target.value }))}
+              maxLength={200}
+              className={inputClass}
+              placeholder="land a frontend internship by June"
+            />
+          </Field>
+
+          <button
+            type="submit"
+            disabled={!dirty || saving}
+            className={cn(
+              'inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-semibold',
+              'transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40'
+            )}
+            style={{ background: 'var(--text-primary)', color: 'var(--scene-bg)' }}
+          >
+            <Save size={14} />
+            {saving ? 'Saving…' : 'Save changes'}
+          </button>
+        </section>
+      </form>
+
+      <section
+        className="mt-6 space-y-4 rounded-2xl border p-5"
+        style={{ background: 'var(--scene-card)', borderColor: 'var(--scene-card-border)' }}
+      >
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">Privacy</h2>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="text-sm text-[var(--text-primary)]">Show me on the leaderboard</p>
+            <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+              Off by default. When on, your name, level, XP and streak appear in perch.
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={saved.leaderboardOptIn}
+            aria-label="Show me on the leaderboard"
+            onClick={() => void toggleLeaderboard()}
+            className={cn(
+              'relative h-6 w-11 shrink-0 rounded-full transition-colors',
+              saved.leaderboardOptIn
+                ? 'bg-[var(--accent)]'
+                : 'bg-[color-mix(in_srgb,var(--text-muted)_35%,transparent)]'
+            )}
+          >
+            <span
+              className={cn(
+                'absolute top-1 h-4 w-4 rounded-full bg-white transition-transform',
+                saved.leaderboardOptIn ? 'translate-x-6' : 'translate-x-1'
+              )}
+            />
+          </button>
+        </div>
+      </section>
+
+      <section
+        className="mt-6 space-y-4 rounded-2xl border p-5"
+        style={{ background: 'var(--scene-card)', borderColor: 'var(--scene-card-border)' }}
+      >
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">Appearance</h2>
+        <div className="flex items-center justify-between gap-4">
+          <p className="text-sm text-[var(--text-secondary)]">Theme</p>
+          <ThemeToggle />
+        </div>
+      </section>
+
+      <section
+        className="mt-6 space-y-4 rounded-2xl border p-5"
+        style={{ background: 'var(--scene-card)', borderColor: 'var(--scene-card-border)' }}
+      >
+        <h2 className="text-sm font-semibold text-[var(--text-primary)]">Session</h2>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p className="text-sm text-[var(--text-secondary)]">
+            Signed in as <span className="text-[var(--text-primary)]">{profile.email}</span>
+          </p>
+          <button
+            type="button"
+            onClick={() => void signOut({ callbackUrl: '/' })}
+            className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-semibold transition-opacity hover:opacity-70"
+            style={{ borderColor: 'var(--scene-card-border)', color: 'var(--text-primary)' }}
+          >
+            <LogOut size={14} />
+            Sign out
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

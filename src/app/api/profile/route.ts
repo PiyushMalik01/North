@@ -1,0 +1,67 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+
+import { prisma } from '@/lib/prisma';
+import { requireUser } from '@/lib/api/guard';
+import { route, readJson } from '@/lib/api/errors';
+import { enforce } from '@/lib/api/rate-limit';
+import { loadProfile } from '@/lib/profile/service';
+
+export const dynamic = 'force-dynamic';
+
+/**
+ * The signed-in user's own profile.
+ *
+ * `/profile` used to render "Student Name / student@college.edu / Current
+ * Streak: 3 days" as literal JSX, with a note saying editing would arrive
+ * "once authentication is connected" — which it already was.
+ */
+const patchSchema = z
+  .object({
+    name: z.string().trim().min(1).max(80).optional(),
+    bio: z.string().trim().max(500).nullable().optional(),
+    college: z.string().trim().max(120).nullable().optional(),
+    year: z.number().int().min(1).max(8).nullable().optional(),
+    goal: z.string().trim().max(200).nullable().optional(),
+    leaderboardOptIn: z.boolean().optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
+
+export const GET = route(async () => {
+  const user = await requireUser();
+  return NextResponse.json(await loadProfile(user.id));
+});
+
+export const PATCH = route(async (req: Request) => {
+  const user = await requireUser();
+  enforce(`profile:${user.id}`, 20, 60_000);
+
+  const patch = patchSchema.parse(await readJson(req));
+
+  await prisma.$transaction(async (tx) => {
+    const userFields = {
+      ...(patch.name !== undefined ? { name: patch.name } : {}),
+      ...(patch.bio !== undefined ? { bio: patch.bio } : {}),
+      ...(patch.college !== undefined ? { college: patch.college } : {}),
+      ...(patch.year !== undefined ? { year: patch.year } : {}),
+    };
+    if (Object.keys(userFields).length > 0) {
+      await tx.user.update({ where: { id: user.id }, data: userFields });
+    }
+    const profileFields = {
+      ...(patch.goal !== undefined ? { goal: patch.goal } : {}),
+      ...(patch.leaderboardOptIn !== undefined
+        ? { leaderboardOptIn: patch.leaderboardOptIn }
+        : {}),
+    };
+    if (Object.keys(profileFields).length > 0) {
+      await tx.userProfile.upsert({
+        where: { userId: user.id },
+        create: { userId: user.id, ...profileFields },
+        update: profileFields,
+      });
+    }
+  });
+
+  return NextResponse.json(await loadProfile(user.id));
+});

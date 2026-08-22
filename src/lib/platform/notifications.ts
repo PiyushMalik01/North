@@ -13,6 +13,7 @@ import { useMemo } from 'react';
 import { useProgressStore } from '@/store/progressStore';
 import { relativeTime } from '@/lib/platform/activity';
 import { pings as broadcasts, type Ping } from '@/data/platform/ping';
+import { useActivityLog } from '@/lib/activity/useActivity';
 
 export interface InboxItem extends Ping {
   /** Personal items are generated; broadcasts come from the platform. */
@@ -24,7 +25,7 @@ export interface InboxItem extends Ping {
 const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100];
 
 export function useInbox(): InboxItem[] {
-  const events = useProgressStore((s) => s.events);
+  const { events } = useActivityLog();
   const streak = useProgressStore((s) => s.streakDays);
 
   return useMemo(() => {

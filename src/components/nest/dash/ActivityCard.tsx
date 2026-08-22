@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { useProgressStore } from '@/store/progressStore';
 import { Explain } from '@/components/app/ui/Explain';
 import { PASTEL } from '@/components/app/ui/palette';
 import { activeCount, dayOf, lastDays, total } from '@/lib/platform/activity';
+import { useActivityLog } from '@/lib/activity/useActivity';
 
 /**
  * XP per day, straight from the activity log.
@@ -22,7 +22,7 @@ const RANGES = [
 ] as const;
 
 export function ActivityCard() {
-  const activity = useProgressStore((s) => s.activity);
+  const { activity } = useActivityLog();
   const [rangeKey, setRangeKey] = useState<'7' | '30'>('7');
   const reduce = useReducedMotion();
 

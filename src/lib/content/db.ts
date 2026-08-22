@@ -1,5 +1,15 @@
 import { prisma } from '@/lib/prisma';
 import { CourseLevel, MaterialType } from '@prisma/client';
+import { notFound } from '@/lib/api/errors';
+import {
+  parsePayload,
+  type CourseInput,
+  type Entity,
+  type MaterialInput,
+  type Op,
+  type RoadmapInput,
+  type TopicInput,
+} from '@/lib/content/schemas';
 import type {
   Provider,
   SkillTag,
@@ -12,46 +22,36 @@ import type {
 } from '@/data/platform/content';
 
 // ─── Enum mappers ────────────────────────────────────────────────────────────
+// The DB uses SCREAMING_CASE enums; the UI uses lowercase strings. These are the
+// only two places that translation happens.
 
-function toDbLevel(level: string): CourseLevel {
-  switch (level) {
-    case 'beginner':
-      return CourseLevel.BEGINNER;
-    case 'intermediate':
-      return CourseLevel.INTERMEDIATE;
-    case 'advanced':
-      return CourseLevel.ADVANCED;
-    default:
-      return CourseLevel.BEGINNER;
-  }
-}
+const LEVEL_TO_DB: Record<CourseInput['level'], CourseLevel> = {
+  beginner: CourseLevel.BEGINNER,
+  intermediate: CourseLevel.INTERMEDIATE,
+  advanced: CourseLevel.ADVANCED,
+};
+
+const TYPE_TO_DB: Record<MaterialInput['type'], MaterialType> = {
+  video: MaterialType.VIDEO,
+  article: MaterialType.ARTICLE,
+  doc: MaterialType.DOC,
+  link: MaterialType.LINK,
+  exercise: MaterialType.EXERCISE,
+};
 
 function fromDbLevel(level: CourseLevel): Course['level'] {
   return level.toLowerCase() as Course['level'];
-}
-
-function toDbMaterialType(type: string): MaterialType {
-  switch (type) {
-    case 'video':
-      return MaterialType.VIDEO;
-    case 'article':
-      return MaterialType.ARTICLE;
-    case 'doc':
-      return MaterialType.DOC;
-    case 'link':
-      return MaterialType.LINK;
-    case 'exercise':
-      return MaterialType.EXERCISE;
-    default:
-      return MaterialType.LINK;
-  }
 }
 
 function fromDbMaterialType(type: MaterialType): Material['type'] {
   return type.toLowerCase() as Material['type'];
 }
 
-// ─── getAllContent ────────────────────────────────────────────────────────────
+// ─── getAllContent ───────────────────────────────────────────────────────────
+
+/** Upper bound on a single catalogue read. The endpoint is public and runs on
+ *  every page load, so it must not scale with the table. */
+const MAX_ROWS = 2_000;
 
 export async function getAllContent(): Promise<{
   providers: Provider[];
@@ -62,33 +62,34 @@ export async function getAllContent(): Promise<{
   materials: Material[];
   roadmaps: Roadmap[];
 }> {
-  const [
-    dbProviders,
-    dbTopics,
-    dbSkills,
-    dbCourses,
-    dbModules,
-    dbMaterials,
-    dbRoadmaps,
-  ] = await Promise.all([
-    prisma.provider.findMany({ orderBy: { name: 'asc' } }),
-    prisma.topic.findMany({ orderBy: { sortOrder: 'asc' } }),
-    prisma.skillTag.findMany({ orderBy: [{ category: 'asc' }, { name: 'asc' }] }),
-    prisma.course.findMany({
-      orderBy: { sortOrder: 'asc' },
-      include: {
-        skills: { select: { skillId: true } },
-        prerequisites: { select: { prereqId: true } },
-      },
-    }),
-    prisma.courseModule.findMany({
-      orderBy: [{ courseId: 'asc' }, { moduleNumber: 'asc' }],
-    }),
-    prisma.material.findMany({ orderBy: { sortOrder: 'asc' } }),
+  const [dbProviders, dbTopics, dbSkills, dbCourses, dbModules, dbMaterials, dbRoadmaps] =
+    await Promise.all([
+      prisma.provider.findMany({ orderBy: { name: 'asc' }, take: MAX_ROWS }),
+      prisma.topic.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], take: MAX_ROWS }),
+      prisma.skillTag.findMany({
+        orderBy: [{ category: 'asc' }, { name: 'asc' }, { id: 'asc' }],
+        take: MAX_ROWS,
+      }),
+      prisma.course.findMany({
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        take: MAX_ROWS,
+        include: {
+          skills: { select: { skillId: true } },
+          prerequisites: { select: { prereqId: true } },
+        },
+      }),
+      prisma.courseModule.findMany({
+        orderBy: [{ courseId: 'asc' }, { moduleNumber: 'asc' }],
+        take: MAX_ROWS,
+      }),
+      prisma.material.findMany({
+        orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+        take: MAX_ROWS,
+      }),
     prisma.roadmap.findMany({
-      include: {
-        steps: { orderBy: { order: 'asc' } },
-      },
+      include: { steps: { orderBy: { order: 'asc' } } },
+      orderBy: { createdAt: 'asc' },
+      take: MAX_ROWS,
     }),
   ]);
 
@@ -170,151 +171,205 @@ export async function getAllContent(): Promise<{
 
 // ─── mutateContent ───────────────────────────────────────────────────────────
 
-type Entity = 'topic' | 'course' | 'material' | 'roadmap';
-type Op = 'create' | 'update' | 'delete';
-type Data = Record<string, unknown>;
+/** Place a new row at the end of its list instead of leaving every row at 0,
+ *  which made `sortOrder` meaningless. */
+async function nextSortOrder(
+  model: 'topic' | 'course' | 'material',
+  where: Record<string, string> = {}
+): Promise<number> {
+  const agg =
+    model === 'topic'
+      ? await prisma.topic.aggregate({ _max: { sortOrder: true } })
+      : model === 'course'
+        ? await prisma.course.aggregate({
+            _max: { sortOrder: true },
+            where: where as { topicId?: string },
+          })
+        : await prisma.material.aggregate({
+            _max: { sortOrder: true },
+            where: where as { courseId?: string },
+          });
+  return (agg._max.sortOrder ?? -1) + 1;
+}
 
+/**
+ * Apply one CMS mutation. Ids are generated by the database on create — the
+ * client used to supply them, which let an admin collide with an existing row.
+ * Returns the affected id.
+ */
 export async function mutateContent(
   entity: Entity,
   op: Op,
-  id: string,
-  data: Data
-): Promise<void> {
-  if (entity === 'topic') {
-    if (op === 'create') {
-      await prisma.topic.create({
-        data: {
-          id,
-          name: data.name as string,
-          slug: data.slug as string,
-          blurb: data.blurb as string,
-        },
-      });
-    } else if (op === 'update') {
-      await prisma.topic.update({
-        where: { id },
-        data: {
-          ...(data.name != null ? { name: data.name as string } : {}),
-          ...(data.slug != null ? { slug: data.slug as string } : {}),
-          ...(data.blurb != null ? { blurb: data.blurb as string } : {}),
-        },
-      });
-    } else {
-      await prisma.topic.delete({ where: { id } });
+  id: string | undefined,
+  rawData: unknown
+): Promise<string> {
+  const data = parsePayload(entity, op, rawData);
+
+  switch (entity) {
+    case 'topic': {
+      if (op === 'create') {
+        const input = data as TopicInput;
+        const row = await prisma.topic.create({
+          data: {
+            name: input.name,
+            slug: input.slug,
+            blurb: input.blurb,
+            sortOrder: input.sortOrder ?? (await nextSortOrder('topic')),
+          },
+          select: { id: true },
+        });
+        return row.id;
+      }
+      if (op === 'update') {
+        const row = await prisma.topic.update({
+          where: { id: id! },
+          data: data as Partial<TopicInput>,
+          select: { id: true },
+        });
+        return row.id;
+      }
+      await prisma.topic.delete({ where: { id: id! } });
+      return id!;
     }
-    return;
-  }
 
-  if (entity === 'course') {
-    if (op === 'create') {
-      await prisma.course.create({
-        data: {
-          id,
-          topicId: data.topicId as string,
-          title: data.title as string,
-          level: toDbLevel(data.level as string),
-          summary: data.summary as string,
-          tags: data.tags as string[],
-          xp: data.xp as number,
-          ...(data.proveId != null ? { proveId: data.proveId as string } : {}),
-        },
-      });
-    } else if (op === 'update') {
-      await prisma.course.update({
-        where: { id },
-        data: {
-          ...(data.topicId != null ? { topicId: data.topicId as string } : {}),
-          ...(data.title != null ? { title: data.title as string } : {}),
-          ...(data.level != null
-            ? { level: toDbLevel(data.level as string) }
-            : {}),
-          ...(data.summary != null ? { summary: data.summary as string } : {}),
-          ...(data.tags != null ? { tags: data.tags as string[] } : {}),
-          ...(data.xp != null ? { xp: data.xp as number } : {}),
-          ...(data.proveId !== undefined
-            ? { proveId: data.proveId != null ? (data.proveId as string) : null }
-            : {}),
-        },
-      });
-    } else {
-      await prisma.course.delete({ where: { id } });
+    case 'course': {
+      if (op === 'create') {
+        const input = data as CourseInput;
+        await assertExists('topic', input.topicId);
+        const row = await prisma.course.create({
+          data: {
+            topicId: input.topicId,
+            title: input.title,
+            level: LEVEL_TO_DB[input.level],
+            summary: input.summary,
+            tags: input.tags,
+            xp: input.xp,
+            proveId: input.proveId ?? null,
+            sortOrder: input.sortOrder ?? (await nextSortOrder('course', { topicId: input.topicId })),
+          },
+          select: { id: true },
+        });
+        return row.id;
+      }
+      if (op === 'update') {
+        const patch = data as Partial<CourseInput>;
+        const row = await prisma.course.update({
+          where: { id: id! },
+          data: {
+            ...(patch.topicId !== undefined ? { topicId: patch.topicId } : {}),
+            ...(patch.title !== undefined ? { title: patch.title } : {}),
+            ...(patch.level !== undefined ? { level: LEVEL_TO_DB[patch.level] } : {}),
+            ...(patch.summary !== undefined ? { summary: patch.summary } : {}),
+            ...(patch.tags !== undefined ? { tags: patch.tags } : {}),
+            ...(patch.xp !== undefined ? { xp: patch.xp } : {}),
+            ...(patch.proveId !== undefined ? { proveId: patch.proveId ?? null } : {}),
+            ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {}),
+          },
+          select: { id: true },
+        });
+        return row.id;
+      }
+      await prisma.course.delete({ where: { id: id! } });
+      return id!;
     }
-    return;
-  }
 
-  if (entity === 'material') {
-    if (op === 'create') {
-      await prisma.material.create({
-        data: {
-          id,
-          courseId: data.courseId as string,
-          type: toDbMaterialType(data.type as string),
-          title: data.title as string,
-          url: data.url as string,
-          minutes: data.minutes as number,
-        },
-      });
-    } else if (op === 'update') {
-      await prisma.material.update({
-        where: { id },
-        data: {
-          ...(data.courseId != null
-            ? { courseId: data.courseId as string }
-            : {}),
-          ...(data.type != null
-            ? { type: toDbMaterialType(data.type as string) }
-            : {}),
-          ...(data.title != null ? { title: data.title as string } : {}),
-          ...(data.url != null ? { url: data.url as string } : {}),
-          ...(data.minutes != null ? { minutes: data.minutes as number } : {}),
-        },
-      });
-    } else {
-      await prisma.material.delete({ where: { id } });
+    case 'material': {
+      if (op === 'create') {
+        const input = data as MaterialInput;
+        await assertExists('course', input.courseId);
+        const row = await prisma.material.create({
+          data: {
+            courseId: input.courseId,
+            type: TYPE_TO_DB[input.type],
+            title: input.title,
+            url: input.url ?? null,
+            minutes: input.minutes,
+            sortOrder:
+              input.sortOrder ?? (await nextSortOrder('material', { courseId: input.courseId })),
+          },
+          select: { id: true },
+        });
+        return row.id;
+      }
+      if (op === 'update') {
+        const patch = data as Partial<MaterialInput>;
+        const row = await prisma.material.update({
+          where: { id: id! },
+          data: {
+            ...(patch.courseId !== undefined ? { courseId: patch.courseId } : {}),
+            ...(patch.type !== undefined ? { type: TYPE_TO_DB[patch.type] } : {}),
+            ...(patch.title !== undefined ? { title: patch.title } : {}),
+            ...(patch.url !== undefined ? { url: patch.url ?? null } : {}),
+            ...(patch.minutes !== undefined ? { minutes: patch.minutes } : {}),
+            ...(patch.sortOrder !== undefined ? { sortOrder: patch.sortOrder } : {}),
+          },
+          select: { id: true },
+        });
+        return row.id;
+      }
+      await prisma.material.delete({ where: { id: id! } });
+      return id!;
     }
-    return;
-  }
 
-  // entity === 'roadmap'
-  if (op === 'create') {
-    const steps = (data.steps as Array<{ courseId: string; note?: string }>) ?? [];
-    await prisma.roadmap.create({
-      data: {
-        id,
-        title: data.title as string,
-        blurb: data.blurb as string,
-        ...(data.topicId != null ? { topicId: data.topicId as string } : {}),
-        steps: {
-          create: steps.map((s, i) => ({
-            courseId: s.courseId,
-            order: i,
-            ...(s.note != null ? { note: s.note } : {}),
-          })),
-        },
-      },
-    });
-  } else if (op === 'update') {
-    const updateData: Record<string, unknown> = {};
-    if (data.title != null) updateData.title = data.title as string;
-    if (data.blurb != null) updateData.blurb = data.blurb as string;
-    if (data.topicId !== undefined)
-      updateData.topicId = data.topicId != null ? (data.topicId as string) : null;
-
-    await prisma.roadmap.update({ where: { id }, data: updateData });
-
-    if (data.steps != null) {
-      const steps = data.steps as Array<{ courseId: string; note?: string }>;
-      await prisma.roadmapStep.deleteMany({ where: { roadmapId: id } });
-      await prisma.roadmapStep.createMany({
-        data: steps.map((s, i) => ({
-          roadmapId: id,
-          courseId: s.courseId,
-          order: i,
-          ...(s.note != null ? { note: s.note } : {}),
-        })),
-      });
+    case 'roadmap': {
+      if (op === 'create') {
+        const input = data as RoadmapInput;
+        const row = await prisma.roadmap.create({
+          data: {
+            title: input.title,
+            blurb: input.blurb,
+            topicId: input.topicId ?? null,
+            steps: {
+              create: input.steps.map((s, i) => ({
+                courseId: s.courseId,
+                order: i,
+                note: s.note ?? null,
+              })),
+            },
+          },
+          select: { id: true },
+        });
+        return row.id;
+      }
+      if (op === 'update') {
+        const patch = data as Partial<RoadmapInput>;
+        // The step rewrite is delete-then-recreate; without a transaction a
+        // failure between the two loses every step in the roadmap.
+        await prisma.$transaction(async (tx) => {
+          await tx.roadmap.update({
+            where: { id: id! },
+            data: {
+              ...(patch.title !== undefined ? { title: patch.title } : {}),
+              ...(patch.blurb !== undefined ? { blurb: patch.blurb } : {}),
+              ...(patch.topicId !== undefined ? { topicId: patch.topicId ?? null } : {}),
+            },
+          });
+          if (patch.steps !== undefined) {
+            await tx.roadmapStep.deleteMany({ where: { roadmapId: id! } });
+            if (patch.steps.length > 0) {
+              await tx.roadmapStep.createMany({
+                data: patch.steps.map((s, i) => ({
+                  roadmapId: id!,
+                  courseId: s.courseId,
+                  order: i,
+                  note: s.note ?? null,
+                })),
+              });
+            }
+          }
+        });
+        return id!;
+      }
+      await prisma.roadmap.delete({ where: { id: id! } });
+      return id!;
     }
-  } else {
-    await prisma.roadmap.delete({ where: { id } });
   }
+}
+
+async function assertExists(model: 'topic' | 'course', id: string): Promise<void> {
+  const row =
+    model === 'topic'
+      ? await prisma.topic.findUnique({ where: { id }, select: { id: true } })
+      : await prisma.course.findUnique({ where: { id }, select: { id: true } });
+  if (!row) throw notFound(`${model} not found`);
 }

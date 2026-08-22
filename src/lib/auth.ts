@@ -1,75 +1,85 @@
-import NextAuth from 'next-auth';
+import NextAuth, { type NextAuthConfig } from 'next-auth';
 import { PrismaAdapter } from '@auth/prisma-adapter';
 import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
+import { authBaseConfig } from '@/lib/auth.config';
 
+/** How long a role/status claim may be trusted before it is re-read from the DB. */
+const CLAIM_TTL_MS = 60_000;
+
+/** Emails are compared case-insensitively; store and look them up in one form. */
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+const googleId = process.env.GOOGLE_CLIENT_ID?.trim();
+const googleSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+
+/** Only offer Google when it is actually configured — otherwise the button 500s. */
+export const googleEnabled = !!(googleId && googleSecret);
+
+const providers: NextAuthConfig['providers'] = [
+  Credentials({
+    credentials: {
+      email: { label: 'Email', type: 'email' },
+      password: { label: 'Password', type: 'password' },
+    },
+    async authorize(credentials) {
+      const email = credentials?.email;
+      const password = credentials?.password;
+      if (typeof email !== 'string' || typeof password !== 'string') return null;
+
+      const user = await prisma.user.findUnique({
+        where: { email: normalizeEmail(email) },
+        select: { id: true, email: true, name: true, image: true, password: true, status: true },
+      });
+
+      // Compare against a dummy hash when the account has no password, so the
+      // response time does not reveal whether the email exists.
+      const hash = user?.password ?? '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidinv';
+      const valid = await bcrypt.compare(password, hash);
+      if (!user?.password || !valid) return null;
+      if (user.status === 'SUSPENDED') return null;
+
+      return { id: user.id, email: user.email, name: user.name, image: user.image };
+    },
+  }),
+];
+
+if (googleEnabled) {
+  providers.unshift(Google({ clientId: googleId!, clientSecret: googleSecret! }));
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  ...authBaseConfig,
   adapter: PrismaAdapter(prisma),
-  secret: process.env.AUTH_SECRET,
-  trustHost: true,
-  session: { strategy: 'jwt' },
-  pages: {
-    signIn: '/login',
-    newUser: '/profile/setup',
-  },
-  providers: [
-    Google({
-      clientId: process.env.GOOGLE_CLIENT_ID!,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-    }),
-    Credentials({
-      credentials: {
-        email: { label: 'Email', type: 'email' },
-        password: { label: 'Password', type: 'password' },
-      },
-      async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) return null;
-
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email as string },
-        });
-
-        if (!user?.password) return null;
-
-        const isValid = await bcrypt.compare(
-          credentials.password as string,
-          user.password
-        );
-
-        if (!isValid) return null;
-
-        return {
-          id: user.id,
-          email: user.email,
-          name: user.name,
-          image: user.image,
-        };
-      },
-    }),
-  ],
+  providers,
   callbacks: {
-    async jwt({ token, user, trigger }) {
-      if (user) {
-        token.id = user.id;
-      }
-      if (trigger === 'signIn' || trigger === 'signUp') {
-        const dbUser = await prisma.user.findUnique({
-          where: { id: token.id as string },
-          select: { role: true },
-        });
-        token.role = dbUser?.role ?? 'STUDENT';
-      }
+    ...authBaseConfig.callbacks,
+
+    async jwt({ token, user }) {
+      if (user?.id) token.id = user.id;
+      if (!token.id) return token;
+
+      // Re-read role and status on a short TTL. Without this a demoted admin
+      // keeps admin access, and a suspended account keeps its session, until
+      // the JWT expires.
+      const checkedAt = typeof token.claimsCheckedAt === 'number' ? token.claimsCheckedAt : 0;
+      if (Date.now() - checkedAt < CLAIM_TTL_MS) return token;
+
+      const dbUser = await prisma.user.findUnique({
+        where: { id: token.id as string },
+        select: { role: true, status: true },
+      });
+
+      // Deleted or suspended — drop the session entirely.
+      if (!dbUser || dbUser.status === 'SUSPENDED') return null;
+
+      token.role = dbUser.role;
+      token.claimsCheckedAt = Date.now();
       return token;
-    },
-    async session({ session, token }) {
-      if (session.user) {
-        session.user.id = token.id as string;
-        Object.assign(session.user, { role: token.role as string });
-      }
-      return session;
     },
   },
 });

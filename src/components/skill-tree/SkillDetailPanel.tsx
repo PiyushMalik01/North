@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { FiX, FiClock, FiTarget, FiLock, FiCheck, FiPlay } from 'react-icons/fi';
@@ -160,18 +161,25 @@ export default function SkillDetailPanel({
               </div>
             )}
 
-            {(status === 'unlocked' || status === 'in-progress') && (
-              <button
+            {/* This used to be a <button> with no onClick, so the tree's only
+                call to action did nothing. The learning itself lives in trace,
+                which is the surface backed by real courses and progress. */}
+            {status !== 'locked' && (
+              <Link
+                href="/trace"
                 className={cn(
-                  'w-full py-3 rounded-lg font-semibold text-sm transition-all duration-200',
-                  'border-2',
-                  status === 'unlocked'
-                    ? 'bg-[var(--brand-blue)] border-[var(--brand-blue)] text-white hover:brightness-110'
-                    : 'bg-[var(--brand-yellow)] border-[var(--brand-yellow)] text-[var(--accent-fg)] hover:brightness-110'
+                  'flex w-full items-center justify-center py-3 rounded-lg font-semibold text-sm transition-all duration-200',
+                  'border-2 bg-[var(--brand-blue)] border-[var(--brand-blue)] text-white hover:brightness-110'
                 )}
               >
-                {status === 'unlocked' ? 'Start Learning' : 'Continue Learning'}
-              </button>
+                {status === 'completed' ? 'Review in trace' : 'Start in trace'}
+              </Link>
+            )}
+
+            {status === 'locked' && (
+              <p className="text-center text-xs text-[var(--text-muted)]">
+                Finish this node&apos;s prerequisites first.
+              </p>
             )}
           </div>
         </motion.div>

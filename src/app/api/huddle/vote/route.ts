@@ -2,48 +2,108 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/huddle/session';
 import { voteSchema } from '@/lib/huddle/schemas';
+import { route, readJson, notFound } from '@/lib/api/errors';
+import { enforce } from '@/lib/api/rate-limit';
 
-export async function POST(req: Request) {
+/**
+ * Cast, change, or clear a vote.
+ *
+ * The whole read-modify-write runs inside one transaction. Reading the previous
+ * vote outside it let two concurrent requests both see "no vote", both compute
+ * a +1 delta, and inflate the cached score past the number of vote rows.
+ */
+export const POST = route(async (req: Request) => {
   const me = await getCurrentUser();
-  const parsed = voteSchema.safeParse(await req.json());
-  if (!parsed.success) return NextResponse.json({ error: 'Invalid body' }, { status: 400 });
+  enforce(`vote:${me.id}`, 120, 60_000);
 
-  const { postId, commentId, value } = parsed.data;
+  const { postId, commentId, value } = voteSchema.parse(await readJson(req));
 
   if (postId) {
-    const existing = await prisma.vote.findUnique({ where: { userId_postId: { userId: me.id, postId } } });
-    const delta = value - (existing?.value ?? 0);
-    await prisma.$transaction(async (tx) => {
+    const post = await prisma.post.findFirst({
+      where: { id: postId, removedAt: null },
+      select: { id: true },
+    });
+    if (!post) throw notFound('Post not found');
+
+    const score = await prisma.$transaction(async (tx) => {
+      const existing = await tx.postVote.findUnique({
+        where: { userId_postId: { userId: me.id, postId } },
+        select: { value: true },
+      });
+      const delta = value - (existing?.value ?? 0);
+
       if (value === 0) {
-        if (existing) await tx.vote.delete({ where: { userId_postId: { userId: me.id, postId } } });
+        if (existing) {
+          await tx.postVote.delete({ where: { userId_postId: { userId: me.id, postId } } });
+        }
       } else {
-        await tx.vote.upsert({
+        await tx.postVote.upsert({
           where: { userId_postId: { userId: me.id, postId } },
-          create: { user: { connect: { id: me.id } }, post: { connect: { id: postId } }, value },
+          create: { userId: me.id, postId, value },
           update: { value },
         });
       }
-      if (delta !== 0) await tx.post.update({ where: { id: postId }, data: { score: { increment: delta } } });
+
+      if (delta === 0) {
+        const row = await tx.post.findUniqueOrThrow({
+          where: { id: postId },
+          select: { score: true },
+        });
+        return row.score;
+      }
+      const updated = await tx.post.update({
+        where: { id: postId },
+        data: { score: { increment: delta } },
+        select: { score: true },
+      });
+      return updated.score;
     });
-    const p = await prisma.post.findUnique({ where: { id: postId }, select: { score: true } });
-    return NextResponse.json({ score: p?.score ?? 0, myVote: value });
+
+    return NextResponse.json({ score, myVote: value });
   }
 
-  // commentId branch
-  const existing = await prisma.vote.findUnique({ where: { userId_commentId: { userId: me.id, commentId: commentId! } } });
-  const delta = value - (existing?.value ?? 0);
-  await prisma.$transaction(async (tx) => {
+  const target = commentId!;
+  const comment = await prisma.comment.findFirst({
+    where: { id: target, removedAt: null },
+    select: { id: true },
+  });
+  if (!comment) throw notFound('Comment not found');
+
+  const score = await prisma.$transaction(async (tx) => {
+    const existing = await tx.commentVote.findUnique({
+      where: { userId_commentId: { userId: me.id, commentId: target } },
+      select: { value: true },
+    });
+    const delta = value - (existing?.value ?? 0);
+
     if (value === 0) {
-      if (existing) await tx.vote.delete({ where: { userId_commentId: { userId: me.id, commentId: commentId! } } });
+      if (existing) {
+        await tx.commentVote.delete({
+          where: { userId_commentId: { userId: me.id, commentId: target } },
+        });
+      }
     } else {
-      await tx.vote.upsert({
-        where: { userId_commentId: { userId: me.id, commentId: commentId! } },
-        create: { user: { connect: { id: me.id } }, comment: { connect: { id: commentId! } }, value },
+      await tx.commentVote.upsert({
+        where: { userId_commentId: { userId: me.id, commentId: target } },
+        create: { userId: me.id, commentId: target, value },
         update: { value },
       });
     }
-    if (delta !== 0) await tx.comment.update({ where: { id: commentId! }, data: { score: { increment: delta } } });
+
+    if (delta === 0) {
+      const row = await tx.comment.findUniqueOrThrow({
+        where: { id: target },
+        select: { score: true },
+      });
+      return row.score;
+    }
+    const updated = await tx.comment.update({
+      where: { id: target },
+      data: { score: { increment: delta } },
+      select: { score: true },
+    });
+    return updated.score;
   });
-  const c = await prisma.comment.findUnique({ where: { id: commentId! }, select: { score: true } });
-  return NextResponse.json({ score: c?.score ?? 0, myVote: value });
-}
+
+  return NextResponse.json({ score, myVote: value });
+});

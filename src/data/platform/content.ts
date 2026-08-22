@@ -55,7 +55,12 @@ export interface Material {
   courseId: string;
   type: MaterialType;
   title: string;
-  url: string;
+  /**
+   * Where the material lives, or null for an `exercise`, which is completed
+   * in-app. Never a placeholder: if there is nothing to open, there is no URL,
+   * and the UI renders the row without a link rather than a dead one.
+   */
+  url: string | null;
   minutes: number;
 }
 

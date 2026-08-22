@@ -255,9 +255,8 @@ function RoadmapCard({ roadmapId, isSelected, onSelect }: RoadmapCardProps) {
                   <Pencil className="h-3.5 w-3.5" />
                 </Button>
               }
-              onSave={(data) => {
-                updateRoadmap(roadmapId, data);
-                toast.success('Roadmap updated');
+              onSave={async (data) => {
+                if (await updateRoadmap(roadmapId, data)) toast.success('Roadmap updated');
               }}
             />
             <Button
@@ -324,8 +323,9 @@ export function RoadmapsManager() {
               Add roadmap
             </Button>
           }
-          onSave={(data) => {
-            const id = addRoadmap({ ...data, steps: [] });
+          onSave={async (data) => {
+            const id = await addRoadmap({ ...data, steps: [] });
+            if (!id) return;
             toast.success('Roadmap created');
             setSelectedId(id);
           }}

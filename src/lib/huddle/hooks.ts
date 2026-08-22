@@ -8,7 +8,7 @@ import {
   type InfiniteData,
   type QueryKey,
 } from '@tanstack/react-query';
-import { apiGet, apiPost, qk } from './client';
+import { apiGet, apiPost, apiSend, qk } from './client';
 import type {
   CommentDTO,
   CommunityDTO,
@@ -32,6 +32,28 @@ export function useMe() {
 
 export function useCommunities() {
   return useQuery({ queryKey: qk.communities, queryFn: () => apiGet<CommunityDTO[]>('/api/huddle/communities') });
+}
+
+/**
+ * Join or leave a community.
+ *
+ * `CommunityDTO.joined` was computed and rendered, but there was no way to
+ * become a member: the endpoint had no POST and the UI had no control, so the
+ * flag only ever reflected what the seed had inserted.
+ */
+export function useMembership() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ communitySlug, join }: { communitySlug: string; join: boolean }) =>
+      apiSend<CommunityDTO[]>('/api/huddle/communities', join ? 'POST' : 'DELETE', {
+        communitySlug,
+      }),
+    onSuccess: (communities) => {
+      qc.setQueryData(qk.communities, communities);
+      // Leaving hides that community's posts from the caller's feed.
+      qc.invalidateQueries({ queryKey: ['huddle', 'feed'] });
+    },
+  });
 }
 
 export function useFeed(community?: string) {
@@ -70,6 +92,11 @@ export function useMessages(threadId: string) {
       ),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
+    // The open conversation used to never refetch, so an incoming message only
+    // appeared if you navigated away and back. Poll while the tab is visible;
+    // swap for SSE/WS when there is a socket to hang it on.
+    refetchInterval: 6000,
+    refetchIntervalInBackground: false,
   });
 }
 

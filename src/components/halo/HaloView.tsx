@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Download, Flame, Info } from 'lucide-react';
-import { useProgressStore } from '@/store/progressStore';
 import { useIdentity } from '@/lib/app/identity';
 import { useSnapshot, formatMinutes } from '@/lib/dashboard/metrics';
 import { earnedGleams } from '@/lib/platform/gleam-rules';
@@ -16,6 +15,7 @@ import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
 import { GleamGrid } from './GleamGrid';
 import { TrailList } from './TrailList';
 import { StreakGrid } from './StreakGrid';
+import { useActivityLog } from '@/lib/activity/useActivity';
 
 /**
  * halo — your record.
@@ -28,8 +28,7 @@ import { StreakGrid } from './StreakGrid';
  */
 export function HaloView() {
   const snap = useSnapshot();
-  const events = useProgressStore((s) => s.events);
-  const activity = useProgressStore((s) => s.activity);
+  const { events, activity } = useActivityLog();
   const { name, initial } = useIdentity();
 
   const gleamStates = earnedGleams(snap);

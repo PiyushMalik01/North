@@ -1,23 +1,47 @@
-import { auth } from '@/lib/auth';
 import { prisma } from '@/lib/prisma';
+import { requireUser } from '@/lib/api/guard';
+import { forbidden, notFound } from '@/lib/api/errors';
+import type { HuddleUser } from '@/lib/huddle/types';
 
-// Until login is wired into huddle, the API falls back to this seeded demo user.
-const DEMO_EMAIL = 'piyush@north.dev';
-let demoCache: { id: string; name: string } | null = null;
+/**
+ * The signed-in user, or a 401.
+ *
+ * This used to fall back to a seeded demo account when there was no session,
+ * which let anonymous requests post, vote and read DMs as that real user.
+ * There is no fallback in any environment.
+ */
+export async function getCurrentUser(): Promise<HuddleUser> {
+  const user = await requireUser();
+  return { id: user.id, name: user.name ?? 'You' };
+}
 
-/** The current user from the session, or the seeded demo user as a dev fallback. */
-export async function getCurrentUser(): Promise<{ id: string; name: string }> {
-  const session = await auth();
-  if (session?.user?.id) {
-    return { id: session.user.id, name: session.user.name ?? 'You' };
-  }
-  if (!demoCache) {
-    const demo = await prisma.user.findUnique({
-      where: { email: DEMO_EMAIL },
-      select: { id: true, name: true },
-    });
-    if (!demo) throw new Error('Demo user not found — run `npx tsx prisma/seed-huddle.ts`.');
-    demoCache = { id: demo.id, name: demo.name ?? 'You' };
-  }
-  return demoCache;
+/**
+ * Assert the caller participates in a thread before any read or write.
+ * Without this, a thread id is enough to read or post into anyone's DMs.
+ */
+export async function requireThreadMember(threadId: string, userId: string): Promise<void> {
+  const membership = await prisma.threadParticipant.findUnique({
+    where: { threadId_userId: { threadId, userId } },
+    select: { id: true },
+  });
+  if (membership) return;
+
+  // Distinguish "no such thread" from "not yours" only to the extent that a
+  // missing thread is a 404; membership failure is always a flat 403 so the
+  // endpoint cannot be used to enumerate thread ids.
+  const thread = await prisma.thread.findUnique({ where: { id: threadId }, select: { id: true } });
+  if (!thread) throw notFound('Thread not found');
+  throw forbidden('You are not part of this conversation');
+}
+
+/** Assert the caller has joined a community before posting into it. */
+export async function requireCommunityMember(
+  communityId: string,
+  userId: string
+): Promise<void> {
+  const membership = await prisma.membership.findUnique({
+    where: { userId_communityId: { userId, communityId } },
+    select: { id: true },
+  });
+  if (!membership) throw forbidden('Join this community before posting in it');
 }

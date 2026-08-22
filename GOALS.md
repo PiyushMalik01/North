@@ -3,32 +3,35 @@
 > Focus: Functionality first. Make it work, then make it beautiful.
 > Approach: Little by little. One milestone at a time.
 
-**Last audited**: 2026-08-22, against commit `f47b913`.
+**Last audited**: 2026-08-22, after merging the design-system branch into main.
 Every box below was checked by reading the code, not from memory.
 A box is ticked only when the feature actually runs; partial work is left unticked with a note saying what exists and what is missing.
+
+Audit and remaining work: `docs/audit/2026-08-22-audit-and-fix-plan.md`.
 
 ---
 
 ## Current State (August 2026)
 
 The foundation is no longer missing.
-North runs on a real Postgres database behind Prisma, with Auth.js sessions, 18 API route handlers and a signed-in product of 30+ pages across 12 zones.
+North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 30+ API route handlers, and a signed-in product of 30+ pages across 12 zones on one design system.
 
-- [x] Landing page (Hero, Features, HowItWorks, CTA, Navbar, Footer)
-- [x] Dark/light theme system
-- [x] CodeSpaces IDE prototype (Monaco editor, problem panel)
-- [x] TypeScript type definitions for all core entities
-- [x] Zustand stores (auth, skill, theme, content, progress)
-- [x] Utility functions, hooks, constants, routes
-- [x] Database - PostgreSQL via Prisma 7 (`@prisma/adapter-pg`), 30+ models
-- [x] Authentication - Auth.js v5, credentials + Google, JWT sessions
-- [x] Backend API - 18 route handlers under `src/app/api`
-- [x] Real data flow - dashboard figures derive from a per-day activity log
+- [x] Landing page, blog, intro story, dark/light theme system
+- [x] PostgreSQL (Supabase) via Prisma 7, with a versioned migration history
+- [x] Auth.js: credentials + Google, JWT sessions, role and suspension enforced
+- [x] Deny-by-default route gate (`src/proxy.ts`) plus per-handler authorization
+- [x] Backend API: content, progress, onboarding, profile, activity, dashboard,
+      leaderboard, huddle (rooms, chat, votes, reports), AI, and `/api/admin/*`
 - [x] Shared design system - `src/components/app/ui` drives every zone
-- [x] Test suite - 103 tests across 7 files, lint clean, production build green
+- [x] Real data flow for progress, XP, streaks, the activity log, and the
+      admin panel, all server-owned
+- [x] Test suite - 188 tests across 15 files, lint clean, production build green
+- [ ] Assessments, quests, the drift feed, events, notifications and the job
+      market still read from static modules in `src/data/platform/`
+- [ ] One skill-tree dataset (three incompatible ones exist today)
 
-**Biggest remaining gap**: the signed-in product is not access controlled.
-Only `/admin` checks a session; see Milestone 0.2.
+**Biggest remaining gap**: nothing grades an assessment, so no skill can be earned by proof.
+See Milestone 4.
 
 ---
 
@@ -36,12 +39,12 @@ Only `/admin` checks a session; see Milestone 0.2.
 > Without this, nothing else works.
 
 ### 0.1 - Database Setup
-- [x] Choose database provider (PostgreSQL)
+- [x] Choose database provider (PostgreSQL on Supabase)
 - [x] Set up database connection and environment variables
 - [x] Install ORM (Prisma 7)
 - [x] Create initial schema: `User`, `Account`, `Session` tables
-- [ ] Run first migration - the project uses `prisma db push`; there is no `prisma/migrations` directory, so schema history is not versioned
-- [x] Seed script for development data (`seed.ts`, `seed-huddle.ts`, `seed-platform.ts`)
+- [x] Run first migration - five migrations, including RLS and integrity constraints
+- [x] Seed script for development data
 
 ### 0.2 - Authentication
 - [x] Install and configure Auth.js (NextAuth v5) with App Router
@@ -49,25 +52,22 @@ Only `/admin` checks a session; see Milestone 0.2.
 - [x] Google OAuth provider
 - [x] Sign up page (`/signup`)
 - [x] Login page (`/login`)
-- [ ] Protected route middleware - **not done**, and this is the top priority
+- [x] Protected route middleware - `src/proxy.ts`, deny-by-default
 - [x] Session management (JWT strategy)
 - [x] Connect auth store to real session data
 - [x] Logout functionality
 - [x] Update Navbar to show auth state (logged in / logged out)
 
-On protected routes: there is no `src/middleware.ts`, and `src/app/(platform)/layout.tsx` renders `PlatformShell` with no session check.
-The only guard in the codebase is `src/app/admin/layout.tsx`, which redirects non-`ADMIN` users to `/dashboard`.
-Every zone under `(platform)` is therefore reachable signed out.
+**Done when**: A user can sign up, log in, see their session, and log out. Protected pages redirect to login.
+**Status**: met.
+Anything not explicitly listed as public now requires a session, and role plus suspension are re-read from the database on a short TTL, so a revoked role stops working without waiting for the token to expire.
 
 ### 0.3 - API Layer
 - [x] Set up Next.js API routes structure (`src/app/api/`)
 - [x] Auth API routes (handled by Auth.js)
-- [ ] Response helpers (success/error formatting matching `ApiResponse<T>` type) - each route hand-rolls its own `NextResponse.json`
-- [ ] Rate limiting middleware (basic)
-- [ ] Error handling middleware
-
-**Done when**: A user can sign up, log in, see their session, and log out. Protected pages redirect to login.
-**Status**: sign up, log in, session and log out all work. The redirect half is still open.
+- [x] Response helpers - `src/lib/api/errors.ts` wraps every handler in one error envelope
+- [x] Rate limiting middleware - `src/lib/api/rate-limit.ts`
+- [x] Error handling middleware - the `route()` wrapper
 
 ---
 
@@ -76,19 +76,19 @@ Every zone under `(platform)` is therefore reachable signed out.
 
 ### 1.1 - Profile Schema & API
 - [x] Extend User model: `UserProfile` holds the extended fields
-- [ ] `GET /api/profile` - no such route; profile data is read through the session and stores
-- [ ] `PUT /api/profile` - no such route
-- [ ] `GET /api/profile/[id]` - no public profile endpoint
+- [x] `GET /api/profile` - the signed-in user's profile
+- [x] `PATCH /api/profile` - update it (PATCH rather than PUT; the writes are partial)
+- [ ] `GET /api/profile/[id]` - no public profile endpoint yet
 - [ ] Profile completion percentage calculation
 
 ### 1.2 - Profile Pages
 - [ ] Profile setup page - `/onboarding` covers first run, but there is no `/profile/setup`
 - [x] Profile view page (`/profile`, which points at the halo zone)
-- [ ] Profile edit page - `/settings` exists but does not edit profile fields
+- [x] Profile edit page - `/settings` edits name, bio, college, year and north star
 - [ ] Avatar upload
 
 **Done when**: Users have profiles with real data persisted in the database.
-**Status**: the schema is there, the read/write API is not.
+**Status**: met for the signed-in user. Public profiles are Milestone 10.
 
 ---
 
@@ -117,8 +117,8 @@ Every zone under `(platform)` is therefore reachable signed out.
 - [x] Click node goes to the skill detail page (`/skills/[slug]`)
 - [x] Progress indicator
 
-**Done when**: Users can view a skill tree, see their progress, and start/complete skills.
-**Status**: met through the UI and the progress API. Dedicated skill endpoints were not needed.
+**Status**: met through the UI and the progress API.
+Three incompatible skill-tree datasets still exist; consolidating them is open work.
 
 ---
 
@@ -129,16 +129,18 @@ Every zone under `(platform)` is therefore reachable signed out.
 - [x] Dashboard page (`/dashboard`) - the post-login landing
 - [x] Current skills in progress, with progress bars
 - [x] Recommended next skills (`NextStep.tsx`)
-- [x] Recent activity feed (the trail, from the event log)
+- [x] Recent activity feed (the trail, from the server's activity log)
 - [x] Quick stats: skills completed, streak, time spent, XP
 
 ### 3.2 - Dashboard API
-- [ ] `GET /api/dashboard` - not a route; `src/lib/dashboard/metrics.ts` computes one snapshot every screen reads
+- [x] `GET /api/dashboard` - the aggregated snapshot
+- [x] `GET /api/activity` - per-day XP, minutes, materials, proves and quests
 - [x] Recommendations engine (unlocked skills, ordered)
 
 **Done when**: After login, users land on a dashboard showing their skill progress and next steps.
 **Status**: met.
-Every figure derives from `src/lib/platform/activity.ts`, so a new account reads 0 rather than a flattering constant.
+Every figure is server-owned: XP, streak, rank and level come from `/api/progress`, and the per-day chart and "time studied" from `/api/activity`, which joins `Material.minutes`.
+A new account reads 0 rather than a flattering constant, and local-only state is scoped to the account that produced it so progress cannot leak between users on a shared browser.
 
 ---
 
@@ -171,8 +173,9 @@ Every figure derives from `src/lib/platform/activity.ts`, so a new account reads
 - [ ] Compare output vs expected
 
 **Done when**: Users can take coding and quiz assessments, get graded, and have skills auto-complete on pass.
-**Status**: the weakest milestone.
-Exercises ship starter code through `src/data/curriculum.ts` and render in Monaco, but nothing grades a submission, so no skill can be earned by proof yet.
+**Status**: the weakest milestone, and now the biggest gap in the product.
+Exercises ship starter code and render in Monaco, but nothing grades a submission, so passing an assessment awards nothing and no skill can be earned by proof.
+A prototype grader (`src/lib/grader/`, `/api/grade`, a prove code runner) exists on the `wip-main-rescue` branch and has not been reviewed or merged.
 This is the next milestone to work on.
 
 ---
@@ -184,18 +187,19 @@ This is the next milestone to work on.
 - [x] `LearningContent` table with a `ContentType` enum
 - [x] `Material`, `Course`, `Roadmap` and `RoadmapStep` tables
 - [x] `UserMaterialProgress` and `UserCourseProgress` tables
+- [x] Catalog metadata: providers, modules, workload, certificates, thumbnails
 
 ### 5.2 - Content API & Pages
 - [x] `GET /api/content` - fetches the catalog
 - [x] Content viewer within the skill detail page
-- [x] External link cards and provider logos
-- [x] Mark as read/completed tracking, which now records lesson length
+- [x] External link cards, provider logos and course thumbnails
+- [x] The provider's official module curriculum on the course page
+- [x] Mark as read/completed tracking, with the server recording the time
 - [ ] Markdown rendering for notes
 - [ ] Video embed support
 
-**Done when**: Each skill node has learning material users can consume before taking assessments.
 **Status**: largely met.
-A failed content fetch no longer replaces good data with empty arrays.
+A failed content fetch keeps what is already on screen rather than blanking the library.
 
 ---
 
@@ -216,7 +220,6 @@ A failed content fetch no longer replaces good data with empty arrays.
 - [ ] Context indicator
 - [ ] Two modes: Assist and Assessment
 
-**Done when**: Users can chat with an AI that knows their current skill context.
 **Status**: the pipe works end to end, but it is only wired into onboarding.
 
 ---
@@ -224,17 +227,17 @@ A failed content fetch no longer replaces good data with empty arrays.
 ## Milestone 7: Streaks & Basic Gamification (Week 14-15)
 > Engagement mechanics that keep users coming back.
 
-- [x] Activity log - `ActivityLog` plus `src/lib/platform/activity.ts`
-- [x] Daily streak tracking, current and best
+- [x] Activity log - the `ActivityLog` table, aggregated per day by `/api/activity`
+- [x] Daily streak tracking, computed server-side on a UTC frame
 - [x] Streak display on the dashboard and in halo (`StreakGrid.tsx`)
-- [x] XP for completing content
+- [x] XP for completing content, awarded by the server
 - [x] User stats: XP, streaks, skills completed, time studied
-- [x] Level system (`levelFromXp`, `xpIntoLevel`, `xpToNextLevel`)
+- [x] Level and rank system (`src/lib/progress/shared.ts`)
 - [x] Achievement badges - gleams, derived from real progress in `gleam-rules.ts`
 - [ ] XP for passing assessments - blocked on Milestone 4
 
-**Done when**: Users earn XP, maintain streaks, and see their level on the dashboard.
 **Status**: met, minus the assessment half.
+The client no longer invents XP: it sends the intent, the server decides the reward and returns the new snapshot.
 
 ---
 
@@ -248,11 +251,10 @@ A failed content fetch no longer replaces good data with empty arrays.
 - [x] Post detail page (`/huddle/post/[id]`)
 - [x] Create post, upvote/downvote, comments
 - [x] Direct messaging (`/huddle/chat`) and the flock (`/huddle/flock`)
-- [x] APIs: `huddle/posts`, `huddle/comments`, `huddle/vote`, `huddle/communities`, `huddle/threads`, `huddle/me`
+- [x] Reporting and a moderation queue
 - [ ] Rich text editor for posts
 - [ ] Nested comment replies
 
-**Done when**: Users can join communities, post, comment, and vote.
 **Status**: met.
 
 ---
@@ -261,11 +263,12 @@ A failed content fetch no longer replaces good data with empty arrays.
 
 - [x] Roles exist in the schema (`STUDENT`, `TEACHER`, `ADMIN`, `RECRUITER`)
 - [x] Admin panel: `/admin` with users, content, moderation, system and AI sections
-- [x] Admin surface gated behind the `ADMIN` role
+- [x] Admin surface gated behind the `ADMIN` role, plus per-handler checks
+- [x] Account suspension enforced at the gate
 - [ ] Teacher registration flow and a teacher dashboard
 - [ ] Broadcast system
 - [ ] College admin panel
-- [ ] Event creation - the flare zone lists events and persists registrations, but nothing creates them
+- [ ] Event creation - the flare zone lists events and remembers who is attending, but nothing creates them
 
 ---
 
@@ -288,9 +291,10 @@ Track major technical decisions here so we remember why.
 |------|----------|-----------|
 | 2026-05-15 | Start with Next.js API routes, not separate NestJS | Faster MVP. One codebase. Can extract later. |
 | 2026-08-22 | Serve skill trees and the course catalog from typed data modules, not skill endpoints | The tree is authored content, not user data. Static data prerenders, stays type safe and needs no round trip. Progress, which is per user, still goes through the API. |
-| 2026-08-22 | Compute dashboard figures in one shared snapshot (`lib/dashboard/metrics`) | Two screens cannot disagree if they read the same snapshot. Replaced hardcoded constants. |
-| 2026-08-22 | Derive badges from progress rather than granting them through a store call | The granting call was never invoked, so badges stayed locked. Deriving is correct retroactively. |
 | 2026-08-22 | One design system in `components/app/ui` for every zone | Three visual languages and six page widths were running at once. |
+| 2026-08-22 | Derive badges from progress rather than granting them through a store call | The granting call was never invoked, so badges stayed locked. Deriving is correct retroactively. |
+| 2026-08-22 | The server owns XP, streak, level and rank; the client only sends intent | The client used to award its own XP from localStorage, so the figures were only as honest as the browser. Local-only state is scoped to an account so it cannot leak between users. |
+| 2026-08-22 | `/api/activity` aggregates per day and joins `Material.minutes` rather than storing minutes on the log row | Keeps history correct for rows written before the aggregate existed, and stays correct if a material's length is later edited. |
 
 ---
 
@@ -309,6 +313,6 @@ Track major technical decisions here so we remember why.
 
 ## Next Three Sessions
 
-1. **Close Milestone 0.2**: add a session guard for `(platform)` so the signed-in product is actually signed in only.
-2. **Milestone 4**: give exercises real test cases and a grader, then let a pass complete a skill node and award XP.
-3. **Milestone 1.1**: add the profile read/write API so `/settings` can edit real fields.
+1. **Milestone 4**: review and land the parked grader from `wip-main-rescue`, give exercises real test cases, and let a pass complete a skill node and award XP.
+2. **Consolidate the skill-tree data** into one dataset, so `/skills`, `/trace/map` and the dashboard all count the same nodes.
+3. **Unify the settings surface** on the design system - it is the one screen still on the old primitives after the merge.

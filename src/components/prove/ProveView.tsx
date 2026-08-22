@@ -101,7 +101,7 @@ export default function ProveView() {
           <AssessmentRunner
             assessment={active}
             onExit={() => setActive(null)}
-            onPassed={() => passAssessment(active.id, active.nodeId, active.xp, active.title)}
+            onPassed={() => passAssessment(active.id, active.nodeId)}
           />
         </div>
       </Page>

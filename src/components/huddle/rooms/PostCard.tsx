@@ -5,6 +5,7 @@ import { MessageSquare } from 'lucide-react';
 import { qk } from '@/lib/huddle/client';
 import { timeAgo } from '@/lib/huddle/time';
 import { VoteControl } from './VoteControl';
+import { ReportButton } from '../ReportButton';
 import type { PostDTO } from '@/lib/huddle/types';
 
 export function PostCard({ post, community }: { post: PostDTO; community?: string }) {
@@ -31,12 +32,15 @@ export function PostCard({ post, community }: { post: PostDTO; community?: strin
           <h3 className="text-base font-semibold text-[var(--text-primary)] hover:underline">{post.title}</h3>
           <p className="mt-1 line-clamp-2 text-sm text-[var(--text-secondary)]">{post.body}</p>
         </Link>
-        <Link
-          href={`/huddle/post/${post.id}`}
-          className="mt-2 inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--text-secondary)]"
-        >
-          <MessageSquare size={13} /> {post.commentCount} comments
-        </Link>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <Link
+            href={`/huddle/post/${post.id}`}
+            className="inline-flex items-center gap-1.5 text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--text-secondary)]"
+          >
+            <MessageSquare size={13} /> {post.commentCount} comments
+          </Link>
+          <ReportButton postId={post.id} />
+        </div>
       </div>
     </article>
   );

@@ -6,23 +6,27 @@ import { useContentStore } from '@/store/contentStore';
 import { useProgressStore } from '@/store/progressStore';
 
 /**
- * One-shot server hydration. Content is public, so it hydrates immediately.
- * Progress is per-user, so it hydrates only once the session is authenticated
- * (anonymous users keep their local-only progress instead of being overwritten).
- * Renders nothing; the async setState happens in the promise callback.
+ * Server hydration for the two stores that mirror the database.
+ *
+ * Content is public, so it loads immediately. Progress is per-user: it hydrates
+ * with the signed-in user's id (which also clears any local state left behind
+ * by a previous account on this browser), and is cleared on sign-out.
  */
 export function StoreHydrator() {
-  const { status } = useSession();
+  const { data: session, status } = useSession();
+  const userId = session?.user?.id ?? null;
 
   useEffect(() => {
     void useContentStore.getState().hydrate();
   }, []);
 
   useEffect(() => {
-    if (status === 'authenticated') {
-      void useProgressStore.getState().hydrate();
+    if (status === 'authenticated' && userId) {
+      void useProgressStore.getState().hydrate(userId);
+    } else if (status === 'unauthenticated') {
+      useProgressStore.getState().clear();
     }
-  }, [status]);
+  }, [status, userId]);
 
   return null;
 }

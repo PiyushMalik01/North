@@ -270,7 +270,7 @@ export function CourseDetail({ id }: { id: string }) {
                 <li key={m.id} style={i > 0 ? { borderTop: '1px solid var(--line)' } : undefined}>
                   <button
                     type="button"
-                    onClick={() => toggleMaterial(m.id, 0, m.minutes, m.title)}
+                    onClick={() => void toggleMaterial(m.id)}
                     aria-pressed={done}
                     className="flex w-full items-center gap-3 rounded-[12px] px-2 py-3 text-left transition-colors hover:bg-[var(--panel-2)]"
                   >
@@ -332,7 +332,7 @@ export function CourseDetail({ id }: { id: string }) {
           <button
             type="button"
             disabled={!allDone}
-            onClick={() => completeCourse(id, course.xp, course.title)}
+            onClick={() => void completeCourse(id)}
             className={cn(
               'inline-flex items-center gap-2 rounded-full px-5 py-3 text-[13px] font-bold transition-transform',
               allDone ? 'hover:scale-105' : 'cursor-not-allowed'

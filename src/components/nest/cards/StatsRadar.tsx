@@ -1,8 +1,10 @@
 'use client';
 
+import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { mockPlayer } from '@/data/gameData';
 import { Card, CardLabel } from '@/components/nest/cards/Card';
+import { useProgressStore } from '@/store/progressStore';
+import type { AttributeKey } from '@/lib/progress/shared';
 
 const CX = 100;
 const CY = 100;
@@ -50,10 +52,48 @@ function labelPosition(i: number) {
 const GRID_STROKE = 'color-mix(in srgb, var(--text-muted) 18%, transparent)';
 const DATA_FILL = 'color-mix(in srgb, var(--text-primary) 12%, transparent)';
 
+/** Axis order is fixed so the shape is comparable between sessions. */
+const AXES: { key: AttributeKey; label: string }[] = [
+  { key: 'depth', label: 'Depth' },
+  { key: 'execution', label: 'Execution' },
+  { key: 'consistency', label: 'Consistency' },
+  { key: 'collaboration', label: 'Collaboration' },
+  { key: 'clarity', label: 'Clarity' },
+];
+
+/**
+ * The attribute radar, plotted from `UserProfile`.
+ *
+ * It used to plot a mock player's numbers, so every account showed the same
+ * shape. Before onboarding there is genuinely no signal, and the card says so
+ * rather than drawing a flattering pentagon.
+ */
 export function StatsRadar() {
-  const attrs = mockPlayer.attributes;
-  const values = attrs.map((a) => a.value);
+  const attributes = useProgressStore((s) => s.attributes);
+  const onboarded = useProgressStore((s) => s.onboardingCompleted);
+
+  const values = AXES.map((a) => attributes[a.key] ?? 0);
   const pts = dataPoints(values);
+
+  if (!onboarded) {
+    return (
+      <Card>
+        <CardLabel className="mb-4">stats</CardLabel>
+        <div className="flex min-h-[180px] flex-col items-center justify-center gap-2 text-center">
+          <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+            No read on you yet.
+          </p>
+          <Link
+            href="/onboarding"
+            className="text-xs font-semibold underline-offset-4 hover:underline"
+            style={{ color: 'var(--text-primary)' }}
+          >
+            finish onboarding →
+          </Link>
+        </div>
+      </Card>
+    );
+  }
 
   return (
     <Card>
@@ -108,7 +148,7 @@ export function StatsRadar() {
         </motion.g>
 
         {/* Vertex labels */}
-        {attrs.map((attr, i) => {
+        {AXES.map((attr, i) => {
           const { x, y } = labelPosition(i);
           return (
             <text

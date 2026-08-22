@@ -1,0 +1,109 @@
+import { prisma } from '@/lib/prisma';
+import { notFound } from '@/lib/api/errors';
+import { levelFromXp, xpIntoLevel } from '@/lib/progress/service';
+
+/** The profile shape shared by `GET /api/profile` and the settings page, so the
+ *  two can never disagree about what a profile is. */
+export interface UserProfileView {
+  id: string;
+  name: string | null;
+  email: string;
+  image: string | null;
+  role: string;
+  bio: string | null;
+  college: string | null;
+  year: number | null;
+  joinedAt: string;
+  xp: number;
+  level: number;
+  xpIntoLevel: number;
+  rank: string;
+  streakDays: number;
+  goal: string | null;
+  interests: string[];
+  personalityType: string | null;
+  personalitySummary: string | null;
+  onboardingCompleted: boolean;
+  leaderboardOptIn: boolean;
+  attributes: {
+    depth: number;
+    execution: number;
+    consistency: number;
+    collaboration: number;
+    clarity: number;
+  };
+  counts: { coursesCompleted: number; materialsCompleted: number; posts: number };
+}
+
+export async function loadProfile(userId: string): Promise<UserProfileView> {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      image: true,
+      role: true,
+      bio: true,
+      college: true,
+      year: true,
+      createdAt: true,
+      profile: {
+        select: {
+          xp: true,
+          rank: true,
+          dayStreak: true,
+          goal: true,
+          interests: true,
+          personalityType: true,
+          personalitySummary: true,
+          onboardingCompleted: true,
+          leaderboardOptIn: true,
+          depth: true,
+          execution: true,
+          consistency: true,
+          collaboration: true,
+          clarity: true,
+        },
+      },
+      _count: { select: { courseProgress: true, materialProgress: true, posts: true } },
+    },
+  });
+  if (!user) throw notFound('Profile not found');
+
+  const xp = user.profile?.xp ?? 0;
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    image: user.image,
+    role: user.role,
+    bio: user.bio,
+    college: user.college,
+    year: user.year,
+    joinedAt: user.createdAt.toISOString(),
+    xp,
+    level: levelFromXp(xp),
+    xpIntoLevel: xpIntoLevel(xp),
+    rank: user.profile?.rank ?? 'Newcomer',
+    streakDays: user.profile?.dayStreak ?? 0,
+    goal: user.profile?.goal ?? null,
+    interests: user.profile?.interests ?? [],
+    personalityType: user.profile?.personalityType ?? null,
+    personalitySummary: user.profile?.personalitySummary ?? null,
+    onboardingCompleted: user.profile?.onboardingCompleted ?? false,
+    leaderboardOptIn: user.profile?.leaderboardOptIn ?? false,
+    attributes: {
+      depth: user.profile?.depth ?? 0,
+      execution: user.profile?.execution ?? 0,
+      consistency: user.profile?.consistency ?? 0,
+      collaboration: user.profile?.collaboration ?? 0,
+      clarity: user.profile?.clarity ?? 0,
+    },
+    counts: {
+      coursesCompleted: user._count.courseProgress,
+      materialsCompleted: user._count.materialProgress,
+      posts: user._count.posts,
+    },
+  };
+}

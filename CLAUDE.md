@@ -10,7 +10,9 @@ North is an AI-driven skill intelligence and learning platform for college stude
 
 Scripts live in `package.json`; dependencies are the source of truth for versions.
 
-**Planned backend**: Node.js + NestJS, PostgreSQL, Redis, Cloudinary/S3, LLM APIs.
+The backend is Next.js route handlers in this repo — there is no separate
+NestJS service, and the Axios client that once pointed at `localhost:3001` has
+been removed.
 
 ## Theme System
 
@@ -55,13 +57,30 @@ Two modes: **dark** (default) and **light**. All colors are CSS variables in `gl
 - Skip responsive design on any component
 - Modify `globals.css` theme variables without understanding both theme modes
 
-### API Integration
+### Backend rules
 
-- All API calls go through `src/lib/api/client.ts`
-- Base URL: `NEXT_PUBLIC_API_BASE_URL` env var (default: `http://localhost:3001/api`)
-- Auth token stored in localStorage, auto-injected via request interceptor
-- 401 responses auto-redirect to `/login`
-- Timeout: 30 seconds
+Route handlers live in `src/app/api/**`. Every one of them:
+
+- wraps its body in `route()` from `src/lib/api/errors.ts`, so a throw becomes a
+  correct status code and internal detail is logged, never returned;
+- calls `requireUser()` or `requireAdmin()` from `src/lib/api/guard.ts` before
+  touching anything user-scoped. There is no anonymous fallback identity;
+- validates its body with a Zod schema. Never cast `unknown` into Prisma;
+- decides its own numbers. XP, scores, ranks and streaks are derived server-side
+  in `src/lib/progress/service.ts` — a client never sends an amount;
+- uses `enforce()` from `src/lib/api/rate-limit.ts` on anything unauthenticated
+  or expensive.
+
+Authorization is layered: `src/proxy.ts` is a deny-by-default route gate,
+`(zones)/layout.tsx` applies maintenance mode and feature flags, and every
+handler checks again for itself.
+
+Secrets that must live in the database go through `src/lib/crypto/secrets.ts`
+(AES-256-GCM). Never store a provider credential in plaintext.
+
+Schema changes are migrations, not `db push`. See `prisma/migrations/README.md`
+— the database is shared across worktrees, so migrations must be additive and
+idempotent, and new tables need `ENABLE ROW LEVEL SECURITY`.
 
 ## General Guidelines
 

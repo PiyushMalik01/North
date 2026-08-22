@@ -113,7 +113,7 @@ export function QuestCard({ quest }: QuestCardProps) {
           <button
             type="button"
             disabled={!isClaimable}
-            onClick={() => claimQuest(quest.id, quest.xp, quest.title)}
+            onClick={() => claimQuest(quest.id)}
             className={cn(
               'flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-[12.5px] font-bold transition-transform',
               isClaimable ? 'hover:scale-105' : 'cursor-not-allowed',

@@ -984,32 +984,30 @@ export function totalEstimatedHours(): number {
   return curriculum.reduce((sum, s) => sum + s.estimatedHours, 0);
 }
 
-// ─── Mock user progress ───────────────────────────────────────────────────
+// ─── Progress ─────────────────────────────────────────────────────────────
 
-export const mockUserProgress: Record<string, SkillStatus> = {
-  'web-platform': 'completed',
-  'html-css-essentials': 'completed',
-  'js-modern': 'completed',
-  'typescript': 'completed',
-  'git-github-flow': 'completed',
-  'modern-css': 'completed',
-  'tooling-vite': 'completed',
-  'tailwind-shadcn': 'completed',
-  'react-19': 'completed',
-  'react-patterns': 'completed',
-  'data-fetching': 'completed',
-  'nextjs-app-router': 'in-progress',
-};
+/**
+ * Derive a skill's status from a real progress map.
+ *
+ * There used to be a `mockUserProgress` constant here marking eleven skills
+ * complete and one in progress, and `getSkillStatus` read from it — so every
+ * visitor, signed in or not, saw the same fabricated progress on `/skills` and
+ * on every skill detail page.
+ *
+ * Pass the caller's own completed slugs. An empty map is the honest default:
+ * nothing done, so only skills with no prerequisites are unlocked.
+ */
+export function getSkillStatus(
+  slug: string,
+  completed: ReadonlySet<string> = new Set()
+): SkillStatus {
+  if (completed.has(slug)) return 'completed';
 
-export function getSkillStatus(slug: string): SkillStatus {
-  if (mockUserProgress[slug]) return mockUserProgress[slug];
-  // Auto-determine unlocked vs locked from prereq status
   const skill = getSkill(slug);
   if (!skill) return 'locked';
-  const allPrereqsDone = skill.prerequisites.every(
-    (p) => mockUserProgress[p] === 'completed' || mockUserProgress[p] === 'reinforced',
-  );
-  return allPrereqsDone ? 'unlocked' : 'locked';
+
+  const prereqsDone = skill.prerequisites.every((p) => completed.has(p));
+  return prereqsDone ? 'unlocked' : 'locked';
 }
 
 export function getDependents(slug: string): CurriculumSkill[] {

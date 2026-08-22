@@ -12,6 +12,7 @@
 import { useMemo } from 'react';
 import { useContentStore } from '@/store/contentStore';
 import { useProgressStore, levelFromXp, xpIntoLevel, xpToNextLevel } from '@/store/progressStore';
+import { useActivityLog } from '@/lib/activity/useActivity';
 import { traceNodes, traceBranches, type TraceNode } from '@/data/platform/trace';
 import { assessments } from '@/data/platform/prove';
 import { quests } from '@/data/platform/spark';
@@ -115,7 +116,7 @@ function labelFor(key: string): string {
 /** Which nodes are reachable right now (every prerequisite is done). */
 export function availableNodes(completed: string[]): TraceNode[] {
   return traceNodes.filter(
-    (n) => !completed.includes(n.id) && n.deps.every((d) => completed.includes(d)),
+    (n) => !completed.includes(n.id) && n.deps.every((d) => completed.includes(d))
   );
 }
 
@@ -123,7 +124,7 @@ function buildCourseProgress(
   courses: Course[],
   materials: Material[],
   doneMaterialIds: string[],
-  completedCourseIds: string[],
+  completedCourseIds: string[]
 ): CourseProgress[] {
   return courses.map((course) => {
     const mats = materials.filter((m) => m.courseId === course.id);
@@ -226,7 +227,8 @@ function pickNextStep(args: {
 /** The one hook every zone uses to talk about the learner. */
 export function useSnapshot(): Snapshot {
   const xp = useProgressStore((s) => s.xp);
-  const activity = useProgressStore((s) => s.activity);
+  // The per-day log is the server's, not the browser's. See useActivityLog.
+  const { activity } = useActivityLog();
   const completedNodeIds = useProgressStore((s) => s.completedNodeIds);
   const completedMaterialIds = useProgressStore((s) => s.completedMaterialIds);
   const completedCourseIds = useProgressStore((s) => s.completedCourseIds);
@@ -265,7 +267,7 @@ export function useSnapshot(): Snapshot {
       streak,
       courses,
       materials,
-    ],
+    ]
   );
 }
 
@@ -327,7 +329,7 @@ export function buildSnapshot(input: {
 
   const questsReady = quests.filter(
     (q) =>
-      q.steps.every((step) => questSteps[`${q.id}:${step.id}`]) && !claimedQuestIds.includes(q.id),
+      q.steps.every((step) => questSteps[`${q.id}:${step.id}`]) && !claimedQuestIds.includes(q.id)
   ).length;
   const questXpAvailable = quests
     .filter((q) => !claimedQuestIds.includes(q.id))
@@ -364,9 +366,7 @@ export function buildSnapshot(input: {
       done: completedNodeIds.length,
       total: traceNodes.length,
       available,
-      pct: traceNodes.length
-        ? Math.round((completedNodeIds.length / traceNodes.length) * 100)
-        : 0,
+      pct: traceNodes.length ? Math.round((completedNodeIds.length / traceNodes.length) * 100) : 0,
     },
     branches,
     nextNode,
