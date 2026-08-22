@@ -2,8 +2,11 @@ import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import {
   contentSeed,
+  type Provider,
+  type SkillTag,
   type Topic,
   type Course,
+  type CourseModule,
   type Material,
   type Roadmap,
 } from '@/data/platform/content';
@@ -22,8 +25,11 @@ function uid(prefix: string): string {
 let hydrating = false;
 
 interface ContentState {
+  providers: Provider[];
   topics: Topic[];
+  skills: SkillTag[];
   courses: Course[];
+  modules: CourseModule[];
   materials: Material[];
   roadmaps: Roadmap[];
   hydrated: boolean;
@@ -63,8 +69,11 @@ interface ContentState {
 export const useContentStore = create<ContentState>()(
   devtools(
     (set, get) => ({
+      providers: contentSeed.providers,
       topics: contentSeed.topics,
+      skills: contentSeed.skills,
       courses: contentSeed.courses,
+      modules: contentSeed.modules,
       materials: contentSeed.materials,
       roadmaps: contentSeed.roadmaps,
       hydrated: false,
@@ -74,12 +83,16 @@ export const useContentStore = create<ContentState>()(
         hydrating = true;
         try {
           const content = await fetchContent();
-          // A failed fetch (or a server that has no content yet) must never blank
-          // the library — keep the seed so the app still has something to show.
+          // A null payload means the request failed; an empty one means the DB is
+          // unseeded. Either way keep the bundled catalog on screen rather than
+          // blanking the zone.
           if (!content || content.courses.length === 0) return;
           set({
+            providers: content.providers,
             topics: content.topics,
+            skills: content.skills,
             courses: content.courses,
+            modules: content.modules,
             materials: content.materials,
             roadmaps: content.roadmaps,
             hydrated: true,
@@ -105,6 +118,7 @@ export const useContentStore = create<ContentState>()(
           return {
             topics: s.topics.filter((t) => t.id !== id),
             courses: s.courses.filter((c) => c.topicId !== id),
+            modules: s.modules.filter((m) => !courseIds.includes(m.courseId)),
             materials: s.materials.filter((m) => !courseIds.includes(m.courseId)),
           };
         });
@@ -124,6 +138,7 @@ export const useContentStore = create<ContentState>()(
       deleteCourse: (id) => {
         set((s) => ({
           courses: s.courses.filter((c) => c.id !== id),
+          modules: s.modules.filter((m) => m.courseId !== id),
           materials: s.materials.filter((m) => m.courseId !== id),
           roadmaps: s.roadmaps.map((r) => ({
             ...r,
@@ -167,12 +182,15 @@ export const useContentStore = create<ContentState>()(
 
       resetContent: () =>
         set({
+          providers: contentSeed.providers,
           topics: contentSeed.topics,
+          skills: contentSeed.skills,
           courses: contentSeed.courses,
+          modules: contentSeed.modules,
           materials: contentSeed.materials,
           roadmaps: contentSeed.roadmaps,
         }),
     }),
-    { name: 'content' },
-  ),
+    { name: 'content' }
+  )
 );

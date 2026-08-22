@@ -121,7 +121,8 @@ describe('a learner mid-way through', () => {
 });
 
 describe('course progress', () => {
-  const s = snap({ completedMaterialIds: ['m-html-1', 'm-html-2'] });
+  // Two of CS50x's five materials, so the course is genuinely part-done.
+  const s = snap({ completedMaterialIds: ['m-cs50x-1', 'm-cs50x-2'] });
 
   it('splits the library into started, finished and untouched', () => {
     const all = s.courses.all.length;
@@ -131,16 +132,16 @@ describe('course progress', () => {
   });
 
   it('treats a partly-ticked course as in progress', () => {
-    const html = s.courses.all.find((c) => c.course.id === 'c-html')!;
-    expect(html.started).toBe(true);
-    expect(html.complete).toBe(false);
-    expect(html.pct).toBeGreaterThan(0);
-    expect(html.pct).toBeLessThan(100);
+    const started = s.courses.all.find((c) => c.course.id === 'c-cs50x')!;
+    expect(started.started).toBe(true);
+    expect(started.complete).toBe(false);
+    expect(started.pct).toBeGreaterThan(0);
+    expect(started.pct).toBeLessThan(100);
   });
 
   it('resumes the started course rather than suggesting a new one', () => {
     expect(s.nextStep.cta).toBe('Resume');
-    expect(s.nextStep.href).toBe('/trace/course/c-html');
+    expect(s.nextStep.href).toBe('/trace/course/c-cs50x');
   });
 });
 

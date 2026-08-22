@@ -1,12 +1,18 @@
 'use client';
 
-import { motion } from 'framer-motion';
+import { useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import Link from 'next/link';
+import Image from 'next/image';
 import {
   ArrowLeft,
   ArrowRight,
+  ArrowUpRight,
+  Award,
   Check,
   CheckCircle2,
+  ChevronDown,
+  Clock,
   Dumbbell,
   File,
   FileText,
@@ -49,22 +55,40 @@ function MaterialIcon({ type }: { type: MaterialType }) {
   }
 }
 
+/** One catalog fact, e.g. "12 hours" or "certificate". */
+function Fact({ icon, children }: { icon?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <span className="flex items-center gap-1">
+      {icon}
+      {children}
+    </span>
+  );
+}
+
 /**
  * One course: what it covers, its lessons, and the assessment that closes it.
  *
  * Ticking a lesson now records how long that lesson runs, which is where the
  * "time studied" figures on the dashboard come from. Before this, the call
  * passed neither XP nor minutes, so a finished lesson left no trace anywhere.
+ *
+ * Externally sourced courses carry catalog metadata (provider, thumbnail,
+ * workload, official curriculum). All of it is optional, so courses authored in
+ * the admin CMS simply render without those blocks.
  */
 export function CourseDetail({ id }: { id: string }) {
   const topics = useContentStore((s) => s.topics);
   const courses = useContentStore((s) => s.courses);
   const materials = useContentStore((s) => s.materials);
+  const modules = useContentStore((s) => s.modules);
+  const providers = useContentStore((s) => s.providers);
 
   const completedMaterialIds = useProgressStore((s) => s.completedMaterialIds);
   const completedCourseIds = useProgressStore((s) => s.completedCourseIds);
   const toggleMaterial = useProgressStore((s) => s.toggleMaterial);
   const completeCourse = useProgressStore((s) => s.completeCourse);
+
+  const [openModuleId, setOpenModuleId] = useState<string | null>(null);
 
   const course = courses.find((c) => c.id === id);
 
@@ -83,6 +107,11 @@ export function CourseDetail({ id }: { id: string }) {
   }
 
   const topic = topics.find((t) => t.id === course.topicId);
+  const provider = providers.find((p) => p.id === course.providerId);
+  const curriculum = modules
+    .filter((m) => m.courseId === id)
+    .sort((a, b) => a.moduleNumber - b.moduleNumber);
+
   const mats = materials.filter((m) => m.courseId === id);
   const doneMats = mats.filter((m) => completedMaterialIds.includes(m.id)).length;
   const total = mats.length;
@@ -111,6 +140,22 @@ export function CourseDetail({ id }: { id: string }) {
         className="rounded-[24px] p-5"
         style={{ background: PASTEL.blue.fill, color: INK }}
       >
+        {course.thumbnailUrl && (
+          <div
+            className="relative mb-4 aspect-[21/9] w-full overflow-hidden rounded-[16px]"
+            style={{ background: inkAlpha(0.06) }}
+          >
+            <Image
+              src={course.thumbnailUrl}
+              alt=""
+              fill
+              sizes="(max-width: 768px) 100vw, 768px"
+              priority
+              className="object-cover"
+            />
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center gap-2">
           {topic && (
             <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-bold">
@@ -123,18 +168,64 @@ export function CourseDetail({ id }: { id: string }) {
           >
             {course.level}
           </span>
+          {course.code && (
+            <span
+              className="rounded-full px-2.5 py-1 text-[11px] font-bold"
+              style={{ background: 'rgba(255,255,255,0.65)' }}
+            >
+              {course.code}
+            </span>
+          )}
         </div>
 
         <h1 className="mt-3 text-[26px] font-extrabold leading-[1.15] tracking-[-0.02em] sm:text-[30px]">
           {course.title}
         </h1>
-        <p className="mt-2 max-w-[62ch] text-[13.5px] leading-[1.55]" style={{ color: inkAlpha(0.68) }}>
+
+        {provider && (
+          <a
+            href={course.externalUrl ?? provider.websiteUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 inline-flex items-center gap-2 transition-opacity hover:opacity-70"
+          >
+            {provider.logoUrl && (
+              <Image
+                src={provider.logoUrl}
+                alt=""
+                width={20}
+                height={20}
+                unoptimized
+                className="rounded-[5px]"
+              />
+            )}
+            <span className="text-[12.5px] font-bold">{provider.name}</span>
+            <ArrowUpRight size={13} style={{ color: inkAlpha(0.55) }} />
+          </a>
+        )}
+
+        <p
+          className="mt-2 max-w-[62ch] text-[13.5px] leading-[1.55]"
+          style={{ color: inkAlpha(0.68) }}
+        >
           {course.summary}
         </p>
 
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-[12px] font-bold">
-          <span>{total} lesson{total === 1 ? '' : 's'}</span>
+          <span>
+            {total} lesson{total === 1 ? '' : 's'}
+          </span>
           <span>{formatMinutes(totalMinutes)} of material</span>
+          {course.workloadHours ? (
+            <Fact icon={<Clock size={12} strokeWidth={2.4} />}>
+              {course.workloadHours} hours total
+            </Fact>
+          ) : null}
+          {curriculum.length > 0 && <Fact>{curriculum.length} modules</Fact>}
+          {course.isFree && <Fact>free</Fact>}
+          {course.certAvailable && (
+            <Fact icon={<Award size={12} strokeWidth={2.4} />}>certificate</Fact>
+          )}
           <span className="flex items-center gap-1">
             +{course.xp} xp on completion
             <Explain
@@ -157,7 +248,10 @@ export function CourseDetail({ id }: { id: string }) {
         </div>
       </motion.header>
 
-      <section className="mt-4 rounded-[24px] p-5" style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}>
+      <section
+        className="mt-4 rounded-[24px] p-5"
+        style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
+      >
         <h2 className="text-[15px] font-bold text-[var(--ink)]">Lessons</h2>
         <p className="mt-0.5 text-[12.5px] text-[var(--ink-2)]">
           Tick each one as you finish it. That is what North counts.
@@ -201,7 +295,10 @@ export function CourseDetail({ id }: { id: string }) {
 
                     <span className="min-w-0 flex-1">
                       <span
-                        className={cn('block text-[13.5px] font-semibold leading-snug', done && 'line-through')}
+                        className={cn(
+                          'block text-[13.5px] font-semibold leading-snug',
+                          done && 'line-through'
+                        )}
                         style={{ color: done ? 'var(--ink-3)' : 'var(--ink)' }}
                       >
                         {m.title}
@@ -238,7 +335,7 @@ export function CourseDetail({ id }: { id: string }) {
             onClick={() => completeCourse(id, course.xp, course.title)}
             className={cn(
               'inline-flex items-center gap-2 rounded-full px-5 py-3 text-[13px] font-bold transition-transform',
-              allDone ? 'hover:scale-105' : 'cursor-not-allowed',
+              allDone ? 'hover:scale-105' : 'cursor-not-allowed'
             )}
             style={
               allDone
@@ -264,6 +361,85 @@ export function CourseDetail({ id }: { id: string }) {
         )}
       </section>
 
+      {curriculum.length > 0 && (
+        <section
+          className="mt-4 rounded-[24px] p-5"
+          style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
+        >
+          <h2 className="text-[15px] font-bold text-[var(--ink)]">Curriculum</h2>
+          <p className="mt-0.5 text-[12.5px] text-[var(--ink-2)]">
+            The official outline published by {provider ? provider.name : 'the provider'}. North
+            does not track these; the lessons above are what count.
+          </p>
+
+          <ul className="mt-4 flex flex-col">
+            {curriculum.map((m, i) => {
+              const open = openModuleId === m.id;
+              return (
+                <li key={m.id} style={i > 0 ? { borderTop: '1px solid var(--line)' } : undefined}>
+                  <button
+                    type="button"
+                    onClick={() => setOpenModuleId(open ? null : m.id)}
+                    aria-expanded={open}
+                    className="flex w-full items-center gap-3 rounded-[12px] px-2 py-3 text-left transition-colors hover:bg-[var(--panel-2)]"
+                  >
+                    <span
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold tabular-nums"
+                      style={{ background: 'var(--panel-2)', color: 'var(--ink-2)' }}
+                    >
+                      {m.moduleNumber}
+                    </span>
+                    <span className="min-w-0 flex-1 text-[13.5px] font-semibold leading-snug text-[var(--ink)]">
+                      {m.title}
+                    </span>
+                    <span className="shrink-0 text-[11.5px] font-bold tabular-nums text-[var(--ink-2)]">
+                      {m.estimatedHours}h
+                    </span>
+                    <ChevronDown
+                      size={14}
+                      strokeWidth={2.4}
+                      className={cn(
+                        'shrink-0 text-[var(--ink-3)] transition-transform duration-200',
+                        open && 'rotate-180'
+                      )}
+                    />
+                  </button>
+
+                  <AnimatePresence initial={false}>
+                    {open && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.22, ease: [0.32, 0.72, 0, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <div className="pb-3 pl-11 pr-2">
+                          <p className="text-[12.5px] leading-[1.55] text-[var(--ink-2)]">
+                            {m.description}
+                          </p>
+                          {m.url && (
+                            <a
+                              href={m.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mt-2 inline-flex items-center gap-1 text-[12px] font-bold text-[var(--ink)] transition-opacity hover:opacity-70"
+                            >
+                              Open this module
+                              <ArrowUpRight size={12} strokeWidth={2.4} />
+                            </a>
+                          )}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       {course.tags && course.tags.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-1.5">
           <span className="mr-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[var(--ink-3)]">
@@ -273,6 +449,19 @@ export function CourseDetail({ id }: { id: string }) {
             <Chip key={tag}>{tag}</Chip>
           ))}
         </div>
+      )}
+
+      {course.externalUrl && (
+        <a
+          href={course.externalUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-4 inline-flex items-center gap-1.5 rounded-full px-4 py-3 text-[13px] font-bold transition-colors"
+          style={{ background: 'var(--panel-2)', color: 'var(--ink)' }}
+        >
+          Open the course on {provider ? provider.name : 'the provider site'}
+          <ArrowUpRight size={14} strokeWidth={2.4} />
+        </a>
       )}
     </Page>
   );

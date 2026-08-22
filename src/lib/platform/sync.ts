@@ -1,7 +1,10 @@
 import { toast } from 'sonner';
 import type {
+  Provider,
+  SkillTag,
   Topic,
   Course,
+  CourseModule,
   Material,
   Roadmap,
 } from '@/data/platform/content';
@@ -9,8 +12,11 @@ import type {
 // ─── Response shapes ──────────────────────────────────────────────────────────
 
 export interface ContentResponse {
+  providers: Provider[];
   topics: Topic[];
+  skills: SkillTag[];
   courses: Course[];
+  modules: CourseModule[];
   materials: Material[];
   roadmaps: Roadmap[];
 }
@@ -51,10 +57,7 @@ export type ProgressMutateBody =
 
 const BASE = '/api';
 
-async function safeFetch<T>(
-  url: string,
-  init?: RequestInit,
-): Promise<T | null> {
+async function safeFetch<T>(url: string, init?: RequestInit): Promise<T | null> {
   try {
     const res = await fetch(url, init);
     if (!res.ok) return null;
@@ -70,8 +73,8 @@ async function safeFetch<T>(
  * Fetch the full content library (public).
  *
  * Returns `null` when the server is unreachable or errors, so callers can keep
- * whatever content they already have. Returning empty arrays here used to blank
- * the whole app the moment the API hiccuped.
+ * whatever content they already have. Substituting empty arrays here used to
+ * blank the whole app the moment the API hiccuped.
  */
 export async function fetchContent(): Promise<ContentResponse | null> {
   return safeFetch<ContentResponse>(`${BASE}/content`);
@@ -86,7 +89,7 @@ export async function contentMutate(
   entity: ContentEntity,
   op: ContentOp,
   id?: string,
-  data?: ContentData,
+  data?: ContentData
 ): Promise<boolean> {
   try {
     const res = await fetch(`${BASE}/content`, {
@@ -119,9 +122,7 @@ export async function fetchProgress(): Promise<ProgressResponse | null> {
  * Write a progress mutation to the server.
  * Fire-and-forget — optimistic local update already applied.
  */
-export async function progressMutate(
-  body: ProgressMutateBody,
-): Promise<ProgressMutateOk | null> {
+export async function progressMutate(body: ProgressMutateBody): Promise<ProgressMutateOk | null> {
   try {
     const res = await fetch(`${BASE}/progress`, {
       method: 'POST',
