@@ -188,6 +188,20 @@ Phases 1 to 4 are implemented. Verification after the work: `tsc --noEmit` clean
 
 Not done, and why:
 
+- R-2 (`notFound()` answering HTTP 200) was listed as fixed in an earlier pass but
+  was not. Verified against a production build: the cause is not the `<head>` in
+  the root layout, as the finding above guesses.
+  It is `src/app/loading.tsx`, a root-level `loading.tsx` that wraps the entire
+  app in a Suspense boundary, so the shell streams with a 200 before any page can
+  resolve to a 404.
+  That file is now removed and must not come back: put a `loading.tsx` in a
+  subtree that needs one, never at the app root.
+  Unmatched `/api/*` paths were a second, separate case - they fell through to the
+  page tree and answered HTML.
+  `src/app/api/[...path]/route.ts` now returns a JSON 404 for those.
+  `/_next/static/*` misses still answer 200; that path is served by Next's own
+  static handler, before any application code runs.
+
 - The 13 stub zones (R-4) are new product surfaces, not defects. They are catalogued above and left stubbed.
 - The three competing skill-tree datasets (3.1) need a product decision about which one wins before they can be merged into `SkillNode`.
 - `prove`, `spark`, `drift`, `flare`, `ping`, `chart` and `field` still read from `src/data/platform/*`. Their content is authored, not user data, so it is honest as a static catalogue — but assessment *results* and quest claims stay client-local until `Assessment`/`Quest` get write paths.
