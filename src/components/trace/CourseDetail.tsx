@@ -28,6 +28,8 @@ import { Explain } from '@/components/app/ui/Explain';
 import { EmptyState } from '@/components/app/ui/EmptyState';
 import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
 import { formatMinutes } from '@/lib/dashboard/metrics';
+import { youtubeVideoId } from '@/lib/media/youtube';
+import VideoEmbed from '@/components/trace/VideoEmbed';
 import { cn } from '@/lib/utils';
 import type { MaterialType } from '@/data/platform/content';
 
@@ -89,6 +91,9 @@ export function CourseDetail({ id }: { id: string }) {
   const completeCourse = useProgressStore((s) => s.completeCourse);
 
   const [openModuleId, setOpenModuleId] = useState<string | null>(null);
+  // Only one player open at a time: several autoplaying iframes on one page is
+  // both a bandwidth problem and a bad demo.
+  const [openVideo, setOpenVideo] = useState<string | null>(null);
 
   const course = courses.find((c) => c.id === id);
 
@@ -266,13 +271,16 @@ export function CourseDetail({ id }: { id: string }) {
           <ul className="mt-4 flex flex-col">
             {mats.map((m, i) => {
               const done = completedMaterialIds.includes(m.id);
+              const videoId = youtubeVideoId(m.url);
+              const isOpen = openVideo === m.id;
               return (
                 <li key={m.id} style={i > 0 ? { borderTop: '1px solid var(--line)' } : undefined}>
+                  <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => void toggleMaterial(m.id)}
                     aria-pressed={done}
-                    className="flex w-full items-center gap-3 rounded-[12px] px-2 py-3 text-left transition-colors hover:bg-[var(--panel-2)]"
+                    className="flex min-w-0 flex-1 items-center gap-3 rounded-[12px] px-2 py-3 text-left transition-colors hover:bg-[var(--panel-2)]"
                   >
                     <span
                       className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[7px]"
@@ -312,6 +320,68 @@ export function CourseDetail({ id }: { id: string }) {
                       {m.minutes}m
                     </span>
                   </button>
+
+                  {videoId ? (
+                    <button
+                      type="button"
+                      onClick={() => setOpenVideo(isOpen ? null : m.id)}
+                      aria-expanded={isOpen}
+                      aria-label={isOpen ? `Hide "${m.title}"` : `Watch "${m.title}"`}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] transition-colors hover:bg-[var(--panel-2)]"
+                      style={{ color: 'var(--ink-2)' }}
+                    >
+                      <ChevronDown
+                        size={16}
+                        strokeWidth={2.4}
+                        style={{
+                          transform: isOpen ? 'rotate(180deg)' : 'none',
+                          transition: 'transform 160ms ease',
+                        }}
+                      />
+                    </button>
+                  ) : (
+                    m.url && (
+                      <a
+                        href={m.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={`Open "${m.title}" in a new tab`}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] transition-colors hover:bg-[var(--panel-2)]"
+                        style={{ color: 'var(--ink-2)' }}
+                      >
+                        <ArrowUpRight size={16} strokeWidth={2.4} />
+                      </a>
+                    )
+                  )}
+                  </div>
+
+                  {videoId && (
+                    <AnimatePresence initial={false}>
+                      {isOpen && (
+                        <motion.div
+                          initial={{ height: 0, opacity: 0 }}
+                          animate={{ height: 'auto', opacity: 1 }}
+                          exit={{ height: 0, opacity: 0 }}
+                          transition={{ duration: 0.2, ease: 'easeOut' }}
+                          className="overflow-hidden"
+                        >
+                          <div className="px-2 pb-3">
+                            <VideoEmbed videoId={videoId} title={m.title} />
+                            <a
+                              href={m.url ?? undefined}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mt-2 inline-flex items-center gap-1 text-[12px] font-semibold transition-opacity hover:opacity-70"
+                              style={{ color: 'var(--ink-2)' }}
+                            >
+                              Watch on YouTube
+                              <ArrowUpRight size={12} strokeWidth={2.4} />
+                            </a>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  )}
                 </li>
               );
             })}

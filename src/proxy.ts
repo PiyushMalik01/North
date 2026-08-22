@@ -83,7 +83,9 @@ export default auth((req) => {
   const origin = originOf(req);
 
   if (isLoggedIn && AUTH_ONLY_WHEN_ANONYMOUS.some((p) => pathname.startsWith(p))) {
-    return NextResponse.redirect(new URL('/dashboard', origin));
+    // /after-login resolves the destination by role, so an admin who opens the
+    // login page while already signed in still lands on /admin.
+    return NextResponse.redirect(new URL('/after-login', origin));
   }
 
   if (isPublic(pathname)) return pass(req);

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -23,6 +23,14 @@ interface AuthPageProps {
 
 export default function AuthPage({ initialMode }: AuthPageProps) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  // The route gate attaches ?callbackUrl=<path> when it bounces an anonymous
+  // request. /after-login decides the destination server-side, where the role
+  // is actually known.
+  const callbackUrl = searchParams.get('callbackUrl');
+  const afterLogin = callbackUrl
+    ? `/after-login?callbackUrl=${encodeURIComponent(callbackUrl)}`
+    : '/after-login';
   const [mode, setMode] = useState(initialMode);
   const [quoteIndex, setQuoteIndex] = useState(0);
   const [showPassword, setShowPassword] = useState(false);
@@ -73,7 +81,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
           setError('Invalid email or password.');
           return;
         }
-        router.push('/dashboard');
+        router.push(afterLogin);
         router.refresh();
       } else {
         const r = await fetch('/api/auth/register', {
@@ -247,7 +255,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
                 <SocialButton
                   icon={<GoogleIcon />}
                   label="Google"
-                  onClick={() => signIn('google', { callbackUrl: '/dashboard' })}
+                  onClick={() => signIn('google', { callbackUrl: afterLogin })}
                 />
                 <SocialButton
                   icon={<GitHubIcon />}

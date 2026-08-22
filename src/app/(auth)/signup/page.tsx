@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import AuthPage from '@/components/auth/AuthPage';
 
 export const metadata = {
@@ -6,5 +7,11 @@ export const metadata = {
 };
 
 export default function SignupPage() {
-  return <AuthPage initialMode="signup" />;
+  // AuthPage reads ?callbackUrl with useSearchParams, which opts the subtree
+  // into client rendering. The boundary keeps the rest of the page prerendered.
+  return (
+    <Suspense>
+      <AuthPage initialMode="signup" />
+    </Suspense>
+  );
 }

@@ -989,9 +989,9 @@ export const seedMaterials: Material[] = [
     'm-cs50x-1',
     'c-cs50x',
     'video',
-    'CS50 lectures (full video archive)',
+    'Lecture 0 - Scratch',
     120,
-    'https://www.youtube.com/@cs50'
+    'https://www.youtube.com/watch?v=3LPJfIKxwWc'
   ),
   mat(
     'm-cs50x-2',
@@ -1040,7 +1040,7 @@ export const seedMaterials: Material[] = [
     'video',
     'Lecture 0 - Search',
     110,
-    'https://cs50.harvard.edu/ai/weeks/0/'
+    'https://www.youtube.com/watch?v=WbzNRTTrX0g'
   ),
   mat(
     'm-cs50ai-3',
@@ -1267,6 +1267,14 @@ export const seedMaterials: Material[] = [
     'https://developer.android.com/courses/android-basics-compose/unit-4'
   ),
   // AWS
+  mat(
+    'm-aws-0',
+    'c-aws-practitioner',
+    'video',
+    'AWS Certified Cloud Practitioner - full course',
+    240,
+    'https://www.youtube.com/watch?v=SOTamWNgDKc'
+  ),
   mat(
     'm-aws-1',
     'c-aws-practitioner',

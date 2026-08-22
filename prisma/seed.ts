@@ -5,6 +5,7 @@ import { seedCatalog } from './catalog-seeder';
 import { seedSkills } from './seeds/skills';
 import { seedCommunities } from './seeds/community';
 import { seedFlags } from './seeds/flags';
+import { seedDemoProgress } from './seeds/demo-progress';
 
 /**
  * The one seed entrypoint. `npm run db:seed`, or `prisma db seed`.
@@ -29,6 +30,7 @@ async function main(): Promise<void> {
     await seedSkills(ctx.prisma);
     await seedCommunities(ctx.prisma, users, ctx.demo);
     await seedFlags(ctx.prisma);
+    await seedDemoProgress(ctx.prisma, ctx.demo);
     console.log('Done.');
   } finally {
     await ctx.close();
