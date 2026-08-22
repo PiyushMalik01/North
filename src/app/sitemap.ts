@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { getAllSlugs } from '@/data/curriculum';
+import { siteUrl } from '@/lib/site-url';
 
 /**
  * Only publicly reachable pages belong here.
@@ -9,7 +10,7 @@ import { getAllSlugs } from '@/data/curriculum';
  * including the blog and all fifty statically generated skill pages.
  */
 export default function sitemap(): MetadataRoute.Sitemap {
-  const base = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const base = siteUrl();
   const lastModified = new Date();
 
   const marketing: MetadataRoute.Sitemap = [

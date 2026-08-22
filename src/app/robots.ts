@@ -1,12 +1,14 @@
 import type { MetadataRoute } from 'next';
 
+import { siteUrl } from '@/lib/site-url';
+
 /**
  * The previous rules allowed everything, including `/admin` and `/api`.
  * Only the public marketing and catalogue surface should be crawled; the app
  * itself is behind a session and would only produce login redirects in an index.
  */
 export default function robots(): MetadataRoute.Robots {
-  const base = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000';
+  const base = siteUrl();
 
   return {
     rules: {

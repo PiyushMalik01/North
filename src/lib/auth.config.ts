@@ -2,20 +2,34 @@ import type { NextAuthConfig } from 'next-auth';
 import type { Role } from '@prisma/client';
 
 /**
- * A hosted deployment carrying a localhost `AUTH_URL` builds and serves fine,
- * then issues callback URLs pointing at the developer's own machine, so every
- * sign-in fails while nothing looks broken. `trustHost` already derives the
- * right origin from the request; an explicit value only overrides it. Say so
- * loudly rather than letting login break quietly.
+ * Ignore an `AUTH_URL` that points at a developer's machine.
+ *
+ * next-auth does not merely read this value, it rewrites the incoming request
+ * with it: `reqWithEnvURL()` replaces the request origin before any handler
+ * runs. A deployment carrying `AUTH_URL=http://localhost:3000` therefore sends
+ * every gated route, every callback URL and every OAuth `redirect_uri` to
+ * localhost, while the build stays green and the pages render fine.
+ *
+ * A loopback address cannot be right for a deployment that is not itself
+ * running on the browser's machine, so it is treated as absent rather than
+ * obeyed. `trustHost` then derives the origin from the request, which is the
+ * only thing that works when the deployment URL changes per deploy.
+ *
+ * Cleared on both keys because next-auth falls back to `NEXTAUTH_URL`.
  */
-if (
-  process.env.NODE_ENV === 'production' &&
-  /localhost|127\.0\.0\.1/.test(process.env.AUTH_URL ?? '')
-) {
-  console.error(
-    `[auth] AUTH_URL is set to ${process.env.AUTH_URL} in production. ` +
-      'Sign-in will redirect to localhost. Unset AUTH_URL so the request host is used.'
-  );
+const LOOPBACK = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+
+if (process.env.NODE_ENV === 'production') {
+  for (const key of ['AUTH_URL', 'NEXTAUTH_URL'] as const) {
+    const value = process.env[key];
+    if (!value || !LOOPBACK.test(value.replace(/\/$/, ''))) continue;
+    console.error(
+      `[auth] ${key} is set to ${value} in this deployment. A loopback address ` +
+        'cannot be reached by users, so it is being ignored and the request host ' +
+        `used instead. Remove ${key} from the deployment environment.`
+    );
+    process.env[key] = '';
+  }
 }
 
 /**

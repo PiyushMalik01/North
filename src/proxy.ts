@@ -1,5 +1,5 @@
 import NextAuth from 'next-auth';
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { authBaseConfig } from '@/lib/auth.config';
 
 /**
@@ -47,19 +47,49 @@ function isPublic(pathname: string): boolean {
   return PUBLIC_PREFIXES.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
+/**
+ * The origin the browser actually asked for.
+ *
+ * Redirects here used to be built with `new URL(path, req.nextUrl.origin)`,
+ * which looks safe and is not: when `AUTH_URL` is set, next-auth's
+ * `reqWithEnvURL()` rewrites the request's origin to that value before this
+ * handler ever runs (see next-auth/lib/env.js). A deployment carrying a
+ * localhost `AUTH_URL` therefore answered every gated route with
+ * `Location: http://localhost:3000/login`, sending real users to their own
+ * machine while the build stayed green.
+ *
+ * Reading the host back off the request is immune to that rewrite. A relative
+ * `Location` would be too, but next-auth parses the header with `new URL()`
+ * on the way out and throws on one.
+ *
+ * Trusting `X-Forwarded-Host` is not a new exposure: `trustHost` already does
+ * it, the platform overwrites the header, and the only thing built from it is
+ * a path on the caller's own host, so a forged value can misdirect nobody but
+ * the forger.
+ */
+function originOf(req: NextRequest): string {
+  const host = req.headers.get('x-forwarded-host') ?? req.headers.get('host');
+  if (!host) return req.nextUrl.origin;
+  const proto =
+    req.headers.get('x-forwarded-proto') ??
+    (/^(localhost|127\.0\.0\.1)/.test(host) ? 'http' : 'https');
+  return `${proto}://${host}`;
+}
+
 export default auth((req) => {
   const { pathname, search } = req.nextUrl;
   const isLoggedIn = !!req.auth?.user;
   const role = (req.auth?.user as { role?: string } | undefined)?.role;
+  const origin = originOf(req);
 
   if (isLoggedIn && AUTH_ONLY_WHEN_ANONYMOUS.some((p) => pathname.startsWith(p))) {
-    return NextResponse.redirect(new URL('/dashboard', req.nextUrl.origin));
+    return NextResponse.redirect(new URL('/dashboard', origin));
   }
 
   if (isPublic(pathname)) return pass(req);
 
   if (!isLoggedIn) {
-    const login = new URL('/login', req.nextUrl.origin);
+    const login = new URL('/login', origin);
     login.searchParams.set('callbackUrl', `${pathname}${search}`);
     return NextResponse.redirect(login);
   }
@@ -68,7 +98,7 @@ export default auth((req) => {
   // gets a real 307 instead of a streamed 200 that redirects client-side.
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     if (role !== 'ADMIN') {
-      return NextResponse.redirect(new URL('/dashboard', req.nextUrl.origin));
+      return NextResponse.redirect(new URL('/dashboard', origin));
     }
   }
 
