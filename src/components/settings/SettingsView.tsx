@@ -6,6 +6,9 @@ import { toast } from 'sonner';
 import { LogOut, Save } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
+import { Page } from '@/components/app/ui/Page';
+import { PageHeader } from '@/components/app/ui/PageHeader';
+import { Panel, PanelTitle } from '@/components/app/ui/Panel';
 import type { UserProfileView } from '@/lib/profile/service';
 
 const YEARS = [
@@ -17,9 +20,9 @@ const YEARS = [
 ];
 
 const inputClass = cn(
-  'w-full rounded-lg border border-[var(--border-color)] bg-[var(--surface-1)] px-3 py-2 text-sm',
-  'text-[var(--text-primary)] placeholder:text-[var(--text-muted)]',
-  'outline-none transition-colors focus:border-[var(--accent)]/60'
+  'w-full rounded-lg border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2 text-sm',
+  'text-[var(--ink)] placeholder:text-[var(--ink-3)]',
+  'outline-none transition-colors focus:border-[var(--active)]/60'
 );
 
 function Field({
@@ -35,11 +38,11 @@ function Field({
 }) {
   return (
     <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="text-xs font-medium text-[var(--text-secondary)]">
+      <label htmlFor={htmlFor} className="text-xs font-medium text-[var(--ink-2)]">
         {label}
       </label>
       {children}
-      {hint && <p className="text-[11px] text-[var(--text-muted)]">{hint}</p>}
+      {hint && <p className="text-[11px] text-[var(--ink-3)]">{hint}</p>}
     </div>
   );
 }
@@ -125,22 +128,15 @@ export function SettingsView({ profile }: { profile: UserProfileView }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:px-6">
-      <header className="mb-8">
-        <h1 className="font-[family-name:var(--font-oswald)] text-3xl lowercase text-[var(--text-primary)]">
-          settings
-        </h1>
-        <p className="mt-1 text-sm text-[var(--text-secondary)]">
-          Your account, how North addresses you, and what you are working towards.
-        </p>
-      </header>
+    <Page>
+      <PageHeader
+        title="Settings"
+        lead="Your account, how North addresses you, and what you are working towards."
+      />
 
       <form onSubmit={save} className="space-y-6">
-        <section
-          className="space-y-4 rounded-2xl border p-5"
-          style={{ background: 'var(--scene-card)', borderColor: 'var(--scene-card-border)' }}
-        >
-          <h2 className="text-sm font-semibold text-[var(--text-primary)]">Account</h2>
+        <Panel className="space-y-4">
+          <PanelTitle>Account</PanelTitle>
 
           <Field label="Email" htmlFor="email" hint="Sign-in email. Contact support to change it.">
             <input
@@ -224,23 +220,20 @@ export function SettingsView({ profile }: { profile: UserProfileView }) {
               'inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-[13px] font-semibold',
               'transition-opacity hover:opacity-85 disabled:cursor-not-allowed disabled:opacity-40'
             )}
-            style={{ background: 'var(--text-primary)', color: 'var(--scene-bg)' }}
+            style={{ background: 'var(--ink)', color: 'var(--active-fg)' }}
           >
             <Save size={14} />
             {saving ? 'Saving…' : 'Save changes'}
           </button>
-        </section>
+        </Panel>
       </form>
 
-      <section
-        className="mt-6 space-y-4 rounded-2xl border p-5"
-        style={{ background: 'var(--scene-card)', borderColor: 'var(--scene-card-border)' }}
-      >
-        <h2 className="text-sm font-semibold text-[var(--text-primary)]">Privacy</h2>
+      <Panel className="mt-6 space-y-4">
+        <PanelTitle>Privacy</PanelTitle>
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-sm text-[var(--text-primary)]">Show me on the leaderboard</p>
-            <p className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+            <p className="text-sm text-[var(--ink)]">Show me on the leaderboard</p>
+            <p className="mt-0.5 text-[11px] text-[var(--ink-2)]">
               Off by default. When on, your name, level, XP and streak appear in perch.
             </p>
           </div>
@@ -253,8 +246,8 @@ export function SettingsView({ profile }: { profile: UserProfileView }) {
             className={cn(
               'relative h-6 w-11 shrink-0 rounded-full transition-colors',
               saved.leaderboardOptIn
-                ? 'bg-[var(--accent)]'
-                : 'bg-[color-mix(in_srgb,var(--text-muted)_35%,transparent)]'
+                ? 'bg-[var(--active)]'
+                : 'bg-[color-mix(in_srgb,var(--ink-3)_35%,transparent)]'
             )}
           >
             <span
@@ -265,39 +258,33 @@ export function SettingsView({ profile }: { profile: UserProfileView }) {
             />
           </button>
         </div>
-      </section>
+      </Panel>
 
-      <section
-        className="mt-6 space-y-4 rounded-2xl border p-5"
-        style={{ background: 'var(--scene-card)', borderColor: 'var(--scene-card-border)' }}
-      >
-        <h2 className="text-sm font-semibold text-[var(--text-primary)]">Appearance</h2>
+      <Panel className="mt-6 space-y-4">
+        <PanelTitle>Appearance</PanelTitle>
         <div className="flex items-center justify-between gap-4">
-          <p className="text-sm text-[var(--text-secondary)]">Theme</p>
+          <p className="text-sm text-[var(--ink-2)]">Theme</p>
           <ThemeToggle />
         </div>
-      </section>
+      </Panel>
 
-      <section
-        className="mt-6 space-y-4 rounded-2xl border p-5"
-        style={{ background: 'var(--scene-card)', borderColor: 'var(--scene-card-border)' }}
-      >
-        <h2 className="text-sm font-semibold text-[var(--text-primary)]">Session</h2>
+      <Panel className="mt-6 space-y-4">
+        <PanelTitle>Session</PanelTitle>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="text-sm text-[var(--text-secondary)]">
-            Signed in as <span className="text-[var(--text-primary)]">{profile.email}</span>
+          <p className="text-sm text-[var(--ink-2)]">
+            Signed in as <span className="text-[var(--ink)]">{profile.email}</span>
           </p>
           <button
             type="button"
             onClick={() => void signOut({ callbackUrl: '/' })}
             className="inline-flex items-center gap-2 rounded-full border px-4 py-2 text-[13px] font-semibold transition-opacity hover:opacity-70"
-            style={{ borderColor: 'var(--scene-card-border)', color: 'var(--text-primary)' }}
+            style={{ borderColor: 'var(--line)', color: 'var(--ink)' }}
           >
             <LogOut size={14} />
             Sign out
           </button>
         </div>
-      </section>
-    </div>
+      </Panel>
+    </Page>
   );
 }

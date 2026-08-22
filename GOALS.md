@@ -25,13 +25,14 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
 - [x] Shared design system - `src/components/app/ui` drives every zone
 - [x] Real data flow for progress, XP, streaks, the activity log, and the
       admin panel, all server-owned
-- [x] Test suite - 188 tests across 15 files, lint clean, production build green
+- [x] Server-side code grading in an isolated sandbox, with hidden test cases
+- [x] Test suite - 198 tests across 16 files, lint clean, production build green
 - [ ] Assessments, quests, the drift feed, events, notifications and the job
       market still read from static modules in `src/data/platform/`
 - [ ] One skill-tree dataset (three incompatible ones exist today)
 
-**Biggest remaining gap**: nothing grades an assessment, so no skill can be earned by proof.
-See Milestone 4.
+**Biggest remaining gap**: quests, the drift feed, events and the job market still read
+from static modules rather than the database. See Milestone 9 and 10.
 
 ---
 
@@ -150,33 +151,34 @@ A new account reads 0 rather than a flattering constant, and local-only state is
 ### 4.1 - Assessment Schema
 - [x] `Assessment` table with an `AssessmentType` enum
 - [x] `AssessmentResult` table
-- [ ] `CodingChallenge` table
+- [x] Coding challenges with hidden test cases (`src/lib/grader/testbank.ts`, server-only)
 - [ ] `QuizQuestion` table
-- [ ] Seed data: assessments per skill
+- [ ] Seed data: assessments per skill node
 
 ### 4.2 - Assessment API
-- [ ] `GET /api/assessments/[skillId]`
-- [ ] `GET /api/assessments/[id]`
-- [ ] `POST /api/assessments/[id]/submit`
-- [ ] Grading logic
-- [ ] Pass/fail determination
-- [ ] Auto-complete skill node on pass
+- [x] `POST /api/grade` - grades a submission and returns the verdict
+- [x] Grading logic - the submission runs against the test cases in a sandbox
+- [x] Pass/fail determination - every test must pass
+- [x] XP awarded on first pass, through the same `applyActivity` path as everything else
+- [ ] `GET /api/assessments/[skillId]` and `[id]`
+- [ ] Auto-complete a skill node on pass
 
 ### 4.3 - Assessment Pages
-- [ ] Assessment list per skill
+- [x] Challenge list (`/prove/code`) and challenge page (`/prove/code/[id]`)
 - [x] Coding exercise page with Monaco (`/skills/[slug]/exercise`)
+- [x] Results: per-test verdict, captured console output, runtime errors
 - [ ] Quiz assessment page
-- [ ] Results page
 
 ### 4.4 - Code Execution
-- [ ] Client-side execution and a test case runner
-- [ ] Compare output vs expected
+- [x] Server-side execution in an isolated sandbox, and a test case runner
+- [x] Compare output vs expected, with deep equality
+- [ ] Harden the sandbox to OS-level isolation (isolated-vm, container or micro-VM)
 
 **Done when**: Users can take coding and quiz assessments, get graded, and have skills auto-complete on pass.
-**Status**: the weakest milestone, and now the biggest gap in the product.
-Exercises ship starter code and render in Monaco, but nothing grades a submission, so passing an assessment awards nothing and no skill can be earned by proof.
-A prototype grader (`src/lib/grader/`, `/api/grade`, a prove code runner) exists on the `wip-main-rescue` branch and has not been reviewed or merged.
-This is the next milestone to work on.
+**Status**: coding challenges are graded for real; quizzes are not built.
+A submission runs in a Node worker on a fresh `vm` context with no Node globals, capped memory and a hard wall-clock kill, so an infinite loop cannot hang the request.
+Hidden test cases and their expected values never leave the server, so answers cannot be hard-coded to the visible checks.
+The `Grader` interface exists so the backend can be swapped for stronger isolation without touching callers; that hardening is the remaining work here.
 
 ---
 
@@ -313,6 +315,6 @@ Track major technical decisions here so we remember why.
 
 ## Next Three Sessions
 
-1. **Milestone 4**: review and land the parked grader from `wip-main-rescue`, give exercises real test cases, and let a pass complete a skill node and award XP.
-2. **Consolidate the skill-tree data** into one dataset, so `/skills`, `/trace/map` and the dashboard all count the same nodes.
-3. **Unify the settings surface** on the design system - it is the one screen still on the old primitives after the merge.
+1. **Consolidate the skill-tree data** into one dataset, so `/skills`, `/trace/map` and the dashboard all count the same nodes.
+2. **Finish Milestone 4**: quiz assessments, and let passing a challenge complete the skill node it belongs to rather than only awarding XP.
+3. **Move quests, events and the job market off static modules** onto the database, the way courses and progress already are.

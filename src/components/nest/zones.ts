@@ -52,6 +52,10 @@ export const ZONES: NavZone[] = [
     href: '/prove',
     group: 'main',
     hint: "don't claim the skill — prove it. coding, reasoning, rapid-fire.",
+    subs: [
+      { label: 'assessments', href: '/prove' },
+      { label: 'coding challenges', href: '/prove/code' },
+    ],
   },
   {
     id: 'spark',

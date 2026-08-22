@@ -1,0 +1,119 @@
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+
+import { prisma } from '@/lib/prisma';
+import { requireUser } from '@/lib/api/guard';
+import { badRequest, notFound, readJson, route } from '@/lib/api/errors';
+import { callerKey, enforce } from '@/lib/api/rate-limit';
+import { applyActivity, ensureProfile } from '@/lib/progress/service';
+import { gradeSubmission } from '@/lib/grader';
+
+// Grading runs untrusted code in a worker sandbox, so it must be the Node runtime.
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
+/** Submissions are capped well below anything a real answer needs. */
+const MAX_SOURCE = 20_000;
+
+const bodySchema = z.object({
+  challengeId: z.string().min(1),
+  source: z.string().max(MAX_SOURCE),
+});
+
+/**
+ * Grade one coding submission.
+ *
+ * This is the only endpoint that executes code a user wrote, so it is the one
+ * that most needs a name attached to it. A session is required and it is rate
+ * limited per caller: a submission costs real CPU, and an unauthenticated loop
+ * of them would be the cheapest way to hurt the server. The challenge pages are
+ * behind the same gate, so nothing reachable in the product needs an anonymous
+ * path here.
+ *
+ * The verdict is the server's. XP goes through `applyActivity`, the same path
+ * every other reward uses, so the streak advances and the activity log records
+ * it in the shape `/api/activity` aggregates. The client is never trusted to
+ * report its own result.
+ */
+export const POST = route(async (request: Request) => {
+  const user = await requireUser();
+
+  // 20 submissions a minute is far above deliberate use and far below abuse.
+  enforce(callerKey(request, user.id), 20, 60_000);
+
+  const parsed = bodySchema.safeParse(await readJson(request));
+  if (!parsed.success) throw badRequest('challengeId and source are required');
+
+  const graded = await gradeSubmission(parsed.data.challengeId, parsed.data.source);
+  if (!graded) throw notFound('Unknown challenge');
+  const { challenge, result } = graded;
+
+  // Every attempt is logged; the latest verdict is upserted; XP is awarded only
+  // the first time the challenge is passed.
+  let xpAwarded = 0;
+  const assessmentId = `code:${challenge.id}`;
+  await prisma.$transaction(async (tx) => {
+    await ensureProfile(tx, user.id);
+
+    // Coding challenges live in the test bank, not the skill tree, so the
+    // Assessment row exists only to hang results off. It is created once.
+    const node = await tx.skillNode.findFirst({ select: { id: true } });
+    if (!node) return;
+
+    await tx.assessment.upsert({
+      where: { id: assessmentId },
+      update: {},
+      create: {
+        id: assessmentId,
+        type: 'CODING',
+        title: challenge.title,
+        description: 'Coding challenge graded by the sandbox runner.',
+        skillId: node.id,
+        difficulty: 'INTERMEDIATE',
+        points: result.maxScore,
+      },
+    });
+
+    const previous = await tx.assessmentResult.findUnique({
+      where: { userId_assessmentId: { userId: user.id, assessmentId } },
+      select: { passed: true },
+    });
+    const firstPass = result.passed && !previous?.passed;
+
+    await tx.assessmentResult.upsert({
+      where: { userId_assessmentId: { userId: user.id, assessmentId } },
+      update: { score: result.score, maxScore: result.maxScore, passed: result.passed },
+      create: {
+        userId: user.id,
+        assessmentId,
+        score: result.score,
+        maxScore: result.maxScore,
+        timeSpent: 0,
+        passed: result.passed,
+      },
+    });
+
+    if (firstPass) xpAwarded = challenge.xp ?? 0;
+
+    await applyActivity(tx, user.id, {
+      action: result.passed ? 'assessment.passed' : 'assessment.attempted',
+      xp: xpAwarded,
+      details: { challengeId: challenge.id, title: challenge.title, score: result.score },
+    });
+  });
+
+  // `result` already carries detail for sample cases only, so hidden expected
+  // values never leave the server.
+  return NextResponse.json({
+    passed: result.passed,
+    passedCount: result.passedCount,
+    total: result.total,
+    score: result.score,
+    maxScore: result.maxScore,
+    results: result.results,
+    logs: result.logs,
+    runtimeError: result.runtimeError,
+    timedOut: result.timedOut,
+    xpAwarded,
+  });
+});
