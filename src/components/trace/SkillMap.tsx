@@ -1,22 +1,28 @@
 'use client';
 
-import Link from 'next/link';
-import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Check, Lock, Unlock } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { GitFork, List } from 'lucide-react';
 import { useProgressStore } from '@/store/progressStore';
-import { traceBranches, traceNodes, type TraceNode } from '@/data/platform/trace';
+import { traceBranches, traceNodes } from '@/data/platform/trace';
 import { Explain } from '@/components/app/ui/Explain';
-import { Meter } from '@/components/app/ui/Meter';
-import { INK, PASTEL, inkAlpha, type PastelKey } from '@/components/app/ui/palette';
+import { Pills } from '@/components/app/ui/Pills';
+import { type PastelKey } from '@/components/app/ui/palette';
+import { cn } from '@/lib/utils';
+import { stateOf } from './skillGraph';
+import { SkillDetail } from './SkillDetail';
+import { SkillList } from './SkillList';
+import { SkillTreeGraph } from './SkillTreeGraph';
 
 /**
- * The skill map: one column per branch, nodes in dependency order.
+ * The skill map. Two views over the same nodes:
  *
- * North had two different skill trees — a pan-and-zoom canvas at `/skills` fed
- * by its own fixture, and this data set, which nothing rendered. This is the
- * one map, drawn from the same nodes the rest of the app scores you on. It
- * reads top to bottom because that is the order you do it in, and a locked node
- * names the thing that is blocking it rather than just going grey.
+ * - Tree: branches as lanes, tiers as columns, every prerequisite drawn, so the
+ *   cross-branch links (React needs both JavaScript and CSS) are visible.
+ * - List: one column per branch, the original layout, and the only view on
+ *   small screens where a wide graph does not fit.
+ *
+ * Selecting a node opens its details below: what it needs, what it unlocks,
+ * and the assessment that proves it.
  */
 
 const BRANCH_HUE: Record<string, PastelKey> = {
@@ -24,188 +30,82 @@ const BRANCH_HUE: Record<string, PastelKey> = {
   react: 'purple',
   craft: 'mint',
 };
-
-type NodeState = 'done' | 'open' | 'locked';
+const hueOf = (branchId: string): PastelKey => BRANCH_HUE[branchId] ?? 'blue';
 
 export function SkillMap() {
-  const completed = useProgressStore((s) => s.completedNodeIds);
-  const byId = new Map(traceNodes.map((n) => [n.id, n]));
+  const completedIds = useProgressStore((s) => s.completedNodeIds);
+  const completed = useMemo(() => new Set(completedIds), [completedIds]);
+  const [view, setView] = useState<'tree' | 'list'>('tree');
 
-  const stateOf = (n: TraceNode): NodeState => {
-    if (completed.includes(n.id)) return 'done';
-    return n.deps.every((d) => completed.includes(d)) ? 'open' : 'locked';
-  };
+  // Start with the nearest open skill selected, so the panel answers "what now?" on arrival.
+  const firstOpen = useMemo(
+    () =>
+      [...traceNodes].sort((a, b) => a.tier - b.tier).find((n) => stateOf(n, completed) === 'open')
+        ?.id ?? null,
+    [completed]
+  );
+  const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  const selectedId = picked === undefined ? firstOpen : picked;
+  const selected = traceNodes.find((n) => n.id === selectedId) ?? null;
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2">
-        <Legend swatch={INK} label="Proven" />
-        <Legend swatch={PASTEL.gold.fill} label="Open now" />
-        <Legend swatch="var(--panel-2)" label="Locked" outline />
+      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+        <Legend tone="bg-[var(--ink)]" label="Proven" />
+        <Legend tone="bg-[var(--c-yellow)] ring-2 ring-[var(--c-yellow-d)]" label="Open now" />
+        <Legend tone="bg-[var(--panel)] ring-1 ring-[var(--line-2)]" label="Locked" />
         <span className="flex items-center gap-1 text-[11.5px] font-medium text-[var(--ink-2)]">
-          A node opens when every node it depends on is proven
-          <Explain text="Dependencies run downwards inside a branch, and some nodes also depend on another branch. Pass a node's assessment in prove to mark it proven." />
+          A skill opens when every skill it needs is proven
+          <Explain text="Lines run from a skill to the skills it opens. Some cross branches: React Basics needs both JavaScript Core and CSS. Pass a skill's assessment in prove to mark it proven." />
         </span>
+        <Pills
+          className="ml-auto hidden md:flex"
+          size="sm"
+          layoutId="skill-map-view"
+          ariaLabel="Skill map view"
+          value={view}
+          onChange={(v) => setView(v as 'tree' | 'list')}
+          options={[
+            { value: 'tree', label: 'Tree', icon: GitFork },
+            { value: 'list', label: 'List', icon: List },
+          ]}
+        />
       </div>
 
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
-        {traceBranches.map((branch) => {
-          const nodes = traceNodes
-            .filter((n) => n.branchId === branch.id)
-            .sort((a, b) => a.tier - b.tier);
-          const done = nodes.filter((n) => completed.includes(n.id)).length;
-          const hue = BRANCH_HUE[branch.id] ?? 'blue';
-
-          return (
-            <section
-              key={branch.id}
-              className="flex flex-col rounded-[24px] p-[18px]"
-              style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
-            >
-              <div className="flex items-start gap-2.5">
-                <span
-                  className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
-                  style={{ background: PASTEL[hue].fill }}
-                />
-                <div className="min-w-0">
-                  <h3 className="text-[15px] font-bold capitalize text-[var(--ink)]">
-                    {branch.name}
-                  </h3>
-                  <p className="mt-0.5 text-[12px] leading-[1.45] text-[var(--ink-2)]">
-                    {branch.blurb}
-                  </p>
-                </div>
-              </div>
-
-              <div className="mt-3.5">
-                <Meter
-                  value={nodes.length ? (done / nodes.length) * 100 : 0}
-                  hue={hue}
-                  height={5}
-                  caption={`${done} of ${nodes.length} proven`}
-                />
-              </div>
-
-              <ol className="mt-4 flex flex-col">
-                {nodes.map((node, i) => (
-                  <NodeRow
-                    key={node.id}
-                    node={node}
-                    state={stateOf(node)}
-                    hue={hue}
-                    last={i === nodes.length - 1}
-                    blockedBy={node.deps
-                      .filter((d) => !completed.includes(d))
-                      .map((d) => byId.get(d)?.title ?? d)}
-                  />
-                ))}
-              </ol>
-            </section>
-          );
-        })}
+      {/* The tree needs width; small screens always get the list. */}
+      <div className={cn('hidden', view === 'tree' && 'md:block')}>
+        <SkillTreeGraph
+          nodes={traceNodes}
+          branches={traceBranches}
+          completed={completed}
+          hueOf={hueOf}
+          selectedId={selectedId}
+          onSelect={(id) => setPicked(id === selectedId ? null : id)}
+        />
+        {selected && (
+          <SkillDetail
+            node={selected}
+            nodes={traceNodes}
+            branches={traceBranches}
+            completed={completed}
+            hue={hueOf(selected.branchId)}
+            onSelect={setPicked}
+            onClose={() => setPicked(null)}
+          />
+        )}
+      </div>
+      <div className={cn(view === 'tree' && 'md:hidden')}>
+        <SkillList />
       </div>
     </div>
   );
 }
 
-function Legend({ swatch, label, outline }: { swatch: string; label: string; outline?: boolean }) {
+function Legend({ tone, label }: { tone: string; label: string }) {
   return (
     <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--ink-2)]">
-      <span
-        className="h-3 w-3 rounded-full"
-        style={{ background: swatch, border: outline ? '1px solid var(--line-2)' : undefined }}
-      />
+      <span className={cn('h-3 w-3 rounded-full', tone)} aria-hidden />
       {label}
     </span>
-  );
-}
-
-function NodeRow({
-  node,
-  state,
-  hue,
-  last,
-  blockedBy,
-}: {
-  node: TraceNode;
-  state: NodeState;
-  hue: PastelKey;
-  last: boolean;
-  blockedBy: string[];
-}) {
-  const reduce = useReducedMotion();
-
-  const dot =
-    state === 'done'
-      ? { background: INK, color: '#fff' }
-      : state === 'open'
-        ? { background: PASTEL.gold.fill, color: INK }
-        : { background: 'var(--panel-2)', color: 'var(--ink-3)' };
-
-  const body = (
-    <motion.div
-      whileHover={state === 'locked' || reduce ? undefined : { x: 3 }}
-      transition={{ type: 'spring', stiffness: 320, damping: 26 }}
-      className="flex min-w-0 flex-1 items-start gap-2 rounded-[14px] px-2.5 py-2"
-      style={{ background: state === 'open' ? PASTEL[hue].wash : 'transparent' }}
-    >
-      <span className="min-w-0 flex-1">
-        <span
-          className="block text-[13.5px] font-bold leading-tight"
-          style={{ color: state === 'locked' ? 'var(--ink-3)' : 'var(--ink)' }}
-        >
-          {node.title}
-        </span>
-        <span className="mt-0.5 block text-[11.5px] leading-[1.4] text-[var(--ink-2)]">
-          {state === 'locked'
-            ? `Needs ${blockedBy.join(' and ')}`
-            : state === 'done'
-              ? `Proven · ${node.xp} xp earned`
-              : `${node.summary} · +${node.xp} xp`}
-        </span>
-      </span>
-      {state === 'open' && (
-        <span className="mt-0.5 shrink-0 text-[var(--ink-2)]">
-          <ArrowRight size={14} strokeWidth={2.2} />
-        </span>
-      )}
-    </motion.div>
-  );
-
-  return (
-    <li className="relative flex gap-2.5">
-      {/* connector */}
-      <span className="relative flex w-6 shrink-0 flex-col items-center">
-        <span
-          className="z-[1] flex h-6 w-6 items-center justify-center rounded-full"
-          style={dot}
-          aria-hidden
-        >
-          {state === 'done' ? (
-            <Check size={12} strokeWidth={3} />
-          ) : state === 'open' ? (
-            <Unlock size={11} strokeWidth={2.4} />
-          ) : (
-            <Lock size={11} strokeWidth={2.4} />
-          )}
-        </span>
-        {!last && (
-          <span
-            className="absolute top-6 h-[calc(100%-1.5rem)] w-[2px]"
-            style={{ background: state === 'done' ? inkAlpha(0.25) : 'var(--line)' }}
-          />
-        )}
-      </span>
-
-      <div className="min-w-0 flex-1 pb-3">
-        {state === 'open' && node.proveId ? (
-          <Link href={`/prove?a=${node.proveId}`} className="flex" aria-label={`Prove ${node.title}`}>
-            {body}
-          </Link>
-        ) : (
-          body
-        )}
-      </div>
-    </li>
   );
 }

@@ -87,7 +87,11 @@ function RoadmapCard({ roadmap }: { roadmap: Roadmap }) {
 
   const steps = roadmap.steps.map((step) => {
     const cp = snap.courses.all.find((c) => c.course.id === step.courseId);
-    return { step, cp, title: cp?.course.title ?? courses.find((c) => c.id === step.courseId)?.title };
+    return {
+      step,
+      cp,
+      title: cp?.course.title ?? courses.find((c) => c.id === step.courseId)?.title,
+    };
   });
 
   const doneCount = steps.filter((s) => s.cp?.complete).length;
@@ -205,7 +209,7 @@ function Library({ snap }: { snap: ReturnType<typeof useSnapshot> }) {
   const shown = snap.courses.all.filter(
     (c) =>
       (topicId === 'all' || c.course.topicId === topicId) &&
-      (level === 'all' || c.course.level === level),
+      (level === 'all' || c.course.level === level)
   );
 
   const activeTopic = topics.find((t) => t.id === topicId);

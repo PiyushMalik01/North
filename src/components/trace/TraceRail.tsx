@@ -15,10 +15,7 @@ import { formatMinutes, type Snapshot } from '@/lib/dashboard/metrics';
 export function TraceRail({ snap }: { snap: Snapshot }) {
   return (
     <>
-      <div
-        className="rounded-[24px] p-[18px]"
-        style={{ background: PASTEL.blue.fill, color: INK }}
-      >
+      <div className="rounded-[24px] p-[18px]" style={{ background: PASTEL.blue.fill, color: INK }}>
         <p
           className="text-[10px] font-bold uppercase tracking-[0.12em]"
           style={{ color: inkAlpha(0.55) }}
@@ -57,7 +54,8 @@ export function TraceRail({ snap }: { snap: Snapshot }) {
 
         {snap.courses.inProgress.length === 0 ? (
           <p className="mt-2 text-[12px] leading-[1.5] text-[var(--ink-2)]">
-            Nothing started yet. Open any course and tick off the first lesson — it will show up here.
+            Nothing started yet. Open any course and tick off the first lesson — it will show up
+            here.
           </p>
         ) : (
           <div className="mt-3 flex flex-col gap-3.5">

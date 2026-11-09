@@ -276,83 +276,83 @@ export function CourseDetail({ id }: { id: string }) {
               return (
                 <li key={m.id} style={i > 0 ? { borderTop: '1px solid var(--line)' } : undefined}>
                   <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    onClick={() => void toggleMaterial(m.id)}
-                    aria-pressed={done}
-                    className="flex min-w-0 flex-1 items-center gap-3 rounded-[12px] px-2 py-3 text-left transition-colors hover:bg-[var(--panel-2)]"
-                  >
-                    <span
-                      className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[7px]"
-                      style={{
-                        background: done ? 'var(--active)' : 'var(--panel-2)',
-                        border: done ? 'none' : '1.5px solid var(--line-2)',
-                        color: 'var(--active-fg)',
-                      }}
-                    >
-                      {done && <Check size={12} strokeWidth={3.2} />}
-                    </span>
-
-                    <span
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
-                      style={{ background: PASTEL.purple.wash, color: INK }}
-                      title={TYPE_LABEL[m.type]}
-                    >
-                      <MaterialIcon type={m.type} />
-                    </span>
-
-                    <span className="min-w-0 flex-1">
-                      <span
-                        className={cn(
-                          'block text-[13.5px] font-semibold leading-snug',
-                          done && 'line-through'
-                        )}
-                        style={{ color: done ? 'var(--ink-3)' : 'var(--ink)' }}
-                      >
-                        {m.title}
-                      </span>
-                      <span className="block text-[11.5px] font-semibold text-[var(--ink-3)]">
-                        {TYPE_LABEL[m.type]}
-                      </span>
-                    </span>
-
-                    <span className="shrink-0 text-[11.5px] font-bold tabular-nums text-[var(--ink-2)]">
-                      {m.minutes}m
-                    </span>
-                  </button>
-
-                  {videoId ? (
                     <button
                       type="button"
-                      onClick={() => setOpenVideo(isOpen ? null : m.id)}
-                      aria-expanded={isOpen}
-                      aria-label={isOpen ? `Hide "${m.title}"` : `Watch "${m.title}"`}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] transition-colors hover:bg-[var(--panel-2)]"
-                      style={{ color: 'var(--ink-2)' }}
+                      onClick={() => void toggleMaterial(m.id)}
+                      aria-pressed={done}
+                      className="flex min-w-0 flex-1 items-center gap-3 rounded-[12px] px-2 py-3 text-left transition-colors hover:bg-[var(--panel-2)]"
                     >
-                      <ChevronDown
-                        size={16}
-                        strokeWidth={2.4}
+                      <span
+                        className="flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-[7px]"
                         style={{
-                          transform: isOpen ? 'rotate(180deg)' : 'none',
-                          transition: 'transform 160ms ease',
+                          background: done ? 'var(--active)' : 'var(--panel-2)',
+                          border: done ? 'none' : '1.5px solid var(--line-2)',
+                          color: 'var(--active-fg)',
                         }}
-                      />
+                      >
+                        {done && <Check size={12} strokeWidth={3.2} />}
+                      </span>
+
+                      <span
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
+                        style={{ background: PASTEL.purple.wash, color: INK }}
+                        title={TYPE_LABEL[m.type]}
+                      >
+                        <MaterialIcon type={m.type} />
+                      </span>
+
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={cn(
+                            'block text-[13.5px] font-semibold leading-snug',
+                            done && 'line-through'
+                          )}
+                          style={{ color: done ? 'var(--ink-3)' : 'var(--ink)' }}
+                        >
+                          {m.title}
+                        </span>
+                        <span className="block text-[11.5px] font-semibold text-[var(--ink-3)]">
+                          {TYPE_LABEL[m.type]}
+                        </span>
+                      </span>
+
+                      <span className="shrink-0 text-[11.5px] font-bold tabular-nums text-[var(--ink-2)]">
+                        {m.minutes}m
+                      </span>
                     </button>
-                  ) : (
-                    m.url && (
-                      <a
-                        href={m.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={`Open "${m.title}" in a new tab`}
+
+                    {videoId ? (
+                      <button
+                        type="button"
+                        onClick={() => setOpenVideo(isOpen ? null : m.id)}
+                        aria-expanded={isOpen}
+                        aria-label={isOpen ? `Hide "${m.title}"` : `Watch "${m.title}"`}
                         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] transition-colors hover:bg-[var(--panel-2)]"
                         style={{ color: 'var(--ink-2)' }}
                       >
-                        <ArrowUpRight size={16} strokeWidth={2.4} />
-                      </a>
-                    )
-                  )}
+                        <ChevronDown
+                          size={16}
+                          strokeWidth={2.4}
+                          style={{
+                            transform: isOpen ? 'rotate(180deg)' : 'none',
+                            transition: 'transform 160ms ease',
+                          }}
+                        />
+                      </button>
+                    ) : (
+                      m.url && (
+                        <a
+                          href={m.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          aria-label={`Open "${m.title}" in a new tab`}
+                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] transition-colors hover:bg-[var(--panel-2)]"
+                          style={{ color: 'var(--ink-2)' }}
+                        >
+                          <ArrowUpRight size={16} strokeWidth={2.4} />
+                        </a>
+                      )
+                    )}
                   </div>
 
                   {videoId && (
