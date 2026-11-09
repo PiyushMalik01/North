@@ -40,6 +40,7 @@ The teacher and college side comes later, or as a small read-only view.
 | 5 | Academics hub (Chart) backed by the database | Done | `74d2691` |
 | 8 | Collective dashboard: academics next to outside learning, Nor academics context | Done | `a2e4165` |
 | - | Fix: `/prove/code` returned 500 (found in regression sweep) | Done | `506214d` |
+| - | Skill map redesign: real tree view with detail panel (requested by Arpit) | Done | `146dd44` |
 | 6 | One skill-tree source in the database (four datasets today) | **Next** | |
 | 7 | Quests (Spark) and quizzes (Prove) in the database, not localStorage | Pending | |
 | 9 | Drift, Flare, Ping, Field still static: make real or label honestly | Pending | |
@@ -193,6 +194,37 @@ The page is a server component passing lucide icons to `Chip` and `EmptyState`, 
 Dropping the directive makes both shared components; client callers are unaffected, and the page now returns 200.
 
 Also observed, not yet fixed: a brand new account shows "1030 XP in quests" and "1 skill open" in the profile rail, because quests still come from static data (item 7).
+
+### 2026-11-10 - Skill map redesign (commit `146dd44`, tidy-up in the next commit)
+
+Requested by Arpit: a better skill tree UI than the existing one.
+
+The old `/trace/map` was three branch columns of lists.
+The data underneath is a real graph with prerequisites that cross branches (React Basics needs JavaScript Core and CSS; App Router needs Hooks and Async; Auth Flow needs Server Actions and TypeScript), but the UI only showed that as small "Needs" text.
+
+**Tree view** (`SkillTreeGraph.tsx`, `TreeNode.tsx`), the default on screens `md` and up.
+Branches are vertical lanes and rows follow dependency depth, so it reads top to bottom and fits the page with no horizontal scroll.
+Every prerequisite is drawn as a curve, including across branches.
+Proven skills are ink, open ones gold, locked ones muted; lines into open skills are highlighted.
+Hovering or focusing a skill lights its whole prerequisite chain and everything it unlocks and dims the rest.
+
+**Detail panel** (`SkillDetail.tsx`).
+Selecting a skill shows its state, branch, xp and summary, what it needs (with each prerequisite's state, clickable), what it unlocks, and a "Prove" button when it is open.
+The nearest open skill is selected on arrival, so the panel answers "what now?" straight away.
+
+**Layout fix.**
+Rows come from dependency depth (`depthOf` in `skillGraph.ts`), not the authored `tier`.
+The data had Auth Flow on the same tier as Server Actions, which it depends on, so the line looped backwards; depth layering always puts a skill below everything it needs.
+
+**Kept as it was.**
+The original column layout is now the List view (`SkillList.tsx`), selectable with a Tree/List toggle, and the only view on small screens.
+A folder-wide Prettier run had reformatted four unrelated trace files; a follow-up commit restored them exactly.
+
+**Verified.**
+Screenshots at 1440 px before and after; hover chain highlighting; the detail panel for a locked skill; the List toggle shows the original layout unchanged; 400 px shows the list with no overflow; console clean.
+The proven-state styling is not yet seen in the browser, because the demo account has no proven skills.
+
+Result: lint clean, 264 of 264 tests (10 new for the layout).
 
 ---
 
