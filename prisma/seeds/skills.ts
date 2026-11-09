@@ -1,4 +1,4 @@
-import type { PrismaClient, Difficulty, QuestType } from '@prisma/client';
+import { Prisma, type PrismaClient, type Difficulty, type QuestType } from '@prisma/client';
 import { log } from './context';
 
 /**
@@ -45,12 +45,29 @@ const WEB_DEV_NODES: NodeSeed[] = [
   { slug: 'fullstack', name: 'Full-Stack Project', description: 'Build and deploy a complete application.', hours: 40, difficulty: 'advanced', topics: ['Architecture', 'Deployment', 'Testing', 'Performance', 'Production'], prereqs: ['nextjs', 'state-mgmt', 'tailwind', 'databases', 'git'] },
 ];
 
-const QUESTS: { key: string; type: QuestType; title: string; description: string; reward: number }[] = [
-  { key: 'finish-responsive', type: 'SKILL', title: 'Complete Responsive Design', description: 'Finish all topics in Responsive Design', reward: 150 },
-  { key: 'build-landing-page', type: 'CHALLENGE', title: 'Build a Landing Page', description: 'Apply HTML, CSS and responsive skills to build a real landing page', reward: 300 },
-  { key: 'flexbox-recall', type: 'RECALL', title: 'CSS Flexbox Recall', description: 'Quick quiz on flexbox concepts', reward: 50 },
-  { key: 'master-async', type: 'SKILL', title: 'Master Async JavaScript', description: 'Complete all async JS topics including Promises and Fetch', reward: 200 },
-  { key: 'api-integration', type: 'CHALLENGE', title: 'API Integration Challenge', description: 'Build a weather app using a public API', reward: 350 },
+/**
+ * The quest catalogue. Every quest is verifiable: AUTO quests count events the
+ * server records (a lesson completed, a course finished, a coding challenge
+ * passed); EVIDENCE quests need a reviewer to approve submitted proof. Nothing
+ * here can be completed by ticking a box.
+ */
+const QUESTS: {
+  key: string;
+  type: QuestType;
+  title: string;
+  description: string;
+  reward: number;
+  verification: 'AUTO' | 'EVIDENCE';
+  period: 'DAILY' | 'WEEKLY' | 'ONCE';
+  rule?: { action: 'material.completed' | 'course.completed' | 'assessment.passed'; count: number };
+  evidenceHint?: string;
+}[] = [
+  { key: 'daily-lesson', type: 'RECALL', title: 'Daily warm-up', description: 'Finish one lesson today. Any course counts.', reward: 30, verification: 'AUTO', period: 'DAILY', rule: { action: 'material.completed', count: 1 } },
+  { key: 'daily-challenge', type: 'CHALLENGE', title: 'One rep of code', description: 'Pass one coding challenge in prove today.', reward: 40, verification: 'AUTO', period: 'DAILY', rule: { action: 'assessment.passed', count: 1 } },
+  { key: 'weekly-five-lessons', type: 'SKILL', title: 'Five-lesson week', description: 'Finish five different lessons this week.', reward: 120, verification: 'AUTO', period: 'WEEKLY', rule: { action: 'material.completed', count: 5 } },
+  { key: 'weekly-build-public', type: 'CHALLENGE', title: 'Build in public', description: 'Share something you built or learned this week, in public.', reward: 80, verification: 'EVIDENCE', period: 'WEEKLY', evidenceHint: 'A public post, repository or deployed demo from this week, with a line on what you made.' },
+  { key: 'first-course', type: 'SKILL', title: 'Finish a whole course', description: 'Complete every lesson in one course.', reward: 100, verification: 'AUTO', period: 'ONCE', rule: { action: 'course.completed', count: 1 } },
+  { key: 'ship-project', type: 'CHALLENGE', title: 'Ship a project', description: 'Deploy something people can use, and show the code.', reward: 250, verification: 'EVIDENCE', period: 'ONCE', evidenceHint: 'The live link, plus the repository in the description.' },
 ];
 
 export async function seedSkills(prisma: PrismaClient): Promise<void> {
@@ -101,13 +118,27 @@ export async function seedSkills(prisma: PrismaClient): Promise<void> {
     }
   }
 
-  for (const q of QUESTS) {
-    await prisma.quest.upsert({
-      where: { key: q.key },
-      update: { type: q.type, title: q.title, description: q.description, reward: q.reward },
-      create: q,
-    });
+  for (const [i, q] of QUESTS.entries()) {
+    const data = {
+      type: q.type,
+      title: q.title,
+      description: q.description,
+      reward: q.reward,
+      verification: q.verification,
+      period: q.period,
+      rule: q.rule ?? Prisma.DbNull,
+      evidenceHint: q.evidenceHint ?? null,
+      active: true,
+      sortOrder: i,
+    };
+    await prisma.quest.upsert({ where: { key: q.key }, update: data, create: { key: q.key, ...data } });
   }
+  // Retire quests from earlier catalogues instead of deleting them, so any
+  // history that points at them stays intact.
+  await prisma.quest.updateMany({
+    where: { key: { notIn: QUESTS.map((q) => q.key) } },
+    data: { active: false },
+  });
 
   log(
     `✓ skills: 1 tree, ${WEB_DEV_NODES.length} nodes, ${prereqCount} prerequisites, ${QUESTS.length} quests`

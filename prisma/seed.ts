@@ -7,6 +7,7 @@ import { seedCommunities } from './seeds/community';
 import { seedFlags } from './seeds/flags';
 import { seedDemoProgress } from './seeds/demo-progress';
 import { seedAcademics } from './seeds/academics';
+import { seedProof } from './seeds/proof';
 
 /**
  * The one seed entrypoint. `npm run db:seed`, or `prisma db seed`.
@@ -18,6 +19,7 @@ import { seedAcademics } from './seeds/academics';
  * Environment:
  *   SEED_PASSWORD        password for newly created demo accounts (random if unset)
  *   SEED_ADMIN_EMAIL     create an ADMIN with this email (no admin if unset)
+ *   SEED_TEACHER_EMAIL   create a TEACHER (proof reviewer) with this email
  *   SEED_DEMO_CONTENT    "true" to add demo posts, comments, votes and DMs
  *   ALLOW_SEED           "true" to bypass the production guard
  */
@@ -33,6 +35,7 @@ async function main(): Promise<void> {
     await seedFlags(ctx.prisma);
     await seedDemoProgress(ctx.prisma, ctx.demo);
     await seedAcademics(ctx.prisma, ctx.demo);
+    await seedProof(ctx.prisma, ctx.demo);
     console.log('Done.');
   } finally {
     await ctx.close();

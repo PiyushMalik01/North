@@ -42,6 +42,11 @@ export async function seedUsers(prisma: PrismaClient): Promise<SeededUsers> {
   if (adminEmail) {
     people.unshift({ email: adminEmail, name: 'North Admin', role: 'ADMIN' });
   }
+  // A reviewer for the proof-based XP queue. Like the admin, only created when named.
+  const teacherEmail = process.env.SEED_TEACHER_EMAIL?.trim().toLowerCase() || null;
+  if (teacherEmail && teacherEmail !== adminEmail) {
+    people.unshift({ email: teacherEmail, name: 'Prof. Rao', role: 'TEACHER' });
+  }
 
   const ids: Record<string, string> = {};
   for (const person of people) {

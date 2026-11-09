@@ -60,6 +60,10 @@ model User {
   materialProgress UserMaterialProgress[]
   courseProgress   UserCourseProgress[]
 
+  // proof-based xp
+  submissions         Submission[] @relation("submitter")
+  reviewedSubmissions Submission[] @relation("reviewer")
+
   // academics (chart)
   semesters        Semester[]
   academicSubjects AcademicSubject[]
@@ -328,6 +332,17 @@ enum QuestType {
   CHALLENGE
 }
 
+enum QuestVerification {
+  AUTO
+  EVIDENCE
+}
+
+enum QuestPeriod {
+  DAILY
+  WEEKLY
+  ONCE
+}
+
 enum QuestStatus {
   ACTIVE
   COMPLETED
@@ -345,9 +360,20 @@ model Quest {
   reward      Int
   deadline    DateTime?
 
+  /// AUTO: completed from events the server records itself. EVIDENCE: a reviewer approves submitted proof.
+  verification QuestVerification @default(AUTO)
+  period       QuestPeriod       @default(ONCE)
+  /// AUTO only: { "action": "material.completed", "count": 1 } counted over the period.
+  rule         Json?
+  /// EVIDENCE only: what proof to submit, shown on the form.
+  evidenceHint String?
+  active       Boolean           @default(true)
+  sortOrder    Int               @default(0)
+
   createdAt DateTime @default(now())
 
-  userQuests UserQuest[]
+  userQuests  UserQuest[]
+  submissions Submission[]
 }
 
 model UserQuest {
@@ -360,11 +386,15 @@ model UserQuest {
 
   status      QuestStatus @default(ACTIVE)
   completedAt DateTime?
+  /// "d:2026-11-10", "w:2026-W46" or "once": one claim per quest per period.
+  periodKey   String      @default("once")
+  claimedAt   DateTime?
+  xpAwarded   Int         @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([userId, questId])
+  @@unique([userId, questId, periodKey])
   @@index([questId])
 }
 
@@ -955,4 +985,59 @@ model AcademicResource {
 
   @@index([subjectCode])
   @@index([kind])
+}
+
+// ─── Proof-based XP ──────────────────────────────────────────────────────────
+// Evidence a student submits for XP. Nothing here grants XP on its own: a
+// reviewer (ADMIN or TEACHER, never the submitter) approves it, and the grant
+// is written to ActivityLog with this submission's id as its proof.
+
+enum SubmissionCategory {
+  /// Proof for an EVIDENCE quest (questId set).
+  QUEST
+  /// A shipped project or demo.
+  PROJECT
+  /// A merged pull request to someone else's open-source repository.
+  OPEN_SOURCE
+  /// Accepted as a GirlScript Summer of Code contributor.
+  GSSOC
+  /// A hackathon win or podium finish.
+  HACKATHON
+}
+
+enum SubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Submission {
+  id        String             @id @default(cuid())
+  userId    String
+  user      User               @relation("submitter", fields: [userId], references: [id], onDelete: Cascade)
+  category  SubmissionCategory
+  questId   String?
+  quest     Quest?             @relation(fields: [questId], references: [id], onDelete: SetNull)
+  /// Period the proof counts for, matching UserQuest.periodKey. Null outside quests.
+  periodKey String?
+
+  title       String
+  url         String
+  /// Normalised url (lowercase host, no query, no trailing slash) used to block reuse of the same proof.
+  urlKey      String
+  description String
+
+  status     SubmissionStatus @default(PENDING)
+  reviewerId String?
+  reviewer   User?            @relation("reviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+  reviewNote String?
+  reviewedAt DateTime?
+  xpAwarded  Int              @default(0)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId, createdAt])
+  @@index([questId])
 }

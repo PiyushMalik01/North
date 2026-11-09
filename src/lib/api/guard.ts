@@ -47,3 +47,13 @@ export async function requireAdmin(): Promise<SessionUser> {
   if (user.role !== 'ADMIN') throw forbidden('Admin access required');
   return user;
 }
+
+/** Roles allowed to approve proof for XP. */
+export const REVIEWER_ROLES: readonly Role[] = ['ADMIN', 'TEACHER'];
+
+/** The signed-in user, or a 401/403 unless they may review submissions. */
+export async function requireReviewer(): Promise<SessionUser> {
+  const user = await requireUser();
+  if (!REVIEWER_ROLES.includes(user.role)) throw forbidden('Reviewer access required');
+  return user;
+}
