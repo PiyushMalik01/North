@@ -41,7 +41,12 @@ The teacher and college side comes later, or as a small read-only view.
 | 8 | Collective dashboard: academics next to outside learning, Nor academics context | Done | `a2e4165` |
 | - | Fix: `/prove/code` returned 500 (found in regression sweep) | Done | `506214d` |
 | - | Skill map redesign: real tree view with detail panel (requested by Arpit) | Done | `146dd44` |
-| 6 | One skill-tree source in the database (four datasets today) | **Next** | |
+| - | Verified sources per skill, AI engineering branch, instant clicks | Done | `d74fdb3` |
+| T1 | Proof-based XP: XP ledger, auto-verified events, evidence review queue | **Next** | |
+| T2 | Challenges: build-in-public (reviewed check-ins) and graded DSA | Pending | |
+| T3 | Reddit-style communities: search, create `r/name`, community pages, Hot/New/Top | Pending | |
+| T4 | Leaderboard filters (friends via follow, batch, college) and bonus XP for open source, GSSoC, hackathon wins | Pending | |
+| 6 | One skill-tree source in the database (four datasets today) | Pending (after T1 to T4) | |
 | 7 | Quests (Spark) and quizzes (Prove) in the database, not localStorage | Pending | |
 | 9 | Drift, Flare, Ping, Field still static: make real or label honestly | Pending | |
 | 10 | Public profile, profile completion, avatar upload | Pending | |
@@ -226,6 +231,52 @@ The proven-state styling is not yet seen in the browser, because the demo accoun
 
 Result: lint clean, 264 of 264 tests (10 new for the layout).
 
+### 2026-11-10 - Verified sources, AI branch, instant clicks (commit `d74fdb3`)
+
+Feedback from Arpit after testing: liked the tree; asked for verified sources under each skill (freeCodeCamp and similar), research papers for topics like transformers, and noticed a delay after clicking a skill.
+
+**Sources.**
+`src/data/platform/skill-resources.ts` lists three to five sources per skill from official docs (MDN, react.dev, nextjs.org, typescriptlang.org, docs.python.org), freeCodeCamp, universities (Harvard CS50, Stanford CS231n), OWASP, and original papers on arXiv.
+Each shows its provider, its kind (docs, course, interactive, book, guide, video, paper) and whether a certificate is paid.
+All 64 links were fetched and answered HTTP 200 on 2026-11-10; two 404s found during the check were replaced before shipping.
+`skill-resources.test.ts` enforces https, a trusted-host allowlist, at least three sources per skill, and no duplicates.
+
+**AI engineering branch.**
+Python, ML Foundations, Deep Learning, Transformers ("Attention Is All You Need", BERT, the Illustrated and Annotated Transformer) and LLM Apps (which also needs Async).
+These are learn-only until assessments exist, so the dashboard's next suggestion now prefers a skill the learner can prove today; a test caught the regression before it shipped.
+
+**The click delay** was not intentional.
+Measured with a MutationObserver, a click now commits in about 20 ms in dev mode.
+The felt delay came from the details panel opening below the fold, a 200 ms fade on the selection ring, and every click re-rendering the hidden list view and re-running the line animations.
+Fixes: memoised nodes with id-based callbacks, CSS-only edge dimming, no ring fade, scroll the panel into view only when it is off-screen.
+Dimming now follows hover and focus only.
+
+A folder-wide Prettier run reflowed all of `trace.ts`; it was restored and only the eight added lines were committed.
+
+Result: lint clean, 269 of 269 tests.
+
+### 2026-11-10 - Decisions: trust, challenges, communities, leaderboard
+
+Arpit's questions: how can XP be trusted, and how would this work in production?
+Finding: quest steps are self-ticked checkboxes and "Claim" only writes to the browser; the server checks nothing.
+Server XP is not inflated by it, but the screen shows it as banked, which is misleading.
+Prove quizzes are browser-only in the same way.
+
+Agreed design, **proof-based XP**:
+
+- self-ticked checkboxes never grant XP;
+- auto-verified tasks grant XP from events the server itself records (lesson completed, grader pass, server-graded quiz, a logged visit);
+- evidence-reviewed tasks (projects, build-in-public check-ins, open-source contributions, GSSoC, hackathon wins) go to a review queue; **admins and teachers** approve or reject with a reason, and only approval grants XP;
+- guards: no self-approval, one submission per task per period, duplicate-link detection, rate limits;
+- an append-only XP ledger records the source and proof of every grant, so the leaderboard is auditable.
+
+Also agreed:
+
+- challenges: both build-in-public (daily reviewed check-ins) and graded DSA (through the code grader);
+- Reddit-style communities: search, create `r/name`, community pages, Hot/New/Top;
+- leaderboard filters: friends (follow), batch (college and year), college; bonus XP for open source, GSSoC and hackathon wins, through the review queue;
+- order: trust first (T1), then challenges (T2), communities (T3), leaderboard (T4).
+
 ---
 
 ## How to resume
@@ -264,4 +315,4 @@ The migration is additive and idempotent, so it is safe on a database other work
 
 ### Next step
 
-Item 6, one skill-tree source in the database.
+T1, proof-based XP. See the 2026-11-10 decisions entry for the design.
