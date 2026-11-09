@@ -38,8 +38,9 @@ The teacher and college side comes later, or as a small read-only view.
 | 3 | CI migrating the live DB, seed pruning admin content | Done | `89d3f52` |
 | 4 | Onboarding test nav shipped, onboarding draft leaking across accounts | Done | `89d3f52` |
 | 5 | Academics hub (Chart) backed by the database | Done | `74d2691` |
-| 8 | Collective dashboard: academics next to outside learning, Nor academics context | **Next** | |
-| 6 | One skill-tree source in the database (four datasets today) | Pending | |
+| 8 | Collective dashboard: academics next to outside learning, Nor academics context | Done | `a2e4165` |
+| - | Fix: `/prove/code` returned 500 (found in regression sweep) | Done | `506214d` |
+| 6 | One skill-tree source in the database (four datasets today) | **Next** | |
 | 7 | Quests (Spark) and quizzes (Prove) in the database, not localStorage | Pending | |
 | 9 | Drift, Flare, Ping, Field still static: make real or label honestly | Pending | |
 | 10 | Public profile, profile completion, avatar upload | Pending | |
@@ -158,6 +159,41 @@ Found while testing and added to item 12 and 14:
 - the floating Nor button covers the last row of lists on mobile;
 - auth inputs are announced by their placeholders because labels are not linked.
 
+### 2026-11-10 - Item 8: collective dashboard (commit `a2e4165`)
+
+Brief from Arpit: preserve the current UI and do not break anything that already works.
+
+**Dashboard** (`src/components/nest/dash/AcademicsBand.tsx`).
+One new band sits under "Your next move"; every existing card, its order and its copy are unchanged.
+It shows today's classes with a "now" marker on the live one, the next two deadlines with countdowns and an overdue count, and CGPA with this semester's SGPA.
+A student with no semester sees one slim "Bring your coursework in" prompt linking to Chart.
+The loading state is a fixed-height skeleton, so nothing below it jumps, and a failed load hides the band instead of the dashboard.
+
+**Nor** (`src/lib/ai/nor-context.ts`).
+The system prompt gains an ACADEMICS section from the same snapshot Chart uses: semester, CGPA and SGPA, subjects, today's classes and upcoming deadlines.
+Times render in `APP_TIMEZONE` (default `Asia/Kolkata`, added to `.env.example`), because class times are college-local and the server runs in UTC.
+Without a semester, Nor suggests setting one up in `/chart`.
+A failure to load coursework does not stop Nor answering.
+
+**Verified.**
+
+- Before and after screenshots of `/dashboard` at 1440 px: the existing cards are identical, shifted down by the band.
+- 400 px mobile: the band stacks into three blocks, no horizontal overflow.
+- A freshly registered student sees the setup prompt and the unchanged newcomer flow.
+- The real Nor prompt for the demo student, built from the local database, matches the UI: CGPA 8.57, Tuesday's two classes, deadlines in college time.
+- Regression sweep as a signed-in student: every zone page and data API returns 200.
+- The live `/api/grade` path still grades correctly after the sandbox rewrite: a correct solution passes 5 of 5 with console output, a wrong one scores 3 of 5, an escape attempt gets `process is not defined`, and hidden tests reveal no expected values.
+
+Result: lint clean, 254 of 254 tests.
+
+### 2026-11-10 - Fix found by the regression sweep (commit `506214d`)
+
+`/prove/code` returned 500 for every student; it was broken before this branch.
+The page is a server component passing lucide icons to `Chip` and `EmptyState`, which were marked `'use client'` without using any client feature, so React could not serialise the icon props.
+Dropping the directive makes both shared components; client callers are unaffected, and the page now returns 200.
+
+Also observed, not yet fixed: a brand new account shows "1030 XP in quests" and "1 skill open" in the profile rail, because quests still come from static data (item 7).
+
 ---
 
 ## How to resume
@@ -196,4 +232,4 @@ The migration is additive and idempotent, so it is safe on a database other work
 
 ### Next step
 
-Item 8, the collective dashboard: today's classes, the next deadlines and CGPA on `/dashboard` next to course and skill progress, and academics context for Nor.
+Item 6, one skill-tree source in the database.
