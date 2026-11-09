@@ -49,10 +49,10 @@ export interface GraphLayout {
 export const GEOMETRY = {
   header: 64,
   rowH: 96,
-  nodeW: 158,
+  nodeW: 146,
   nodeH: 60,
-  slotW: 172,
-  lanePad: 16,
+  slotW: 156,
+  lanePad: 12,
   laneGap: 12,
   bottomPad: 16,
 } as const;

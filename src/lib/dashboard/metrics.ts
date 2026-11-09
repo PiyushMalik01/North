@@ -312,7 +312,11 @@ export function buildSnapshot(input: {
   const notStarted = all.filter((c) => !c.started && !c.complete);
 
   const available = availableNodes(completedNodeIds);
-  const nextNode = [...available].sort((a, b) => a.tier - b.tier || b.xp - a.xp)[0];
+  // Suggest something the learner can prove today before a learn-only skill,
+  // then the shallowest, then the biggest reward.
+  const nextNode = [...available].sort(
+    (a, b) => Number(!!b.proveId) - Number(!!a.proveId) || a.tier - b.tier || b.xp - a.xp
+  )[0];
 
   const branches: BranchProgress[] = traceBranches.map((b) => {
     const nodes = traceNodes.filter((n) => n.branchId === b.id);

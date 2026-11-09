@@ -28,6 +28,7 @@ export const traceBranches: TraceBranch[] = [
   { id: 'web', name: 'web foundations', blurb: 'the bedrock — html, css, the language of the browser.' },
   { id: 'react', name: 'react & next', blurb: 'components, state, and the app router.' },
   { id: 'craft', name: 'engineering craft', blurb: 'types, testing, and shipping with confidence.' },
+  { id: 'ai', name: 'AI engineering', blurb: 'from python to transformers and the apps built on them.' },
 ];
 
 export const traceNodes: TraceNode[] = [
@@ -47,6 +48,13 @@ export const traceNodes: TraceNode[] = [
   { id: 'ts', title: 'TypeScript', branchId: 'craft', tier: 3, deps: ['js'], xp: 200, summary: 'Generics, narrowing, safe code.', proveId: 'quiz-ts' },
   { id: 'testing', title: 'Testing', branchId: 'craft', tier: 4, deps: ['ts'], xp: 220, summary: 'Unit, integration, and the testing pyramid.' },
   { id: 'auth-flow', title: 'Auth Flow', branchId: 'craft', tier: 5, deps: ['server-actions', 'ts'], xp: 320, summary: 'Sessions, tokens, and protecting routes.' },
+
+  // ai engineering (assessments not published yet, so these are learn-only for now)
+  { id: 'python', title: 'Python', branchId: 'ai', tier: 0, deps: [], xp: 120, summary: 'The language of data and ML: syntax, functions, files.' },
+  { id: 'ml-foundations', title: 'ML Foundations', branchId: 'ai', tier: 1, deps: ['python'], xp: 200, summary: 'Regression, classification, and how models are evaluated.' },
+  { id: 'deep-learning', title: 'Deep Learning', branchId: 'ai', tier: 2, deps: ['ml-foundations'], xp: 240, summary: 'Neural networks, backprop, and training in practice.' },
+  { id: 'transformers', title: 'Transformers', branchId: 'ai', tier: 3, deps: ['deep-learning'], xp: 280, summary: 'Attention, the transformer architecture, and pre-training.' },
+  { id: 'llm-apps', title: 'LLM Apps', branchId: 'ai', tier: 4, deps: ['transformers', 'async'], xp: 300, summary: 'Prompting, retrieval and agents, shipped behind an API.' },
 ];
 
 /** Nodes seeded as already done for the demo player (also reflected in progress store default). */

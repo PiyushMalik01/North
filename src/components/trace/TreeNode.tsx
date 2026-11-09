@@ -1,19 +1,24 @@
 'use client';
 
+import { memo } from 'react';
 import { Check, Lock, Sparkles } from 'lucide-react';
 import type { TraceNode } from '@/data/platform/trace';
 import { PASTEL, type PastelKey } from '@/components/app/ui/palette';
 import { cn } from '@/lib/utils';
 import { GEOMETRY, type NodeState } from './skillGraph';
 
-/** One skill on the tree: a button whose look says proven, open now or locked. */
 const STATE_LABEL: Record<NodeState, string> = {
   done: 'proven',
   open: 'open now',
   locked: 'locked',
 };
 
-export function TreeNode({
+/**
+ * One skill on the tree: a button whose look says proven, open now or locked.
+ * Memoised with id-based callbacks, so selecting one node re-renders only the
+ * nodes whose look actually changes.
+ */
+export const TreeNode = memo(function TreeNode({
   node,
   state,
   hue,
@@ -31,22 +36,22 @@ export function TreeNode({
   y: number;
   selected: boolean;
   dimmed: boolean;
-  onSelect: () => void;
-  onHover: (on: boolean) => void;
+  onSelect: (id: string) => void;
+  onHover: (id: string | null) => void;
 }) {
   const g = GEOMETRY;
   return (
     <button
       type="button"
-      onClick={onSelect}
-      onMouseEnter={() => onHover(true)}
-      onMouseLeave={() => onHover(false)}
-      onFocus={() => onHover(true)}
-      onBlur={() => onHover(false)}
+      onClick={() => onSelect(node.id)}
+      onMouseEnter={() => onHover(node.id)}
+      onMouseLeave={() => onHover(null)}
+      onFocus={() => onHover(node.id)}
+      onBlur={() => onHover(null)}
       aria-pressed={selected}
       aria-label={`${node.title}, ${STATE_LABEL[state]}, ${node.xp} xp`}
       className={cn(
-        'absolute flex items-center gap-2.5 rounded-[16px] px-3 text-left transition-[opacity,transform,box-shadow] duration-200',
+        'absolute flex items-center gap-2.5 rounded-[16px] px-3 text-left transition-[opacity,transform] duration-150',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--panel)]',
         'hover:-translate-y-0.5 motion-reduce:hover:translate-y-0',
         state === 'done' &&
@@ -90,4 +95,4 @@ export function TreeNode({
       </span>
     </button>
   );
-}
+});

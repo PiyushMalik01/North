@@ -6,6 +6,7 @@ import type { TraceBranch, TraceNode } from '@/data/platform/trace';
 import { PASTEL, type PastelKey } from '@/components/app/ui/palette';
 import { cn } from '@/lib/utils';
 import { stateOf, type NodeState } from './skillGraph';
+import { SkillResources } from './SkillResources';
 
 const COPY: Record<NodeState, { label: string; tint: string }> = {
   done: { label: 'Proven', tint: 'bg-[var(--ink)] text-white' },
@@ -103,6 +104,8 @@ export function SkillDetail({
           onSelect={onSelect}
         />
       </div>
+
+      <SkillResources nodeId={node.id} title={node.title} />
 
       <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[var(--line)] pt-5">
         {state === 'open' && node.proveId ? (

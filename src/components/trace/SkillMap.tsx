@@ -1,6 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import { GitFork, List } from 'lucide-react';
 import { useProgressStore } from '@/store/progressStore';
 import { traceBranches, traceNodes } from '@/data/platform/trace';
@@ -29,6 +30,7 @@ const BRANCH_HUE: Record<string, PastelKey> = {
   web: 'blue',
   react: 'purple',
   craft: 'mint',
+  ai: 'salmon',
 };
 const hueOf = (branchId: string): PastelKey => BRANCH_HUE[branchId] ?? 'blue';
 
@@ -40,13 +42,26 @@ export function SkillMap() {
   // Start with the nearest open skill selected, so the panel answers "what now?" on arrival.
   const firstOpen = useMemo(
     () =>
-      [...traceNodes].sort((a, b) => a.tier - b.tier).find((n) => stateOf(n, completed) === 'open')
-        ?.id ?? null,
+      [...traceNodes]
+        .sort((a, b) => Number(!!b.proveId) - Number(!!a.proveId) || a.tier - b.tier)
+        .find((n) => stateOf(n, completed) === 'open')?.id ?? null,
     [completed]
   );
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
   const selectedId = picked === undefined ? firstOpen : picked;
   const selected = traceNodes.find((n) => n.id === selectedId) ?? null;
+  const onSelect = useCallback(
+    (id: string) => setPicked((cur) => ((cur === undefined ? firstOpen : cur) === id ? null : id)),
+    [firstOpen]
+  );
+
+  // After a click, bring the details into view, but only if they are off-screen.
+  const reduce = useReducedMotion();
+  const detailRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!picked) return;
+    detailRef.current?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
+  }, [picked, reduce]);
 
   return (
     <div>
@@ -80,19 +95,21 @@ export function SkillMap() {
           completed={completed}
           hueOf={hueOf}
           selectedId={selectedId}
-          onSelect={(id) => setPicked(id === selectedId ? null : id)}
+          onSelect={onSelect}
         />
-        {selected && (
-          <SkillDetail
-            node={selected}
-            nodes={traceNodes}
-            branches={traceBranches}
-            completed={completed}
-            hue={hueOf(selected.branchId)}
-            onSelect={setPicked}
-            onClose={() => setPicked(null)}
-          />
-        )}
+        <div ref={detailRef} className="scroll-mt-4">
+          {selected && (
+            <SkillDetail
+              node={selected}
+              nodes={traceNodes}
+              branches={traceBranches}
+              completed={completed}
+              hue={hueOf(selected.branchId)}
+              onSelect={setPicked}
+              onClose={() => setPicked(null)}
+            />
+          )}
+        </div>
       </div>
       <div className={cn(view === 'tree' && 'md:hidden')}>
         <SkillList />

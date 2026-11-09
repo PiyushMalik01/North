@@ -1,5 +1,6 @@
 'use client';
 
+import { memo } from 'react';
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Check, Lock, Unlock } from 'lucide-react';
@@ -24,11 +25,13 @@ const BRANCH_HUE: Record<string, PastelKey> = {
   web: 'blue',
   react: 'purple',
   craft: 'mint',
+  ai: 'salmon',
 };
 
 type NodeState = 'done' | 'open' | 'locked';
 
-export function SkillList() {
+/** Memoised: it has no props, so selecting a node in the tree never re-renders it. */
+export const SkillList = memo(function SkillList() {
   const completed = useProgressStore((s) => s.completedNodeIds);
   const byId = new Map(traceNodes.map((n) => [n.id, n]));
 
@@ -39,7 +42,7 @@ export function SkillList() {
 
   return (
     <div>
-      <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         {traceBranches.map((branch) => {
           const nodes = traceNodes
             .filter((n) => n.branchId === branch.id)
@@ -97,7 +100,7 @@ export function SkillList() {
       </div>
     </div>
   );
-}
+});
 
 function NodeRow({
   node,

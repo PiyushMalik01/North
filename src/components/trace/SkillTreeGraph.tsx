@@ -1,11 +1,13 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import type { TraceBranch, TraceNode } from '@/data/platform/trace';
 import { PASTEL, type PastelKey } from '@/components/app/ui/palette';
 import { ancestors, descendants, layoutGraph, stateOf } from './skillGraph';
 import { TreeNode } from './TreeNode';
+
+const DRAWN = { pathLength: 1 } as const;
 
 /**
  * The skill tree as a graph: branches are lanes, tiers are rows, and every
@@ -29,6 +31,7 @@ export function SkillTreeGraph({
 }) {
   const reduce = useReducedMotion();
   const [hoverId, setHoverId] = useState<string | null>(null);
+  const onHover = useCallback((id: string | null) => setHoverId(id), []);
   const layout = useMemo(
     () =>
       layoutGraph(
@@ -39,9 +42,9 @@ export function SkillTreeGraph({
     [nodes, branches, completed]
   );
 
-  // The chain lit up: the hovered node (or the selected one) with everything it
-  // needs and everything it opens.
-  const focusId = hoverId ?? selectedId;
+  // The chain lit up while a node is hovered or focused: it, everything it needs
+  // and everything it opens. Selection alone never dims the map.
+  const focusId = hoverId;
   const lit = useMemo(() => {
     if (!focusId) return null;
     return new Set([focusId, ...ancestors(focusId, nodes), ...descendants(focusId, nodes)]);
@@ -68,8 +71,8 @@ export function SkillTreeGraph({
               className="absolute bottom-0 top-0 rounded-[20px]"
               style={{ left: lane.left, width: lane.width, background: PASTEL[hue].wash }}
             >
-              <div className="flex items-baseline justify-between gap-2 px-4 pt-3.5">
-                <p className="truncate text-[13.5px] font-extrabold capitalize text-[var(--ink)]">
+              <div className="flex items-start justify-between gap-2 px-3.5 pt-3">
+                <p className="text-[13px] font-extrabold capitalize leading-[1.15] text-[var(--ink)]">
                   {branch?.name}
                 </p>
                 <p className="shrink-0 text-[11.5px] font-semibold tabular-nums text-[var(--ink-2)]">
@@ -104,12 +107,12 @@ export function SkillTreeGraph({
                 strokeWidth={e.kind === 'locked' ? 2 : 2.5}
                 strokeDasharray={e.kind === 'locked' ? '5 6' : undefined}
                 strokeLinecap="round"
-                initial={reduce ? false : { pathLength: 0, opacity: 1 }}
-                animate={{ pathLength: 1, opacity: active ? 1 : 0.18 }}
-                transition={{
-                  pathLength: { duration: 0.7, delay: 0.15 + i * 0.03, ease: [0.16, 1, 0.3, 1] },
-                  opacity: { duration: 0.2 },
-                }}
+                // Framer only draws the line in on first paint; dimming is plain
+                // CSS so a click never waits on an animation frame loop.
+                initial={reduce ? false : { pathLength: 0 }}
+                animate={DRAWN}
+                transition={{ duration: 0.7, delay: 0.15 + i * 0.03, ease: [0.16, 1, 0.3, 1] }}
+                style={{ opacity: active ? 1 : 0.18, transition: 'opacity 120ms ease-out' }}
               />
             );
           })}
@@ -131,8 +134,8 @@ export function SkillTreeGraph({
                   y={p.y}
                   selected={selectedId === n.id}
                   dimmed={!!lit && !lit.has(n.id)}
-                  onSelect={() => onSelect(n.id)}
-                  onHover={(on) => setHoverId(on ? n.id : null)}
+                  onSelect={onSelect}
+                  onHover={onHover}
                 />
               </li>
             );
