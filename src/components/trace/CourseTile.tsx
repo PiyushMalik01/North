@@ -41,11 +41,7 @@ export function CourseTile({
       >
         <div className="flex items-start gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] bg-white">
-            {complete ? (
-              <CheckCircle2 size={19} strokeWidth={2} />
-            ) : (
-              <Layers size={18} strokeWidth={1.9} />
-            )}
+            {complete ? <CheckCircle2 size={19} strokeWidth={2} /> : <Layers size={18} strokeWidth={1.9} />}
           </span>
           <span className="mt-3 text-[12.5px] font-bold capitalize">{course.level}</span>
           <span className="ml-auto mt-2 rounded-full bg-white px-2.5 py-1.5 text-[11.5px] font-bold">
@@ -54,10 +50,7 @@ export function CourseTile({
         </div>
 
         <h3 className="mt-4 text-[17.5px] font-bold leading-[1.25]">{course.title}</h3>
-        <p
-          className="mt-1 line-clamp-2 text-[12.5px] leading-[1.45]"
-          style={{ color: inkAlpha(0.62) }}
-        >
+        <p className="mt-1 line-clamp-2 text-[12.5px] leading-[1.45]" style={{ color: inkAlpha(0.62) }}>
           {course.summary}
         </p>
 
@@ -75,10 +68,7 @@ export function CourseTile({
               }
             />
           ) : (
-            <p
-              className="flex items-center gap-3 text-[11.5px] font-bold"
-              style={{ color: inkAlpha(0.6) }}
-            >
+            <p className="flex items-center gap-3 text-[11.5px] font-bold" style={{ color: inkAlpha(0.6) }}>
               <span className="flex items-center gap-1">
                 <BookOpen size={12} strokeWidth={2.2} />
                 {materials.length} lesson{materials.length === 1 ? '' : 's'}
