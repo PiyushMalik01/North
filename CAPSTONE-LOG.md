@@ -1,0 +1,199 @@
+# North - Capstone Work Log
+
+The running record of the capstone completion work.
+Read this first to see what is done, what is next, and how to pick up where we left off.
+Newest entries go at the bottom of the Log section; the Status table is always current.
+
+---
+
+## The goal
+
+North is a capstone project.
+The pitch and template are done; the work now is completing the product for final submission.
+
+North is a **learning OS for college students**.
+It is one hub for every source a student learns from, with a collective dashboard that tracks both:
+
+- **academics**: subjects, grades and CGPA, timetable, exams and assignments;
+- **learning outside the course**: external courses, skills, coding practice, community.
+
+Students come first.
+The teacher and college side comes later, or as a small read-only view.
+
+## Working agreement
+
+- Branch: `capstone-finish`, one commit per finished item.
+- Commits carry no agent co-author trailer (project `CLAUDE.md` rule).
+- Every item is verified before it is ticked: typecheck, lint, the full test suite, and an end-to-end run in a real browser for anything user-facing.
+- Schema changes are idempotent migrations with RLS, never `db push`.
+
+---
+
+## Status
+
+| # | Item | Status | Commit |
+|---|---|---|---|
+| 1 | Grader sandbox escape (RCE, secrets leak) | Done | `89d3f52` |
+| 2 | Open redirect after login, login rate limit | Done | `89d3f52` |
+| 3 | CI migrating the live DB, seed pruning admin content | Done | `89d3f52` |
+| 4 | Onboarding test nav shipped, onboarding draft leaking across accounts | Done | `89d3f52` |
+| 5 | Academics hub (Chart) backed by the database | Done | `74d2691` |
+| 8 | Collective dashboard: academics next to outside learning, Nor academics context | **Next** | |
+| 6 | One skill-tree source in the database (four datasets today) | Pending | |
+| 7 | Quests (Spark) and quizzes (Prove) in the database, not localStorage | Pending | |
+| 9 | Drift, Flare, Ping, Field still static: make real or label honestly | Pending | |
+| 10 | Public profile, profile completion, avatar upload | Pending | |
+| 11 | Teacher view (scope to be decided) | Pending | |
+| 12 | Polish: fonts, contrast, labels, focus, reduced motion | Pending | |
+| 13 | Performance: hero canvas, unused images, GIF, Monaco | Pending | |
+| 14 | Responsive: admin mobile nav, touch targets, Nor button overlap | Pending | |
+| 15 | Data races (XP, votes), Nor chat limits, shared rate-limit store | Pending | |
+| 16 | Dead code and dependencies, split large files, refresh docs | Pending | |
+| 17 | Tests: progress service, guard, huddle routes, E2E smoke | Pending | |
+
+Item 8 was moved ahead of 6 and 7 because it is the core of the learning-OS promise.
+
+---
+
+## Log
+
+### 2026-11-09 - Full audit
+
+Four parallel read-only audits (backend security, frontend UI, architecture and debt, Impeccable design audit) plus a typecheck, lint, test and production build.
+
+Baseline: typecheck clean, lint 3 warnings, 230 of 230 tests passing, production build green.
+
+Headline findings:
+
+- **Critical:** the code grader's `vm` sandbox could be escaped through a host-realm function (`console.log.constructor('return process')()`), giving remote code execution and every server secret.
+- **High:** open redirect via `/\t/evil.com` in `callbackUrl`; no rate limit on password login; in-memory rate limiter is per instance on serverless; seed scripts could delete admin-created content.
+- CI ran `prisma migrate deploy` against the shared live database on every PR.
+- Impeccable audit score **8/20**: secondary text fails AA contrast app-wide, the theme toggle does nothing inside the cream `.napp` world, admin has no mobile navigation, the documented brutalist design language does not exist in code, Geist is loaded, the dialog base caps width at `sm:max-w-sm`.
+- Still static: quests, drift, events, notifications, job market, quizzes, and every Chart figure.
+- Four incompatible skill-tree datasets; six Prisma models with no reader or writer.
+- Most of the 2026-08-22 audit was confirmed fixed; vote-score race (B-2) and parts of B-4, B-9 and S-7 remain open.
+
+Full prior audit: `docs/audit/2026-08-22-audit-and-fix-plan.md`.
+
+### 2026-11-10 - Decisions with Arpit
+
+- Students first.
+- The academics hub tracks subjects with grades and CGPA, the timetable, and exams and assignments (no attendance).
+- Past papers and mock papers are admin-managed and matched to students by course code.
+- Commit per finished item on `capstone-finish`.
+
+### 2026-11-10 - Items 1 to 4: security (commit `89d3f52`)
+
+**Grader sandbox** (`src/lib/grader/sandbox.ts`).
+The context is now a null-prototype object, `console` and the call helpers are created inside the sandbox realm by a bootstrap script, and only JSON strings cross back to the host.
+Promise jobs drain inside the per-run timeout (`microtaskMode: 'afterEvaluate'`).
+The worker runs with `env: {}`, so even a full escape finds no secrets.
+At most four graders run at once; the rest queue.
+Verified: three escapes reproduced before the change and blocked after it, with six new tests.
+
+**Login** (`src/lib/auth/landing.ts`, `src/lib/auth.ts`).
+`safeInternalPath` rejects control characters and backslashes and requires the resolved URL to stay on our origin.
+Credentials sign-in is limited to 10 tries per email and 30 per client per 15 minutes, with a clear message on the login page.
+
+**CI and seeds.**
+CI builds with `build:no-migrate`.
+Catalog pruning only runs with `SEED_PRUNE=true`, and `seed-catalog.ts` uses the shared safety guard.
+
+**Onboarding.**
+`OnboardingTestNav` renders only outside production.
+The onboarding draft carries an `ownerId`: a different account starts fresh and sign-out clears it.
+
+Also fixed the three lint warnings and deleted the unused `useTextReveal` hook.
+
+Result: lint clean, 238 of 238 tests.
+
+### 2026-11-10 - Item 5: academics hub (commit `74d2691`)
+
+**Database** (`prisma/migrations/20261110000000_academics`).
+New tables `Semester`, `AcademicSubject`, `ClassSlot`, `AcademicTask` and `AcademicResource`.
+The migration is idempotent, enables RLS, adds CHECK constraints (credits, progress, weekday, class times) and a partial unique index allowing one current semester per student.
+
+**Domain library** (`src/lib/academics/`).
+`grades.ts` holds the SGPA and CGPA arithmetic on the 10-point CBCS scale (O, A+, A, B+, B, C, P, F); ungraded subjects are left out of the average.
+`time.ts` holds timetable and due-date helpers.
+`schemas.ts` validates every request; course codes are normalised (no spaces, capitals) so papers match.
+`service.ts` scopes every query by the caller's id, so another student's row id returns 404.
+`hooks.ts` holds the React Query hooks; every write returns the full snapshot and replaces the cache.
+
+**API.**
+`GET /api/academics` returns the snapshot.
+`/api/academics/{semesters,subjects,slots,tasks}` and their `[id]` routes handle create, update and delete, each wrapped in `route()`, guarded by `requireUser()`, rate-limited and Zod-validated.
+`/api/admin/academic-resources` manages papers behind `requireAdmin()`.
+
+**Chart UI** (`src/components/chart/`).
+Semester switcher with "make current"; the subjects tab as a marksheet with SGPA and CGPA in the footer; the week view with today highlighted; a new deadlines tab (overdue, coming up, done, one-tap tick); papers and mocks grouped by subject; a rail with today's classes and the next three deadlines; a first-run state for students with no semester.
+Forms use labelled fields in large cream dialogs, and delete needs two presses.
+
+**Admin.**
+A "Past papers" tab in the content studio (`PapersManager`, `PaperFormDialog`).
+
+**Shared changes.**
+The shadcn dialog base no longer caps width at `sm:max-w-sm`, and the admin form dialogs are now large.
+Fetch helpers moved to `src/lib/api/client.ts`.
+Nor now lists `/chart` as a live zone.
+The static `src/data/platform/chart.ts` was deleted.
+
+**Demo seed** (`prisma/seeds/academics.ts`, behind `SEED_DEMO_CONTENT=true`).
+`piyush@north.dev` gets semester 4 (graded) and semester 5 (current), a 14-class timetable, six deadlines placed relative to the seed date, and four starter papers.
+
+**Verified end to end** against a local Postgres:
+
+- all six migrations apply, the academics migration re-runs cleanly, and the seed is stable across two runs;
+- as the student: data renders, CGPA 8.57 matches the hand calculation, a new deadline persists with the right subject and UTC time;
+- a foreign id returns 404, bad input returns 400 with field messages, no session returns 401, a student calling the admin API gets 403;
+- as the admin: papers list, and a new paper with code `cs 403` is stored as `CS403`;
+- desktop at 1440 px and mobile at 400 px, no horizontal overflow, console clean.
+
+Result: lint clean, 251 of 251 tests, Impeccable detector clean on the new UI.
+
+Found while testing and added to item 12 and 14:
+
+- login and admin pages render in a serif fallback font;
+- the login page shows a GitHub button with no GitHub provider configured;
+- the floating Nor button covers the last row of lists on mobile;
+- auth inputs are announced by their placeholders because labels are not linked.
+
+---
+
+## How to resume
+
+### Verify the branch
+
+```bash
+git checkout capstone-finish
+npm ci
+npx tsc --noEmit && npm run lint && npm test
+```
+
+### Local end-to-end environment
+
+A throwaway Postgres in Docker keeps the shared Supabase database untouched.
+
+```bash
+docker run -d --name north-e2e-pg -e POSTGRES_PASSWORD=e2e -e POSTGRES_DB=north -p 54329:5432 postgres:16-alpine
+
+export DATABASE_URL="postgresql://postgres:e2e@localhost:54329/north"
+export DIRECT_URL="$DATABASE_URL"
+npx prisma migrate deploy
+SEED_DEMO_CONTENT=true SEED_ADMIN_EMAIL=admin@north.dev SEED_PASSWORD=north1234 npm run db:seed
+```
+
+Create a gitignored `.env.local` with `DATABASE_URL`, `DIRECT_URL`, a random `AUTH_SECRET`, a random 32-byte base64 `SECRETS_ENCRYPTION_KEY`, and `AUTH_URL=http://localhost:3123`, then run `npx next dev -p 3123`.
+
+Demo logins: `piyush@north.dev` (student) and `admin@north.dev` (admin), password `north1234`.
+
+Clean up with `docker rm -f north-e2e-pg` and delete `.env.local`.
+
+### Deploying the academics migration to Supabase
+
+Run `npm run db:deploy` against the shared project once the branch is merged.
+The migration is additive and idempotent, so it is safe on a database other worktrees use.
+
+### Next step
+
+Item 8, the collective dashboard: today's classes, the next deadlines and CGPA on `/dashboard` next to course and skill progress, and academics context for Nor.
