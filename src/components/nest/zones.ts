@@ -114,10 +114,11 @@ export const ZONES: NavZone[] = [
     label: 'chart',
     href: '/chart',
     group: 'main',
-    hint: 'plan your terms — subjects, timetable, pyqs, mock exams.',
+    hint: 'plan your terms: subjects, grades, timetable, deadlines, past papers.',
     subs: [
       { label: 'subjects', href: '/chart' },
       { label: 'timetable', href: '/chart/timetable' },
+      { label: 'deadlines', href: '/chart/deadlines' },
       { label: 'past papers', href: '/chart/pyqs' },
       { label: 'mock exams', href: '/chart/mock' },
     ],

@@ -110,7 +110,7 @@ export function CourseFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="w-[85vw] max-w-4xl space-y-6 p-6 sm:p-8">
         <DialogHeader>
           <DialogTitle>{course ? 'Edit Course' : 'New Course'}</DialogTitle>
           <DialogDescription>

@@ -562,6 +562,11 @@ html:not([style*="--disable-transitions"]) textarea {
   --border: var(--line);
   --input: var(--line-2);
   --ring: #1B1917;
+
+  /* destructive + validation (6.6:1 on white, 6.0:1 on the wash) */
+  --danger:      #B42318;
+  --danger-wash: #FDECEA;
+  --danger-wash-2: #FAD7D2;
 }
 
 /* rounded floating panel inside the app world */

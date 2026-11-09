@@ -45,9 +45,11 @@ describe('renderNorSystemPrompt', () => {
   it('names the zones that are not live, so it cannot describe them as working', () => {
     const p = renderNorSystemPrompt(base);
     expect(p).toContain('NOT BUILT YET');
-    for (const zone of ['/prove', '/spark', '/drift', '/flare', '/ping', '/chart', '/field']) {
+    for (const zone of ['/prove', '/spark', '/drift', '/flare', '/ping', '/field']) {
       expect(p).toContain(zone);
     }
+    // chart is live now: it must not be listed as unbuilt.
+    expect(p.slice(p.indexOf('NOT BUILT YET'))).not.toContain('/chart');
   });
 
   it('forbids the machine syntax the onboarding prompt uses', () => {

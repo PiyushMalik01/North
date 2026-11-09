@@ -65,7 +65,7 @@ function ConfirmDelete({ open, onOpenChange, label, warning, onConfirm }: Confir
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="w-[85vw] max-w-2xl space-y-6 p-6 sm:p-8">
         <DialogHeader>
           <DialogTitle>Delete {label}?</DialogTitle>
         </DialogHeader>

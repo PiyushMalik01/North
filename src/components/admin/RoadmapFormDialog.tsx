@@ -60,7 +60,7 @@ export function RoadmapFormDialog({ roadmap, topics, trigger, onSave }: RoadmapF
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger render={trigger as React.ReactElement} />
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="w-[85vw] max-w-4xl space-y-6 p-6 sm:p-8">
         <DialogHeader>
           <DialogTitle>{isEdit ? 'Edit Roadmap' : 'New Roadmap'}</DialogTitle>
         </DialogHeader>

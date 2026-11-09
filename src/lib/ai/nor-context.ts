@@ -37,9 +37,10 @@ const LIVE_ZONES = [
   '/perch - the leaderboard, which is opt-in and off by default',
   '/halo - the learner profile, goal and attributes',
   '/settings - account and preferences',
+  "/chart - the student's own semesters, subjects, grades (SGPA and CGPA), timetable, exam and assignment deadlines, and past papers",
 ];
 
-const STATIC_ZONES = ['/prove', '/spark', '/drift', '/flare', '/ping', '/chart', '/field'];
+const STATIC_ZONES = ['/prove', '/spark', '/drift', '/flare', '/ping', '/field'];
 
 export async function buildNorContext(
   userId: string,

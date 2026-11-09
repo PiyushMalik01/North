@@ -37,11 +37,11 @@ model User {
   accounts Account[]
   sessions Session[]
 
-  profile         UserProfile?
-  skillProgress   UserSkillProgress[]
-  assessments     AssessmentResult[]
-  quests          UserQuest[]
-  activityLog     ActivityLog[]
+  profile       UserProfile?
+  skillProgress UserSkillProgress[]
+  assessments   AssessmentResult[]
+  quests        UserQuest[]
+  activityLog   ActivityLog[]
 
   // huddle
   memberships  Membership[]
@@ -59,6 +59,12 @@ model User {
   // content progress (CMS-driven learning)
   materialProgress UserMaterialProgress[]
   courseProgress   UserCourseProgress[]
+
+  // academics (chart)
+  semesters        Semester[]
+  academicSubjects AcademicSubject[]
+  classSlots       ClassSlot[]
+  academicTasks    AcademicTask[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -147,15 +153,15 @@ model UserProfile {
   userId String @unique
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  interests       String[]
-  goal            String?
-  personalityType String?
+  interests          String[]
+  goal               String?
+  personalityType    String?
   personalitySummary String?
 
-  theoryVsHandsOn   Int @default(50)
-  soloVsCollab       Int @default(50)
-  sprintVsMarathon   Int @default(50)
-  guidedVsExplore    Int @default(50)
+  theoryVsHandsOn  Int @default(50)
+  soloVsCollab     Int @default(50)
+  sprintVsMarathon Int @default(50)
+  guidedVsExplore  Int @default(50)
 
   depth         Int @default(50)
   execution     Int @default(50)
@@ -163,9 +169,9 @@ model UserProfile {
   collaboration Int @default(50)
   clarity       Int @default(50)
 
-  xp        Int @default(0)
-  rank      String @default("Newcomer")
-  dayStreak Int @default(0)
+  xp             Int       @default(0)
+  rank           String    @default("Newcomer")
+  dayStreak      Int       @default(0)
   lastActiveDate DateTime?
 
   onboardingCompleted Boolean @default(false)
@@ -295,7 +301,7 @@ model Assessment {
 }
 
 model AssessmentResult {
-  id           String     @id @default(cuid())
+  id           String @id @default(cuid())
   userId       String
   assessmentId String
 
@@ -380,7 +386,7 @@ model LearningContent {
   skillId String
   skill   SkillNode   @relation(fields: [skillId], references: [id], onDelete: Cascade)
 
-  rating   Float @default(0)
+  rating   Float   @default(0)
   duration String?
 
   createdAt DateTime @default(now())
@@ -396,7 +402,7 @@ model ActivityLog {
 
   action   String
   details  Json?
-  xpEarned Int   @default(0)
+  xpEarned Int    @default(0)
 
   createdAt DateTime @default(now())
 
@@ -616,11 +622,11 @@ model Message {
 // ─── Content (CMS: Topic → Course → Material, + Roadmaps) ──
 
 model Topic {
-  id        String   @id @default(cuid())
+  id        String @id @default(cuid())
   name      String
-  slug      String   @unique
+  slug      String @unique
   blurb     String
-  sortOrder Int      @default(0)
+  sortOrder Int    @default(0)
 
   courses  Course[]
   roadmaps Roadmap[]
@@ -681,16 +687,16 @@ enum MaterialType {
 }
 
 model Material {
-  id       String       @id @default(cuid())
-  courseId String
-  course   Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  type     MaterialType @default(VIDEO)
-  title    String
+  id        String       @id @default(cuid())
+  courseId  String
+  course    Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  type      MaterialType @default(VIDEO)
+  title     String
   /// Null for EXERCISE materials, which are completed in-app rather than linked out.
   /// Never a placeholder: if there is nothing to open, there is no URL.
   url       String?
-  minutes   Int @default(10)
-  sortOrder Int @default(0)
+  minutes   Int          @default(10)
+  sortOrder Int          @default(0)
 
   progress UserMaterialProgress[]
 
@@ -731,7 +737,7 @@ model RoadmapStep {
 // per-user content progress
 
 model UserMaterialProgress {
-  id         String @id @default(cuid())
+  id         String   @id @default(cuid())
   userId     String
   materialId String
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -826,4 +832,127 @@ model CoursePrerequisite {
 
   @@id([courseId, prereqId])
   @@index([prereqId])
+}
+
+// ─── Academics (chart) ───────────────────────────────────────────────────────
+// A student's own semester: what they take, when it meets, what is due, and the
+// grades those add up to. Everything here is owned by one user and only ever
+// read or written by that user.
+
+model Semester {
+  id     String @id @default(cuid())
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  /// 1-based semester number, e.g. 5 for the third-year odd semester.
+  number    Int
+  /// The semester the student is in now. At most one per user (partial unique index).
+  isCurrent Boolean @default(false)
+
+  subjects AcademicSubject[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, number])
+}
+
+model AcademicSubject {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  semesterId String
+  semester   Semester @relation(fields: [semesterId], references: [id], onDelete: Cascade)
+
+  name             String
+  /// College course code, e.g. "CS301". Matches admin-uploaded past papers.
+  code             String
+  credits          Float
+  /// Letter grade on the 10-point scale, null while the subject is ongoing.
+  grade            String?
+  /// How much of the syllabus the student has covered, 0-100.
+  syllabusProgress Int     @default(0)
+
+  slots ClassSlot[]
+  tasks AcademicTask[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([semesterId])
+  @@index([code])
+}
+
+model ClassSlot {
+  id        String          @id @default(cuid())
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectId String
+  subject   AcademicSubject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  /// ISO weekday, 1 = Monday ... 7 = Sunday.
+  weekday     Int
+  /// Minutes after midnight, local college time.
+  startMinute Int
+  endMinute   Int
+  room        String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, weekday])
+  @@index([subjectId])
+}
+
+enum AcademicTaskKind {
+  EXAM
+  ASSIGNMENT
+  QUIZ
+  PROJECT
+}
+
+model AcademicTask {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subjectId String?
+  subject   AcademicSubject? @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+
+  kind   AcademicTaskKind
+  title  String
+  dueAt  DateTime
+  notes  String?
+  doneAt DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, dueAt])
+  @@index([subjectId])
+}
+
+enum AcademicResourceKind {
+  PYQ
+  MOCK
+}
+
+/// Admin-managed past papers and mock papers, shown to every student whose
+/// subjects include `subjectCode`.
+model AcademicResource {
+  id          String               @id @default(cuid())
+  kind        AcademicResourceKind
+  subjectCode String
+  subjectName String
+  title       String
+  year        Int?
+  url         String
+  /// Mock papers only: suggested time limit.
+  durationMin Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([subjectCode])
+  @@index([kind])
 }

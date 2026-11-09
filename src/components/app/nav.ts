@@ -108,7 +108,7 @@ export const ZONE_META: Record<string, ZoneMeta> = {
     icon: CalendarRange,
     hue: 'green',
     plain: 'Semester',
-    blurb: 'Your subjects, timetable, past papers and mock exams in one plan.',
+    blurb: 'Your subjects, grades, timetable, deadlines and past papers in one plan.',
   },
   ping: {
     icon: Bell,

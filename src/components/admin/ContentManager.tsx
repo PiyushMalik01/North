@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { useContentStore } from '@/store/contentStore';
 import { CoursesManager } from './CoursesManager';
 import { RoadmapsManager } from './RoadmapsManager';
+import { PapersManager } from './PapersManager';
 
 /**
  * The content studio — the CMS admins use to maintain the learning library.
@@ -24,7 +25,7 @@ export function ContentManager() {
     <div>
       <AdminHeader
         title="Content studio"
-        description="Create and maintain topics, courses, materials, and roadmaps. Changes are live across the platform."
+        description="Create and maintain topics, courses, materials, roadmaps, and past papers. Changes are live across the platform."
       >
         {/* This used to be "Reset to seed", which only reset local state and
             toasted success while the database was untouched. Re-reading the
@@ -54,6 +55,7 @@ export function ContentManager() {
             Roadmaps
             <span className="ml-1.5 text-xs text-muted-foreground">{roadmaps.length}</span>
           </TabsTrigger>
+          <TabsTrigger value="papers">Past papers</TabsTrigger>
         </TabsList>
 
         <TabsContent value="courses" className="mt-5">
@@ -61,6 +63,9 @@ export function ContentManager() {
         </TabsContent>
         <TabsContent value="roadmaps" className="mt-5">
           <RoadmapsManager />
+        </TabsContent>
+        <TabsContent value="papers" className="mt-5">
+          <PapersManager />
         </TabsContent>
       </Tabs>
     </div>

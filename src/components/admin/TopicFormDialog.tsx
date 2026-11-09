@@ -59,7 +59,7 @@ export function TopicFormDialog({ open, onOpenChange, topic }: TopicFormDialogPr
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="w-[85vw] max-w-4xl space-y-6 p-6 sm:p-8">
         <DialogHeader>
           <DialogTitle>{topic ? 'Edit Topic' : 'New Topic'}</DialogTitle>
           <DialogDescription>

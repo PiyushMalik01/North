@@ -3,7 +3,7 @@
 Until now this project had no migration history at all: the schema was applied with `prisma db push`, which performs unversioned DDL with implicit data loss and offers no rollback.
 `npm run build` also never applied anything, so a deploy could ship code that expected columns nobody had created.
 
-There are four migrations.
+There are six migrations.
 
 | Migration | Purpose |
 |---|---|
@@ -11,6 +11,8 @@ There are four migrations.
 | `20260822000010_enable_rls` | Enables row level security on every public table, matching the convention the existing database already follows. |
 | `20260822000050_upgrade_from_db_push` | Transforms an existing `db push` database into the current schema. Fully idempotent, and a no-op on a fresh one. |
 | `20260822000100_integrity_constraints` | CHECK constraints, partial unique indexes, and partial feed indexes that the Prisma schema language cannot express. |
+| `20260822000200_catalog` | Records the course catalog tables (providers, modules, skill tags, prerequisites) that reached the shared database through `db push`. |
+| `20261110000000_academics` | The academics hub: semesters, subjects, class slots, deadlines and admin-managed past papers, with CHECK constraints, one current semester per student, and RLS. |
 
 ## A fresh database
 

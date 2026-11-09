@@ -104,7 +104,7 @@ export function MaterialFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="w-[85vw] max-w-4xl space-y-6 p-6 sm:p-8">
         <DialogHeader>
           <DialogTitle>{material ? 'Edit Material' : 'New Material'}</DialogTitle>
           <DialogDescription>
