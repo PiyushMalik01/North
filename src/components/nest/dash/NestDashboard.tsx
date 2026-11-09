@@ -10,6 +10,7 @@ import { CourseShelf } from './CourseShelf';
 import { ProfileRail } from './ProfileRail';
 import { NextStep } from './NextStep';
 import { FirstRun } from './FirstRun';
+import { AcademicsBand } from './AcademicsBand';
 
 /** Time of day never changes under us mid-session, so there is nothing to subscribe to. */
 const subscribeNever = () => () => {};
@@ -51,6 +52,9 @@ export function NestDashboard() {
 
       <NextStep snap={snap} />
 
+      {/* Coursework next to self-study: the two halves of the learning OS. */}
+      <AcademicsBand />
+
       {snap.isNewcomer ? (
         // FirstRun explains the loop and hands over three beginner picks. The
         // full shelf still follows it, so the catalog is reachable from the
@@ -75,11 +79,9 @@ function summarise(snap: ReturnType<typeof useSnapshot>): string {
   parts.push(
     snap.streak > 0
       ? `You are ${snap.streak} day${snap.streak === 1 ? '' : 's'} into a streak`
-      : 'Your streak is at zero',
+      : 'Your streak is at zero'
   );
-  parts.push(
-    `${snap.nodes.done} of ${snap.nodes.total} skills proven`,
-  );
+  parts.push(`${snap.nodes.done} of ${snap.nodes.total} skills proven`);
   if (snap.weekTotal.minutes > 0) {
     parts.push(`${formatMinutes(snap.weekTotal.minutes)} studied this week`);
   }
