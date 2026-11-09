@@ -8,7 +8,7 @@ import {
   type TaskDTO,
   type TaskKind,
 } from '@/lib/academics/types';
-import { ChartDialog, FormActions, SelectField, TextAreaField, TextField, messageOf } from './form';
+import { ChartDialog, FormActions, SelectField, TextAreaField, TextField, messageOf } from '@/components/app/ui/form';
 
 /** ISO instant -> the value a datetime-local input expects, in local time. */
 function toLocalInput(iso: string): string {

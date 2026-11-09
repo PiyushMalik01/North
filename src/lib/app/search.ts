@@ -10,7 +10,6 @@
 import { NAV_ITEMS } from '@/components/app/nav';
 import { traceNodes } from '@/data/platform/trace';
 import { assessments } from '@/data/platform/prove';
-import { quests } from '@/data/platform/spark';
 import { jobs, companies } from '@/data/platform/field';
 import type { Course, Roadmap } from '@/data/platform/content';
 import type { PastelKey } from '@/components/app/ui/palette';
@@ -101,17 +100,8 @@ export function buildIndex(courses: Course[], roadmaps: Roadmap[]): SearchHit[] 
     });
   }
 
-  for (const q of quests) {
-    hits.push({
-      id: `quest-${q.id}`,
-      title: q.title,
-      context: `${q.type} quest · +${q.xp} xp`,
-      href: '/spark',
-      scope: 'prove',
-      hue: 'mint',
-      keywords: q.detail,
-    });
-  }
+  // Quests are server data now (verified progress, per-period claims), so they
+  // are not part of this static index; the Quests zone itself is searchable.
 
   for (const j of jobs) {
     hits.push({

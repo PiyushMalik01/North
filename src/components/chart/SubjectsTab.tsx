@@ -7,7 +7,7 @@ import { Explain } from '@/components/app/ui/Explain';
 import { Meter } from '@/components/app/ui/Meter';
 import { formatGpa, summarize } from '@/lib/academics/grades';
 import type { AcademicsSnapshot, SemesterDTO, SubjectDTO } from '@/lib/academics/types';
-import { ActionButton } from './form';
+import { ActionButton } from '@/components/app/ui/form';
 import { SubjectDialog } from './SubjectDialog';
 
 /**

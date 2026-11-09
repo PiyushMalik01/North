@@ -10,6 +10,7 @@ const ADMIN_ROLES = new Set(['ADMIN']);
 
 export const STUDENT_HOME = '/dashboard';
 export const ADMIN_HOME = '/admin';
+export const REVIEWER_HOME = '/review';
 
 /**
  * A `callbackUrl` is only honoured when it is a same-origin, single-slash path.
@@ -40,7 +41,10 @@ export function safeInternalPath(value: string | null | undefined): string | nul
 
 /** The default home for a role, used when there is no usable `callbackUrl`. */
 export function homeForRole(role: string | null | undefined): string {
-  return role && ADMIN_ROLES.has(role) ? ADMIN_HOME : STUDENT_HOME;
+  if (role && ADMIN_ROLES.has(role)) return ADMIN_HOME;
+  // Teachers come to North to review proof; their queue is their home.
+  if (role === 'TEACHER') return REVIEWER_HOME;
+  return STUDENT_HOME;
 }
 
 /**

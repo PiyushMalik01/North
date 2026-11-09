@@ -6,8 +6,12 @@ describe('homeForRole', () => {
     expect(homeForRole('ADMIN')).toBe('/admin');
   });
 
+  it('sends a teacher to the proof review queue', () => {
+    expect(homeForRole('TEACHER')).toBe('/review');
+  });
+
   it('sends everyone else to the student dashboard', () => {
-    for (const role of ['STUDENT', 'TEACHER', 'RECRUITER', null, undefined, '']) {
+    for (const role of ['STUDENT', 'RECRUITER', null, undefined, '']) {
       expect(homeForRole(role)).toBe('/dashboard');
     }
   });

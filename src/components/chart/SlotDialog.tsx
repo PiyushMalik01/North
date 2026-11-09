@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useAcademicsMutation } from '@/lib/academics/hooks';
 import { WEEKDAYS, formatHHMM } from '@/lib/academics/time';
 import type { SlotDTO, SubjectDTO } from '@/lib/academics/types';
-import { ChartDialog, FormActions, SelectField, TextField, messageOf } from './form';
+import { ChartDialog, FormActions, SelectField, TextField, messageOf } from '@/components/app/ui/form';
 
 interface Draft {
   subjectId: string;

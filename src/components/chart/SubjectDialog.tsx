@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { GRADES } from '@/lib/academics/grades';
 import { useAcademicsMutation } from '@/lib/academics/hooks';
 import type { SubjectDTO } from '@/lib/academics/types';
-import { ChartDialog, FormActions, SelectField, TextField, messageOf } from './form';
+import { ChartDialog, FormActions, SelectField, TextField, messageOf } from '@/components/app/ui/form';
 
 interface Draft {
   name: string;

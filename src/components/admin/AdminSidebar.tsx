@@ -10,6 +10,7 @@ import {
   Bot,
   SlidersHorizontal,
   ArrowLeft,
+  BadgeCheck,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -17,6 +18,7 @@ const NAV = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
   { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/moderation', label: 'Moderation', icon: ShieldAlert },
+  { href: '/review', label: 'Proof reviews', icon: BadgeCheck },
   { href: '/admin/content', label: 'Content', icon: Layers },
   { href: '/admin/ai', label: 'nor · AI', icon: Bot },
   { href: '/admin/system', label: 'System', icon: SlidersHorizontal },

@@ -5,7 +5,7 @@ import { Plus } from 'lucide-react';
 import { useAcademicsMutation } from '@/lib/academics/hooks';
 import type { SemesterDTO } from '@/lib/academics/types';
 import { cn } from '@/lib/utils';
-import { ActionButton, ChartDialog, FormActions, SelectField, messageOf } from './form';
+import { ActionButton, ChartDialog, FormActions, SelectField, messageOf } from '@/components/app/ui/form';
 
 const NUMBERS = Array.from({ length: 12 }, (_, i) => i + 1);
 

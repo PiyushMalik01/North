@@ -10,7 +10,7 @@ import { useAcademics, useSemesterView } from '@/lib/academics/hooks';
 import type { AcademicsSnapshot } from '@/lib/academics/types';
 import { ChartRail } from './ChartRail';
 import { DeadlinesTab } from './DeadlinesTab';
-import { ActionButton, messageOf } from './form';
+import { ActionButton, messageOf } from '@/components/app/ui/form';
 import { PapersTab } from './PapersTab';
 import { AddSemesterDialog, SemesterBar } from './SemesterBar';
 import { SubjectsTab } from './SubjectsTab';

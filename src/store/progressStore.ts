@@ -58,8 +58,6 @@ const EMPTY_SERVER: ServerProgress = {
 
 interface LocalProgress {
   passedAssessmentIds: string[];
-  claimedQuestIds: string[];
-  questSteps: Record<string, boolean>; // key `${questId}:${stepId}`
   savedDriftIds: string[];
   earnedGleamIds: string[];
   completedNodeIds: string[];
@@ -69,8 +67,6 @@ interface LocalProgress {
 
 const EMPTY_LOCAL: LocalProgress = {
   passedAssessmentIds: [],
-  claimedQuestIds: [],
-  questSteps: {},
   savedDriftIds: [],
   earnedGleamIds: [],
   completedNodeIds: [],
@@ -95,8 +91,6 @@ interface ProgressState extends ServerProgress, LocalProgress {
 
   // local-only
   passAssessment: (assessmentId: string, nodeId: string | undefined) => void;
-  toggleQuestStep: (questId: string, stepId: string) => void;
-  claimQuest: (questId: string) => void;
   toggleSavedDrift: (id: string) => void;
   toggleEventRegistration: (id: string) => void;
   earnGleam: (id: string) => void;
@@ -172,19 +166,6 @@ export const useProgressStore = create<ProgressState>()(
             };
           }),
 
-        toggleQuestStep: (questId, stepId) =>
-          set((s) => {
-            const key = `${questId}:${stepId}`;
-            return { questSteps: { ...s.questSteps, [key]: !s.questSteps[key] } };
-          }),
-
-        claimQuest: (questId) =>
-          set((s) =>
-            s.claimedQuestIds.includes(questId)
-              ? {}
-              : { claimedQuestIds: [...s.claimedQuestIds, questId] }
-          ),
-
         toggleSavedDrift: (id) =>
           set((s) => ({
             savedDriftIds: s.savedDriftIds.includes(id)
@@ -212,8 +193,6 @@ export const useProgressStore = create<ProgressState>()(
         partialize: (s) => ({
           ownerId: s.ownerId,
           passedAssessmentIds: s.passedAssessmentIds,
-          claimedQuestIds: s.claimedQuestIds,
-          questSteps: s.questSteps,
           savedDriftIds: s.savedDriftIds,
           earnedGleamIds: s.earnedGleamIds,
           completedNodeIds: s.completedNodeIds,

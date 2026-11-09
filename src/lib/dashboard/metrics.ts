@@ -15,7 +15,7 @@ import { useProgressStore, levelFromXp, xpIntoLevel, xpToNextLevel } from '@/sto
 import { useActivityLog } from '@/lib/activity/useActivity';
 import { traceNodes, traceBranches, type TraceNode } from '@/data/platform/trace';
 import { assessments } from '@/data/platform/prove';
-import { quests } from '@/data/platform/spark';
+import { useQuests } from '@/lib/quests/hooks';
 import type { Course, Material } from '@/data/platform/content';
 import {
   activeCount,
@@ -233,8 +233,12 @@ export function useSnapshot(): Snapshot {
   const completedMaterialIds = useProgressStore((s) => s.completedMaterialIds);
   const completedCourseIds = useProgressStore((s) => s.completedCourseIds);
   const passedAssessmentIds = useProgressStore((s) => s.passedAssessmentIds);
-  const claimedQuestIds = useProgressStore((s) => s.claimedQuestIds);
-  const questSteps = useProgressStore((s) => s.questSteps);
+  // Quest state is the server's: verified progress and real claims, never local ticks.
+  const { data: questList } = useQuests();
+  const quests = useMemo(
+    () => (questList ?? []).map((q) => ({ status: q.status, reward: q.reward })),
+    [questList]
+  );
   const streak = useProgressStore((s) => s.streakDays);
 
   const courses = useContentStore((s) => s.courses);
@@ -249,8 +253,7 @@ export function useSnapshot(): Snapshot {
         completedMaterialIds,
         completedCourseIds,
         passedAssessmentIds,
-        claimedQuestIds,
-        questSteps,
+        quests,
         streak,
         courses,
         materials,
@@ -262,8 +265,7 @@ export function useSnapshot(): Snapshot {
       completedMaterialIds,
       completedCourseIds,
       passedAssessmentIds,
-      claimedQuestIds,
-      questSteps,
+      quests,
       streak,
       courses,
       materials,
@@ -279,8 +281,8 @@ export function buildSnapshot(input: {
   completedMaterialIds: string[];
   completedCourseIds: string[];
   passedAssessmentIds: string[];
-  claimedQuestIds: string[];
-  questSteps: Record<string, boolean>;
+  /** Server quest state, from /api/quests. */
+  quests: { status: string; reward: number }[];
   streak: number;
   courses: Course[];
   materials: Material[];
@@ -293,8 +295,7 @@ export function buildSnapshot(input: {
     completedMaterialIds,
     completedCourseIds,
     passedAssessmentIds,
-    claimedQuestIds,
-    questSteps,
+    quests,
     streak,
     courses,
     materials,
@@ -331,13 +332,10 @@ export function buildSnapshot(input: {
     };
   });
 
-  const questsReady = quests.filter(
-    (q) =>
-      q.steps.every((step) => questSteps[`${q.id}:${step.id}`]) && !claimedQuestIds.includes(q.id)
-  ).length;
+  const questsReady = quests.filter((q) => q.status === 'ready').length;
   const questXpAvailable = quests
-    .filter((q) => !claimedQuestIds.includes(q.id))
-    .reduce((sum, q) => sum + q.xp, 0);
+    .filter((q) => q.status !== 'claimed')
+    .reduce((sum, q) => sum + q.reward, 0);
 
   const minutesTotal = materials.reduce((sum, m) => sum + m.minutes, 0);
   // Read minutes back off the activity log, not off the library. A lesson's

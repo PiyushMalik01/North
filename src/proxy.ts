@@ -104,6 +104,13 @@ export default auth((req) => {
     }
   }
 
+  // The proof review queue is for reviewers only (the handlers check again).
+  if (pathname === '/review' || pathname.startsWith('/review/')) {
+    if (role !== 'ADMIN' && role !== 'TEACHER') {
+      return NextResponse.redirect(new URL('/dashboard', origin));
+    }
+  }
+
   return pass(req);
 });
 

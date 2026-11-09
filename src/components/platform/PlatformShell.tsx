@@ -16,7 +16,7 @@ interface PlatformShellProps {
 export default function PlatformShell({ children }: PlatformShellProps) {
   const pathname = usePathname();
 
-  const shellPaths = ['/codespaces', '/diagnostic', '/settings'];
+  const shellPaths = ['/codespaces', '/diagnostic', '/settings', '/review'];
   const usesShell = shellPaths.some((p) => pathname.startsWith(p));
 
   if (!usesShell) {

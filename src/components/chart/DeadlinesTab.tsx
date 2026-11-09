@@ -13,7 +13,7 @@ import {
   type TaskDTO,
 } from '@/lib/academics/types';
 import { cn } from '@/lib/utils';
-import { ActionButton } from './form';
+import { ActionButton } from '@/components/app/ui/form';
 import { TaskDialog } from './TaskDialog';
 
 const KIND_TINT: Record<TaskDTO['kind'], string> = {

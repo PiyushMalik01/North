@@ -6,7 +6,7 @@ import { EmptyState } from '@/components/app/ui/EmptyState';
 import { WEEKDAYS, formatHHMM, isoWeekday } from '@/lib/academics/time';
 import type { AcademicsSnapshot, SemesterDTO, SlotDTO } from '@/lib/academics/types';
 import { cn } from '@/lib/utils';
-import { ActionButton } from './form';
+import { ActionButton } from '@/components/app/ui/form';
 import { SlotDialog } from './SlotDialog';
 
 /**
