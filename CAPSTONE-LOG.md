@@ -42,8 +42,8 @@ The teacher and college side comes later, or as a small read-only view.
 | - | Fix: `/prove/code` returned 500 (found in regression sweep) | Done | `506214d` |
 | - | Skill map redesign: real tree view with detail panel (requested by Arpit) | Done | `146dd44` |
 | - | Verified sources per skill, AI engineering branch, instant clicks | Done | `d74fdb3` |
-| T1 | Proof-based XP: XP ledger, auto-verified events, evidence review queue | **Next** | |
-| T2 | Challenges: build-in-public (reviewed check-ins) and graded DSA | Pending | |
+| T1 | Proof-based XP: auto-verified quests, evidence review queue, audit trail | Done | `54ffe88`, `e10a56d` |
+| T2 | Challenges: build-in-public (reviewed check-ins) and graded DSA | **Next** | |
 | T3 | Reddit-style communities: search, create `r/name`, community pages, Hot/New/Top | Pending | |
 | T4 | Leaderboard filters (friends via follow, batch, college) and bonus XP for open source, GSSoC, hackathon wins | Pending | |
 | 6 | One skill-tree source in the database (four datasets today) | Pending (after T1 to T4) | |
@@ -277,6 +277,30 @@ Also agreed:
 - leaderboard filters: friends (follow), batch (college and year), college; bonus XP for open source, GSSoC and hackathon wins, through the review queue;
 - order: trust first (T1), then challenges (T2), communities (T3), leaderboard (T4).
 
+### 2026-11-10 - T1: proof-based XP (commits `54ffe88`, `e10a56d`)
+
+**Server** (`src/lib/quests/`, migration `20261110010000_proof_xp`).
+Quests carry a verification type (AUTO or EVIDENCE) and a period (DAILY, WEEKLY, ONCE).
+AUTO quests count events the server records itself (`material.completed`, `course.completed`, `assessment.passed`), as distinct targets, inside the college day or ISO week in `APP_TIMEZONE`.
+`POST /api/quests/[id]/claim` re-counts inside the granting transaction; the `(user, quest, period)` unique key makes a second claim impossible.
+EVIDENCE quests and bonus achievements are `Submission` rows; `POST /api/review/submissions/[id]` (ADMIN or TEACHER) approves with a fixed amount or rejects with a required reason, as a conditional update on a PENDING row.
+Database rules: one live submission per quest per period, the same normalised link counts once across everyone, no self-review, decisions record who and when, rejections need a reason.
+Every grant goes through `applyActivity` with the quest or submission id, so `ActivityLog` is the audit trail.
+Bonus XP: shipped project 200, open-source contribution 150, GSSoC 300, hackathon win 400.
+
+**UI.**
+Spark shows server-measured progress with a Claim button only when verified, a proof dialog for evidence quests, and a Bonus XP section with the student's submission history.
+`/review` is the queue for teachers and admins; teachers land there after sign-in.
+Dashboard quest figures now come from the server; the browser-only quest state, the static quest list and its search entries are gone.
+
+**Verified against the running app.**
+Early claim 400; re-ticking one lesson three times did not move the weekly count; two simultaneous claims gave 200 and 409; evidence quests cannot be claimed directly; a second submission for the same quest and a reused link (with `www.`, a trailing slash and a query) both 409; a client-sent `xp: 999999` was ignored; plain `http` links 400; students get 403 on the queue and are redirected from `/review`.
+As the teacher: approved and rejected through the UI; a concurrent double approval gave 200 and 409; the database shows exactly one grant per approval carrying its submission id, the reason on the rejection, and the weekly quest claimed for `w:2026-W46`.
+
+Result: lint clean, 280 of 280 tests.
+
+Found, not yet fixed: the Streak card said "Nothing logged today" just after midnight IST although a lesson had been finished; activity days appear to be grouped in UTC.
+
 ---
 
 ## How to resume
@@ -304,7 +328,8 @@ SEED_DEMO_CONTENT=true SEED_ADMIN_EMAIL=admin@north.dev SEED_PASSWORD=north1234 
 
 Create a gitignored `.env.local` with `DATABASE_URL`, `DIRECT_URL`, a random `AUTH_SECRET`, a random 32-byte base64 `SECRETS_ENCRYPTION_KEY`, and `AUTH_URL=http://localhost:3123`, then run `npx next dev -p 3123`.
 
-Demo logins: `piyush@north.dev` (student) and `admin@north.dev` (admin), password `north1234`.
+Demo logins: `piyush@north.dev` (student), `admin@north.dev` (admin) and `teacher@north.dev` (reviewer), password `north1234`.
+Seed the teacher with `SEED_TEACHER_EMAIL=teacher@north.dev`.
 
 Clean up with `docker rm -f north-e2e-pg` and delete `.env.local`.
 
@@ -315,4 +340,4 @@ The migration is additive and idempotent, so it is safe on a database other work
 
 ### Next step
 
-T1, proof-based XP. See the 2026-11-10 decisions entry for the design.
+T2, challenges: build-in-public on top of the review queue, and graded DSA through the code grader.
