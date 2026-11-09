@@ -219,22 +219,30 @@ export async function seedCatalog(prisma: PrismaClient): Promise<void> {
     roadmaps: roadmaps.map((r) => r.id),
   };
 
-  const removedRoadmaps = await prisma.roadmap.deleteMany({ where: { id: { notIn: keep.roadmaps } } });
-  const removedMaterials = await prisma.material.deleteMany({ where: { id: { notIn: keep.materials } } });
-  const removedModules = await prisma.courseModule.deleteMany({ where: { id: { notIn: keep.modules } } });
-  const removedCourses = await prisma.course.deleteMany({ where: { id: { notIn: keep.courses } } });
-  const removedTopics = await prisma.topic.deleteMany({ where: { id: { notIn: keep.topics } } });
-  const removedSkills = await prisma.skillTag.deleteMany({ where: { id: { notIn: keep.skills } } });
-  const removedProviders = await prisma.provider.deleteMany({ where: { id: { notIn: keep.providers } } });
+  // Pruning deletes every row the catalog does not declare, which includes
+  // courses and materials an admin created in the CMS, and it cascades into
+  // students' progress on them. It only runs when explicitly requested.
+  let pruned = 0;
+  if (process.env.SEED_PRUNE === 'true') {
+    const removedRoadmaps = await prisma.roadmap.deleteMany({ where: { id: { notIn: keep.roadmaps } } });
+    const removedMaterials = await prisma.material.deleteMany({ where: { id: { notIn: keep.materials } } });
+    const removedModules = await prisma.courseModule.deleteMany({ where: { id: { notIn: keep.modules } } });
+    const removedCourses = await prisma.course.deleteMany({ where: { id: { notIn: keep.courses } } });
+    const removedTopics = await prisma.topic.deleteMany({ where: { id: { notIn: keep.topics } } });
+    const removedSkills = await prisma.skillTag.deleteMany({ where: { id: { notIn: keep.skills } } });
+    const removedProviders = await prisma.provider.deleteMany({ where: { id: { notIn: keep.providers } } });
 
-  const pruned =
-    removedRoadmaps.count +
-    removedMaterials.count +
-    removedModules.count +
-    removedCourses.count +
-    removedTopics.count +
-    removedSkills.count +
-    removedProviders.count;
+    pruned =
+      removedRoadmaps.count +
+      removedMaterials.count +
+      removedModules.count +
+      removedCourses.count +
+      removedTopics.count +
+      removedSkills.count +
+      removedProviders.count;
+  } else {
+    console.log('  pruning skipped (set SEED_PRUNE=true to remove rows the catalog no longer declares)');
+  }
 
   // ── report ──
   const [dbCourses, dbModules, dbSkills, dbLinks, dbPrereqs, dbMaterials, dbRoadmaps, dbProviders] =

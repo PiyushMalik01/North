@@ -14,35 +14,38 @@ interface StaggerRevealOptions {
 
 export function useStaggerReveal<T extends HTMLElement>(options: StaggerRevealOptions = {}) {
   const ref = useRef<T>(null);
+  // Options are read once at mount, by design: the reveal plays a single time.
+  const optionsRef = useRef(options);
 
   useEffect(() => {
+    const opts = optionsRef.current;
     const container = ref.current;
     if (!container) return;
 
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      const children = container.querySelectorAll(options.childSelector ?? ':scope > *');
+      const children = container.querySelectorAll(opts.childSelector ?? ':scope > *');
       gsap.set(children, { opacity: 1, y: 0, scale: 1 });
       return;
     }
 
     const ctx = gsap.context(() => {
       const children = gsap.utils.toArray(
-        container.querySelectorAll(options.childSelector ?? ':scope > *')
+        container.querySelectorAll(opts.childSelector ?? ':scope > *')
       );
 
       gsap.fromTo(
         children,
-        { opacity: 0, y: 40, ...options.from },
+        { opacity: 0, y: 40, ...opts.from },
         {
           opacity: 1,
           y: 0,
-          ...options.to,
-          duration: options.duration ?? 0.6,
-          stagger: options.stagger ?? 0.12,
+          ...opts.to,
+          duration: opts.duration ?? 0.6,
+          stagger: opts.stagger ?? 0.12,
           ease: 'power3.out',
           scrollTrigger: {
             trigger: container,
-            start: options.start ?? 'top 80%',
+            start: opts.start ?? 'top 80%',
             toggleActions: 'play none none none',
           },
         }

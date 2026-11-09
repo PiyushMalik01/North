@@ -79,14 +79,16 @@ export function OnboardingWizard() {
         </AnimatePresence>
       </div>
 
-      {/* Test nav — walk through every step regardless of gating */}
-      <OnboardingTestNav
-        currentStep={currentStep}
-        totalSteps={TOTAL_STEPS}
-        onPrev={handleBack}
-        onNext={handleNext}
-        onRestart={handleRestart}
-      />
+      {/* Dev-only: walk through every step regardless of gating. Never shipped. */}
+      {process.env.NODE_ENV !== 'production' && (
+        <OnboardingTestNav
+          currentStep={currentStep}
+          totalSteps={TOTAL_STEPS}
+          onPrev={handleBack}
+          onNext={handleNext}
+          onRestart={handleRestart}
+        />
+      )}
     </div>
   );
 }

@@ -34,6 +34,20 @@ describe('safeInternalPath', () => {
     }
   });
 
+  it('rejects control characters the URL parser would strip into //host', () => {
+    for (const hostile of ['/\t/evil.com', '/\n/evil.com', '/\r/evil.com', '/\u0000/evil.com']) {
+      expect(safeInternalPath(hostile)).toBeNull();
+    }
+    expect(safeInternalPath('/x\\evil')).toBeNull();
+  });
+
+  it('never resolves to another origin', () => {
+    for (const candidate of ['/\t/evil.com', '/%09/evil.com', '/trace', '/a/../b']) {
+      const out = safeInternalPath(candidate);
+      if (out) expect(new URL(out, 'https://north.app').origin).toBe('https://north.app');
+    }
+  });
+
   it('refuses to bounce back into the resolver', () => {
     expect(safeInternalPath('/after-login')).toBeNull();
     expect(safeInternalPath('/after-login?callbackUrl=%2Fadmin')).toBeNull();

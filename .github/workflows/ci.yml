@@ -54,8 +54,10 @@ jobs:
           DIRECT_URL: ${{ secrets.DIRECT_URL }}
           AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
 
+      # build:no-migrate on purpose: `npm run build` runs `prisma migrate deploy`,
+      # and the database is shared, so every PR would apply its migrations to it.
       - name: Build
-        run: npm run build
+        run: npm run build:no-migrate
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           DIRECT_URL: ${{ secrets.DIRECT_URL }}

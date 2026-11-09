@@ -78,6 +78,66 @@ describe('the sandbox boundary', () => {
     });
     expect(r.passed).toBe(false);
   }, 15_000);
+
+  // Every escape below returns the worker's `process` if it works. The probe
+  // reports what it reached through the sample `received` value, which is the
+  // same channel an attacker would use to exfiltrate.
+  const probe = (body: string) =>
+    runInSandbox(`function sum(){ ${body} }`, {
+      ...challenge,
+      tests: [{ name: 'probe', args: [[]], expected: 'sealed', sample: true }],
+    });
+
+  it('does not leak the host Function through console.log', async () => {
+    const r = await probe(
+      'try { var p = console.log.constructor("return process")(); return p ? "escaped" : "sealed"; } catch (e) { return "sealed"; }'
+    );
+    expect(r.results[0].detail?.received).toBe('sealed');
+  });
+
+  it('does not leak the host realm through the vm context object', async () => {
+    const r = await probe(
+      'try { var p = this.constructor.constructor("return process")(); return p ? "escaped" : "sealed"; } catch (e) { return "sealed"; }'
+    );
+    expect(r.results[0].detail?.received).toBe('sealed');
+  });
+
+  it('does not leak the host realm through a caught host error', async () => {
+    const r = await probe(
+      'try { console.log({ toJSON: function(){ throw null; } }); } catch (e) {} ' +
+        'try { null.x; } catch (e) { try { var p = e.constructor.constructor("return process")(); return p ? "escaped" : "sealed"; } catch (e2) { return "sealed"; } } return "sealed";'
+    );
+    expect(r.results[0].detail?.received).toBe('sealed');
+  });
+
+  it('does not let an escape read server secrets from the environment', async () => {
+    process.env.GRADER_CANARY = 'do-not-leak';
+    try {
+      const r = await probe(
+        'try { var p = console.log.constructor("return process")(); return (p && p.env && p.env.GRADER_CANARY) || "sealed"; } catch (e) { return "sealed"; }'
+      );
+      expect(r.results[0].detail?.received).not.toBe('do-not-leak');
+    } finally {
+      delete process.env.GRADER_CANARY;
+    }
+  });
+
+  it('times out a promise-based hang inside the call budget', async () => {
+    const r = await runInSandbox(
+      'function sum(){ Promise.resolve().then(function f(){ return Promise.resolve().then(f); }); return 0; }',
+      { ...challenge, timeoutMs: 300, tests: [{ name: 'p', args: [[]], expected: 0, sample: true }] }
+    );
+    expect(typeof r.passed).toBe('boolean');
+  }, 15_000);
+
+  it('keeps console output working for students', async () => {
+    const r = await runInSandbox(
+      'function sum(n){ console.log("hi", [1,2], {a:1}); return n.reduce((a,b)=>a+b,0) }',
+      challenge
+    );
+    expect(r.passed).toBe(true);
+    expect(r.logs[0]).toBe('hi [1,2] {"a":1}');
+  });
 }, 30_000);
 
 describe('what reaches the client', () => {

@@ -78,7 +78,11 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
       if (isLogin) {
         const res = await signIn('credentials', { email, password, redirect: false });
         if (res?.error) {
-          setError('Invalid email or password.');
+          setError(
+            res.code === 'rate_limited'
+              ? 'Too many sign-in attempts. Wait 15 minutes and try again.'
+              : 'Invalid email or password.'
+          );
           return;
         }
         router.push(afterLogin);

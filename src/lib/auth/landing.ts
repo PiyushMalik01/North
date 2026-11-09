@@ -22,7 +22,17 @@ export const ADMIN_HOME = '/admin';
 export function safeInternalPath(value: string | null | undefined): string | null {
   if (!value) return null;
   if (!value.startsWith('/')) return null;
-  if (value.startsWith('//') || value.startsWith('/\\')) return null;
+  // The WHATWG URL parser silently strips tab, CR and LF, so `/\t/evil.com`
+  // becomes `//evil.com`. Refuse every control character and any backslash.
+  if (/[\u0000-\u001F\u007F\\]/.test(value)) return null;
+  if (value.startsWith('//')) return null;
+  // Belt and braces: whatever the parser makes of it, it must stay on our origin.
+  const base = 'https://north.invalid';
+  try {
+    if (new URL(value, base).origin !== base) return null;
+  } catch {
+    return null;
+  }
   // Never bounce back into the resolver: that is how you build a redirect loop.
   if (value === '/after-login' || value.startsWith('/after-login?')) return null;
   return value;

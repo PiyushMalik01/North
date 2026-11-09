@@ -8,6 +8,10 @@ interface OnboardingState {
   currentStep: number;
   data: OnboardingData;
   completed: boolean;
+  /** The account these answers belong to. A different account starts fresh. */
+  ownerId: string | null;
+  /** Bind the draft to `userId`, discarding it if it belongs to someone else. */
+  claim: (userId: string) => void;
   setStep: (step: number) => void;
   nextStep: () => void;
   prevStep: () => void;
@@ -34,6 +38,14 @@ export const useOnboardingStore = create<OnboardingState>()(
       currentStep: 0,
       data: { ...initialData },
       completed: false,
+      ownerId: null,
+
+      claim: (userId) =>
+        set((s) =>
+          s.ownerId === userId
+            ? s
+            : { currentStep: 0, data: { ...initialData }, completed: false, ownerId: userId }
+        ),
 
       setStep: (step) => set({ currentStep: Math.max(0, Math.min(TOTAL_STEPS - 1, step)) }),
       nextStep: () => set((s) => ({ currentStep: Math.min(TOTAL_STEPS - 1, s.currentStep + 1) })),
@@ -56,15 +68,21 @@ export const useOnboardingStore = create<OnboardingState>()(
 
       markCompleted: () => set({ completed: true }),
 
-      reset: () => set({ currentStep: 0, data: { ...initialData }, completed: false }),
+      reset: () => set({ currentStep: 0, data: { ...initialData }, completed: false, ownerId: null }),
     }),
     {
       name: 'onboarding-storage',
-      version: 2,
+      version: 3,
       // The data shape changed with the redesign; reset anyone on an older version
       // so stale localStorage can't crash the new flow.
-      migrate: () => ({ currentStep: 0, data: { ...initialData }, completed: false }),
-      partialize: (s) => ({ currentStep: s.currentStep, data: s.data, completed: s.completed }),
+      // v3 adds ownerId; an unowned draft cannot be attributed, so it is dropped.
+      migrate: () => ({ currentStep: 0, data: { ...initialData }, completed: false, ownerId: null }),
+      partialize: (s) => ({
+        currentStep: s.currentStep,
+        data: s.data,
+        completed: s.completed,
+        ownerId: s.ownerId,
+      }),
     },
   ),
 );

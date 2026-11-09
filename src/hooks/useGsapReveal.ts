@@ -20,8 +20,11 @@ const DEFAULTS = {
 
 export function useGsapReveal<T extends HTMLElement>(options: GsapRevealOptions = {}) {
   const ref = useRef<T>(null);
+  // Options are read once at mount, by design: the reveal plays a single time.
+  const optionsRef = useRef(options);
 
   useEffect(() => {
+    const opts = optionsRef.current;
     const el = ref.current;
     if (!el) return;
 
@@ -33,18 +36,18 @@ export function useGsapReveal<T extends HTMLElement>(options: GsapRevealOptions 
     const ctx = gsap.context(() => {
       gsap.fromTo(
         el,
-        { ...DEFAULTS.from, ...options.from },
+        { ...DEFAULTS.from, ...opts.from },
         {
           ...DEFAULTS.to,
-          ...options.to,
-          duration: options.duration ?? DEFAULTS.duration,
-          delay: options.delay ?? 0,
+          ...opts.to,
+          duration: opts.duration ?? DEFAULTS.duration,
+          delay: opts.delay ?? 0,
           ease: DEFAULTS.ease,
           scrollTrigger: {
             trigger: el,
             start: 'top 85%',
             toggleActions: 'play none none none',
-            ...options.scrollTrigger,
+            ...opts.scrollTrigger,
           },
         }
       );

@@ -2,23 +2,18 @@
  * CLI entry point for the course catalog seeder.
  *
  *   npm run db:seed:catalog
+ *
+ * Uses the same safety rails as the main seed (see ./seeds/context.ts).
  */
 import 'dotenv/config';
-import { PrismaClient } from '@prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
-import pg from 'pg';
+import { createContext } from './seeds/context';
 import { seedCatalog } from './catalog-seeder';
 
-const pool = new pg.Pool({ connectionString: process.env.DIRECT_URL });
-const adapter = new PrismaPg(pool);
-const prisma = new PrismaClient({ adapter });
+const ctx = createContext();
 
-seedCatalog(prisma)
+seedCatalog(ctx.prisma)
   .catch((e) => {
     console.error(e);
     process.exitCode = 1;
   })
-  .finally(async () => {
-    await prisma.$disconnect();
-    await pool.end();
-  });
+  .finally(() => ctx.close());

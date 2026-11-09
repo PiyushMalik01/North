@@ -1,10 +1,11 @@
-import NextAuth, { type NextAuthConfig } from 'next-auth';
+import NextAuth, { CredentialsSignin, type NextAuthConfig } from 'next-auth';
 import { PrismaAdapter } from '@auth/prisma-adapter';
 import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { authBaseConfig } from '@/lib/auth.config';
+import { callerKey, check } from '@/lib/api/rate-limit';
 
 /** How long a role/status claim may be trusted before it is re-read from the DB. */
 const CLAIM_TTL_MS = 60_000;
@@ -12,6 +13,16 @@ const CLAIM_TTL_MS = 60_000;
 /** Emails are compared case-insensitively; store and look them up in one form. */
 export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
+}
+
+/** Password guessing budget: per account and per client, over 15 minutes. */
+const LOGIN_WINDOW_MS = 15 * 60_000;
+const LOGIN_LIMIT_PER_EMAIL = 10;
+const LOGIN_LIMIT_PER_CLIENT = 30;
+
+/** Surfaces as `res.code === 'rate_limited'` from `signIn(..., { redirect: false })`. */
+class LoginRateLimited extends CredentialsSignin {
+  code = 'rate_limited';
 }
 
 const googleId = process.env.GOOGLE_CLIENT_ID?.trim();
@@ -26,10 +37,15 @@ const providers: NextAuthConfig['providers'] = [
       email: { label: 'Email', type: 'email' },
       password: { label: 'Password', type: 'password' },
     },
-    async authorize(credentials) {
+    async authorize(credentials, request) {
       const email = credentials?.email;
       const password = credentials?.password;
       if (typeof email !== 'string' || typeof password !== 'string') return null;
+
+      // Check the budget before bcrypt so a guessing run costs us nothing.
+      const perEmail = check(`login:e:${normalizeEmail(email)}`, LOGIN_LIMIT_PER_EMAIL, LOGIN_WINDOW_MS);
+      const perClient = check(`login:${callerKey(request)}`, LOGIN_LIMIT_PER_CLIENT, LOGIN_WINDOW_MS);
+      if (!perEmail.ok || !perClient.ok) throw new LoginRateLimited();
 
       const user = await prisma.user.findUnique({
         where: { email: normalizeEmail(email) },
