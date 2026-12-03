@@ -14,7 +14,7 @@ Sections 2, 4, 6, 7, 9, 10, 11 and 13 reflect that work; section 16 summarises i
 Section 15 is a snapshot of the end of section 2 and still describes the state at that time.
 Updated 2026-12-03 for "Section 4 - profile, onboarding, recommender" (pull requests #36 to #39, #47, #48 and #50).
 Sections 4, 6, 7, 8, 10 and 11 reflect that work, and items 45 to 52 of section 11 are its known gaps.
-Updated 2026-12-03 for "Section 8 - community completion" (pull requests #42 to #44, #49, #51, #53, #54, #56, #57 and #58).
+Updated 2026-12-03 for "Section 8 - community completion" (pull requests #42 to #44, #49, #51, #53, #54, #56, #57, #58 and #60).
 Sections 4, 6, 7, 9, 10, 11 and 13 reflect that work.
 Section 17 summarises it.
 
@@ -518,12 +518,12 @@ Coding challenges now name their skill, but a coding challenge does not complete
 The coverage and per-area figures below were measured on 2026-12-01 and have not been re-measured.
 Test counts were measured again on 2026-12-03, after section 3.
 
-- Unit tests: 41 files, 500 tests, all passing (`npm test`).
+- Unit tests: 42 files, 503 tests, all passing (`npm test`).
 - Database tests (`npm run test:db`): 33 files, 262 tests (counted with `vitest list`, not run for this update), run against a throwaway database.
   Several runs at once deadlock on the shared test database, so give each run its own `TEST_DATABASE_URL`.
-- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 21 tests in 9 spec files, each run at a desktop width and at 400 px, so 42 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more (44 listed).
+- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 28 tests in 13 spec files, each run at a desktop width and at 400 px, so 56 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more (58 listed in 14 files).
   They only run against a local database.
-  The Section 8 files are `e2e/communities.spec.ts` (create and find a community, join and leave it, a duplicate name) and `e2e/chat.spec.ts` (a direct chat between two learners, reopening it, blocking, a group and leaving it).
+  The Section 8 files are `e2e/communities.spec.ts` (create and find a community, join and leave it, a duplicate name) and `e2e/chat.spec.ts` (a direct chat between two learners, reopening it, blocking, a group and leaving it), `e2e/awards.spec.ts` (replies, awards and social points), `e2e/hubs.spec.ts` (the shared progress board and removing a member) and `e2e/moderation.spec.ts` (an automatic report in the admin queue).
   The Section 4 file is `e2e/profile-recommender.spec.ts` (details and avatar, a claimed skill, the recommender and the plan); the onboarding gate has `e2e/onboarding-gate.spec.ts`.
 - Runner tests (`npm run test:runner`): 22 tests in `src/lib/grader/piston.runner.test.ts`, against a real Piston: each of the 3 challenges solved in all 5 languages, and 7 more (wrong answer, infinite loop, compile error, Java compile error, runtime error, no network, huge output).
   They are skipped when `PISTON_URL` is not set.
@@ -834,7 +834,7 @@ See section 11, items 1 and 39 to 44.
 
 ## 17. Section 8: community completion (2026-12-03)
 
-Merged to `main` on 2026-12-03 as pull requests #42 to #44, #49, #51, #53, #54, #56, #57 and #58.
+Merged to `main` on 2026-12-03 as pull requests #42 to #44, #49, #51, #53, #54, #56, #57, #58 and #60.
 
 **Schema.**
 Migration `20261208000000_community_completion` (#43, section 4): ownership, the college label, social points, `Award`, `UserBlock`, the hub sharing switch and the nullable report author.
@@ -861,8 +861,8 @@ The server fixes reject control characters in the post sign-in path, report AI s
 The client fixes make admin screens report success only after the server answers, drop a signed-out account's late responses, and clear the query cache on sign-out.
 The zone map moved to `src/constants/zones.ts` (from a component folder), and the two community searches share one `escapeLike` helper.
 
-**Tests (#57).**
-Browser tests `e2e/communities.spec.ts` and `e2e/chat.spec.ts`; database tests for the huddle routes except `report` (`src/app/api/huddle/report/route.ts`, which has none).
+**Tests (#57, #60).**
+Browser tests `e2e/communities.spec.ts` and `e2e/chat.spec.ts` (#57), then `e2e/awards.spec.ts`, `e2e/hubs.spec.ts` and `e2e/moderation.spec.ts` (#60); database tests for the huddle routes except `report` (`src/app/api/huddle/report/route.ts`, which has none).
 
 **Known gaps.**
 See section 11, items 53 to 60.
