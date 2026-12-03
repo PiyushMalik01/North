@@ -19,7 +19,7 @@ interface Msg {
 
 const MAX_USER_TURNS = 4;
 const INTRO_LINES = [
-  "hey — i'm nor.",
+  "hey - i'm nor.",
   "your guide here. i'll help you figure out where to start, keep you moving, and i'm around whenever you're stuck.",
   'i already caught a vibe from your answers. let me make it official.',
 ];
@@ -28,7 +28,7 @@ let mid = 0;
 
 export function NorStep() {
   const router = useRouter();
-  const { markCompleted } = useOnboardingStore();
+  const { markCompleted, setNorAnswer } = useOnboardingStore();
   const [phase, setPhase] = useState<'intro' | 'chat'>('intro');
   const [messages, setMessages] = useState<Msg[]>([]);
   const [chips, setChips] = useState<string[]>([]);
@@ -43,6 +43,8 @@ export function NorStep() {
   const promptContext = useRef<{ name: string; profile: OnboardingProfile } | null>(null);
   const apiMsgs = useRef<{ role: 'user' | 'assistant'; content: string }[]>([]);
   const userTurns = useRef(0);
+  // The gap nor's last message asked about; the next reply is stored under it.
+  const asked = useRef<ReturnType<typeof parseNorMessage>['ask']>(null);
   const kicked = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -92,6 +94,7 @@ export function NorStep() {
         return u;
       });
       apiMsgs.current.push({ role: 'assistant', content: raw });
+      asked.current = parsed.ask;
       if (parsed.done || userTurns.current >= MAX_USER_TURNS) setEnded(true);
       else setChips(parsed.options);
     } catch {
@@ -99,7 +102,7 @@ export function NorStep() {
         const u = [...m];
         u[u.length - 1] = {
           ...u[u.length - 1],
-          text: "can't reach my brain right now — connect an AI in /admin, or just jump in.",
+          text: "can't reach my brain right now - connect an AI in /admin, or just jump in.",
         };
         return u;
       });
@@ -123,13 +126,15 @@ export function NorStep() {
       const v = text.trim();
       if (!v || streaming || ended) return;
       userTurns.current += 1;
+      if (asked.current) setNorAnswer(asked.current, v.slice(0, 200));
+      asked.current = null;
       setMessages((m) => [...m, { id: mid++, role: 'user', text: v }]);
       setInput('');
       setChips([]);
       apiMsgs.current.push({ role: 'user', content: v });
       stream(apiMsgs.current);
     },
-    [streaming, ended, stream],
+    [streaming, ended, stream, setNorAnswer],
   );
 
   /**
@@ -150,12 +155,12 @@ export function NorStep() {
         body: JSON.stringify(data),
       });
       if (!res.ok) {
-        setSaveError("couldn't save your profile — check your connection and try again.");
+        setSaveError("couldn't save your profile - check your connection and try again.");
         setSaving(false);
         return;
       }
     } catch {
-      setSaveError("couldn't reach the server — check your connection and try again.");
+      setSaveError("couldn't reach the server - check your connection and try again.");
       setSaving(false);
       return;
     }
