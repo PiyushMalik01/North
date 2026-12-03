@@ -46,7 +46,7 @@ export function ReasoningSection({ attemptId, section, onSubmit }: ReasoningSect
           {section.questions[0]?.prompt}
         </label>
         <p className="text-[12.5px] leading-[1.5] text-[var(--ink-2)]">
-          Explain it the way you would to a classmate. This part counts for half of your score, so
+          Explain it the way you would to a classmate. This part counts for the largest share of your score, so
           use your own words: pasting into this box is turned off.
         </p>
         <textarea

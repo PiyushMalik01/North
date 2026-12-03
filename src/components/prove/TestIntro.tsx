@@ -33,6 +33,7 @@ interface TestIntroProps {
 export function TestIntro({ summary, blockers, checking, resuming, onStart }: TestIntroProps) {
   const [busy, setBusy] = useState(false);
   const locked = blockers !== null;
+  const hasCoding = summary.sections.some((s) => s.kind === 'CODING');
   const total = summary.sections.reduce((sum, s) => sum + s.weight, 0);
 
   const start = async () => {
@@ -45,7 +46,7 @@ export function TestIntro({ summary, blockers, checking, resuming, onStart }: Te
     <Panel className="space-y-5 p-5 sm:p-6">
       <div>
         <PanelTitle>
-          {summary.sections.length === 4 ? 'Four' : 'Three'} sections, one pass mark
+          {hasCoding ? 'Four' : 'Three'} sections, one pass mark
         </PanelTitle>
         <p className="mt-1 text-[13px] leading-[1.55] text-[var(--ink-2)]">
           You pass with {summary.passPercent}% or more overall. You can retake the test at any time,
@@ -81,8 +82,9 @@ export function TestIntro({ summary, blockers, checking, resuming, onStart }: Te
       </ol>
 
       <p className="text-[13px] leading-[1.55] text-[var(--ink)]">
-        The written explanation counts for the most. It must be typed in your own words: pasting into
-        that box, and into the code editor, is turned off.
+        The written explanation counts for {hasCoding ? 'the largest part' : 'half'} of your score. It
+        must be typed in your own words: pasting into that box{hasCoding && ' and the code editor'} is
+        turned off.
       </p>
 
       {!summary.hasTest ? (

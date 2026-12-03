@@ -39,9 +39,9 @@ async function oldTest() {
   // An admin changed the written answer's weight and the quiz's length.
   await prisma.assessmentSection.createMany({
     data: [
-      { kind: 'QUIZ', sortOrder: 0, weight: 20, questionCount: 3 },
-      { kind: 'RAPID_FIRE', sortOrder: 1, weight: 25, questionCount: 4, timeLimitSec: 60 },
-      { kind: 'REASONING', sortOrder: 2, weight: 55, questionCount: 1 },
+      { kind: 'QUIZ' as const, sortOrder: 0, weight: 20, questionCount: 3 },
+      { kind: 'RAPID_FIRE' as const, sortOrder: 1, weight: 25, questionCount: 4, timeLimitSec: 60 },
+      { kind: 'REASONING' as const, sortOrder: 2, weight: 55, questionCount: 1 },
     ].map((s) => ({ ...s, assessmentId })),
   });
   return { first, assessmentId };
