@@ -41,7 +41,13 @@ interface GradeResponse {
 
 const fmt = (v: unknown) => JSON.stringify(v);
 
-export function CodeChallenge({ challenge }: { challenge: PublicChallenge }) {
+export function CodeChallenge({
+  challenge,
+  gradingEnabled,
+}: {
+  challenge: PublicChallenge;
+  gradingEnabled: boolean;
+}) {
   const [source, setSource] = useState(challenge.starter);
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<GradeResponse | null>(null);
@@ -117,7 +123,7 @@ export function CodeChallenge({ challenge }: { challenge: PublicChallenge }) {
             <span className="font-mono text-[12px] text-[var(--ink-2)]">solution.js</span>
             <button
               onClick={submit}
-              disabled={running}
+              disabled={running || !gradingEnabled}
               className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-semibold transition hover:opacity-90 disabled:opacity-50"
               style={{ background: 'var(--active)', color: 'var(--active-fg)' }}
             >
@@ -125,6 +131,15 @@ export function CodeChallenge({ challenge }: { challenge: PublicChallenge }) {
               {running ? 'Grading in sandbox…' : 'Submit'}
             </button>
           </div>
+          {!gradingEnabled && (
+            <p
+              role="status"
+              className="border-b border-[var(--line)] px-4 py-2.5 text-[12.5px] text-[var(--ink-2)]"
+            >
+              Submissions are paused while the code runner is being replaced. You can still read
+              the challenge and draft a solution.
+            </p>
+          )}
           <Editor
             height="340px"
             defaultLanguage="javascript"
