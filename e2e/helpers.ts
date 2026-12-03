@@ -45,6 +45,43 @@ export function watchErrors(page: Page): string[] {
 }
 
 /**
+ * Insert one practice submission for the student and return a function that removes it.
+ * Rows are written directly because the CI browser job has no code runner.
+ */
+export async function insertStudentSubmission(
+  challengeId: string,
+  language: string,
+  source: string
+): Promise<() => Promise<void>> {
+  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    const { rows } = await client.query<{ id: string }>('SELECT id FROM "User" WHERE email = $1', [
+      STUDENT_EMAIL,
+    ]);
+    const userId = rows[0]?.id;
+    if (!userId) throw new Error(`Seeded student ${STUDENT_EMAIL} not found`);
+    const id = `e2e-history-${Date.now()}`;
+    await client.query(
+      `INSERT INTO "CodeSubmission" (id, "userId", "challengeId", source, fingerprint, language, passed, "passedCount", total)
+       VALUES ($1, $2, $3, $4, '{}', $5, false, 1, 3)`,
+      [id, userId, challengeId, source, language]
+    );
+    return async () => {
+      const c = new Client({ connectionString: process.env.DATABASE_URL });
+      await c.connect();
+      try {
+        await c.query('DELETE FROM "CodeSubmission" WHERE id = $1', [id]);
+      } finally {
+        await c.end();
+      }
+    };
+  } finally {
+    await client.end();
+  }
+}
+
+/**
  * Forget the student's skill test attempts, so a test can start one from
  * nothing. Safe to call before and after: the suite only ever runs against a
  * local database (see playwright.config.ts).
