@@ -62,7 +62,7 @@ export const GET = route(async () => {
       FROM "ActivityLog" WHERE "createdAt" >= ${windowStart} GROUP BY 1`,
     prisma.activityLog.groupBy({
       by: ['action'],
-      where: { createdAt: { gte: windowStart } },
+      where: { createdAt: { gte: windowStart }, action: { not: 'streak.freeze' } },
       _count: { action: true },
       orderBy: { _count: { action: 'desc' } },
       take: 8,
@@ -85,6 +85,7 @@ export const GET = route(async () => {
   };
 
   const recent = await prisma.activityLog.findMany({
+    where: { action: { not: 'streak.freeze' } },
     orderBy: { createdAt: 'desc' },
     take: 12,
     select: {

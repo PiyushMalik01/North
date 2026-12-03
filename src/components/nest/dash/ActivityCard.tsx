@@ -22,14 +22,14 @@ const RANGES = [
 ] as const;
 
 export function ActivityCard() {
-  const { activity, loading, failed } = useActivityLog();
+  const { activity, today, loading, failed } = useActivityLog();
   // Not a real zero until the server has answered.
   const pending = loading || failed;
   const [rangeKey, setRangeKey] = useState<'7' | '30'>('7');
   const reduce = useReducedMotion();
 
   const range = RANGES.find((r) => r.key === rangeKey) ?? RANGES[0];
-  const keys = lastDays(range.days);
+  const keys = lastDays(range.days, today);
   const sum = total(activity, keys);
   const days = activeCount(activity, keys);
   const max = Math.max(1, ...keys.map((k) => dayOf(activity, k).xp));
@@ -116,8 +116,8 @@ export function ActivityCard() {
             ? 'Could not load your activity.'
             : 'Loading your activity.'
           : empty
-          ? 'Nothing logged yet. Finish one lesson and this fills in from tomorrow.'
-          : `Active on ${days} of the last ${range.days} days · ${sum.materials} lesson${sum.materials === 1 ? '' : 's'}, ${sum.proves} assessment${sum.proves === 1 ? '' : 's'}.`}
+            ? 'Nothing logged yet. Finish one lesson and this fills in from tomorrow.'
+            : `Active on ${days} of the last ${range.days} days · ${sum.materials} lesson${sum.materials === 1 ? '' : 's'}, ${sum.proves} assessment${sum.proves === 1 ? '' : 's'}.`}
       </p>
     </div>
   );

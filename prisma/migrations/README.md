@@ -19,6 +19,7 @@ The migrations, in order.
 | `20261208000000_community_completion` | Community and thread owners, a college label, `User.socialPoints`, a progress-sharing flag, automatic reports (`Report.reporterId` nullable), `Award` and `UserBlock` with RLS, and a unique index that makes `Message.clientId` a dedupe key per thread and sender (repeats are blanked first). Additive apart from the nullable `reporterId` and that one-time blanking of repeated `clientId` values (no message is deleted). |
 | `20261209000000_play_layer` | The play layer: the `PlayKind` enum, `PlayPrompt`, `StackDeal`, `DailyPuzzle`, `DailyPuzzleAttempt` and `NodeMemory` with RLS, plus `UserProfile.calmMode`, `Question.practice` and `CodeSubmission.elapsedMs`. Additive. |
 | `20261211000600_nor_upgrades` | Nor's stored chat history (`NorMessage` with the `NorRole` and `NorMode` enums, RLS), the Say it straight rubric `LearningContent.explainRubric`, and the AI mark columns on `LessonExplanation`. Additive. |
+| `20261212000000_streaks_friends` | `UserProfile.longestStreak` (starts from the current streak), `streakFreezes` (0 to 2, with a CHECK) and `attributesAt`; the dim state of a recalled node (`NodeMemory.dimmedAt`, `rightInARow`); `Friendship` with RLS, one row per pair in id order, which also carries the pair's duo streak. Additive. |
 
 ## A fresh database
 

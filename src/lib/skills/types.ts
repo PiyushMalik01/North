@@ -39,6 +39,12 @@ export interface SkillNodeSummary {
   placed: boolean;
   /** The level the learner says they already know this at, if they said. */
   claimedLevel: SkillDifficulty | null;
+  /**
+   * The signed-in learner's recall state. A dim node is still done and still clears
+   * its dependants.
+   */
+  dimmed: boolean;
+  lastRecalledAt: string | null;
 }
 
 export interface KnownClaim {

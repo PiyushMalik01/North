@@ -27,6 +27,7 @@ import {
   longestStreak,
   shiftDay,
   total,
+  weekdayOf,
   type ActivityLog,
   type DayActivity,
 } from '@/lib/platform/activity';
@@ -114,6 +115,8 @@ export interface Snapshot {
 
   proves: { passed: number; total: number };
   questsReady: number;
+  /** Quests ever claimed, for the quests badge. */
+  questsClaimed: number;
   questXpAvailable: number;
 
   nextStep: NextStep;
@@ -122,8 +125,7 @@ export interface Snapshot {
 const DAY_LABEL = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 function labelFor(key: string): string {
-  const [y, m, d] = key.split('-').map(Number);
-  return DAY_LABEL[new Date(y, m - 1, d).getDay()];
+  return DAY_LABEL[weekdayOf(key)];
 }
 
 /**
@@ -264,12 +266,13 @@ export function useSnapshot(): Snapshot & { status: LoadStatus } {
   const status = useLoadStatus();
   const xp = useProgressStore((s) => s.xp);
   // The per-day log is the server's, not the browser's. See useActivityLog.
-  const { activity } = useActivityLog();
+  const { activity, today, questsClaimed, frozen } = useActivityLog();
   const tree = useSkillStore((s) => primaryTree(s.trees));
   const completedMaterialIds = useProgressStore((s) => s.completedMaterialIds);
   const completedCourseIds = useProgressStore((s) => s.completedCourseIds);
   const quests = useQuestStore((s) => s.quests);
   const streak = useProgressStore((s) => s.streakDays);
+  const serverLongest = useProgressStore((s) => s.longestStreak);
 
   const courses = useContentStore((s) => s.courses);
   const materials = useContentStore((s) => s.materials);
@@ -284,8 +287,12 @@ export function useSnapshot(): Snapshot & { status: LoadStatus } {
         completedCourseIds,
         quests,
         streak,
+        longestStreak: serverLongest,
+        frozen,
         courses,
         materials,
+        today,
+        questsClaimed,
       }),
     [
       xp,
@@ -295,8 +302,12 @@ export function useSnapshot(): Snapshot & { status: LoadStatus } {
       completedCourseIds,
       quests,
       streak,
+      serverLongest,
+      frozen,
       courses,
       materials,
+      today,
+      questsClaimed,
     ]
   );
   return useMemo(() => ({ ...snap, status }), [snap, status]);
@@ -313,9 +324,15 @@ export function buildSnapshot(input: {
   /** The server's quests; empty until they have loaded. */
   quests: QuestDTO[];
   streak: number;
+  /** The server's longest streak; the log below is only a floor for it. */
+  longestStreak?: number;
+  /** IST days a freeze covered, which keep a logged run unbroken. */
+  frozen?: string[];
   courses: Course[];
   materials: Material[];
   today?: string;
+  /** Lifetime claims from the server's activity log. */
+  questsClaimed?: number;
 }): Snapshot {
   const {
     xp,
@@ -325,9 +342,12 @@ export function buildSnapshot(input: {
     completedCourseIds,
     quests,
     streak,
+    longestStreak: serverLongest = 0,
+    frozen = [],
     courses,
     materials,
     today = dayKey(),
+    questsClaimed = 0,
   } = input;
 
   const weekKeys = lastDays(7, today);
@@ -389,7 +409,8 @@ export function buildSnapshot(input: {
     levelPct: xpIntoLevel(xp),
     xpToNext: xpToNextLevel(xp),
     streak,
-    bestStreak: Math.max(streak, longestStreak(activity)),
+    // The server's value can start below the log's (it began at the migration), so the log is a floor.
+    bestStreak: Math.max(streak, serverLongest, longestStreak(activity, frozen)),
     activeToday,
     week: weekKeys.map((key) => ({ key, label: labelFor(key), day: dayOf(activity, key) })),
     weekTotal: total(activity, weekKeys),
@@ -414,6 +435,7 @@ export function buildSnapshot(input: {
     // A skill is proven when its test is passed, and the server marks the node done.
     proves: { passed: treeNodes.filter((n) => n.state === 'done').length, total: treeNodes.length },
     questsReady,
+    questsClaimed,
     questXpAvailable,
     nextStep: pickNextStep({
       isNewcomer,

@@ -1,11 +1,13 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { refreshAttributes } from '@/lib/progress/attributes';
 import {
   NEUTRAL_ATTRIBUTES,
   levelFromXp,
   rankFromXp,
   xpIntoLevel,
-  nextStreak,
+  advanceStreak,
+  displayStreak,
   type ProgressSnapshot,
 } from '@/lib/progress/shared';
 
@@ -65,26 +67,59 @@ export async function applyActivity(
   const now = new Date();
   const profile = await tx.userProfile.findUniqueOrThrow({
     where: { userId },
-    select: { xp: true, dayStreak: true, lastActiveDate: true },
+    select: {
+      xp: true,
+      dayStreak: true,
+      streakFreezes: true,
+      longestStreak: true,
+      lastActiveDate: true,
+    },
   });
 
   const xpDelta = args.xp ?? 0;
   const xp = Math.max(0, profile.xp + xpDelta);
+
+  // Taking XP back (an un-tick) is not activity, so it leaves the streak alone.
+  const streak =
+    xpDelta < 0
+      ? null
+      : advanceStreak(
+          {
+            streak: profile.dayStreak,
+            freezes: profile.streakFreezes,
+            longest: profile.longestStreak,
+            lastActive: profile.lastActiveDate,
+          },
+          now
+        );
 
   await tx.userProfile.update({
     where: { userId },
     data: {
       xp,
       rank: rankFromXp(xp),
-      // Taking XP back (an un-tick) is not activity, so it leaves the streak alone.
-      ...(xpDelta < 0
-        ? {}
-        : {
-            dayStreak: nextStreak(profile.dayStreak, profile.lastActiveDate, now),
+      ...(streak
+        ? {
+            dayStreak: streak.streak,
+            streakFreezes: streak.freezes,
+            longestStreak: streak.longest,
             lastActiveDate: now,
-          }),
+          }
+        : {}),
     },
   });
+
+  // Under the learner lock, so a day is spent once: the next call sees lastActiveDate = now.
+  if (streak?.frozenDays.length) {
+    await tx.activityLog.createMany({
+      data: streak.frozenDays.map((day) => ({
+        userId,
+        action: 'streak.freeze',
+        xpEarned: 0,
+        details: { day },
+      })),
+    });
+  }
 
   await tx.activityLog.create({
     data: {
@@ -97,6 +132,7 @@ export async function applyActivity(
 }
 
 export async function readProgress(userId: string): Promise<ProgressSnapshot> {
+  await refreshAttributes(userId, new Date());
   const [materials, courses, profile] = await Promise.all([
     prisma.userMaterialProgress.findMany({ where: { userId }, select: { materialId: true } }),
     prisma.userCourseProgress.findMany({ where: { userId }, select: { courseId: true } }),
@@ -106,6 +142,9 @@ export async function readProgress(userId: string): Promise<ProgressSnapshot> {
         xp: true,
         rank: true,
         dayStreak: true,
+        streakFreezes: true,
+        longestStreak: true,
+        lastActiveDate: true,
         goal: true,
         onboardingCompleted: true,
         depth: true,
@@ -123,7 +162,14 @@ export async function readProgress(userId: string): Promise<ProgressSnapshot> {
     level: levelFromXp(xp),
     xpIntoLevel: xpIntoLevel(xp),
     rank: profile?.rank ?? rankFromXp(xp),
-    streakDays: profile?.dayStreak ?? 0,
+    streakDays: profile
+      ? displayStreak(
+          { streak: profile.dayStreak, freezes: profile.streakFreezes, lastActive: profile.lastActiveDate },
+          new Date()
+        )
+      : 0,
+    longestStreak: profile?.longestStreak ?? 0,
+    streakFreezes: profile?.streakFreezes ?? 0,
     goal: profile?.goal ?? null,
     onboardingCompleted: profile?.onboardingCompleted ?? false,
     attributes: profile

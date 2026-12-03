@@ -83,6 +83,10 @@ model User {
   nodeMemories        NodeMemory[]
   norMessages         NorMessage[]
 
+  // friends (one row per pair, see Friendship)
+  friendshipsLow  Friendship[] @relation("friendLow")
+  friendshipsHigh Friendship[] @relation("friendHigh")
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -212,6 +216,12 @@ model UserProfile {
   track       String[] @default([])
   /// Triples every play answer window. Snapshotted onto a prompt when it opens.
   calmMode    Boolean  @default(false)
+  /// Longest day streak ever reached. Never falls.
+  longestStreak Int       @default(0)
+  /// Streak freezes held, 0 to 2 (CHECK in the migration).
+  streakFreezes Int       @default(0)
+  /// When the five attributes were last derived from real signals.
+  attributesAt  DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1375,6 +1385,10 @@ model NodeMemory {
   lastRecalledAt  DateTime?
   /// The dueAt a 48 hour lapse was already counted for.
   lapseCountedFor DateTime?
+  /// Set when missed echoes dim the node, cleared by three right in a row.
+  /// A dim node keeps its proven status.
+  dimmedAt        DateTime?
+  rightInARow     Int       @default(0)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -1404,4 +1418,32 @@ model NorMessage {
   createdAt DateTime @default(now())
 
   @@index([userId, createdAt])
+}
+
+// ─── Friends ────────────────────────────────────────────────
+
+enum FriendStatus {
+  PENDING
+  ACCEPTED
+}
+
+/// One row per pair of learners. The pair is stored in id order (lowId < highId,
+/// CHECK in the migration), so "one row per pair" is a plain unique index.
+model Friendship {
+  id           String       @id @default(cuid())
+  lowId        String
+  highId       String
+  low          User         @relation("friendLow", fields: [lowId], references: [id], onDelete: Cascade)
+  high         User         @relation("friendHigh", fields: [highId], references: [id], onDelete: Cascade)
+  /// Who asked. Always lowId or highId (CHECK in the migration).
+  requesterId  String
+  status       FriendStatus @default(PENDING)
+  /// Duo streak between the two: who invited, and the play day it began once accepted.
+  duoInvitedBy String?
+  duoSince     DateTime?    @db.Date
+  createdAt    DateTime     @default(now())
+  acceptedAt   DateTime?
+
+  @@unique([lowId, highId])
+  @@index([highId])
 }

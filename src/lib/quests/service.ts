@@ -49,7 +49,7 @@ async function measure(
       return count(tx, userId, ['assessment.passed'], since);
     case 'activeDays': {
       const rows = await tx.$queryRaw<{ n: bigint }[]>`
-        SELECT COUNT(DISTINCT date_trunc('day', "createdAt"))::bigint AS n
+        SELECT COUNT(DISTINCT date_trunc('day', "createdAt" + interval '5 hours 30 minutes'))::bigint AS n
         FROM "ActivityLog"
         WHERE "userId" = ${userId} AND action = ANY(${ACTIVE}) AND "createdAt" >= ${since}`;
       return Number(rows[0]?.n ?? 0);

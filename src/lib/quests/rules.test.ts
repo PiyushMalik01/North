@@ -7,28 +7,41 @@ describe('periodBounds', () => {
   // 2026-12-03 is a Thursday.
   const thursday = new Date('2026-12-03T15:30:00Z');
 
-  it('runs a day from UTC midnight', () => {
+  it('runs a day from IST midnight', () => {
     const { start, end } = periodBounds('daily', thursday);
     expect([iso(start), iso(end)]).toEqual([
-      '2026-12-03T00:00:00.000Z',
-      '2026-12-04T00:00:00.000Z',
+      '2026-12-02T18:30:00.000Z',
+      '2026-12-03T18:30:00.000Z',
     ]);
   });
 
-  it('starts the week on Monday', () => {
+  it('turns the day over at 18:30 UTC', () => {
+    expect(iso(periodBounds('daily', new Date('2026-12-03T18:29:59Z')).start)).toBe(
+      '2026-12-02T18:30:00.000Z'
+    );
+    expect(iso(periodBounds('daily', new Date('2026-12-03T18:30:00Z')).start)).toBe(
+      '2026-12-03T18:30:00.000Z'
+    );
+  });
+
+  it('starts the week on Monday, IST midnight', () => {
     const { start, end } = periodBounds('weekly', thursday);
     expect([iso(start), iso(end)]).toEqual([
-      '2026-11-30T00:00:00.000Z',
-      '2026-12-07T00:00:00.000Z',
+      '2026-11-29T18:30:00.000Z',
+      '2026-12-06T18:30:00.000Z',
     ]);
   });
 
   it('keeps Monday and Sunday in the right week', () => {
-    expect(iso(periodBounds('weekly', new Date('2026-11-30T00:00:00Z')).start)).toBe(
-      '2026-11-30T00:00:00.000Z'
+    // Monday 00:00 IST is Sunday 18:30 UTC.
+    expect(iso(periodBounds('weekly', new Date('2026-11-29T18:30:00Z')).start)).toBe(
+      '2026-11-29T18:30:00.000Z'
     );
-    expect(iso(periodBounds('weekly', new Date('2026-12-06T23:59:59Z')).start)).toBe(
-      '2026-11-30T00:00:00.000Z'
+    expect(iso(periodBounds('weekly', new Date('2026-11-29T18:29:59Z')).start)).toBe(
+      '2026-11-22T18:30:00.000Z'
+    );
+    expect(iso(periodBounds('weekly', new Date('2026-12-06T18:29:59Z')).start)).toBe(
+      '2026-11-29T18:30:00.000Z'
     );
   });
 

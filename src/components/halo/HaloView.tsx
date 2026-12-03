@@ -30,7 +30,7 @@ import { useActivityLog } from '@/lib/activity/useActivity';
  */
 export function HaloView() {
   const snap = useSnapshot();
-  const { events, activity } = useActivityLog();
+  const { events, activity, today } = useActivityLog();
   const { name, initial, signedIn } = useIdentity();
   const avatar = useMyAvatar(signedIn);
 
@@ -38,7 +38,7 @@ export function HaloView() {
   const earned = gleamStates.filter((g) => g.earned).length;
 
   return (
-    <Page rail={<HaloRail snap={snap} activeDays={activeCount(activity, lastDays(30))} />}>
+    <Page rail={<HaloRail snap={snap} activeDays={activeCount(activity, lastDays(30, today))} />}>
       <PageHeader
         zone="halo"
         title="Your record"
@@ -88,7 +88,7 @@ export function HaloView() {
 
       <div className="mt-4 grid grid-cols-1 gap-3.5 lg:grid-cols-2">
         <StreakGrid />
-        <HowYouLearn snap={snap} activeDays={activeCount(activity, lastDays(30))} />
+        <HowYouLearn snap={snap} activeDays={activeCount(activity, lastDays(30, today))} />
       </div>
 
       <div className="mt-3.5">
@@ -131,7 +131,10 @@ function HeroStat({ value, label }: { value: number; label: string }) {
   return (
     <div>
       <dd className="text-[24px] font-extrabold leading-none tabular-nums">{value}</dd>
-      <dt className="mt-1 text-[10px] font-bold uppercase tracking-[0.06em]" style={{ color: inkAlpha(0.55) }}>
+      <dt
+        className="mt-1 text-[10px] font-bold uppercase tracking-[0.06em]"
+        style={{ color: inkAlpha(0.55) }}
+      >
         {label}
       </dt>
     </div>
@@ -150,7 +153,8 @@ function HowYouLearn({
   activeDays: number;
 }) {
   const started = snap.courses.inProgress.length + snap.courses.completed.length;
-  const followThrough = started > 0 ? Math.round((snap.courses.completed.length / started) * 100) : 0;
+  const followThrough =
+    started > 0 ? Math.round((snap.courses.completed.length / started) * 100) : 0;
   const deepNodes = snap.branches.reduce((sum, b) => sum + b.done, 0);
   const depth = snap.nodes.total ? Math.round((deepNodes / snap.nodes.total) * 100) : 0;
 
@@ -264,8 +268,8 @@ function HaloRail({
           {formatMinutes(snap.materials.minutesDone)}
         </p>
         <p className="mt-1.5 text-[12px] leading-[1.5] text-[var(--ink-2)]">
-          Added up from the length of every lesson you have ticked off. Active on {activeDays} of the
-          last 30 days.
+          Added up from the length of every lesson you have ticked off. Active on {activeDays} of
+          the last 30 days.
         </p>
       </div>
 
