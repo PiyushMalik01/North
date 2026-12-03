@@ -1,5 +1,11 @@
-import { describe, it, expect } from 'vitest';
-import { buildSnapshot, formatMinutes, availableNodes, shortestStarter, loadStatus } from './metrics';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import {
+  buildSnapshot,
+  formatMinutes,
+  availableNodes,
+  shortestStarter,
+  loadStatus,
+} from './metrics';
 import type { NodeState, SkillNodeSummary, SkillTreeDTO } from '@/lib/skills/types';
 import { contentSeed } from '@/data/platform/content';
 import type { ActivityLog } from '@/lib/platform/activity';
@@ -78,6 +84,38 @@ function snap(overrides: Partial<Parameters<typeof buildSnapshot>[0]> = {}) {
     ...overrides,
   });
 }
+
+describe('the week of day keys', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('never reads the browser zone, so any zone gets the same keys and labels', () => {
+    const local = [
+      'getDate',
+      'getDay',
+      'getMonth',
+      'getFullYear',
+      'getHours',
+      'setDate',
+      'getTimezoneOffset',
+    ] as const;
+    for (const m of local) {
+      vi.spyOn(Date.prototype, m).mockImplementation(() => {
+        throw new Error(`read the local zone via ${m}`);
+      });
+    }
+    const week = snap().week;
+    expect(week.map((d) => d.key)).toEqual([
+      '2026-08-14',
+      '2026-08-15',
+      '2026-08-16',
+      '2026-08-17',
+      '2026-08-18',
+      '2026-08-19',
+      '2026-08-20',
+    ]);
+    expect(week.map((d) => d.label).join('')).toBe('FSSMTWT');
+  });
+});
 
 describe('a brand new learner', () => {
   const s = snap();
@@ -205,7 +243,9 @@ describe('active today', () => {
   });
 
   it('is not active on a day with an empty row', () => {
-    const s = snap({ activity: { [TODAY]: { xp: 0, materials: 0, proves: 0, quests: 0, minutes: 0 } } });
+    const s = snap({
+      activity: { [TODAY]: { xp: 0, materials: 0, proves: 0, quests: 0, minutes: 0 } },
+    });
     expect(s.activeToday).toBe(false);
   });
 });

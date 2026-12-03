@@ -27,6 +27,7 @@ import {
   longestStreak,
   shiftDay,
   total,
+  weekdayOf,
   type ActivityLog,
   type DayActivity,
 } from '@/lib/platform/activity';
@@ -122,8 +123,7 @@ export interface Snapshot {
 const DAY_LABEL = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 function labelFor(key: string): string {
-  const [y, m, d] = key.split('-').map(Number);
-  return DAY_LABEL[new Date(y, m - 1, d).getDay()];
+  return DAY_LABEL[weekdayOf(key)];
 }
 
 /**
@@ -264,7 +264,7 @@ export function useSnapshot(): Snapshot & { status: LoadStatus } {
   const status = useLoadStatus();
   const xp = useProgressStore((s) => s.xp);
   // The per-day log is the server's, not the browser's. See useActivityLog.
-  const { activity } = useActivityLog();
+  const { activity, today } = useActivityLog();
   const tree = useSkillStore((s) => primaryTree(s.trees));
   const completedMaterialIds = useProgressStore((s) => s.completedMaterialIds);
   const completedCourseIds = useProgressStore((s) => s.completedCourseIds);
@@ -286,6 +286,7 @@ export function useSnapshot(): Snapshot & { status: LoadStatus } {
         streak,
         courses,
         materials,
+        today,
       }),
     [
       xp,
@@ -297,6 +298,7 @@ export function useSnapshot(): Snapshot & { status: LoadStatus } {
       streak,
       courses,
       materials,
+      today,
     ]
   );
   return useMemo(() => ({ ...snap, status }), [snap, status]);

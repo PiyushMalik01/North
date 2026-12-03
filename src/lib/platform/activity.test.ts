@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
   activeCount,
   dayKey,
@@ -7,6 +7,7 @@ import {
   relativeTime,
   shiftDay,
   total,
+  weekdayOf,
   type ActivityLog,
 } from './activity';
 
@@ -86,7 +87,38 @@ describe('relativeTime', () => {
 });
 
 describe('dayKey', () => {
-  it('formats the local date, zero padded', () => {
-    expect(dayKey(new Date(2026, 0, 5))).toBe('2026-01-05');
+  it('is the IST day, zero padded', () => {
+    expect(dayKey(new Date('2026-01-05T12:00:00Z'))).toBe('2026-01-05');
+  });
+
+  it('turns over at 18:30 UTC', () => {
+    expect(dayKey(new Date('2026-01-05T18:29:59Z'))).toBe('2026-01-05');
+    expect(dayKey(new Date('2026-01-05T18:30:00Z'))).toBe('2026-01-06');
+  });
+});
+
+describe('day keys in any browser zone', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('never read the local zone', () => {
+    const local = [
+      'getDate',
+      'getDay',
+      'getMonth',
+      'getFullYear',
+      'getHours',
+      'setDate',
+      'getTimezoneOffset',
+    ] as const;
+    for (const m of local) {
+      vi.spyOn(Date.prototype, m).mockImplementation(() => {
+        throw new Error(`read the local zone via ${m}`);
+      });
+    }
+    expect(dayKey(new Date('2026-08-20T20:00:00Z'))).toBe('2026-08-21');
+    expect(shiftDay('2026-03-08', 1)).toBe('2026-03-09');
+    expect(shiftDay('2026-12-31', 1)).toBe('2027-01-01');
+    expect(lastDays(3, '2026-08-20')).toEqual(['2026-08-18', '2026-08-19', '2026-08-20']);
+    expect(weekdayOf('2026-08-20')).toBe(4);
   });
 });

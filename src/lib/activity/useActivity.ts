@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ActivityDay, ActivityEntry, ActivityResponse } from '@/app/api/activity/route';
-import { EMPTY_DAY, type ActivityEvent, type ActivityLog } from '@/lib/platform/activity';
+import { EMPTY_DAY, dayKey, type ActivityEvent, type ActivityLog } from '@/lib/platform/activity';
 
 export type { ActivityEntry, ActivityDay, ActivityResponse } from '@/app/api/activity/route';
 
@@ -52,6 +52,8 @@ export function kindOf(action: string): ActivityEvent['kind'] {
  */
 export function useActivityLog(): {
   activity: ActivityLog;
+  /** The server's IST day until it answers, then the server's own `today`. */
+  today: string;
   events: ActivityEvent[];
   loading: boolean;
   /** The request failed, so the empty log is not a real zero. */
@@ -62,7 +64,10 @@ export function useActivityLog(): {
   const activity = useMemo<ActivityLog>(() => toActivityLog(data?.days ?? []), [data]);
   const events = useMemo<ActivityEvent[]>(() => toEvents(data?.trail ?? []), [data]);
 
-  return { activity, events, loading: isPending, failed: !isPending && data == null };
+  // An unanswered or failed request falls back to the pure IST day, never the browser's.
+  const today = data?.today ?? dayKey();
+
+  return { activity, events, today, loading: isPending, failed: !isPending && data == null };
 }
 
 /** Fold the server's per-day rows into the log shape `buildSnapshot` expects. */

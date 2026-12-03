@@ -5,7 +5,7 @@ import { Flame } from 'lucide-react';
 import { useProgressStore } from '@/store/progressStore';
 import { Explain } from '@/components/app/ui/Explain';
 import { PASTEL } from '@/components/app/ui/palette';
-import { dayKey, dayOf, shiftDay } from '@/lib/platform/activity';
+import { dayOf, shiftDay, weekdayOf } from '@/lib/platform/activity';
 import { useActivityLog } from '@/lib/activity/useActivity';
 
 const WEEKS = 10;
@@ -19,18 +19,16 @@ const DAY_LABELS = ['M', '', 'W', '', 'F', '', 'S'];
  * shaded by how much XP it earned, with a legend and a readable date on hover.
  */
 export function StreakGrid() {
-  const { activity } = useActivityLog();
+  const { activity, today } = useActivityLog();
   const streak = useProgressStore((s) => s.streakDays);
   const reduce = useReducedMotion();
 
-  const today = dayKey();
   // Start on the Monday of the week WEEKS-1 back, so columns are whole weeks.
-  const todayDate = new Date();
-  const mondayOffset = (todayDate.getDay() + 6) % 7;
+  const mondayOffset = (weekdayOf(today) + 6) % 7;
   const firstDay = shiftDay(today, -(mondayOffset + (WEEKS - 1) * 7));
 
   const columns = Array.from({ length: WEEKS }, (_, w) =>
-    Array.from({ length: 7 }, (_, d) => shiftDay(firstDay, w * 7 + d)),
+    Array.from({ length: 7 }, (_, d) => shiftDay(firstDay, w * 7 + d))
   );
 
   const values = columns.flat().map((k) => dayOf(activity, k).xp);
@@ -64,7 +62,10 @@ export function StreakGrid() {
       <div className="mt-4 flex gap-2">
         <div className="flex flex-col justify-between py-[1px]">
           {DAY_LABELS.map((l, i) => (
-            <span key={i} className="h-[14px] text-[9px] font-bold leading-[14px] text-[var(--ink-3)]">
+            <span
+              key={i}
+              className="h-[14px] text-[9px] font-bold leading-[14px] text-[var(--ink-3)]"
+            >
               {l}
             </span>
           ))}
@@ -101,12 +102,7 @@ export function StreakGrid() {
       <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-2">
         <span className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--ink-2)]">
           Less
-          {[
-            'var(--panel-2)',
-            PASTEL.gold.wash,
-            PASTEL.gold.fill,
-            PASTEL.gold.deco,
-          ].map((c) => (
+          {['var(--panel-2)', PASTEL.gold.wash, PASTEL.gold.fill, PASTEL.gold.deco].map((c) => (
             <span key={c} className="h-[11px] w-[11px] rounded-[3px]" style={{ background: c }} />
           ))}
           More

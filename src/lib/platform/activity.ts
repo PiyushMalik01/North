@@ -8,6 +8,8 @@
  * and activity chart in the product is derived from it.
  */
 
+import { dayKey as ruleDayKey, playDay } from '@/lib/play/rules';
+
 export interface DayActivity {
   /** XP earned that day. */
   xp: number;
@@ -53,19 +55,24 @@ export function relativeTime(at: number, now = Date.now()): string {
 
 export const EMPTY_DAY: DayActivity = { xp: 0, materials: 0, proves: 0, quests: 0, minutes: 0 };
 
-/** `YYYY-MM-DD` in the learner's own timezone - a "day" is their local day. */
+/**
+ * `YYYY-MM-DD` of the IST day of `date` (the one day rule, `playDay`), whatever
+ * the browser's zone. Only a fallback: the server's `today` wins once it has arrived.
+ */
 export function dayKey(date: Date = new Date()): string {
-  const y = date.getFullYear();
-  const m = `${date.getMonth() + 1}`.padStart(2, '0');
-  const d = `${date.getDate()}`.padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  return ruleDayKey(playDay(date));
 }
 
+/** Calendar arithmetic on a key, in UTC so the browser's zone can never shift it. */
 export function shiftDay(key: string, days: number): string {
   const [y, m, d] = key.split('-').map(Number);
-  const dt = new Date(y, m - 1, d);
-  dt.setDate(dt.getDate() + days);
-  return dayKey(dt);
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
+}
+
+/** 0 = Sunday, the weekday of the calendar date in the key. */
+export function weekdayOf(key: string): number {
+  const [y, m, d] = key.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
 }
 
 /** The last `count` day keys, oldest first, ending today. */
@@ -83,7 +90,9 @@ export function isActive(day: DayActivity): boolean {
 
 /** The longest run of active days anywhere in the log. */
 export function longestStreak(log: ActivityLog): number {
-  const keys = Object.keys(log).filter((k) => isActive(log[k])).sort();
+  const keys = Object.keys(log)
+    .filter((k) => isActive(log[k]))
+    .sort();
   let best = 0;
   let run = 0;
   let prev: string | null = null;
