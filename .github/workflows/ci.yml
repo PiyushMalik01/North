@@ -150,3 +150,48 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  # Submitted code runs in Piston, so its tests need a real runner: the same
+  # pinned image as docker-compose.yml, started on the hosted machine.
+  runner:
+    name: Runner tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      PISTON_URL: http://127.0.0.1:2000
+      PISTON_IMAGE: ghcr.io/engineer-man/piston@sha256:2f66b7456189c4d713aa986d98eccd0b6ee16d26c7ec5f21b30e942756fd127a
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start the runner
+        run: |
+          docker run -d --name runner --privileged -p 127.0.0.1:2000:2000 \
+            --tmpfs /tmp:exec -v runner-packages:/piston/packages "$PISTON_IMAGE"
+          for i in $(seq 1 60); do
+            curl -sf "$PISTON_URL/api/v2/runtimes" > /dev/null && exit 0
+            sleep 2
+          done
+          docker logs runner
+          exit 1
+
+      - name: Install the language runtimes
+        run: npx tsx scripts/runner-install.ts
+
+      - name: Runner tests
+        run: npm run test:runner
+
+      - name: Show the runner log when a test fails
+        if: failure()
+        run: docker logs runner | tail -50
