@@ -143,7 +143,7 @@ export const questions: SkillQuestionSet = {
         'It zips each node_modules folder',
         'It skips every dev dependency',
         'It installs all packages globally',
-        'It hard-links files from one shared content-addressable store',
+        'It links files from one shared global store',
       ],
       answer: 3,
       explanation:
