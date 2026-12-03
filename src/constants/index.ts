@@ -19,6 +19,7 @@ export const ROUTES = {
   DASHBOARD: '/dashboard',
   SETTINGS: '/settings',
   SKILLS: '/skills',
+  SKILL_LESSON: '/skills/[slug]/lessons/[key]',
   PROVE: '/prove',
   PROVE_TEST: '/prove/test',
   PROVE_CODE: '/prove/code',
