@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Bell, CheckCheck } from 'lucide-react';
 import { Page } from '@/components/app/ui/Page';
+import { ZoneTabs } from '@/components/app/ZoneSubnav';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { Pills, type PillOption } from '@/components/app/ui/Pills';
 import { EmptyState } from '@/components/app/ui/EmptyState';
@@ -86,6 +87,7 @@ export default function PingView() {
           ) : undefined
         }
       />
+      <ZoneTabs />
 
       <Pills
         options={options}

@@ -137,6 +137,10 @@ export const ZONES: NavZone[] = [
     href: '/ping',
     group: 'utility',
     hint: 'messages in - broadcasts, reminders, and your newsletter.',
+    subs: [
+      { label: 'inbox', href: '/ping' },
+      { label: 'newsletter', href: '/ping/newsletter' },
+    ],
   },
   {
     id: 'halo',

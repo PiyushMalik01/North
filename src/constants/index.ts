@@ -44,6 +44,8 @@ export const ROUTES = {
   ADMIN_MARKET: '/admin/market',
   RESUME: '/resume',
   RECRUIT: '/recruit',
+  PING_NEWSLETTER: '/ping/newsletter',
+  ADMIN_NEWSLETTER: '/admin/newsletter',
 } as const;
 
 export type Route = (typeof ROUTES)[keyof typeof ROUTES];
