@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 
 import { conflict, notFound } from '@/lib/api/errors';
@@ -63,9 +64,24 @@ export async function listReviews(): Promise<LessonReviewItem[]> {
       modelAnswer: true,
       reviewedAt: true,
       skill: { select: { name: true } },
-      feedback: { orderBy: { createdAt: 'desc' }, select: { helpful: true, reason: true, createdAt: true } },
     },
   });
+
+  const ids = rows.map((r) => r.id);
+  const counts = await prisma.lessonFeedback.groupBy({
+    by: ['contentId', 'helpful'],
+    where: { contentId: { in: ids } },
+    _count: { _all: true },
+  });
+  const count = (id: string, helpful: boolean) =>
+    counts.find((c) => c.contentId === id && c.helpful === helpful)?._count._all ?? 0;
+  // Only the latest few reasons per lesson, not every row.
+  const reasonRows = await prisma.$queryRaw<{ contentId: string; reason: string }[]>`
+    SELECT "contentId", reason FROM (
+      SELECT "contentId", reason, row_number() OVER (PARTITION BY "contentId" ORDER BY "createdAt" DESC) AS rn
+      FROM "LessonFeedback"
+      WHERE "contentId" = ANY(${ids}::text[]) AND helpful = false AND reason IS NOT NULL
+    ) t WHERE rn <= 5 ORDER BY rn`;
 
   return rows.map((r) => ({
     id: r.id,
@@ -76,9 +92,9 @@ export async function listReviews(): Promise<LessonReviewItem[]> {
     body: r.body ?? '',
     explainPrompt: r.explainPrompt,
     modelAnswer: r.modelAnswer,
-    helpful: r.feedback.filter((f) => f.helpful).length,
-    notHelpful: r.feedback.filter((f) => !f.helpful).length,
-    reasons: r.feedback.filter((f) => f.reason).slice(0, 5).map((f) => f.reason as string),
+    helpful: count(r.id, true),
+    notHelpful: count(r.id, false),
+    reasons: reasonRows.filter((x) => x.contentId === r.id).map((x) => x.reason),
   }));
 }
 
@@ -102,21 +118,28 @@ export async function reviewLesson(input: ReviewAction): Promise<void> {
     return;
   }
 
-  let guard: { status: 'DRAFT' } | { status: 'PUBLISHED'; reviewedAt: Date | null };
+  let guard: Prisma.Sql;
   if (row.status === 'DRAFT') {
     if (action === 'keep') throw conflict('A draft is published or rejected, not kept.');
-    guard = { status: 'DRAFT' };
+    guard = Prisma.sql`status = 'DRAFT'`;
   } else {
     if (!(await isFlagged(id, row.reviewedAt))) throw stale();
-    guard = { status: 'PUBLISHED', reviewedAt: row.reviewedAt };
+    guard = Prisma.sql`status = 'PUBLISHED' AND "reviewedAt" IS NOT DISTINCT FROM ${row.reviewedAt}::timestamp`;
   }
 
-  const now = new Date();
   if (action === 'publish' && !(edits.body ?? row.body)) {
     throw conflict('Add the lesson text before publishing.');
   }
-  const data =
-    action === 'keep' ? { reviewedAt: now } : { ...edits, status: 'PUBLISHED' as const, reviewedAt: now };
-  const { count } = await prisma.learningContent.updateMany({ where: { id, ...guard }, data });
-  if (count === 0) throw stale();
+  // reviewedAt uses the database clock, the same one that stamps LessonFeedback.createdAt.
+  const sets = [Prisma.sql`"reviewedAt" = now()`, Prisma.sql`"updatedAt" = now()`];
+  if (action === 'publish') {
+    sets.push(Prisma.sql`status = 'PUBLISHED'`);
+    if (edits.title !== undefined) sets.push(Prisma.sql`title = ${edits.title}`);
+    if (edits.body !== undefined) sets.push(Prisma.sql`body = ${edits.body}`);
+    if (edits.explainPrompt !== undefined) sets.push(Prisma.sql`"explainPrompt" = ${edits.explainPrompt}`);
+    if (edits.modelAnswer !== undefined) sets.push(Prisma.sql`"modelAnswer" = ${edits.modelAnswer}`);
+  }
+  const changed = await prisma.$executeRaw`
+    UPDATE "LearningContent" SET ${Prisma.join(sets)} WHERE id = ${id} AND ${guard}`;
+  if (changed === 0) throw stale();
 }

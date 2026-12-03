@@ -9,6 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { Markdown } from '@/components/shared/Markdown';
 import type { LessonReviewItem } from '@/lib/lessons/reviews';
 
 export type LessonEdits = Pick<LessonReviewItem, 'title' | 'body'> & {
@@ -85,9 +86,9 @@ export function LessonReviewCard({
         </div>
         <div>
           <p className="mb-1.5 text-sm font-medium">Preview</p>
-          <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border bg-muted/40 p-3 font-sans text-sm">
-            {edits.body}
-          </pre>
+          <div className="max-h-64 overflow-auto rounded-md border border-border bg-muted/40 p-3 text-sm">
+            <Markdown>{edits.body}</Markdown>
+          </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
@@ -122,7 +123,9 @@ export function LessonReviewCard({
             </Button>
           )}
           {draft && (
-            <Button variant="destructive" disabled={busy} onClick={() => onAct('reject', edits)}>
+            <Button variant="destructive" disabled={busy} onClick={() => {
+                if (window.confirm(`Reject "${item.title}"? The draft is deleted.`)) onAct('reject', edits);
+              }}>
               Reject
             </Button>
           )}
