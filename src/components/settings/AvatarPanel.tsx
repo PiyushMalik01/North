@@ -68,7 +68,10 @@ export function AvatarPanel({ profile }: { profile: UserProfileView }) {
           <button
             type="button"
             onClick={() => setDraft(randomAvatar())}
-            className={cn(pill, 'inline-flex items-center gap-1.5 border border-[var(--line)] text-[var(--ink)] hover:opacity-70')}
+            className={cn(
+              pill,
+              'inline-flex items-center gap-1.5 border border-[var(--line)] text-[var(--ink)] hover:opacity-70'
+            )}
           >
             <Dices size={14} /> Randomise
           </button>

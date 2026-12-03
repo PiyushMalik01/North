@@ -38,7 +38,8 @@ export function CalmModePanel({ initial }: { initial: boolean }) {
         <div>
           <p className="text-sm text-[var(--ink)]">Calm mode</p>
           <p className="mt-0.5 text-[11px] text-[var(--ink-2)]">
-            Triples every timer and hides the clock. Same XP. It applies to cards opened from now on.
+            Triples every timer and hides the clock. Same XP. It applies to cards opened from now
+            on.
           </p>
         </div>
         <button
