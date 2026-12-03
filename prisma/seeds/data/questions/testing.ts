@@ -11,7 +11,7 @@ export const questions: SkillQuestionSet = {
       options: [
         "`screen.getByRole('button', { name: 'Save' })`",
         "`screen.getByTestId('save-button')`",
-        "`container.querySelector('.btn-primary')`",
+        "`container.querySelector('button.btn-primary')`",
         "`screen.getByText('Save').parentElement`",
       ],
       answer: 0,
@@ -25,7 +25,7 @@ export const questions: SkillQuestionSet = {
         "A `Profile` component fetches a user and shows their name after the request resolves. This test fails: `render(<Profile />); expect(screen.getByText('Ada')).toBeInTheDocument();`. What is the right fix?",
       options: [
         'Wrap the call in `try/catch` so the failure is ignored',
-        "Use `await screen.findByText('Ada')` so the test waits for it",
+        "Use `await screen.findByText('Ada')` to wait for it",
         'Replace the assertion with `expect(true).toBe(true)`',
         'Call `render` twice so the data has time to arrive',
       ],
@@ -56,7 +56,7 @@ export const questions: SkillQuestionSet = {
       options: [
         'Thirty separate Playwright flows through the checkout page',
         'Thirty visual regression snapshots of the order summary',
-        'Component tests that click through the cart UI each time',
+        'Component tests that click through the cart UI for every case',
         'Unit tests on the function, plus one E2E for the happy path',
       ],
       answer: 3,
@@ -69,10 +69,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         "This Playwright test is flaky: `await page.click('text=Save'); await page.waitForTimeout(2000); expect(await page.isVisible('text=Saved')).toBe(true);`. What is the best fix?",
       options: [
-        'Raise the timeout to 10 seconds so it is rarely too short',
+        'Raise it to `waitForTimeout(10000)` so it is rarely too short',
         "Use `await expect(page.getByText('Saved')).toBeVisible()`",
-        'Run the test three times and accept it if one run passes',
-        'Remove the assertion since the click already worked',
+        'Run it with `--retries=3` and accept it if any run passes',
+        'Remove the assertion since the `click` already worked',
       ],
       answer: 1,
       explanation:
@@ -149,7 +149,7 @@ export const questions: SkillQuestionSet = {
       key: 'testing:q12',
       kind: 'RAPID_FIRE',
       prompt: 'Before clicking an element, Playwright automatically waits until it is...',
-      options: ['minified', 'cached', 'hydrated', 'actionable'],
+      options: ['minified', 'cached', 'pre-rendered', 'actionable'],
       answer: 3,
       explanation:
         'Auto-waiting checks that the element is visible, stable and enabled before acting.',

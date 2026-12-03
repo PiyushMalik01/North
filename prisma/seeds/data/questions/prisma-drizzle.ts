@@ -9,10 +9,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Given this Prisma model, what is the `author` field?\n`model Post {\n  id Int @id\n  authorId Int\n  author User @relation(fields: [authorId], references: [id])\n}`',
       options: [
-        'A real column named author that stores the whole user object',
-        'A relation field Prisma fills in through authorId, with no column of its own',
+        'A real column named author that stores the whole user object as JSON',
+        'A relation field Prisma fills via authorId, no column of its own',
         'A second foreign key column that the next migration will add',
-        'A database index created on the authorId column',
+        'A database index that Prisma creates on the authorId column',
       ],
       answer: 1,
       explanation:
@@ -24,10 +24,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A page loops over 100 users and runs `prisma.post.findMany({ where: { authorId: u.id } })` for each one. What is the best fix?',
       options: [
-        'Run the loop with Promise.all so the 100 queries finish sooner',
-        'Add `take: 1` to every inner query so each one is cheaper',
-        'Cache the users array in memory so it is not fetched again',
-        'Load the users with `include: { posts: true }` so posts come back in a few queries',
+        'Wrap the loop in `Promise.all` so all 100 queries run concurrently',
+        'Add `select: { id: true }` to every inner query so each returns less',
+        'Cache the users array in memory so it is never fetched a second time',
+        'Load users with `include: { posts: true }` to batch the posts',
       ],
       answer: 3,
       explanation:
@@ -39,10 +39,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'You changed a column type in schema.prisma on a team project. Which command creates a reviewable SQL migration file and applies it in development?',
       options: [
-        '`prisma migrate dev --name change_type`',
-        '`prisma db push`',
-        '`prisma generate`',
-        '`prisma studio`',
+        '`prisma migrate dev --name fix_type`',
+        '`prisma db push --accept-data-loss`',
+        '`prisma migrate deploy --schema schema.prisma`',
+        '`prisma generate --no-engine`',
       ],
       answer: 0,
       explanation:
@@ -54,10 +54,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'In Drizzle, what is the type of `rows` here?\n`const rows = await db.select().from(users).where(eq(users.id, 1));`',
       options: [
-        'A single user object, or null when nothing matches',
+        'A single user object, or undefined when no row matches',
         'An array of unknown values until you cast it',
         'An array of user rows typed from the table definition',
-        'A number holding how many rows matched',
+        'A number holding how many rows the query matched',
       ],
       answer: 2,
       explanation:
@@ -69,10 +69,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Your Prisma queries work locally but fail when the route is deployed to an Edge runtime. What is the most likely cause?',
       options: [
-        'Edge runtimes cannot run any TypeScript code at all',
-        'Edge runtimes lack raw TCP connections, so you need an HTTP driver or adapter',
-        'Edge runtimes only allow SQLite databases',
-        'Edge runtimes cannot read the schema.prisma file',
+        'Edge runtimes cannot run TypeScript, so Prisma code must be plain JS',
+        'Edge has no raw TCP sockets, so use an HTTP driver or adapter',
+        'Edge runtimes only allow SQLite databases, never Postgres or MySQL',
+        'Edge runtimes cannot read the schema.prisma file at request time',
       ],
       answer: 1,
       explanation:
@@ -84,10 +84,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'You add a field to schema.prisma and the migration succeeded, but TypeScript says the field does not exist on the model type. What should you do?',
       options: [
-        'Restart the Postgres server so it reloads the table',
-        'Rename the field to camelCase in the schema',
-        'Cast the query result to your own interface',
-        'Run `prisma generate` so the client and its types are rebuilt',
+        'Run `prisma migrate reset` so the database is rebuilt from scratch',
+        'Rename the field to camelCase in schema.prisma and migrate again',
+        'Cast the query result to your own hand-written interface',
+        'Run `prisma generate` so the client types are rebuilt',
       ],
       answer: 3,
       explanation:
@@ -114,10 +114,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What is the N+1 query problem?',
       options: [
-        'Joining N+1 tables in one query',
-        'Running N+1 migrations at once',
-        'A connection pool of N+1 sockets',
-        'One query for a list, then one more query for each row',
+        'Joining N+1 tables together in a single oversized query',
+        'Running N+1 migrations at once against the same database',
+        'A connection pool that opens N+1 sockets under load',
+        'One query for the list, then one extra per row',
       ],
       answer: 3,
       explanation:
@@ -142,10 +142,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What does `prisma db seed` do?',
       options: [
-        'Runs the seed script configured for the project',
-        'Applies every pending migration',
-        'Deletes all rows in the database',
-        'Regenerates the Prisma Client',
+        'Runs the seed script set up for the project',
+        'Applies every pending migration to the database',
+        'Deletes all rows in every table of the database',
+        'Regenerates the Prisma Client from schema.prisma',
       ],
       answer: 0,
       explanation:

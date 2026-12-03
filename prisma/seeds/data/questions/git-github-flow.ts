@@ -10,7 +10,7 @@ export const questions: SkillQuestionSet = {
         'Your feature branch is 3 commits behind `main`, and a teammate has already pulled your branch to help. How do you bring in the latest `main` with the least risk?',
       options: [
         'Run `git rebase main`, then force-push the branch',
-        'Run `git merge main`, then push the branch normally',
+        'Run `git merge main`, then push without force',
         'Run `git reset --hard main`, then push the branch',
         'Delete the branch and recreate it from `main`',
       ],
@@ -24,10 +24,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'After a merge you see `<<<<<<< HEAD`, your lines, `=======`, their lines, then `>>>>>>> feature` in a file. What is the correct way to finish?',
       options: [
-        'Commit the file as it is so both versions are kept',
-        'Delete only the HEAD half and keep the other markers',
+        'Commit the file as it is, so both versions are kept for review',
+        'Delete only the HEAD half and keep the other two markers',
         'Run `git merge --abort` every time a conflict appears',
-        'Edit to the intended result, remove all markers, stage the file, continue',
+        'Edit to the intended result, remove markers, then stage it',
       ],
       answer: 3,
       explanation:
@@ -38,10 +38,10 @@ export const questions: SkillQuestionSet = {
       kind: 'QUIZ',
       prompt: 'Which commit message follows Conventional Commits for a bug fix in the login code?',
       options: [
-        '`fix(auth): handle expired session token`',
-        '`Fixed: login bug`',
-        '`bugfix - auth stuff`',
-        '`auth: fixing the thing`',
+        '`fix(auth): handle an expired token`',
+        '`Fixed login bug: handle expired token`',
+        '`bugfix - auth: handling expired tokens`',
+        '`auth: fixing the expired token thing`',
       ],
       answer: 0,
       explanation:
@@ -54,8 +54,8 @@ export const questions: SkillQuestionSet = {
         'You want your tests to run on every pull request that targets `main`, before anyone merges. Which GitHub Actions trigger fits?',
       options: [
         '`on: push` limited to the `main` branch',
-        '`on: schedule` with a nightly cron entry',
-        '`on: pull_request` limited to the `main` branch',
+        '`on: schedule` with a nightly cron entry for main',
+        '`on: pull_request` for the `main` branch',
         '`on: workflow_dispatch` started by hand',
       ],
       answer: 2,
@@ -83,7 +83,7 @@ export const questions: SkillQuestionSet = {
       prompt:
         'You turn on branch protection for `main` with "require pull request approval" and "require status checks". What can no longer happen?',
       options: [
-        'A PR with failing tests or no approval reaching `main`',
+        'A PR with failing tests or no approval merging',
         'Teammates creating their own feature branches',
         'Anyone running `git rebase` on their local copy',
         'Teammates cloning the repository to their machine',
@@ -96,7 +96,7 @@ export const questions: SkillQuestionSet = {
       key: 'git-github-flow:q07',
       kind: 'RAPID_FIRE',
       prompt: 'Which command copies a remote repository onto your machine for the first time?',
-      options: ['`git fork`', '`git pull`', '`git clone`', '`git init`'],
+      options: ['`git fork`', '`git pull`', '`git clone`', '`git remote add`'],
       answer: 2,
       explanation: '`git clone` downloads the repository and its history and sets up the remote.',
     },
@@ -116,8 +116,8 @@ export const questions: SkillQuestionSet = {
       options: [
         'commits that exist only on your machine',
         'your own branch before its first push',
-        'a branch that has no commits yet',
-        'commits other people have already built on',
+        'a brand new branch that has no commits yet',
+        'commits other people already built on',
       ],
       answer: 3,
       explanation:
@@ -142,10 +142,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What is the core habit of trunk-based development?',
       options: [
-        'Each developer keeps a personal branch for weeks',
+        'Each developer keeps a long-lived personal branch for weeks',
         'Merge to `main` only at the end of each sprint',
         'Push straight to `main` with no checks or review',
-        'Merge small changes to `main` often, hiding unfinished work behind flags',
+        'Merge small changes to `main` often, behind flags',
       ],
       answer: 3,
       explanation:

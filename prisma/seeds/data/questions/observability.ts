@@ -9,8 +9,8 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Your API logs `console.error("payment failed " + err)` as free text. During an incident you need every log line for one failing request. What is the best change?',
       options: [
-        'Log more text per line so grep has more words to match',
-        'Write logs to a local file on each serverless instance',
+        'Log more text per line so grep has more words to match against',
+        'Write logs to `/tmp/app.log` on each serverless instance',
         'Log JSON with fields such as `requestId`, `route` and `userId`',
         'Turn the log level down so fewer lines are produced',
       ],
@@ -39,7 +39,7 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A user says `/api/checkout` returned a 500 error around 14:03 today. What is the best first step in Vercel runtime logs?',
       options: [
-        'Redeploy the last version and see if it goes away',
+        'Redeploy the last version and see if the error goes away',
         'Read all logs from the past week from the top',
         'Add a new log line and wait for it to happen again',
         'Filter by that path, status 500 and the time window',
@@ -54,7 +54,7 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Your on-call alert pages you for every single 404 caused by bots probing random URLs. Which change makes the alert more useful?',
       options: [
-        'Disable alerts entirely and check the dashboard each morning',
+        'Disable alerts entirely and check the dashboard every morning instead',
         'Alert when the 5xx rate crosses a threshold over a time window',
         'Send every alert to a shared channel nobody is paged by',
         'Alert on every error event but with a louder notification',
@@ -72,7 +72,7 @@ export const questions: SkillQuestionSet = {
         'The database is too small and needs a larger plan',
         'The handler is missing a CDN in front of it',
         'An N+1 pattern: one query is issued per item in a loop',
-        'The logger is too verbose and is slowing the handler',
+        'The logger writes too many lines and is slowing the handler',
       ],
       answer: 2,
       explanation:
@@ -87,7 +87,7 @@ export const questions: SkillQuestionSet = {
         'Lab runs use one device and network, while field data reflects real users',
         'Lighthouse scores are random and should be ignored entirely',
         'Users are mistaken because the score proves the page is fast',
-        'Production code is always slower than whatever Lighthouse measures',
+        'Production code is always slower than whatever Lighthouse measures on a laptop',
       ],
       answer: 0,
       explanation:
@@ -97,7 +97,12 @@ export const questions: SkillQuestionSet = {
       key: 'observability:q07',
       kind: 'RAPID_FIRE',
       prompt: 'Which of these should you never write to logs?',
-      options: ['Request ID', 'User passwords or tokens', 'Route name', 'Status code'],
+      options: [
+        'Request ID and timestamp',
+        'User passwords or tokens',
+        'Route name and method',
+        'Status code and response time',
+      ],
       answer: 1,
       explanation: 'Credentials in logs leak to anyone with log access and are hard to remove.',
     },
@@ -106,9 +111,9 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What is Sentry mainly used for?',
       options: [
-        'Hosting databases',
-        'Managing DNS records',
-        'Compressing images',
+        'Hosting managed databases',
+        'Managing DNS records for domains',
+        'Compressing images at build time',
         'Error tracking with stack traces',
       ],
       answer: 3,
@@ -120,7 +125,7 @@ export const questions: SkillQuestionSet = {
       prompt: 'In OpenTelemetry, what does a span represent?',
       options: [
         'One timed operation within a trace',
-        'A full copy of the request body',
+        'A full copy of the request body and headers',
         'A single line in a log file',
         'A deploy of a new release',
       ],
@@ -140,7 +145,7 @@ export const questions: SkillQuestionSet = {
       key: 'observability:q11',
       kind: 'RAPID_FIRE',
       prompt: 'Which log field lets you collect every line from one request together?',
-      options: ['Timestamp', 'Log level', 'Hostname', 'Request ID'],
+      options: ['Timestamp in UTC', 'Log level', 'Hostname', 'Request ID'],
       answer: 3,
       explanation:
         'A shared request ID ties together all lines produced while handling that request.',
@@ -150,7 +155,7 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'A source map connects what to what?',
       options: [
-        'Original source to a database schema',
+        'Original source to a database schema file',
         'Minified code back to original source',
         'A URL back to a DNS record',
         'A log line back to a user email',

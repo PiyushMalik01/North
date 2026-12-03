@@ -19,10 +19,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'You are on Tailwind v4 and want a reusable brand colour so `bg-brand` works everywhere. What is the right approach?',
       options: [
-        'Write the hex value inline in every component',
+        'Write the hex value in a `style` prop on every component',
         'Install a plugin that rewrites class names for you',
-        'Add a runtime script that injects a style tag',
-        'Declare `--color-brand` inside an `@theme` block in your CSS',
+        'Add a runtime script that injects a `<style>` tag per page',
+        'Declare `--color-brand` in an `@theme` block in your CSS',
       ],
       answer: 3,
       explanation:
@@ -33,10 +33,10 @@ export const questions: SkillQuestionSet = {
       kind: 'QUIZ',
       prompt: 'How does the shadcn CLI deliver a component such as `Button` to your project?',
       options: [
-        'It copies the source into your repo so you own and edit it',
+        'It copies the source into your repo so you can edit it',
         'It installs a sealed npm package that updates itself',
-        'It loads the component from a CDN at runtime',
-        'It adds a link to the Radix website docs',
+        'It loads the component from a public CDN at runtime',
+        'It adds a link to the Radix website docs in your layout',
       ],
       answer: 0,
       explanation:
@@ -48,10 +48,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'You use the class-based dark mode strategy. What makes a theme toggle button switch the whole UI?',
       options: [
-        'Rewrite every component with separate dark class names',
+        'Rewrite every component with its own separate dark class names',
         'Use JavaScript to swap each hex value on each element',
-        'Set a `dark` class on the root element that your dark variant and variables key on',
-        'Reload the page with a different stylesheet file',
+        'Set a `dark` class on the root element your variants key on',
+        'Reload the page with a different `<link>` stylesheet file',
       ],
       answer: 2,
       explanation:
@@ -62,9 +62,9 @@ export const questions: SkillQuestionSet = {
       kind: 'QUIZ',
       prompt: 'What does `<div class="hidden md:flex">` do?',
       options: [
-        'It is hidden at medium widths and flex below them',
-        'It is hidden by default and shows as flex from the `md` breakpoint up',
-        'It is hidden only at the exact `md` width',
+        'It is hidden at medium widths and shown as flex below them',
+        'It is hidden by default, then flex from `md` and up',
+        'It is hidden only at the exact `md` width and flex otherwise',
         'It is flex on phones and hidden on every larger screen',
       ],
       answer: 1,
@@ -77,10 +77,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'shadcn `Dialog` is built on a Radix primitive. What does Radix give you that plain styled divs do not?',
       options: [
-        'Focus trapping, ARIA roles and keyboard handling with no styling attached',
-        'A built-in set of Tailwind classes for each part',
-        'A replacement for writing any CSS at all',
-        'Server rendering of the dialog on every request',
+        'Focus trapping, ARIA roles and key handling, unstyled',
+        'A built-in set of Tailwind classes for every dialog part',
+        'A full replacement for writing CSS or Tailwind at all',
+        'Server rendering of the dialog markup on every request',
       ],
       answer: 0,
       explanation:
@@ -112,9 +112,9 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'Which command adds the shadcn `button` component?',
       options: [
-        '`npm install shadcn-button`',
-        '`npx tailwind add button`',
-        '`pnpm add shadcn/ui`',
+        '`npm install shadcn-button@latest`',
+        '`npx tailwindcss add button`',
+        '`pnpm add shadcn/ui button`',
         '`npx shadcn@latest add button`',
       ],
       answer: 3,
@@ -136,7 +136,7 @@ export const questions: SkillQuestionSet = {
       options: [
         'It ships one huge prebuilt stylesheet',
         'It runs inside the browser at load time',
-        'It reads the inline styles of your pages',
+        'It reads the inline styles of all your pages',
         'It scans your source files for class names',
       ],
       answer: 3,

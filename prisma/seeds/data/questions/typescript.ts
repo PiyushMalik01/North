@@ -9,10 +9,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Given `type Shape = { kind: "circle"; r: number } | { kind: "square"; s: number }`, what is the type of `shape` inside `case "circle":` of `switch (shape.kind)`?',
       options: [
-        'The full Shape union, so both `r` and `s` are allowed',
-        'Only the circle member, so `shape.r` is allowed and `shape.s` is an error',
+        'The full Shape union, so both `shape.r` and `shape.s` are allowed',
+        'Only the circle member, so `shape.r` works and `shape.s` is an error',
         'Only the square member, because switch narrows to the other case',
-        'The type `never`, because kind is a string literal',
+        'The type `never`, because kind is a string literal and not a union type',
       ],
       answer: 1,
       explanation:
@@ -24,9 +24,9 @@ export const questions: SkillQuestionSet = {
       prompt:
         'You write `const routes = { home: "/", about: "/about" } satisfies Record<string, string>;`. What do you gain over annotating it as `: Record<string, string>`?',
       options: [
-        'The object becomes read-only at runtime, so values can never change',
-        'The type becomes `any`, so later reads never produce errors',
-        'The value is still checked, but TypeScript keeps the exact keys so `routes.contact` is an error',
+        'The object is frozen with `Object.freeze`, so values can never change',
+        'The type becomes `any`, so later reads of any key never produce errors',
+        'It is still checked, but exact keys are kept so `routes.contact` is an error',
         'The strings are checked against a URL pattern when the code runs',
       ],
       answer: 2,
@@ -40,9 +40,9 @@ export const questions: SkillQuestionSet = {
         'With `function first<T>(xs: T[]): T | undefined`, what is the type of `first(["a", "b"])`?',
       options: [
         '`unknown`, because T cannot be inferred from an array',
-        '`string[]`, because the argument is an array',
+        '`string[]`, because the argument passed is an array of strings',
         '`T | undefined`, because generics stay unresolved at call sites',
-        '`string | undefined`, because T is inferred as string from the argument',
+        '`string | undefined`, because T is inferred from the argument',
       ],
       answer: 3,
       explanation:
@@ -54,9 +54,9 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A teammate writes `const user = (await res.json()) as User;` and the app crashes when a field is missing. Why would `UserSchema.parse(await res.json())` be safer?',
       options: [
-        'The cast only silences the compiler, while parse checks the real data and throws on a mismatch',
-        'The cast makes TypeScript check the data at runtime, but only in development',
-        'The parse call makes the response arrive faster than a cast',
+        'The cast only silences the compiler, while parse checks the real data at runtime',
+        'The cast makes TypeScript check the data at runtime, but only in development builds',
+        'The parse call makes the network response arrive faster than a plain cast',
         'The cast is rejected by strict mode, so parse is the only way to compile',
       ],
       answer: 0,
@@ -78,9 +78,9 @@ export const questions: SkillQuestionSet = {
       prompt:
         'With strict null checks, `function shout(id: string | null) { return id.toUpperCase(); }` fails to compile. What is the best fix when null is a real possibility?',
       options: [
-        'Write `id as string` so the compiler accepts the call',
-        'Check `if (id !== null)` before calling the method, which narrows the type',
-        'Turn off strict mode in tsconfig so the error disappears',
+        'Write `id as string` at the call so the compiler accepts it as non-null',
+        'Check `if (id !== null)` before the call, which narrows the type',
+        'Turn off `strict` in tsconfig so the error disappears entirely',
         'Write `id!` at every call site so the type is never nullable',
       ],
       answer: 1,
@@ -106,8 +106,8 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'How does `unknown` differ from `any`?',
       options: [
-        'It is faster at runtime',
-        'It only holds numbers',
+        'It is faster to compile and run',
+        'It only holds numbers and strings',
         'It must be narrowed before use',
         'It includes null by default',
       ],
@@ -155,10 +155,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What does `z.infer<typeof schema>` give you?',
       options: [
-        'The static type that matches the schema',
-        'A runtime validator function',
-        'A JSON Schema document',
-        'A copy of the parsed data',
+        'The static type matching the schema',
+        'A runtime validator function for each field',
+        'A JSON Schema document of the shape',
+        'A deep copy of the parsed data object',
       ],
       answer: 0,
       explanation:

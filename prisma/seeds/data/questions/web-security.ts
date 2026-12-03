@@ -9,10 +9,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A comment feature renders `<div dangerouslySetInnerHTML={{ __html: comment.body }} />` and `body` is user input. What is the right fix?',
       options: [
-        'Strip the word script from the text before saving',
-        'Render it as plain text, or sanitize it with a trusted library',
+        'Strip the word script from the comment text before saving it',
+        'Render it as plain text, or sanitize with a trusted library',
         'Hide the comment box from users who are not logged in',
-        'Wrap the div in a try/catch to hide errors',
+        'Wrap the div in a try/catch so rendering errors are hidden',
       ],
       answer: 1,
       explanation:
@@ -24,9 +24,9 @@ export const questions: SkillQuestionSet = {
       prompt:
         "A route runs `db.query(`SELECT * FROM users WHERE email = '${email}'`)` with `email` from the request. What is the right fix?",
       options: [
-        'Lowercase the email before building the string',
-        'Limit the email field to 50 characters on the form',
-        'Wrap the query in a try/catch to hide errors',
+        'Lowercase and trim the email before building the query string',
+        'Limit the email field to 50 characters on the sign-in form',
+        'Wrap the query in a try/catch so database errors are hidden',
         'Use a parameterized query so input is never treated as SQL',
       ],
       answer: 3,
@@ -84,10 +84,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         '`GET /api/invoices/123` returns the invoice to any logged-in user, so users can read others by changing the number. What is the best fix?',
       options: [
-        'Use longer numeric IDs so guessing is harder',
+        'Use longer random numeric IDs so guessing is much harder',
         'Check on the server that the invoice belongs to the caller',
-        'Hide the invoice links from other users in the UI',
-        'Add rate limiting and leave the check out',
+        'Hide the invoice links from other users throughout the interface',
+        'Add rate limiting per IP address and leave the check out',
       ],
       answer: 1,
       explanation:
@@ -107,9 +107,9 @@ export const questions: SkillQuestionSet = {
       prompt: 'Which variable name would wrongly expose a secret to the browser in Next.js?',
       options: [
         '`NEXT_PUBLIC_DB_PASSWORD`',
-        '`DB_PASSWORD`',
-        '`SESSION_SECRET`',
-        '`STRIPE_SECRET_KEY`',
+        '`SERVER_DB_PASSWORD`',
+        '`AUTH_SESSION_SECRET`',
+        '`STRIPE_LIVE_SECRET_KEY`',
       ],
       answer: 0,
       explanation:
@@ -146,7 +146,12 @@ export const questions: SkillQuestionSet = {
       key: 'web-security:q11',
       kind: 'RAPID_FIRE',
       prompt: 'Which header controls which sources scripts may load from?',
-      options: ['Cache-Control', 'Content-Security-Policy', 'Accept-Language', 'ETag'],
+      options: [
+        'Strict-Transport-Security',
+        'Content-Security-Policy',
+        'Access-Control-Allow-Origin',
+        'X-Content-Type-Options',
+      ],
       answer: 1,
       explanation: 'Content-Security-Policy lets you whitelist script sources and block the rest.',
     },

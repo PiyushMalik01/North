@@ -33,7 +33,7 @@ export const questions: SkillQuestionSet = {
         'A component needs `onClick` handlers and `useState`. Should it be a Server or Client Component?',
       options: [
         'Client, because Server Components cannot use handlers or state',
-        'Server, because handlers attach to the HTML after hydration',
+        'Server, because handlers attach to the HTML after hydration happens',
         'Either one, as long as it sits inside a Suspense boundary',
         'It depends on whether the file has a default export',
       ],
@@ -47,7 +47,7 @@ export const questions: SkillQuestionSet = {
       prompt: 'After a Server Action changes data, what makes the listing show the new data?',
       options: [
         'Calling `router.refresh()` inside the action',
-        'Throwing an error so Next.js retries the page',
+        'Throwing an error so Next.js retries the page render',
         'Calling `revalidatePath()` or `revalidateTag()`',
         'Setting a cookie and reloading the page',
       ],
@@ -61,7 +61,7 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A page awaits a slow query at the top of its component, so nothing shows until it finishes. Which change lets the rest of the page stream right away?',
       options: [
-        'Add `export const dynamic = "force-static"` to the page',
+        'Add `export const dynamic = "force-static"` to the page module file',
         'Move the slow fetch into a child component inside `<Suspense>`',
         'Wrap the default export of the page in `React.memo`',
         'Call the slow query inside `generateMetadata` instead',
@@ -78,7 +78,7 @@ export const questions: SkillQuestionSet = {
       options: [
         'A Server Action in a `"use server"` file',
         'A Server Component that reads `searchParams`',
-        'A `layout.tsx` file that returns JSON',
+        'A `layout.tsx` file that returns JSON to callers',
         'A `route.ts` file that exports a `POST` handler',
       ],
       answer: 3,
@@ -130,7 +130,7 @@ export const questions: SkillQuestionSet = {
       key: 'nextjs-app-router:q12',
       kind: 'RAPID_FIRE',
       prompt: 'Which file wraps its children like a layout but remounts on every navigation?',
-      options: ['`layout.tsx`', '`template.tsx`', '`default.tsx`', '`page.tsx`'],
+      options: ['`layout.tsx`', '`template.tsx`', '`default.tsx`', '`not-found.tsx`'],
       answer: 1,
       explanation: 'A template creates a fresh instance on each navigation, unlike a layout.',
     },

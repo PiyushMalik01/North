@@ -42,10 +42,10 @@ export const questions: SkillQuestionSet = {
       kind: 'QUIZ',
       prompt: 'Which scenario is `<Suspense>` primarily meant to handle?',
       options: [
-        'Catching errors thrown during render',
+        'Catching errors that are thrown while rendering a child',
         'Lazily hydrating server HTML after the page loads',
-        'Showing a fallback while a child waits for data or code to load',
-        'Caching server responses between requests',
+        'Showing a fallback while a child waits on data or code',
+        'Caching server responses between separate requests',
       ],
       answer: 2,
       explanation:
@@ -57,10 +57,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'With React Compiler enabled, when might you still write `useMemo` or `useCallback` by hand?',
       options: [
-        'Never, because the compiler covers every possible case',
-        'When you need a precisely controlled identity, like an effect dependency',
-        'Whenever a component receives any props at all',
-        'Only inside class components that still exist',
+        'Never, because the compiler covers every possible case in any app',
+        'When you need a stable identity, like an effect dependency',
+        'Whenever a component receives any props from a parent',
+        'Only inside class components in legacy codebases',
       ],
       answer: 1,
       explanation:
@@ -71,8 +71,8 @@ export const questions: SkillQuestionSet = {
       kind: 'QUIZ',
       prompt: 'Which statement about `use(promise)` in React 19 is correct?',
       options: [
-        'It suspends until the promise resolves, and it can be called inside an `if`',
-        'It follows the same rule as `useState` and must never be inside an `if`',
+        'It suspends until the promise resolves and may be called inside an `if`',
+        'It follows the same rule as `useState` and must never be inside an `if` or loop',
         'It only works inside event handlers, never during render',
         'It returns the promise object itself without waiting',
       ],
@@ -114,10 +114,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'Where must you call `useState` and `useEffect`?',
       options: [
-        'Inside loops that run per item',
+        'Inside loops that run once per list item',
         'At the top level of components and hooks',
-        'Inside click handlers',
-        'Inside `if` branches',
+        'Inside click handlers or timer callbacks',
+        'Inside `if` branches that check props',
       ],
       answer: 1,
       explanation: 'Hooks must run in the same order on every render, so they go at the top level.',
@@ -140,10 +140,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What happens when you change `ref.current`?',
       options: [
-        'It triggers a re-render',
-        'It starts a transition',
+        'It triggers a re-render right away',
+        'It starts a low priority transition',
         'It does not trigger a re-render',
-        'It resets on every render',
+        'It resets back on every render',
       ],
       answer: 2,
       explanation:

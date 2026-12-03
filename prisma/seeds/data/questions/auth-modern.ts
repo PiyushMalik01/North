@@ -11,8 +11,8 @@ export const questions: SkillQuestionSet = {
       options: [
         'JWTs cannot be signed, so they are always forgeable',
         'Logging out deletes the signing key for everyone',
-        'JWTs always expire within a few minutes anyway',
-        'It stays valid until expiry unless the server keeps a denylist',
+        'JWTs always expire within a few minutes of being issued',
+        'It stays valid until expiry unless a denylist exists',
       ],
       answer: 3,
       explanation:
@@ -24,10 +24,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A single page app signs users in with the OAuth authorization code flow. What does PKCE protect against?',
       options: [
-        'The user password being read in transit',
-        'A stolen authorization code being redeemed by someone else',
-        'CSRF attacks on your session cookie',
-        'Refresh tokens expiring too early',
+        'The user password being read in transit over HTTP',
+        'An intercepted code being redeemed by someone else',
+        'CSRF attacks against your session cookie after sign-in',
+        'Refresh tokens expiring before the session should end',
       ],
       answer: 1,
       explanation:
@@ -68,10 +68,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'You hide the Admin link in the UI for normal users. Is the admin area now protected?',
       options: [
-        'Yes, because users cannot see where to click',
+        'Yes, because users cannot see where to click to get in',
         'Yes, as long as the route is also not in the sitemap',
-        'No, the server must check the role on every admin request',
-        'No, but checking once at login is enough',
+        'No, the server must check the role on each request',
+        'No, but checking the role once at login is enough',
       ],
       answer: 2,
       explanation:
@@ -82,10 +82,10 @@ export const questions: SkillQuestionSet = {
       kind: 'QUIZ',
       prompt: 'You are building magic link sign-in. Which design is safest?',
       options: [
-        'Put the user id in the link and keep it valid forever',
-        'Send a random single-use token that expires soon and store only its hash',
+        'Put the plain user id in the link and keep it valid forever',
+        'Send a random single-use token that expires soon, stored hashed',
         'Reuse the same link for every login to avoid sending more email',
-        'Put a JWT with no expiry in the link',
+        'Put a long-lived JWT with no expiry in the link and reuse it',
       ],
       answer: 1,
       explanation:
@@ -96,10 +96,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What does OpenID Connect add on top of OAuth 2?',
       options: [
-        'An ID token that says who the user is',
-        'Passwordless login with email',
-        'Encrypted session cookies',
-        'Built-in rate limiting',
+        'An ID token saying who the user is',
+        'Passwordless login through email links',
+        'Encrypted session cookies for the browser',
+        'Built-in rate limiting for login attempts',
       ],
       answer: 0,
       explanation:
@@ -124,10 +124,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'In a JWT, what does the `sub` claim usually hold?',
       options: [
-        'The expiry time',
-        'The subject, usually the user id',
-        'The allowed scopes',
-        'The signature',
+        'The time the token expires',
+        'The subject, such as a user id',
+        'The scopes the token is allowed to use',
+        'The signature of the token',
       ],
       answer: 1,
       explanation:
@@ -138,9 +138,9 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'Which attack does the `SameSite` cookie attribute mainly help against?',
       options: [
-        'SQL injection',
-        'Cross-site scripting',
-        'Denial of service',
+        'SQL injection in database queries',
+        'Cross-site scripting (XSS)',
+        'Distributed denial of service',
         'Cross-site request forgery',
       ],
       answer: 3,
@@ -153,8 +153,8 @@ export const questions: SkillQuestionSet = {
       prompt: 'Why are passkeys resistant to phishing?',
       options: [
         'They are tied to the device name',
-        'They expire every hour',
-        'They are bound to the real site origin',
+        'They expire every hour on the server',
+        'They are bound to the site origin',
         'They are tied to the email address',
       ],
       answer: 2,

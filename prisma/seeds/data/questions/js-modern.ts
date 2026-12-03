@@ -29,8 +29,8 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A search box fires a fetch on every keystroke, and sometimes an older slow response overwrites a newer one. What is the best fix?',
       options: [
-        'Abort the previous request with an AbortController and pass its signal to the next fetch',
-        'Wrap each fetch in try and catch so a slow response cannot throw',
+        'Abort the previous request through an AbortController signal on the next fetch',
+        'Wrap each fetch in try and catch so a slow response cannot throw errors',
         'Add await before every fetch so they all run strictly in sequence',
         'Increase the debounce delay until responses always come back in order',
       ],
@@ -44,10 +44,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Two independent API calls each take about 1 second. What is the total time of `const a = await f1(); const b = await f2();`?',
       options: [
-        'About 1 second, because await never blocks',
+        'About 1 second, because await never blocks other work',
         'About 1 second, because async functions always run in parallel',
-        'About 0.5 seconds, because the engine splits the work',
-        'About 2 seconds, because the second call starts only after the first resolves',
+        'About 0.5 seconds, because the engine splits the work across several cores',
+        'About 2 seconds, because the second call starts after the first resolves',
       ],
       answer: 3,
       explanation:
@@ -59,10 +59,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'After `const copy = { ...obj }` where `obj = { list: [1] }`, you run `copy.list.push(2)`. What is `obj.list`?',
       options: [
-        '`[1]`, because spread makes a deep copy',
-        '`[1, 2]`, because spread copies only one level and the array is shared',
-        '`[1, 2]`, because push always changes both objects',
-        'An error, because spread objects are frozen',
+        '`[1]`, because spread makes a deep copy of every nested value and array',
+        '`[1, 2]`, because spread copies one level and the array is shared',
+        '`[1, 2]`, because push always changes both objects at once',
+        'An error, because spread objects are frozen after copying',
       ],
       answer: 1,
       explanation:
@@ -106,10 +106,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'Where can `await` be used?',
       options: [
-        'Inside any function',
-        'Inside any loop body',
-        'In an async function or a module top level',
-        'Inside a class body',
+        'Inside any plain function or arrow callback',
+        'Inside any loop body, even in a script',
+        'In an async function or module top level',
+        'Directly inside a class field initializer',
       ],
       answer: 2,
       explanation: 'await needs an async context, and modules allow it at the top level.',
@@ -132,10 +132,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What does `fetch()` return?',
       options: [
-        'A Promise that resolves to a Response',
-        'A parsed JSON object',
-        'A string of text',
-        'Nothing, it uses a callback',
+        'A Promise of a Response',
+        'A parsed JSON object of the body',
+        'A string of the response text',
+        'Nothing, it takes a callback',
       ],
       answer: 0,
       explanation: 'You still call response.json() or text() to read the body.',

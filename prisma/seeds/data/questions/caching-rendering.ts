@@ -9,10 +9,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A function has `"use cache"` and calls `cacheTag("product-7")` for product 7. An admin Server Action then edits that product. Which call inside the action makes the next read of product 7 fresh at once?',
       options: [
-        '`cacheLife("max")`',
+        '`cacheLife("seconds")`',
         '`updateTag("product-7")`',
         '`cacheTag("product-7")`',
-        '`router.refresh()`',
+        '`router.replace("/product-7")`',
       ],
       answer: 1,
       explanation:
@@ -24,10 +24,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A function marked `"use cache"` calls `cookies()` inside its body to read the user id. What happens?',
       options: [
-        'It works and the cookie value joins the cache key',
+        'It works and the cookie value becomes part of the cache key',
         'It works, but the result is never actually cached',
         'It caches one result and shares it with every user',
-        'It errors, so read cookies outside and pass the value in',
+        'It errors, so read cookies outside and pass them in',
       ],
       answer: 3,
       explanation:
@@ -85,7 +85,7 @@ export const questions: SkillQuestionSet = {
         'A pricing page is cached with `cacheLife("hours")`. Marketing wants edits live in seconds without giving up the long cache. What is the best approach?',
       options: [
         'Switch every page to the `"seconds"` profile',
-        'Turn caching off for the whole route',
+        'Turn caching off for the whole route on every request',
         'Delete the build output and redeploy each time',
         'Tag the entry and invalidate that tag on each edit',
       ],
@@ -113,7 +113,7 @@ export const questions: SkillQuestionSet = {
       key: 'caching-rendering:q09',
       kind: 'RAPID_FIRE',
       prompt: 'Which runtime gives you the full Node.js API set?',
-      options: ['Edge runtime', 'Service worker', 'Web runtime', 'Node.js runtime'],
+      options: ['Edge runtime', 'Service worker', 'Browser runtime', 'Node.js runtime'],
       answer: 3,
       explanation:
         'Only the Node.js runtime exposes all Node APIs, unlike the limited edge runtime.',
@@ -137,7 +137,7 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'Why does a CDN make a cached page load faster?',
       options: [
-        'It compresses JavaScript into smaller bundles',
+        'It compresses JavaScript into smaller bundles on each build',
         'It runs your database queries in parallel',
         'It serves a copy from a location near the visitor',
         'It skips the TLS handshake for repeat visits',
@@ -151,10 +151,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What does ISR stand for?',
       options: [
-        'Instant Server Rendering',
+        'Instant Server-Side Rendering',
         'Incremental Static Regeneration',
-        'Isolated Streaming Runtime',
-        'Indexed Static Routing',
+        'Isolated Server Streaming Runtime',
+        'Indexed Static Route Generation',
       ],
       answer: 1,
       explanation:

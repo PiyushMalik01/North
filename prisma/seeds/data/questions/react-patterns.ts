@@ -9,10 +9,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'One context holds `{ user, theme, setTheme }`. Components that read only `user` re-render whenever the theme changes. What is the best fix?',
       options: [
-        'Store the context value in a `useRef` instead',
-        'Split it into separate contexts for data that changes independently',
-        'Move the whole value into localStorage',
-        'Give each consumer an index as its key',
+        'Store the context value in a `useRef` and read `ref.current`',
+        'Split it into contexts for values that change independently',
+        'Move the whole value into localStorage and read it back',
+        'Give each consumer component a unique index as its key',
       ],
       answer: 1,
       explanation:
@@ -24,10 +24,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         "A component runs `useEffect(() => { setFull(first + ' ' + last); }, [first, last])`. What is the better design?",
       options: [
-        'Add more values to the dependency array',
-        'Switch the effect to `useLayoutEffect`',
-        'Replace the state with `useReducer`',
-        "Compute it during render: `const full = first + ' ' + last`",
+        'Add more values to the effect dependency array',
+        'Switch the effect to `useLayoutEffect` so it runs sooner',
+        'Replace the state with `useReducer` and dispatch actions',
+        'Compute it during render as a plain `const` variable',
       ],
       answer: 3,
       explanation:
@@ -39,10 +39,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A chart component sometimes throws while rendering. You want the rest of the page to keep working. What do you use?',
       options: [
-        'An error boundary around that subtree with a fallback UI',
-        'A `try/catch` wrapped around the JSX return',
-        'A `useEffect` with a catch block inside it',
-        'A `Suspense` boundary with a fallback',
+        'An error boundary around that subtree with a fallback',
+        'A `try/catch` around the JSX the component returns',
+        'A `useEffect` with a catch block around the chart code',
+        'A `Suspense` boundary with a fallback around the chart',
       ],
       answer: 0,
       explanation:
@@ -54,10 +54,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'In `<Tabs><Tabs.List /><Tabs.Panel /></Tabs>`, how do the sub-components share the active tab?',
       options: [
-        'Through a module-level global variable',
+        'Through a module-level global variable that all parts import',
         'By passing props through every single child manually',
-        'Through a context that the parent provides and the parts read',
-        'Only by reading the URL query string',
+        'Through a context the parent provides and the parts read',
+        'Only by reading the URL query string on every render',
       ],
       answer: 2,
       explanation:
@@ -68,10 +68,10 @@ export const questions: SkillQuestionSet = {
       kind: 'QUIZ',
       prompt: 'How do you validate a react-hook-form form with a Zod schema?',
       options: [
-        'Call `schema.parse` inside every onChange handler',
-        'Pass `zodResolver(schema)` as the `resolver` option of `useForm`',
-        'Use Zod instead of `useForm` entirely',
-        'Put the schema object in `defaultValues`',
+        'Call `schema.parse` inside every `onChange` handler by hand',
+        'Pass `zodResolver(schema)` as the `resolver` of `useForm`',
+        'Use Zod directly instead of `useForm` for the whole form',
+        'Put the schema object in the `defaultValues` option',
       ],
       answer: 1,
       explanation:
@@ -82,10 +82,10 @@ export const questions: SkillQuestionSet = {
       kind: 'QUIZ',
       prompt: 'What makes `useDebounce(value, 300)` a custom hook rather than a plain function?',
       options: [
-        'Its name starts with `use` and it calls other hooks inside',
-        'It is registered in the React config file',
-        'It must return JSX to be valid',
-        'It has to live in a separate package',
+        'Its name starts with `use` and it calls other hooks',
+        'It is registered in the React config file as a hook',
+        'It must return JSX and be wrapped in `React.memo`',
+        'It has to live in its own separate npm package',
       ],
       answer: 0,
       explanation:
@@ -95,7 +95,12 @@ export const questions: SkillQuestionSet = {
       key: 'react-patterns:q07',
       kind: 'RAPID_FIRE',
       prompt: '`useEffect` with no dependency array runs...',
-      options: ['before render', 'only on mount', 'after every render', 'only on unmount'],
+      options: [
+        'before each render',
+        'only on the first mount',
+        'after every render',
+        'only on final unmount',
+      ],
       answer: 2,
       explanation: 'Without a dependency array, the effect runs after every render.',
     },
@@ -120,10 +125,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'Which can implement an error boundary directly?',
       options: [
-        'A function component with `try/catch`',
+        'A function component wrapped in `try/catch`',
         'A class with `getDerivedStateFromError`',
-        'A custom hook',
-        'An onClick handler',
+        'A custom hook that wraps `useEffect`',
+        'An `onClick` handler on the parent',
       ],
       answer: 1,
       explanation: 'React supports error boundaries only through class lifecycle methods.',
@@ -132,7 +137,12 @@ export const questions: SkillQuestionSet = {
       key: 'react-patterns:q11',
       kind: 'RAPID_FIRE',
       prompt: 'What does `useCallback(fn, deps)` return?',
-      options: ['A cached value', 'A new component', 'A promise', 'A cached function'],
+      options: [
+        'A cached computed value',
+        'A new memoized component',
+        'A promise of the function',
+        'A cached function',
+      ],
       answer: 3,
       explanation:
         '`useCallback` returns the same function instance until its dependencies change.',
@@ -142,10 +152,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What happens when you change the `key` of a component?',
       options: [
-        'Only its props update',
-        'Nothing changes at all',
+        'Only its props update in place',
+        'Nothing changes on the screen at all',
         'It remounts with fresh state',
-        'It becomes memoized',
+        'It becomes memoized by React',
       ],
       answer: 2,
       explanation: 'A different key makes React treat it as a new component and reset its state.',

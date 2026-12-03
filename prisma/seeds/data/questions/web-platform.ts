@@ -9,10 +9,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A page has `<link rel="stylesheet" href="a.css">` and a plain `<script src="b.js"></script>` in the head. What does the browser do?',
       options: [
-        'It paints the page at once and applies the CSS and script whenever they finish downloading',
-        'It fetches both, pauses HTML parsing at the script until it has run, and holds the first paint until the CSS is ready',
-        'It treats only the CSS as blocking and always runs the script after the page has fully loaded',
-        'It fetches both files one at a time after the first paint so that neither delays the page',
+        'It paints the page at once and applies the CSS and script whenever they finish downloading in the background',
+        'It fetches both, pauses parsing at the script until it has run, and holds first paint until the CSS is ready',
+        'It treats only the CSS as blocking and always runs the script after the whole page has fully loaded and rendered',
+        'It fetches both files one at a time after the first paint so that neither one delays the page load',
       ],
       answer: 1,
       explanation:
@@ -27,7 +27,7 @@ export const questions: SkillQuestionSet = {
         'Browsers still ask the server on every load, so the year-long value never applies',
         'The word immutable tells the CDN to delete the file after a year and fetch a fresh copy',
         'The hash makes the browser compress the file, so stale copies are small enough to ignore',
-        'The hash in the name changes with the content, so a new release is a new URL that was never cached',
+        'The hash changes with the content, so a new release is a new URL that was never cached',
       ],
       answer: 3,
       explanation:
@@ -39,10 +39,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Your JS bundles have hashed names, but users keep seeing an old page after a deploy. Which header suits `index.html`?',
       options: [
-        'Cache-Control: no-cache, so the browser revalidates with an ETag on each visit',
+        'Cache-Control: no-cache, so the browser revalidates with an ETag each visit',
         'Cache-Control: max-age=31536000, immutable, the same as the bundles',
         'Cache-Control: public, max-age=86400, so the CDN keeps it for a day',
-        'Expires set one year ahead, so repeat visits are as fast as possible',
+        'Expires set one year ahead, so repeat visits are as fast as the browser can make them',
       ],
       answer: 0,
       explanation:
@@ -68,10 +68,10 @@ export const questions: SkillQuestionSet = {
       kind: 'QUIZ',
       prompt: 'A response has `Age: 340` and a CDN header saying HIT. What does it tell you?',
       options: [
-        'The origin server took 340 milliseconds to build the response',
-        'An edge node served a stored copy that is 340 seconds old without asking the origin',
-        'The browser reused its own local copy for the past 340 seconds',
-        'The TLS session with the edge has been open for 340 seconds',
+        'The origin server took 340 milliseconds to build and send the response to the edge',
+        'An edge node served a stored copy, 340 seconds old, without asking the origin',
+        'The browser reused its own local copy for the past 340 seconds without a request',
+        'The TLS session with the edge node has been open and reused for 340 seconds',
       ],
       answer: 1,
       explanation:
@@ -83,10 +83,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Users in Sydney find a site slow because its only server is in Virginia. Most bytes are images, CSS and JS. What is the best first move?',
       options: [
-        'Open more parallel connections from each browser to the Virginia origin',
-        'Give the origin server more CPU cores so each request is processed faster',
-        'Minify the HTML so that the TLS handshake takes fewer round trips',
-        'Serve the static files from a CDN so nearby edge nodes answer instead of the distant origin',
+        'Open more parallel connections from each browser to the Virginia origin server at once',
+        'Give the origin server more CPU cores and memory so each request is processed faster',
+        'Minify the HTML and inline the CSS so that the TLS handshake takes fewer round trips',
+        'Serve the static files from a CDN so nearby edge nodes answer instead of the origin',
       ],
       answer: 3,
       explanation:
@@ -105,10 +105,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What does `Cache-Control: stale-while-revalidate=60` do?',
       options: [
-        'Serves a stale copy for up to 60 seconds while it refreshes in the background',
-        'Deletes the cached copy after exactly 60 seconds',
-        'Refetches the file every 60 seconds no matter what',
-        'Blocks the response for 60 seconds before sending it',
+        'Serves a stale copy for up to 60 seconds while refreshing in the background',
+        'Deletes the cached copy after exactly 60 seconds and refetches on demand',
+        'Refetches the file from the origin every 60 seconds no matter what',
+        'Holds every response for 60 seconds before it is sent to the client',
       ],
       answer: 0,
       explanation:
@@ -128,8 +128,8 @@ export const questions: SkillQuestionSet = {
       prompt: 'Which assets usually block the critical rendering path?',
       options: [
         'Render-blocking CSS and synchronous JS',
-        'JSON API responses',
-        'Images below the fold',
+        'JSON API responses fetched after load',
+        'Images far below the fold with lazy loading',
         'Fonts loaded with font-display: swap',
       ],
       answer: 0,

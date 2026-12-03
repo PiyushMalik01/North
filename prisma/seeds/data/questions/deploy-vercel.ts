@@ -23,10 +23,10 @@ export const questions: SkillQuestionSet = {
       kind: 'QUIZ',
       prompt: 'Which of these environment variables can be read in browser code in a Next.js app?',
       options: [
-        '`DATABASE_URL`',
-        '`STRIPE_SECRET_KEY`',
+        '`DATABASE_POOL_URL`',
+        '`STRIPE_WEBHOOK_SECRET`',
         '`NEXT_PUBLIC_API_URL`',
-        '`SESSION_SECRET`',
+        '`SESSION_COOKIE_SECRET`',
       ],
       answer: 2,
       explanation:
@@ -38,10 +38,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A Vercel cron job calls `/api/cleanup` nightly, but the route is public. How do you stop strangers from triggering it?',
       options: [
-        'Check the `Authorization` header against a `CRON_SECRET` value',
-        'Hide the route by giving it a long, unusual name',
+        'Check the `Authorization` header against `CRON_SECRET`',
+        'Hide the route behind a long path like `/api/x7k2-cleanup`',
         'Rely on the schedule so calls at other times are ignored',
-        'Add a comment asking people not to call it',
+        'Match the `User-Agent` header to the cron caller',
       ],
       answer: 0,
       explanation:
@@ -68,10 +68,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Your GitHub Actions workflow runs `npm install` and sometimes resolves different versions than your laptop. What is the best change?',
       options: [
-        'Pin Node to the newest version available each run',
-        'Delete the lockfile so versions always resolve fresh',
+        'Pin Node to `latest` so each run uses the newest version',
+        'Delete `package-lock.json` so versions resolve fresh',
         'Run `npm install` twice to settle on a stable result',
-        'Use `npm ci` with dependency caching enabled in the workflow',
+        'Use `npm ci` with dependency caching in the workflow',
       ],
       answer: 3,
       explanation:
@@ -83,10 +83,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'You want a PR to be unmergeable unless Vitest, Playwright and Lighthouse checks pass. Where do you enforce that?',
       options: [
-        'Branch protection rules that make those checks required',
+        'Branch protection rules that require those checks',
         'A reminder in the README asking authors to run them',
-        'A Slack message sent when a check fails',
-        'A Vercel setting that hides the Merge button',
+        'A Slack message sent to the channel when a check fails',
+        'A Vercel project setting that hides the Merge button',
       ],
       answer: 0,
       explanation:
@@ -96,7 +96,12 @@ export const questions: SkillQuestionSet = {
       key: 'deploy-vercel:q07',
       kind: 'RAPID_FIRE',
       prompt: 'Each pull request branch gets its own unique URL. What is this called?',
-      options: ['A cron job', 'A custom domain', 'A preview deployment', 'An edge function'],
+      options: [
+        'A scheduled cron job',
+        'A custom domain alias',
+        'A preview deployment',
+        'A serverless edge function',
+      ],
       answer: 2,
       explanation:
         'Preview deployments build every branch so you can review changes before merging.',
@@ -106,10 +111,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'Where should a secret API key for your app be stored?',
       options: [
-        'In a file committed to the repo',
+        'In a config file committed to the repo',
         'In the project environment variables',
-        'In the page title',
-        'In a public gist',
+        'In a comment inside the client bundle',
+        'In a public gist linked from the README',
       ],
       answer: 1,
       explanation:
@@ -142,7 +147,7 @@ export const questions: SkillQuestionSet = {
       key: 'deploy-vercel:q11',
       kind: 'RAPID_FIRE',
       prompt: 'Which DNS record type points `www.example.com` at another hostname?',
-      options: ['MX', 'CNAME', 'TXT', 'NS'],
+      options: ['AAAA', 'CNAME', 'TXT', 'DNSKEY'],
       answer: 1,
       explanation: 'A CNAME record makes one hostname an alias for another hostname.',
     },

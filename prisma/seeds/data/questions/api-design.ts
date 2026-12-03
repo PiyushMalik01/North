@@ -9,10 +9,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A client calls `POST /orders`, the request times out, and the client retries. Some customers are charged twice. What is the best fix?',
       options: [
-        'Tell clients to never retry a failed request',
-        'Return a 500 status whenever a request is slow',
-        'Require an Idempotency-Key header and store the result per key',
-        'Add rate limiting so retries arrive more slowly',
+        'Tell clients to never retry a request that timed out',
+        'Return a 500 status as soon as a request gets slow',
+        'Require an Idempotency-Key header and store each result',
+        'Add rate limiting so retries arrive more slowly over time',
       ],
       answer: 2,
       explanation:
@@ -24,9 +24,9 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A feed gets new posts every second. Users paging with `?offset=20&limit=20` see duplicates between pages. What is the best fix?',
       options: [
-        'Use cursor pagination based on the last item the client saw',
-        'Raise the limit so there are fewer pages',
-        'Cache every page for one hour',
+        'Use cursor pagination from the last item seen',
+        'Raise the limit so there are far fewer pages to load',
+        'Cache every page in the CDN for a full hour',
         'Sort the feed oldest first instead of newest first',
       ],
       answer: 0,
@@ -40,9 +40,9 @@ export const questions: SkillQuestionSet = {
         'You wrote a Server Action that deletes a todo, called only from your own form. Which statement is correct?',
       options: [
         'Client-side validation is enough because only your UI calls it',
-        'It is private to the app, so it needs no auth check',
-        'It only runs in the browser, so it is safe to trust',
-        'It is reachable as a public POST endpoint, so validate input and check auth inside it',
+        'It is private to your app, so it needs no auth check or validation',
+        'It only runs in the browser bundle, so its inputs are safe to trust',
+        'It is a public POST endpoint, so validate input and check auth inside',
       ],
       answer: 3,
       explanation:
@@ -69,9 +69,9 @@ export const questions: SkillQuestionSet = {
         'A signup request has an invalid email. Which response is the best API design for the client?',
       options: [
         '200 with `{ ok: false }` and no further detail',
-        '500 with the server stack trace in the body',
-        '404 with the message "not found"',
-        '422 or 400 with a stable error code and per-field messages in JSON',
+        '500 with the full server stack trace in the body text',
+        '404 with the message "not found" for the email field',
+        '422 or 400 with an error code and per-field messages',
       ],
       answer: 3,
       explanation:
@@ -83,10 +83,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Your Next.js frontend and API live in one TypeScript repo. What is the main thing tRPC gives you over hand-written fetch calls to REST routes?',
       options: [
-        'Input and output types shared from the router, with no code generation step',
+        'Shared input and output types with no codegen step',
         'Public documentation that third-party developers can read',
         'A faster binary protocol between browser and server',
-        'Built-in HTTP caching for every procedure',
+        'Built-in HTTP caching and revalidation for every procedure',
       ],
       answer: 0,
       explanation:
@@ -136,9 +136,9 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'Who benefits most from a REST API instead of Server Actions?',
       options: [
-        'Only the page that renders the form',
-        'Only developers who avoid TypeScript',
-        'Only the build step',
+        'Only the page component that renders the form',
+        'Only teams that have chosen to avoid TypeScript',
+        'Only the build step that bundles the app',
         'Mobile apps and other clients outside your repo',
       ],
       answer: 3,

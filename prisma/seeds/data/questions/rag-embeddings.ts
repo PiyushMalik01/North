@@ -24,10 +24,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'What does this pgvector query return?\n`SELECT id FROM docs ORDER BY embedding <=> $1 LIMIT 5;`',
       options: [
-        'The 5 rows closest to the query vector by cosine distance',
-        'Five random rows from the table',
-        'The 5 rows containing the exact query words',
-        'The 5 rows with the largest vectors',
+        'The 5 rows nearest to the query vector by cosine distance',
+        'Five rows picked at random from the whole table',
+        'The 5 rows sharing the most exact keywords with the query',
+        'The 5 rows whose stored vectors have the largest length',
       ],
       answer: 0,
       explanation:
@@ -39,10 +39,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'You indexed documents with one embedding model but embed user questions with a different model. What happens?',
       options: [
-        'Search gets better because two models cover more meaning',
-        'Search gets slightly slower but stays accurate',
-        'Search only fails on very long questions',
-        'Similarity scores become meaningless, or the dimensions do not match at all',
+        'Search improves because two models cover more kinds of meaning',
+        'Search gets slightly slower but stays just as accurate',
+        'Search fails only on questions that are very long',
+        'Scores become meaningless, or the vector sizes do not match',
       ],
       answer: 3,
       explanation:
@@ -54,10 +54,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Users search for an exact code like `ERR_4021`, but vector search returns pages about errors in general. What is the best fix?',
       options: [
-        'Raise the embedding dimensions',
-        'Lower the model temperature',
+        'Raise the number of embedding dimensions',
+        'Lower the chat model temperature to zero',
         'Add hybrid vector and keyword search',
-        'Switch to a larger chat model',
+        'Switch to a much larger chat model',
       ],
       answer: 2,
       explanation:
@@ -69,10 +69,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Retrieval finds nothing relevant for a question, yet the model still answers confidently. What should you change?',
       options: [
-        'Raise the temperature to get more creative answers',
-        'Ask for longer answers so it explains itself more',
-        'Do nothing, since the model knows the topic',
-        'Tell it to answer only from the context and say when it is missing',
+        'Raise the temperature so it gives more creative answers',
+        'Ask for longer answers so it explains its reasoning more',
+        'Do nothing, since the model already knows the topic well',
+        'Tell it to answer only from the context and admit gaps',
       ],
       answer: 3,
       explanation:
@@ -97,10 +97,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What is an embedding?',
       options: [
-        'A vector of numbers that represents meaning',
-        'A compressed copy of a file',
-        'A keyword index entry',
-        'An encrypted version of text',
+        'A numeric vector that captures meaning',
+        'A compressed copy of the original file',
+        'An entry in a keyword inverted index',
+        'An encrypted version of the source text',
       ],
       answer: 0,
       explanation:
@@ -112,9 +112,9 @@ export const questions: SkillQuestionSet = {
       prompt: 'What does RAG stand for?',
       options: [
         'Randomized Answer Generation',
-        'Ranked Attention Graph',
+        'Ranked Attention Graph Search',
         'Retrieval-Augmented Generation',
-        'Recursive Agent Grounding',
+        'Recursive Agent Grounding Loop',
       ],
       answer: 2,
       explanation:
@@ -125,10 +125,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'A higher cosine similarity between two vectors means what?',
       options: [
-        'They are less related',
-        'They point in a more similar direction',
-        'The text is longer',
-        'The document is newer',
+        'They are less related to each other',
+        'They point in a closer direction',
+        'The second text is longer in tokens',
+        'The document is newer than the query',
       ],
       answer: 1,
       explanation:
@@ -139,10 +139,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'Why add overlap between chunks?',
       options: [
-        'To avoid cutting an idea in half at a boundary',
-        'To shrink the index size',
-        'To speed up embedding calls',
-        'To raise the vector dimensions',
+        'To avoid cutting an idea in half',
+        'To shrink the overall size of the index',
+        'To speed up calls to the embedding API',
+        'To raise the dimensions of each vector',
       ],
       answer: 0,
       explanation:
@@ -153,9 +153,9 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What should a RAG answer include so users can trust it?',
       options: [
-        'The temperature',
-        'The token count',
-        'The raw embedding vector',
+        'The sampling temperature used',
+        'The token count of the prompt',
+        'The raw embedding vector values',
         'Citations to the source chunks',
       ],
       answer: 3,
@@ -165,7 +165,7 @@ export const questions: SkillQuestionSet = {
       key: 'rag-embeddings:q12',
       kind: 'RAPID_FIRE',
       prompt: 'Which pgvector column type stores an embedding?',
-      options: ['`jsonb`', '`text[]`', '`vector(1536)`', '`bytea`'],
+      options: ['`jsonb[1536]`', '`numeric(1536)`', '`vector(1536)`', '`bytea(1536)`'],
       answer: 2,
       explanation:
         'pgvector adds a vector(n) type, where n must match the embedding model dimensions.',

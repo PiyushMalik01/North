@@ -9,10 +9,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A large project starts almost instantly with the Vite dev server, while the same project took a minute with an older bundler. What is the main reason?',
       options: [
-        'Vite bundles everything once in memory using webpack',
-        'Vite serves your source as native ES modules and pre-bundles dependencies',
-        'Vite skips TypeScript and ignores all your imports',
-        'Vite compiles the whole app to WebAssembly first',
+        'Vite bundles the whole app in memory with webpack on every start',
+        'Vite serves source as native ES modules and pre-bundles dependencies',
+        'Vite caches the full production bundle and reuses it for dev',
+        'Vite compiles the entire app to WebAssembly before the first request',
       ],
       answer: 1,
       explanation:
@@ -24,7 +24,7 @@ export const questions: SkillQuestionSet = {
       prompt:
         "Your production bundle contains all of lodash because of `import _ from 'lodash'`. Which change lets tree shaking drop the unused parts?",
       options: [
-        "Call `require('lodash')` inside each function",
+        "Call `require('lodash')` inside each function that needs it",
         'Turn on a minify flag and change nothing else',
         'Use a dynamic key such as `_[name]` for each call',
         'Use named imports from an ES module build like `lodash-es`',
@@ -57,7 +57,7 @@ export const questions: SkillQuestionSet = {
         'Turn minification off permanently for all builds',
         'Run the app with hot module replacement instead',
         'Generate source maps and load them in your error tool',
-        'Enable tree shaking in the build config',
+        'Enable tree shaking and dead code removal in the build',
       ],
       answer: 2,
       explanation:
@@ -69,10 +69,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A heavy charting library is used on one rarely visited page but ships in the first bundle. What is the best fix?',
       options: [
-        'Move it to `devDependencies` in package.json',
-        'Load it with a dynamic `import()` on that route so it becomes its own chunk',
-        'Paste the library code inline into the HTML file',
-        'Rename the file so the bundler ignores it',
+        'Move it to `devDependencies` so production builds leave it out',
+        'Load it with a dynamic `import()` on that route as its own chunk',
+        'Paste the minified library code inline into the HTML page head',
+        'Rename the import to `chart.ignore.js` so the bundler skips it',
       ],
       answer: 1,
       explanation:
@@ -85,7 +85,7 @@ export const questions: SkillQuestionSet = {
         'You edit a component and the browser updates just that part, keeping the rest of the page state. What is hot module replacement doing?',
       options: [
         'Swapping only the changed module inside the running page',
-        'Restarting the Node server and reloading the whole page',
+        'Restarting the Node server and reloading the whole browser page',
         'Rebuilding the full production bundle on each save',
         'Polling the disk and refreshing every few seconds',
       ],
@@ -110,7 +110,12 @@ export const questions: SkillQuestionSet = {
       key: 'tooling-vite:q08',
       kind: 'RAPID_FIRE',
       prompt: 'Which file tells pnpm which folders are workspace packages?',
-      options: ['`pnpm-workspace.yaml`', '`pnpm-lock.yaml`', '`.npmrc`', '`tsconfig.json`'],
+      options: [
+        '`pnpm-workspace.yaml`',
+        '`pnpm-lock.yaml`',
+        '`turbo.workspace.json`',
+        '`.pnpmfile.cjs`',
+      ],
       answer: 0,
       explanation: '`pnpm-workspace.yaml` lists the package globs that make up the workspace.',
     },
@@ -119,10 +124,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What is the main benefit of code splitting?',
       options: [
-        'Smaller source files on your disk',
-        'Faster git clones for new teammates',
-        'Fewer npm dependencies to install',
-        'Less JavaScript downloaded on the first page load',
+        'Smaller source files in your repository on disk',
+        'Faster git clones and checkouts for new teammates',
+        'Fewer npm dependencies to install in the project',
+        'Less JavaScript downloaded on first page load',
       ],
       answer: 3,
       explanation: 'Splitting lets the browser fetch only the code the current page needs.',
@@ -140,10 +145,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'How does pnpm save disk space across many projects?',
       options: [
-        'It zips each node_modules folder',
-        'It skips every dev dependency',
-        'It installs all packages globally',
-        'It links files from one shared global store',
+        'It compresses each node_modules folder on disk',
+        'It skips installing every dev dependency',
+        'It installs every package globally with npm',
+        'It links files from a shared global store',
       ],
       answer: 3,
       explanation:

@@ -9,9 +9,9 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Your chat route uses `generateText`, and users stare at a spinner for 15 seconds before any answer appears. What is the best change?',
       options: [
-        'Switch to `streamText` so tokens show up as they are generated',
-        'Lower the token price by switching to a shorter prompt',
-        'Raise the temperature so the model replies faster',
+        'Switch to `streamText` so tokens appear as generated',
+        'Set `maxRetries` higher so the call finishes sooner',
+        'Raise the `temperature` so the model replies faster',
         'Turn on rate limiting so fewer users wait at once',
       ],
       answer: 0,
@@ -26,7 +26,7 @@ export const questions: SkillQuestionSet = {
       options: [
         'Ask for JSON in the prompt and call JSON.parse on the reply',
         'Write regular expressions for every email format you expect',
-        'Request structured output against a Zod schema and use the validated result',
+        'Request structured output validated against a Zod schema',
         'Fine-tune a model on your own emails first',
       ],
       answer: 2,
@@ -39,10 +39,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'The model decides to call your `getOrders` tool during a chat. Who actually runs the function?',
       options: [
-        'The model provider runs it on their servers',
-        'Your server runs it and passes the result back to the model',
-        'The browser runs it inside the useChat hook',
-        'The model runs it in a private sandbox',
+        'The model provider runs it on its own hosted servers',
+        'Your own server runs it, then passes back the result',
+        'The browser runs it inside the useChat hook on the client',
+        'The model runs it itself in a private sandbox it controls',
       ],
       answer: 1,
       explanation:
@@ -54,10 +54,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A chat app resends the full conversation on every turn, and the bill grows faster than the number of users. Why?',
       options: [
-        'Providers bill per request regardless of size',
+        'Providers bill a flat fee per request regardless of how large it is',
         'Only output tokens are billed, so long replies cost more',
-        'Billing is by character count of the last message',
-        'Input and output tokens are both billed, and history makes every input larger',
+        'Billing is by the character count of only the last message',
+        'Input tokens are billed too, so history makes each turn costlier',
       ],
       answer: 3,
       explanation:
@@ -69,10 +69,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Why would you call models through the AI SDK instead of a provider SDK directly when you might change providers later?',
       options: [
-        'You swap the model object and the calling code stays the same',
+        'You swap the model object and keep the calling code',
         'Every provider will then return identical answers',
-        'You no longer need any API keys',
-        'The SDK makes all providers cheaper',
+        'You no longer need separate API keys for each provider',
+        'The SDK makes every provider cheaper per token',
       ],
       answer: 0,
       explanation:
@@ -84,10 +84,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A tool lets the model query your database based on what the user types. Which design is safest?',
       options: [
-        'Trust the model and run whatever SQL it writes',
-        'Tell the model in the system prompt never to run DROP',
-        'Expose narrow typed tools with Zod arguments and run scoped, parameterized queries',
-        'Use an admin database login but log every query',
+        'Trust the model to write SQL and run it on the live database',
+        'Tell the model in the system prompt never to run DROP or DELETE',
+        'Use narrow Zod-typed tools with scoped, parameterized queries',
+        'Use an admin database login but log and review every query',
       ],
       answer: 2,
       explanation:
@@ -106,10 +106,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What is a token in an LLM?',
       options: [
-        'Exactly one character',
+        'Exactly one character of the input',
         'A chunk of text, often part of a word',
-        'Exactly one word',
-        'Exactly one sentence',
+        'Exactly one whole word in the input text',
+        'Exactly one sentence of the prompt',
       ],
       answer: 1,
       explanation:
@@ -119,7 +119,7 @@ export const questions: SkillQuestionSet = {
       key: 'ai-sdk-llms:q09',
       kind: 'RAPID_FIRE',
       prompt: 'Lowering the temperature makes the output usually become what?',
-      options: ['More predictable', 'Longer', 'Cheaper', 'Multilingual'],
+      options: ['More predictable', 'More verbose', 'Cheaper per token', 'More imaginative'],
       answer: 0,
       explanation:
         'Lower temperature reduces randomness in sampling, so answers vary less between runs.',
@@ -129,10 +129,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'Where should a provider API key live?',
       options: [
-        'In the client bundle',
-        'In the useChat options',
-        'In server environment variables',
-        'In localStorage',
+        'In the client JavaScript bundle',
+        'In the useChat hook options',
+        'In server-side env variables',
+        'In localStorage for quick access',
       ],
       answer: 2,
       explanation:
@@ -143,10 +143,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What is a model context window?',
       options: [
-        'The maximum output speed',
-        'The most tokens it can handle in one request',
-        'The size of its training data',
-        'The rate limit per minute',
+        'The top speed at which it streams its output',
+        'The most tokens it handles in one request',
+        'The size of the dataset it was trained on',
+        'The number of requests allowed per minute',
       ],
       answer: 1,
       explanation:

@@ -9,8 +9,8 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A component calls `useQuery({ queryKey: ["todos", filter], queryFn: () => fetchTodos(filter) })`. The user switches `filter` from `open` to `done`. What happens?',
       options: [
-        'The `open` data is overwritten with the new result',
-        'A separate cache entry is created and fetched for `done`',
+        'The cached `open` data is overwritten by the new result',
+        'A new cache entry is created and fetched for `done`',
         'Nothing, because the query function has not changed',
         'The query refetches only after a manual invalidation',
       ],
@@ -70,7 +70,7 @@ export const questions: SkillQuestionSet = {
         'You are building an infinite scroll feed that loads one page of posts at a time. Which hook fits, and what shape does its data have?',
       options: [
         '`useQuery`, one result that is replaced on each fetch',
-        '`useInfiniteQuery`, a `pages` array that grows over time',
+        '`useInfiniteQuery`, a `pages` array that grows',
         '`useMutation`, an array of every earlier response',
         '`useSuspenseQuery`, one merged array of all posts',
       ],
@@ -84,10 +84,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A mutation creates a todo, but the list cached under `["todos", "open"]` still shows the old data. What is the best call in `onSuccess`?',
       options: [
-        'Call `refetch` on every query in the app',
-        'Set `staleTime` to 0 on the todos query',
+        'Call `refetch` on every single query in the app',
+        'Call `setQueryData` with an empty array for `["todos"]`',
         'Reload the page with `window.location.reload()`',
-        'Call `invalidateQueries` with the `["todos"]` key prefix',
+        'Call `invalidateQueries` on the `["todos"]` prefix',
       ],
       answer: 3,
       explanation:
@@ -99,9 +99,9 @@ export const questions: SkillQuestionSet = {
       prompt: 'TanStack Query is built to manage which kind of state?',
       options: [
         'Server state cached on the client',
-        'Form input values',
-        'Which modal is open',
-        'URL search parameters',
+        'Form input values while the user types',
+        'Which modal or sidebar tab is open',
+        'URL search parameters and hash',
       ],
       answer: 0,
       explanation:
@@ -111,7 +111,12 @@ export const questions: SkillQuestionSet = {
       key: 'data-fetching:q08',
       kind: 'RAPID_FIRE',
       prompt: 'What is the default `staleTime` in TanStack Query?',
-      options: ['5 minutes', '1 hour', '0, so data is stale at once', 'Infinity'],
+      options: [
+        '5 minutes, then it goes stale',
+        '1 hour, then it goes stale',
+        '0, so data is stale at once',
+        'Infinity, so it never goes stale',
+      ],
       answer: 2,
       explanation:
         'By default cached data is considered stale immediately, so it can refetch on mount or window focus.',

@@ -39,9 +39,9 @@ export const questions: SkillQuestionSet = {
       prompt: 'A Buy control is `<div onclick="buy()">Buy</div>`. What is the best fix?',
       options: [
         'Add `class="button"` and `cursor: pointer` so it looks and feels clickable',
-        'Add `aria-label="Buy"` so assistive tech can read the name',
+        'Add `aria-label="Buy"` so assistive tech announces a proper name for it',
         'Add `role="button"` because the role supplies Enter and Space handling',
-        'Use `<button type="button">Buy</button>`, which brings keyboard and screen reader support for free',
+        'Use `<button type="button">Buy</button>` for built-in keyboard and screen reader support',
       ],
       answer: 3,
       explanation:
@@ -68,10 +68,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A page has `dir="rtl"` and `.icon { margin-inline-start: 8px; }`. Which side gets the margin?',
       options: [
-        'The left side, because the margin is physical',
-        'The top side, because inline runs vertically',
-        'The right side, because inline-start follows the text direction',
-        'Both sides, because direction is ignored',
+        'The left side, because margins are always physical offsets',
+        'The top side, because inline runs down the page',
+        'The right side, because inline-start follows text direction',
+        'Both sides, because direction is ignored here',
       ],
       answer: 2,
       explanation:
@@ -103,7 +103,7 @@ export const questions: SkillQuestionSet = {
       key: 'html-css-essentials:q08',
       kind: 'RAPID_FIRE',
       prompt: 'What does the `alt` attribute on an image provide?',
-      options: ['A hover tooltip', 'A text alternative', 'A visible caption', 'Lazy loading'],
+      options: ['A hover tooltip text', 'A text alternative', 'A visible caption', 'Lazy loading'],
       answer: 1,
       explanation: 'alt is read by screen readers and shown if the image fails to load.',
     },
@@ -133,7 +133,12 @@ export const questions: SkillQuestionSet = {
       key: 'html-css-essentials:q11',
       kind: 'RAPID_FIRE',
       prompt: 'In CSS grid, what does `1fr` mean?',
-      options: ['One pixel', 'One rem', '100 percent of the parent', 'One share of the free space'],
+      options: [
+        'One pixel of track width',
+        'One rem of root font size',
+        '100 percent of the parent',
+        'One share of free space',
+      ],
       answer: 3,
       explanation: 'The fr unit distributes the space left after fixed tracks are placed.',
     },
@@ -141,7 +146,7 @@ export const questions: SkillQuestionSet = {
       key: 'html-css-essentials:q12',
       kind: 'RAPID_FIRE',
       prompt: 'Which selector is the most specific?',
-      options: ['`#card`', '`.card`', '`p`', '`*`'],
+      options: ['`#card`', '`.card.hot`', '`div.card`', '`p span`'],
       answer: 0,
       explanation: 'An id selector outranks class, type and universal selectors.',
     },

@@ -9,10 +9,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A menu trigger is written as `<div onClick={open}>Menu</div>`, and keyboard users cannot open it. What is the best fix?',
       options: [
-        'Add `tabIndex={-1}` to the div',
-        'Use a `<button>` element with the same handler',
-        'Add `role="menu"` to the div',
-        'Add `aria-label="Menu"` to the div',
+        'Add `tabIndex={-1}` to the div so it takes focus',
+        'Use a `<button>` with the same handler',
+        'Add `role="menu"` to the div and keep `onClick`',
+        'Add `aria-label="Menu"` to the div element',
       ],
       answer: 1,
       explanation:
@@ -27,7 +27,7 @@ export const questions: SkillQuestionSet = {
         'Add `loading="lazy"` to the hero image',
         'Serve the image at a larger resolution',
         'Preload the image with `fetchpriority="low"`',
-        'Set `width` and `height` so space is reserved',
+        'Set `width` and `height` to reserve space',
       ],
       answer: 3,
       explanation:
@@ -54,9 +54,9 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A form shows the text "Saved" after submit, but screen reader users hear nothing. What fixes it?',
       options: [
-        'Make the text bold and green',
+        'Make the text bold and green so it stands out',
         'Add `title="Saved"` to the submit button',
-        'Render it in an element with `aria-live="polite"`',
+        'Put it in an `aria-live="polite"` region',
         'Set `aria-hidden="true"` on the message',
       ],
       answer: 2,
@@ -69,7 +69,7 @@ export const questions: SkillQuestionSet = {
       prompt:
         'A modal dialog opens, but keyboard focus stays on the page behind it. What should happen when it opens?',
       options: [
-        'Disable the Tab key until the modal closes',
+        'Disable the Tab key on the page until the modal closes',
         'Move focus into the modal and keep Tab inside it',
         'Leave focus alone and only add `aria-modal`',
         'Move focus to the browser address bar',
@@ -83,7 +83,7 @@ export const questions: SkillQuestionSet = {
       kind: 'QUIZ',
       prompt:
         'You want zero layout shift from web fonts and you accept showing the fallback font on a slow connection. Which `font-display` value fits?',
-      options: ['`block`', '`swap`', '`auto`', '`optional`'],
+      options: ['`block`', '`swap`', '`fallback`', '`optional`'],
       answer: 3,
       explanation:
         'optional uses the web font only if it is ready almost at once, so the text never swaps and nothing shifts.',

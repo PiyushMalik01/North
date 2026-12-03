@@ -25,9 +25,9 @@ export const questions: SkillQuestionSet = {
         'You debit account A and then credit account B in two statements. How do you make sure both happen or neither does, even if the server crashes in between?',
       options: [
         'Run the two statements on separate connections',
-        'Add an index on the balance column',
+        'Add an index on the `balance` and `id` columns',
         'Run `SELECT ... FOR SHARE` before each update',
-        'Wrap both in `BEGIN` and `COMMIT` as one transaction',
+        'Wrap both in a `BEGIN` and `COMMIT` pair',
       ],
       answer: 3,
       explanation:
@@ -54,9 +54,9 @@ export const questions: SkillQuestionSet = {
       prompt: 'Which data is the best fit for a JSONB column instead of separate columns?',
       options: [
         'Order totals that you sum and sort every day',
-        'The `org_id` that every query joins on',
-        'Loosely shaped settings that vary from user to user',
-        'A price column used in range filters',
+        'The `org_id` column that every query joins on',
+        'Loosely shaped settings that vary per user',
+        'A `price` column used in range filters and sorts',
       ],
       answer: 2,
       explanation:
@@ -69,9 +69,9 @@ export const questions: SkillQuestionSet = {
         'A `projects` table repeats `owner_name` and `owner_email` in every row. Which design is better?',
       options: [
         'Keep the copies and update every row on a change',
-        'A `users` table, with an `owner_id` foreign key in projects',
+        'A `users` table, with an `owner_id` foreign key',
         'Store the owner details as one comma separated string',
-        'Move the owner fields into a JSONB column on projects',
+        'Move the owner fields into a `jsonb` column on projects',
       ],
       answer: 1,
       explanation:
@@ -138,10 +138,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What does a foreign key guarantee?',
       options: [
-        'Fast lookups on that column',
+        'Fast lookups through an index on that column',
         'The referenced row exists in the other table',
-        'Every value in the column is unique',
-        'The column can never hold NULL',
+        'Every value in the column is unique across rows',
+        'The column can never hold NULL values',
       ],
       answer: 1,
       explanation:

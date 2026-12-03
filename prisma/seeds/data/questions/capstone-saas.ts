@@ -39,10 +39,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Your beta has 10 users. Which metric tells you the most about whether the product is working?',
       options: [
-        'Total page views across the marketing site',
-        'How many users come back and finish the core action',
-        'The number of followers on your launch post',
-        'How fast the landing page loads on your laptop',
+        'Total page views across the whole marketing site',
+        'How many users return and finish the core action',
+        'The number of followers your launch post gained',
+        'How fast the landing page loads on your own laptop',
       ],
       answer: 1,
       explanation:
@@ -68,10 +68,10 @@ export const questions: SkillQuestionSet = {
       kind: 'QUIZ',
       prompt: 'Post-launch you have 20 feature requests. Which one should you build first?',
       options: [
-        'The one blocking the core workflow for many users, backed by usage data',
+        'The one blocking the core workflow for many users',
         'The one requested most loudly by the first user who wrote in',
         'The one that is the most fun and technically interesting',
-        'The one that is quickest, regardless of who it helps',
+        'The one that is quickest to ship, regardless of who it helps',
       ],
       answer: 0,
       explanation:
@@ -83,10 +83,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'It is the day before launch and you can do one more thing. Which is the most valuable?',
       options: [
-        'Add a dark mode toggle to the settings page',
-        'Add a second, more expensive pricing tier',
-        'Trigger a test error in production and confirm it reaches alerting',
-        'Redesign the logo and landing page headline',
+        'Add a dark mode toggle with a saved preference to settings',
+        'Add a second, more expensive pricing tier for large teams',
+        'Fire a test error in production and check the alert',
+        'Redesign the logo and rewrite the landing page headline',
       ],
       answer: 2,
       explanation:
@@ -97,9 +97,9 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What does the capstone lesson say to pick as a project?',
       options: [
-        'Another todo app to learn the basics',
-        'A Twitter clone with all the features',
-        'Whatever is trending that week',
+        'Another todo app that follows a popular tutorial',
+        'A Twitter clone with all the features included',
+        'Whatever new framework is trending that week',
         'A niche tool a real person would use weekly',
       ],
       answer: 3,
@@ -110,10 +110,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'Why verify the signature on a billing webhook?',
       options: [
-        'To make the payload smaller',
-        'To confirm it really came from the provider',
-        'To translate it to your language',
-        'To speed up database writes',
+        'To compress the payload before it is stored',
+        'To confirm the event came from the provider',
+        'To translate the event text into your language',
+        'To speed up the database write that follows',
       ],
       answer: 1,
       explanation: 'Without it, anyone could post a fake payment event to your endpoint.',
@@ -123,10 +123,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'What is an MVP?',
       options: [
-        'The smallest version that delivers core value to real users',
-        'A prototype that is never shown to anyone',
-        'The final version with every planned feature',
-        'A design file with no working code',
+        'The smallest version that gives users the core value',
+        'An internal prototype that is never shown to real users',
+        'The final release with every planned feature included',
+        'A design file with mockups but no working code',
       ],
       answer: 0,
       explanation:
@@ -137,10 +137,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'Which is the strongest sign that your beta is working?',
       options: [
-        'Many sign-ups from a launch day post',
-        'Compliments from friends',
-        'Users returning on their own without being asked',
-        'A long feature request list',
+        'Many sign-ups arriving from a launch day post',
+        'Compliments from friends who tried it once',
+        'Users returning on their own, unprompted',
+        'A long list of new feature requests',
       ],
       answer: 2,
       explanation: 'Unprompted return visits show the product solves a recurring problem.',
@@ -150,10 +150,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'How should a post-mortem treat the person who made the mistake?',
       options: [
-        'Name them first and assign blame',
+        'Name them first and assign personal blame',
         'Leave the incident out of the write-up',
-        'Wait for a customer to complain first',
-        'Blamelessly, focusing on system causes and fixes',
+        'Wait for a customer to complain before writing',
+        'Blamelessly, focusing on system causes',
       ],
       answer: 3,
       explanation:
@@ -164,10 +164,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'Where should paid-plan limits be enforced?',
       options: [
-        'Only by hiding buttons in the UI',
-        'On the server, on every relevant request',
-        'In a note on the pricing page',
-        'In the browser local storage',
+        'Only by hiding the buttons in the UI',
+        'On the server, on each relevant request',
+        'In a note on the public pricing page',
+        'In the browser, using local storage flags',
       ],
       answer: 1,
       explanation:

@@ -9,10 +9,10 @@ export const questions: SkillQuestionSet = {
       prompt:
         'CSS: `.wrap { container-type: inline-size; } @container (min-width: 400px) { .card { display: grid; } }`. The card sits in a 300px sidebar on a 1400px wide screen. What layout does it get?',
       options: [
-        'The grid layout, because the viewport is wider than 400px',
-        'The grid layout, because container queries fall back to viewport width',
+        'The grid layout, because the 1400px viewport is wider than 400px',
+        'The grid layout, because container queries fall back to the viewport width',
         'No styles at all, because `.card` needs its own container-type',
-        'The default stacked layout, because the query measures `.wrap`, not the viewport',
+        'The stacked layout, because the query measures `.wrap`, not the viewport',
       ],
       answer: 3,
       explanation:
@@ -23,9 +23,9 @@ export const questions: SkillQuestionSet = {
       kind: 'QUIZ',
       prompt: 'What does `.form:has(input:invalid) .submit { opacity: 0.5; }` select?',
       options: [
-        'Any `.submit` inside a `.form` that currently contains an invalid input',
-        'Any `.submit` button that is itself invalid',
-        'Any `.form` that sits inside an invalid input',
+        'Any `.submit` inside a `.form` that contains an invalid input',
+        'Any `.submit` button that is itself in an invalid state',
+        'Any `.form` that sits inside an invalid input element',
         'Every `.submit` on the page once any input is invalid',
       ],
       answer: 0,
@@ -66,10 +66,10 @@ export const questions: SkillQuestionSet = {
       kind: 'QUIZ',
       prompt: 'What happens when you call `document.startViewTransition(() => updateDom())`?',
       options: [
-        'The browser runs the callback and then replays it slowly so changes can be seen',
-        'The browser freezes the page until every CSS animation on it has finished',
-        'The browser clones the DOM and swaps in the new copy without animation',
-        'The browser snapshots the old state, runs the callback, snapshots the new state, then animates between them',
+        'The browser runs the callback, then replays the whole update in slow motion so every change can be seen',
+        'The browser freezes the page until every CSS animation on it has finished running',
+        'The browser clones the DOM and swaps in the new copy without any animation at all',
+        'The browser snapshots the old state, runs the callback, snapshots the new state, then animates',
       ],
       answer: 3,
       explanation:
@@ -93,7 +93,7 @@ export const questions: SkillQuestionSet = {
       key: 'modern-css:q07',
       kind: 'RAPID_FIRE',
       prompt: 'Which at-rule applies styles based on the size of a parent component?',
-      options: ['`@media`', '`@container`', '`@supports`', '`@scope`'],
+      options: ['`@media`', '`@container`', '`@supports`', '`@starting-style`'],
       answer: 1,
       explanation: '@container queries the nearest container, while @media looks at the viewport.',
     },
@@ -110,10 +110,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'How is `:has()` best described?',
       options: [
-        'A pseudo-element that inserts content',
-        'A state selector for focused elements',
-        'A relational selector that matches an element by what it contains',
-        'A selector that matches only direct parents of text',
+        'A pseudo-element that inserts generated content',
+        'A state selector for elements that have focus',
+        'A selector matching an element by what it contains',
+        'A selector that matches only direct parents of text nodes',
       ],
       answer: 2,
       explanation:
@@ -142,7 +142,7 @@ export const questions: SkillQuestionSet = {
         '`animation-timeline`',
         '`scroll-behavior`',
         '`animation-trigger`',
-        '`scroll-snap-type`',
+        '`scroll-padding-inline`',
       ],
       answer: 0,
       explanation:
@@ -153,10 +153,10 @@ export const questions: SkillQuestionSet = {
       kind: 'RAPID_FIRE',
       prompt: 'Which declaration lets an element be queried by its inline size?',
       options: [
-        '`display: container`',
+        '`display: query-container`',
         '`container-type: inline-size`',
-        '`contain-size: inline`',
-        '`query-type: width`',
+        '`contain-type: inline-size`',
+        '`query-type: inline-width`',
       ],
       answer: 1,
       explanation: 'container-type marks the element as a query container for its descendants.',
