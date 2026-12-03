@@ -70,5 +70,11 @@ describe('onboarding', () => {
     expect(retake.theoryVsHandsOn).toBe(first.theoryVsHandsOn);
     expect(retake.interests).toEqual(first.interests);
     expect(retake.goal).toBe(first.goal);
+
+    // Answering a dilemma alone re-derives the personality and leaves the interests.
+    await POST(jsonRequest('/api/onboarding', { name: 'Asha', choices: { '2am': 'blue' } }), NO_PARAMS);
+    const dilemmaOnly = await read();
+    expect(dilemmaOnly.personalityType).not.toBeNull();
+    expect(dilemmaOnly.interests).toEqual(first.interests);
   });
 });
