@@ -4,14 +4,15 @@ import { useState } from 'react';
 import { Send } from 'lucide-react';
 import { clientId } from '@/lib/huddle/client';
 
-export function Composer({ onSend }: { onSend: (body: string, cid: string) => void }) {
+export function Composer({ onSend }: { onSend: (body: string, cid: string) => Promise<unknown> }) {
   const [text, setText] = useState('');
 
   const submit = () => {
     const body = text.trim();
     if (!body) return;
-    onSend(body, clientId());
     setText('');
+    // A refused send puts the text back, unless the user already typed something new.
+    onSend(body, clientId()).catch(() => setText((cur) => cur || body));
   };
 
   return (

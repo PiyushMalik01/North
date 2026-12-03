@@ -9,7 +9,7 @@ import {
   type InfiniteData,
   type QueryKey,
 } from '@tanstack/react-query';
-import { apiGet, apiPost, apiSend, qk } from './client';
+import { apiGet, apiPost, apiSend, qk, qkChat } from './client';
 import type {
   CommentDTO,
   CommunityDTO,
@@ -17,6 +17,7 @@ import type {
   MeDTO,
   MessageDTO,
   Page,
+  PersonDTO,
   PostDTO,
   ThreadDTO,
 } from './types';
@@ -146,10 +147,15 @@ export function useSendMessage(threadId: string, me: HuddleUser | undefined) {
         const pages = prev.pages.map((p, i) => (i === 0 ? { ...p, items: [...p.items, optimistic] } : p));
         qc.setQueryData<MsgCache>(qk.messages(threadId), { ...prev, pages });
       }
-      return { prev };
     },
-    onError: (_e, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(qk.messages(threadId), ctx.prev);
+    // Drop only this bubble; other sends may still be in flight.
+    onError: (_e, vars) => {
+      qc.setQueryData<MsgCache>(qk.messages(threadId), (old) =>
+        old && {
+          ...old,
+          pages: old.pages.map((p) => ({ ...p, items: p.items.filter((m) => m.clientId !== vars.cid) })),
+        },
+      );
     },
     onSuccess: (server, vars) => {
       qc.setQueryData<MsgCache>(qk.messages(threadId), (old) => {
@@ -248,6 +254,56 @@ export function useCreateComment(postId: string) {
           );
         return { ...old, post, comments: insert(old.comments) };
       });
+    },
+  });
+}
+
+// --- Chats and blocks ---
+
+export function usePeopleSearch(q: string) {
+  return useQuery({
+    queryKey: qkChat.people(q),
+    queryFn: () => apiGet<PersonDTO[]>(`/api/huddle/users?q=${encodeURIComponent(q)}`),
+    enabled: q.length >= 3,
+  });
+}
+
+export function useStartThread() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { userIds: string[]; name?: string }) =>
+      apiPost<ThreadDTO>('/api/huddle/threads', vars),
+    onSuccess: (thread) => {
+      // Put it in the list now so the screen can open it before the refetch lands.
+      qc.setQueryData<ThreadDTO[]>(qk.threads, (old) => [thread, ...(old ?? []).filter((t) => t.id !== thread.id)]);
+      return qc.invalidateQueries({ queryKey: qk.threads });
+    },
+  });
+}
+
+export function useLeaveThread(threadId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiPost<{ ok: true }>(`/api/huddle/threads/${threadId}/leave`, {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.threads }),
+  });
+}
+
+export function useBlocks() {
+  return useQuery({
+    queryKey: qkChat.blocks,
+    queryFn: () => apiGet<HuddleUser[]>('/api/huddle/blocks'),
+  });
+}
+
+export function useSetBlock() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, block }: { userId: string; block: boolean }) =>
+      apiSend<{ ok: true }>('/api/huddle/blocks', block ? 'POST' : 'DELETE', { userId }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qkChat.blocks });
+      qc.invalidateQueries({ queryKey: qk.threads });
     },
   });
 }
