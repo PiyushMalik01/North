@@ -139,7 +139,7 @@ export const questions: SkillQuestionSet = {
         'Only the page that renders the form',
         'Only developers who avoid TypeScript',
         'Only the build step',
-        'Mobile apps and third-party clients that cannot import your code',
+        'Mobile apps and other clients outside your repo',
       ],
       answer: 3,
       explanation:
@@ -151,7 +151,7 @@ export const questions: SkillQuestionSet = {
       prompt: 'What does a cursor-paginated response usually include to get the next page?',
       options: [
         'A total row count only',
-        'A nextCursor value pointing after the last item',
+        'A nextCursor for the next page',
         'A growing offset number',
         'A new endpoint URL for each page',
       ],
