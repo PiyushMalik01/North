@@ -4,13 +4,12 @@
  * The header search used to match zone names only, which meant typing a real
  * thing you were looking for ("hooks", "vercel", "two pointers") returned
  * nothing. This indexes what a learner actually searches for — courses,
- * roadmaps, skill nodes, assessments, quests and roles — alongside the zones,
+ * roadmaps, skill nodes, assessments and roles — alongside the zones,
  * and tags each hit with the place it lives so the result is self-explaining.
  */
 import { NAV_ITEMS } from '@/components/app/nav';
 import type { SkillNodeSummary } from '@/lib/skills/types';
 import { assessments } from '@/data/platform/prove';
-import { quests } from '@/data/platform/spark';
 import { jobs, companies } from '@/data/platform/field';
 import type { Course, Roadmap } from '@/data/platform/content';
 import type { PastelKey } from '@/components/app/ui/palette';
@@ -102,18 +101,6 @@ export function buildIndex(
       href: `/prove?a=${a.id}`,
       scope: 'prove',
       hue: 'salmon',
-    });
-  }
-
-  for (const q of quests) {
-    hits.push({
-      id: `quest-${q.id}`,
-      title: q.title,
-      context: `${q.type} quest · +${q.xp} xp`,
-      href: '/spark',
-      scope: 'prove',
-      hue: 'mint',
-      keywords: q.detail,
     });
   }
 

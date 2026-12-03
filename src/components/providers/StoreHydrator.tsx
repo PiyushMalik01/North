@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import { useContentStore } from '@/store/contentStore';
 import { useProgressStore } from '@/store/progressStore';
 import { useSkillStore } from '@/store/skillStore';
+import { useQuestStore } from '@/store/questStore';
 
 /**
  * Server hydration for the stores that mirror the database.
@@ -27,9 +28,11 @@ export function StoreHydrator() {
       void useProgressStore.getState().hydrate(userId);
       // Always re-read: the tree carries this account's state on every node.
       void useSkillStore.getState().load(userId);
+      void useQuestStore.getState().load(userId);
     } else if (status === 'unauthenticated') {
       useProgressStore.getState().clear();
       useSkillStore.getState().clear();
+      useQuestStore.getState().clear();
     }
   }, [status, userId]);
 

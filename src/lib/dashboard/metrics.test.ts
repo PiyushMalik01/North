@@ -69,8 +69,7 @@ function snap(overrides: Partial<Parameters<typeof buildSnapshot>[0]> = {}) {
     completedMaterialIds: [],
     completedCourseIds: [],
     passedAssessmentIds: [],
-    claimedQuestIds: [],
-    questSteps: {},
+    quests: [],
     streak: 0,
     courses: contentSeed.courses,
     materials: contentSeed.materials,
@@ -240,5 +239,30 @@ describe('formatMinutes', () => {
     expect(formatMinutes(60)).toBe('1h');
     expect(formatMinutes(95)).toBe('1h 35m');
     expect(formatMinutes(-5)).toBe('0m');
+  });
+});
+
+describe('quests', () => {
+  const quest = (state: 'open' | 'claimable' | 'claimed', reward: number) => ({
+    key: `q-${state}-${reward}`,
+    title: 'Quest',
+    description: '',
+    reward,
+    period: 'daily' as const,
+    progress: 0,
+    target: 1,
+    state,
+    resetsAt: null,
+  });
+
+  it('counts only what the server says is claimable, and sums what is left to earn', () => {
+    const s = snap({ quests: [quest('claimable', 40), quest('open', 60), quest('claimed', 200)] });
+    expect(s.questsReady).toBe(1);
+    expect(s.questXpAvailable).toBe(100);
+  });
+
+  it('reports nothing before the quests have loaded', () => {
+    expect(snap().questsReady).toBe(0);
+    expect(snap().questXpAvailable).toBe(0);
   });
 });
