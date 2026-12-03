@@ -4,14 +4,18 @@ import { badRequest, conflict, notFound } from '@/lib/api/errors';
 import { lockUser } from '@/lib/progress/service';
 import { assertUnlocked } from '@/lib/skills/service';
 import { DEFAULT_SECTIONS } from '@/lib/assessments/defaults';
-import { gradeAttempt } from '@/lib/assessments/grading';
+import { gradeAttempt, reviewSection } from '@/lib/assessments/grading';
 import { RESUME_WINDOW_MS, resolveNode } from '@/lib/assessments/node';
 import { loadOwned, readAttempt, servedQuestions } from '@/lib/assessments/read';
+import { scoreReasoning } from '@/lib/assessments/rubric';
 import { countCorrect, isLate, shuffle } from '@/lib/assessments/scoring';
 import type { SectionBody } from '@/lib/assessments/schemas';
 import type { AttemptDTO, OpenedSection, SectionKind } from '@/lib/assessments/types';
 
 type Tx = Prisma.TransactionClient;
+
+/** At or above this the AI's mark stands; below it the answer waits for a person. */
+export const AI_REVIEW_CONFIDENCE = 0.7;
 
 /** The node's test, created with the defaults the seeder uses when an admin-made node has none. */
 async function ensureAssessment(
@@ -137,6 +141,7 @@ export async function submitSection(
   kind: SectionKind,
   body: SectionBody
 ): Promise<AttemptDTO> {
+  const written: { id?: string; questionId?: string } = {};
   await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     const attempt = await loadOwned(tx, userId, attemptId);
@@ -174,6 +179,7 @@ export async function submitSection(
       if (late) data.feedback = 'Time ran out before this section was submitted.';
     }
     await tx.attemptSection.update({ where: { id: section.id }, data });
+    if (kind === 'REASONING') Object.assign(written, { id: section.id, questionId: section.questionIds[0] });
 
     const left = await tx.attemptSection.count({
       where: { attemptId, submittedAt: null },
@@ -190,5 +196,30 @@ export async function submitSection(
       await gradeAttempt(tx, attemptId);
     }
   });
+  // After the commit: the model call must not hold a transaction open.
+  if (written.id) await aiFirstPass(written.id, written.questionId, body.answers).catch(() => {});
   return readAttempt(userId, attemptId);
+}
+
+/** Let the AI mark a written answer: a confident mark is final, a doubtful one is left as a note for the reviewer. */
+async function aiFirstPass(sectionId: string, questionId: string | undefined, answer: unknown) {
+  const question = questionId
+    ? await prisma.question.findUnique({
+        where: { id: questionId },
+        select: { prompt: true, rubric: true },
+      })
+    : null;
+  if (!question) return;
+  const verdict = await scoreReasoning({ ...question, answer: String(answer).trim() });
+  if (!verdict) return;
+  const { scorePercent, confidence, feedback } = verdict;
+  if (confidence >= AI_REVIEW_CONFIDENCE) {
+    await reviewSection(null, sectionId, { scorePercent, feedback, confidence });
+  } else {
+    // The schema has no field for a suggested score, so it leads the note.
+    await prisma.attemptSection.updateMany({
+      where: { id: sectionId, needsReview: true },
+      data: { confidence, feedback: `Suggested score ${scorePercent}/100. ${feedback}` },
+    });
+  }
 }

@@ -130,6 +130,21 @@ export interface ModerationResponse {
   counts: { pending: number; approved: number; removed: number };
 }
 
+export interface ReviewItem {
+  id: string;
+  learner: string;
+  skill: string;
+  submittedAt: string | null;
+  prompt: string;
+  rubric: string[];
+  answer: string;
+  suggestion: { confidence: number; feedback: string } | null;
+}
+
+export interface ReviewsResponse {
+  items: ReviewItem[];
+}
+
 export interface AiStatus {
   oauth: { connected: boolean; accountId: string | null; expiresAt: string | null };
   apiKey: { connected: boolean; hint: string | null; source: 'database' | 'environment' | null };

@@ -121,14 +121,14 @@ async function completeNode(tx: Tx, userId: string, skillId: string, now: Date):
 }
 
 /**
- * A reviewer's mark for one section that was waiting on a human. Grades the
+ * A mark for one section that was waiting on a human, or on the AI first pass (null reviewer). Grades the
  * attempt when it was the last one outstanding. Who may call this is the
- * caller's decision: there is no route for it yet.
+ * caller's decision.
  */
 export async function reviewSection(
-  reviewerId: string,
+  reviewerId: string | null,
   attemptSectionId: string,
-  review: { scorePercent: number; feedback: string }
+  review: { scorePercent: number; feedback: string; confidence?: number }
 ): Promise<void> {
   await prisma.$transaction(async (tx) => {
     const found = await tx.attemptSection.findUnique({
@@ -148,6 +148,7 @@ export async function reviewSection(
         feedback: review.feedback,
         needsReview: false,
         reviewedById: reviewerId,
+        confidence: review.confidence,
         reviewedAt: new Date(),
       },
     });
