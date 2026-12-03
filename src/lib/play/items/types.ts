@@ -44,8 +44,10 @@ export interface ParsonsItem {
   prompt: string;
   /** A working function, in the right order. */
   lines: string[];
-  /** One plausible extra line that does not belong. */
+  /** A faulty twin of one real line: put in its place, the function gives a wrong result. */
   distractor: string;
+  /** Index in `lines` of the real line the distractor imitates. */
+  twin: number;
   /** Every order of the line indexes that works. The first is 0..n-1. */
   accepted: number[][];
   explanation: string;

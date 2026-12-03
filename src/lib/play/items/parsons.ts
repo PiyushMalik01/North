@@ -21,9 +21,10 @@ export const PARSONS_ITEMS: ParsonsItem[] = [
       '}',
     ],
     distractor: '    total = n;',
+    twin: 3,
     accepted: [inOrder(7)],
     explanation:
-      'The total must start at 0 before the loop. The loop adds each number with +=, and the function returns after the loop ends.',
+      'The total must start at 0 before the loop. The loop adds each number with +=. Plain = would keep only the last number.',
   },
   {
     key: 'parsons:max-of',
@@ -39,16 +40,17 @@ export const PARSONS_ITEMS: ParsonsItem[] = [
       '  return max;',
       '}',
     ],
-    distractor: '  let max = 0;',
+    distractor: '    if (n < max) max = n;',
+    twin: 3,
     accepted: [inOrder(7)],
     explanation:
-      'Start with the first item, then replace it whenever a bigger one turns up. Starting at 0 would fail for a list of negative numbers.',
+      'Start with the first item, then replace it whenever a bigger one turns up. Using < would keep the smallest instead.',
   },
   {
     key: 'parsons:reverse-words',
     skill: SKILL,
     title: 'Reverse the words',
-    prompt: "Build reverseWords(sentence), so that 'a b c' becomes 'c b a'.",
+    prompt: "Build reverseWords(sentence), so that 'learn to code' becomes 'code to learn'.",
     lines: [
       'function reverseWords(sentence) {',
       "  const words = sentence.split(' ');",
@@ -57,9 +59,10 @@ export const PARSONS_ITEMS: ParsonsItem[] = [
       '}',
     ],
     distractor: '  words.sort();',
+    twin: 2,
     accepted: [inOrder(5)],
     explanation:
-      'Split the sentence into words, reverse that array, then join it back into text. sort() would put the words in alphabetical order instead.',
+      'Split the sentence into words, reverse that array, then join it back into text. sort() would put the words in alphabetical order instead of reversing them.',
   },
   {
     key: 'parsons:factorial',
@@ -76,6 +79,7 @@ export const PARSONS_ITEMS: ParsonsItem[] = [
       '}',
     ],
     distractor: '  let result = 0;',
+    twin: 1,
     accepted: [inOrder(7)],
     explanation:
       'The product must start at 1. Starting at 0 would make every answer 0, because anything times 0 is 0.',
@@ -92,10 +96,11 @@ export const PARSONS_ITEMS: ParsonsItem[] = [
       '  return clean === reversed;',
       '}',
     ],
-    distractor: '  return clean === clean.reverse();',
+    distractor: '  return clean !== reversed;',
+    twin: 3,
     accepted: [inOrder(5)],
     explanation:
-      'Make the lower-case text, then a reversed copy of it, and compare the two. Strings have no reverse method, so the letters go through an array first.',
+      'Make the lower-case text, then a reversed copy of it, and compare the two. The test must say the two are equal, not different.',
   },
   {
     key: 'parsons:count-words',
@@ -111,10 +116,11 @@ export const PARSONS_ITEMS: ParsonsItem[] = [
       '  return counts;',
       '}',
     ],
-    distractor: '    counts[word]++;',
+    distractor: '    counts[word] = 1;',
+    twin: 3,
     accepted: [inOrder(7)],
     explanation:
-      'The first time a word is seen, counts[word] is undefined, so the || 0 gives it a start. Using ++ on undefined would give NaN.',
+      'The first time a word is seen, counts[word] is undefined, so the || 0 gives it a start. Setting it to 1 each time would forget the earlier count.',
   },
   {
     key: 'parsons:unique',
@@ -131,10 +137,11 @@ export const PARSONS_ITEMS: ParsonsItem[] = [
       '  });',
       '}',
     ],
-    distractor: '    seen.delete(item);',
+    distractor: '    const fresh = seen.has(item);',
+    twin: 3,
     accepted: [inOrder(8)],
     explanation:
-      'Check whether the item was seen before, then remember it, then say whether it was new. Doing it in another order would break the answer.',
+      'The item is fresh when it was not seen before, so the check has the ! in front. Without it, only the repeats would be kept.',
   },
   {
     key: 'parsons:range',
@@ -150,9 +157,10 @@ export const PARSONS_ITEMS: ParsonsItem[] = [
       '}',
     ],
     distractor: '  let i = end;',
+    twin: 2,
     accepted: [inOrder(6), [0, 2, 1, 3, 4, 5]],
     explanation:
-      'The list and the counter must both exist before the loop, in either order. The loop pushes i and then adds one. Starting i at end would give an empty list.',
+      'The list and the counter must both exist before the loop, in either order. The counter starts at start, not end, and the loop stops before end, so <= would add one number too many.',
   },
   {
     key: 'parsons:safe-load',
@@ -169,10 +177,11 @@ export const PARSONS_ITEMS: ParsonsItem[] = [
       '  }',
       '}',
     ],
-    distractor: '    throw data;',
+    distractor: '    return data;',
+    twin: 3,
     accepted: [inOrder(8)],
     explanation:
-      'The risky work goes inside try. If it throws, catch returns an empty array instead of letting the error out.',
+      'The risky work goes inside try, and it returns the items list from the data, not the whole data. If it throws, catch returns an empty array instead of letting the error out.',
   },
   {
     key: 'parsons:title-case',
@@ -187,9 +196,10 @@ export const PARSONS_ITEMS: ParsonsItem[] = [
       "    .join(' ');",
       '}',
     ],
-    distractor: '    .reverse()',
+    distractor: "    .join('')",
+    twin: 4,
     accepted: [inOrder(6)],
     explanation:
-      'The chain goes in the order of the work: split into words, change each word, join them back. A step cannot run before the one it needs.',
+      'The chain goes in the order of the work: split into words, change each word, join them back. Joining with an empty string would glue the words together.',
   },
 ];
