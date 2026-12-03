@@ -48,10 +48,29 @@ describe('duoState', () => {
     expect(duoState(s, s, '2026-12-05', '2026-12-07').streak).toBe(3);
   });
 
-  it('starts a new repair allowance on a Monday', () => {
-    // Missed Sun 12-06 and Mon 12-07 are in different weeks, so both can be bridged.
+  it('ends at two missed days in a row, even in different weeks', () => {
+    // Sunday 12-06 and Monday 12-07 are both missed.
     const s = set(...days(1, 5), '2026-12-08');
-    const r = duoState(s, s, '2026-11-30', '2026-12-08');
-    expect(r.streak).toBe(6);
+    expect(duoState(s, s, '2026-11-30', '2026-12-08')).toMatchObject({ streak: 1, repairedDay: null });
+  });
+
+  it('bridges two missed days in different weeks when counted days separate them', () => {
+    const s = set(...days(23, 30, '11'), ...days(1, 5), ...days(7, 13), '2026-12-15');
+    const r = duoState(s, s, '2026-11-23', '2026-12-15');
+    expect(r).toMatchObject({ streak: 1 + 7 + 5 + 8, repairedDay: '2026-12-14' });
+  });
+
+  it('counts across a month end', () => {
+    const s = set('2026-11-28', '2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02');
+    expect(duoState(s, s, '2026-11-01', '2026-12-02').streak).toBe(5);
+  });
+
+  it('offers a repair again in the next week', () => {
+    // Fri 12-04 was repaired, so the repair is spent through Sunday 12-06 and back on Monday 12-07.
+    const base = [...days(27, 30, '11'), ...days(1, 3), '2026-12-05', '2026-12-06'];
+    const sat = set(...base);
+    expect(duoState(sat, sat, '2026-11-01', '2026-12-06')).toMatchObject({ repairedDay: '2026-12-04', repairAvailable: false });
+    const mon = set(...base, '2026-12-07');
+    expect(duoState(mon, mon, '2026-11-01', '2026-12-07')).toMatchObject({ repairAvailable: true });
   });
 });

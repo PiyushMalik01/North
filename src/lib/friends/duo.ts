@@ -44,7 +44,8 @@ export function duoState(a: ReadonlySet<string>, b: ReadonlySet<string>, since: 
   // Today is still open until both have played: it neither counts nor breaks.
   for (let d = bothToday ? today : shift(today, -1); d >= since; d = shift(d, -1)) {
     if (both(d)) streak++;
-    else if (earned(d) && !usedWeeks.has(weekOf(d))) {
+    // A repair bridges one day, never two in a row: both neighbours must have counted.
+    else if (earned(d) && !usedWeeks.has(weekOf(d)) && d > since && both(shift(d, -1)) && (both(shift(d, 1)) || shift(d, 1) === today)) {
       usedWeeks.add(weekOf(d));
       repairedDay ??= d;
     } else break;
@@ -60,8 +61,17 @@ async function lockPeople(tx: Db, a: string, b: string): Promise<void> {
   }
 }
 
+/** Duos the person can see: the same rows listDuos shows, so a 409 always has something to explain it. */
 const activeCount = (tx: Db, id: string) =>
-  tx.friendship.count({ where: { duoSince: { not: null }, OR: [{ lowId: id }, { highId: id }] } });
+  tx.friendship.count({
+    where: {
+      duoSince: { not: null },
+      OR: [
+        { lowId: id, high: { status: 'ACTIVE' } },
+        { highId: id, low: { status: 'ACTIVE' } },
+      ],
+    },
+  });
 
 export type DuoInviteState = 'invited' | 'active';
 

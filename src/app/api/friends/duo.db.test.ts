@@ -105,6 +105,15 @@ describe('duo streaks API', () => {
     expect((await post(c.id)).status).toBe(409);
   });
 
+  it('does not count a duo with a suspended friend toward the cap', async () => {
+    const [a, b, ...others] = await Promise.all(Array.from({ length: 5 }, () => createUser()));
+    for (const o of others) await friends(a.id, o.id, active(a.id));
+    await prisma.user.update({ where: { id: others[0].id }, data: { status: 'SUSPENDED' } });
+    await friends(b.id, a.id, { duoInvitedBy: b.id });
+    signInAs(a);
+    expect(await (await post(b.id)).json()).toEqual({ state: 'active' });
+  });
+
   it('cannot pass the cap with two accepts at once', async () => {
     const [a, b, c, x, y] = await Promise.all(Array.from({ length: 5 }, () => createUser()));
     for (const o of [x, y]) await friends(a.id, o.id, active(a.id));
