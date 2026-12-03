@@ -37,9 +37,7 @@ export function KnownSkillsPanel() {
 
   async function save() {
     setSaving(true);
-    const claims = await saveKnownSkills(
-      Object.entries(value).map(([nodeId, level]) => ({ nodeId, level }))
-    );
+    const claims = await saveKnownSkills(Object.entries(value).map(([nodeId, level]) => ({ nodeId, level })));
     setSaving(false);
     if (!claims) return;
     setSaved(toMap(claims));
@@ -50,18 +48,13 @@ export function KnownSkillsPanel() {
     <Panel className="mt-6 space-y-4">
       <PanelTitle>Skills you know</PanelTitle>
       <p className="text-xs text-[var(--ink-2)]">
-        Saying you know a skill changes nothing by itself. Pass its five-question check to skip
-        ahead.
+        Saying you know a skill changes nothing by itself. Pass its five-question check to skip ahead.
       </p>
       {saved === null ? (
         failed ? (
           <p className="text-sm text-[var(--ink-2)]">
             Could not load your skills.{' '}
-            <button
-              type="button"
-              onClick={() => setAttempt((n) => n + 1)}
-              className="underline underline-offset-2"
-            >
+            <button type="button" onClick={() => setAttempt((n) => n + 1)} className="underline underline-offset-2">
               Try again
             </button>
           </p>

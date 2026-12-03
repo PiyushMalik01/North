@@ -23,11 +23,7 @@ export function Field({
         {label}
       </label>
       {children}
-      {hint && (
-        <p id={`${htmlFor}-hint`} className="text-[11px] text-[var(--ink-3)]">
-          {hint}
-        </p>
-      )}
+      {hint && <p id={`${htmlFor}-hint`} className="text-[11px] text-[var(--ink-3)]">{hint}</p>}
     </div>
   );
 }
