@@ -9,7 +9,6 @@
  */
 import { NAV_ITEMS } from '@/components/app/nav';
 import type { SkillNodeSummary } from '@/lib/skills/types';
-import { assessments } from '@/data/platform/prove';
 import { jobs, companies } from '@/data/platform/field';
 import type { Course, Roadmap } from '@/data/platform/content';
 import type { PastelKey } from '@/components/app/ui/palette';
@@ -90,17 +89,6 @@ export function buildIndex(
       scope: 'learn',
       hue: 'mint',
       keywords: n.description,
-    });
-  }
-
-  for (const a of assessments) {
-    hits.push({
-      id: `prove-${a.id}`,
-      title: a.title,
-      context: `Assessment · ${a.kind} · +${a.xp} xp`,
-      href: `/prove?a=${a.id}`,
-      scope: 'prove',
-      hue: 'salmon',
     });
   }
 

@@ -62,10 +62,11 @@ export async function readSummary(userId: string, ref: string): Promise<Assessme
       sections: [],
       best: null,
       attempt: null,
+      latest: null,
     };
   }
 
-  const [best, attempt] = await Promise.all([
+  const [best, attempt, latest] = await Promise.all([
     prisma.assessmentResult.findUnique({
       where: { userId_assessmentId: { userId, assessmentId: assessment.id } },
       select: { score: true, passed: true },
@@ -77,6 +78,19 @@ export async function readSummary(userId: string, ref: string): Promise<Assessme
         OR: [
           { status: 'PENDING_REVIEW' },
           { status: 'IN_PROGRESS', startedAt: { gt: new Date(Date.now() - RESUME_WINDOW_MS) } },
+        ],
+      },
+      orderBy: { startedAt: 'desc' },
+      select: { id: true, status: true },
+    }),
+    // The newest attempt that is not an abandoned one, so a graded result can be reopened.
+    prisma.assessmentAttempt.findFirst({
+      where: {
+        userId,
+        assessmentId: assessment.id,
+        OR: [
+          { status: { not: 'IN_PROGRESS' } },
+          { startedAt: { gt: new Date(Date.now() - RESUME_WINDOW_MS) } },
         ],
       },
       orderBy: { startedAt: 'desc' },
@@ -95,6 +109,7 @@ export async function readSummary(userId: string, ref: string): Promise<Assessme
     })),
     best: best ? { scorePercent: best.score, passed: best.passed } : null,
     attempt,
+    latest,
   };
 }
 

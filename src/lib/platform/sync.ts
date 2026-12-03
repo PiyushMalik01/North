@@ -12,6 +12,13 @@ import type { ProgressSnapshot } from '@/lib/progress/shared';
 import type { SkillNodeDetail, SkillTreeDTO } from '@/lib/skills/types';
 import type { QuestDTO } from '@/lib/quests/rules';
 
+import type {
+  AssessmentSummary,
+  AttemptDTO,
+  OpenedSection,
+  SectionKind,
+} from '@/lib/assessments/types';
+
 // ─── Response shapes ──────────────────────────────────────────────────────────
 
 export interface ContentResponse {
@@ -232,4 +239,98 @@ export async function claimQuestReward(key: string): Promise<ProgressResponse | 
     toast.error('Could not claim this quest. You may be offline.');
     return null;
   }
+}
+
+// ─── Skill tests ──────────────────────────────────────────────────────────────
+
+/**
+ * Why a test call failed, in the terms a screen acts on: `expired` and
+ * `conflict` mean the attempt moved on, `locked` and `notfound` are about the
+ * skill, `unauthorized` is a lost session, `error` is a network or server fault.
+ */
+export type FailKind = 'expired' | 'conflict' | 'locked' | 'notfound' | 'unauthorized' | 'error';
+
+export type Outcome<T> = { ok: true; value: T } | { ok: false; kind: FailKind; message: string };
+
+async function assessmentCall<T>(url: string, init?: RequestInit): Promise<Outcome<T>> {
+  try {
+    const res = await fetch(`${BASE}/assessments${url}`, init);
+    if (res.ok) return { ok: true, value: (await res.json()) as T };
+    const message = await messageFrom(res, 'Could not reach your test.');
+    let kind: FailKind = 'error';
+    if (res.status === 401) kind = 'unauthorized';
+    else if (res.status === 404) kind = 'notfound';
+    else if (res.status === 409) {
+      kind = message.includes('expired')
+        ? 'expired'
+        : message.includes('depends on')
+          ? 'locked'
+          : 'conflict';
+    }
+    return { ok: false, kind, message };
+  } catch {
+    return { ok: false, kind: 'error', message: 'You may be offline.' };
+  }
+}
+
+/** Writes toast only the faults a screen cannot explain better itself. */
+async function assessmentWrite<T>(path: string, body: unknown): Promise<Outcome<T>> {
+  const out = await assessmentCall<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!out.ok && out.kind === 'error') toast.error(out.message);
+  return out;
+}
+
+/** What the learner can do with a skill's test: its shape, best score and any attempt. */
+export async function readAssessmentSummary(ref: string): Promise<Outcome<AssessmentSummary>> {
+  const out = await assessmentCall<{ summary: AssessmentSummary }>(
+    `?skill=${encodeURIComponent(ref)}`
+  );
+  return out.ok ? { ok: true, value: out.value.summary } : out;
+}
+
+/** The same, for a list or a button that only needs to know whether it worked. */
+export async function fetchAssessmentSummary(ref: string): Promise<AssessmentSummary | null> {
+  const out = await readAssessmentSummary(ref);
+  return out.ok ? out.value : null;
+}
+
+/** One attempt, with scores and the review once it is graded. */
+export async function readAttempt(id: string): Promise<Outcome<AttemptDTO>> {
+  const out = await assessmentCall<{ attempt: AttemptDTO }>(`/attempts/${encodeURIComponent(id)}`);
+  return out.ok ? { ok: true, value: out.value.attempt } : out;
+}
+
+/** Begin a test, or pick up the one already running. */
+export async function startAssessment(ref: string): Promise<Outcome<AttemptDTO>> {
+  const out = await assessmentWrite<{ attempt: AttemptDTO }>('', { skill: ref });
+  return out.ok ? { ok: true, value: out.value.attempt } : out;
+}
+
+/** Open a section. The server starts its clock the first time only. */
+export async function openAssessmentSection(
+  attemptId: string,
+  kind: SectionKind
+): Promise<Outcome<OpenedSection>> {
+  const out = await assessmentWrite<{ section: OpenedSection }>(
+    `/attempts/${encodeURIComponent(attemptId)}/sections`,
+    { kind, action: 'open' }
+  );
+  return out.ok ? { ok: true, value: out.value.section } : out;
+}
+
+/** Hand in a section: chosen option indexes for quizzes, text for the written answer. */
+export async function submitAssessmentSection(
+  attemptId: string,
+  kind: SectionKind,
+  answers: (number | null)[] | string
+): Promise<Outcome<AttemptDTO>> {
+  const out = await assessmentWrite<{ attempt: AttemptDTO }>(
+    `/attempts/${encodeURIComponent(attemptId)}/sections`,
+    { kind, action: 'submit', answers }
+  );
+  return out.ok ? { ok: true, value: out.value.attempt } : out;
 }

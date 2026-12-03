@@ -2,15 +2,16 @@
 
 import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ChevronLeft, Compass, Play } from 'lucide-react';
+import { ChevronLeft, Play } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { hasSkipChallenge } from '@/data/skip-challenges';
 import type { NodeState, SkillNodeDetail } from '@/lib/skills/types';
+import { SkillTestCta } from './SkillTestCta';
 
 interface SkillHeroProps {
   node: SkillNodeDetail;
   /** True once the signed-in learner's own state has loaded. */
   personal: boolean;
+  signedOut: boolean;
   starting: boolean;
   onStart: () => void;
 }
@@ -21,7 +22,7 @@ const difficultyLabel = {
   advanced: 'Advanced',
 } as const;
 
-export function SkillHero({ node, personal, starting, onStart }: SkillHeroProps) {
+export function SkillHero({ node, personal, signedOut, starting, onStart }: SkillHeroProps) {
   const progress = node.lessonsTotal ? Math.round((node.lessonsDone / node.lessonsTotal) * 100) : 0;
   const showProgress = personal && node.state === 'in-progress';
 
@@ -45,7 +46,7 @@ export function SkillHero({ node, personal, starting, onStart }: SkillHeroProps)
       </Link>
 
       <div className="flex flex-wrap items-start justify-between gap-6">
-        <div className="min-w-0 max-w-[44ch] flex-1">
+        <div className="min-w-[14rem] max-w-[44ch] flex-1">
           <h1 className="text-[2rem] font-semibold leading-[1.05] tracking-[-0.025em] text-[var(--text-primary)] lg:text-[2.5rem]">
             {node.name}
           </h1>
@@ -74,21 +75,7 @@ export function SkillHero({ node, personal, starting, onStart }: SkillHeroProps)
               {starting ? 'Starting' : 'Start this skill'}
             </button>
           )}
-          {node.state !== 'done' && hasSkipChallenge(node.slug) && (
-            <Link
-              href={`/diagnostic#${node.slug}`}
-              className={cn(
-                'group inline-flex h-9 items-center gap-2 rounded-lg px-3.5',
-                'text-xs font-medium',
-                'border border-[var(--border-color)] text-[var(--text-secondary)]',
-                'hover:border-[var(--border-hover)] hover:text-[var(--text-primary)]',
-                'transition-colors duration-150'
-              )}
-            >
-              <Compass size={13} strokeWidth={2.25} />
-              Quick check
-            </Link>
-          )}
+          <SkillTestCta node={node} signedOut={signedOut} personal={personal} />
         </div>
       </div>
 

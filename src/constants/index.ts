@@ -19,7 +19,8 @@ export const ROUTES = {
   DASHBOARD: '/dashboard',
   SETTINGS: '/settings',
   SKILLS: '/skills',
-  DIAGNOSTIC: '/diagnostic',
+  PROVE: '/prove',
+  PROVE_TEST: '/prove/test',
   CODESPACES: '/codespaces',
 
   // admin

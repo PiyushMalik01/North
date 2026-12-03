@@ -22,7 +22,7 @@ export type { AttributeKey };
  *  - **server-owned** (xp, rank, streak, attributes, completed materials and
  *    courses) - read from `/api/progress` and never invented. Every write goes
  *    through the API, which decides the XP; the response replaces local state.
- *  - **local-only** (saved drift items, assessments passed) - these
+ *  - **local-only** (saved drift items) - these
  *    have no backend yet, so they are kept in localStorage and are explicitly
  *    scoped to the account that produced them.
  *
@@ -57,7 +57,6 @@ const EMPTY_SERVER: ServerProgress = {
 };
 
 interface LocalProgress {
-  passedAssessmentIds: string[];
   savedDriftIds: string[];
   earnedGleamIds: string[];
   /** Events the learner has said they are attending, in flare. */
@@ -65,7 +64,6 @@ interface LocalProgress {
 }
 
 const EMPTY_LOCAL: LocalProgress = {
-  passedAssessmentIds: [],
   savedDriftIds: [],
   earnedGleamIds: [],
   registeredEventIds: [],
@@ -91,9 +89,6 @@ interface ProgressState extends ServerProgress, LocalProgress {
   completeCourse: (courseId: string) => Promise<void>;
 
   // local-only
-  /** Remembers a practice quiz as passed. It does not touch the skill tree:
-   *  a node's state is the server's to decide. */
-  passAssessment: (assessmentId: string) => void;
   toggleSavedDrift: (id: string) => void;
   toggleEventRegistration: (id: string) => void;
 }
@@ -158,13 +153,6 @@ export const useProgressStore = create<ProgressState>()(
           if (snapshot) set(applySnapshot(snapshot));
         },
 
-        passAssessment: (assessmentId) =>
-          set((s) =>
-            s.passedAssessmentIds.includes(assessmentId)
-              ? {}
-              : { passedAssessmentIds: [...s.passedAssessmentIds, assessmentId] }
-          ),
-
         toggleSavedDrift: (id) =>
           set((s) => ({
             savedDriftIds: s.savedDriftIds.includes(id)
@@ -181,12 +169,11 @@ export const useProgressStore = create<ProgressState>()(
       }),
       {
         name: 'north-progress',
-        version: 4,
+        version: 5,
         // Only the local-only half is persisted. Server-owned values are always
         // re-read, so a stale localStorage entry can never show wrong XP.
         partialize: (s) => ({
           ownerId: s.ownerId,
-          passedAssessmentIds: s.passedAssessmentIds,
           savedDriftIds: s.savedDriftIds,
           earnedGleamIds: s.earnedGleamIds,
           registeredEventIds: s.registeredEventIds,
@@ -198,6 +185,8 @@ export const useProgressStore = create<ProgressState>()(
           const rest = { ...(persisted as Record<string, unknown>) };
           delete rest.claimedQuestIds;
           delete rest.questSteps;
+          // v4 kept practice quiz passes, which the skill tests replaced.
+          delete rest.passedAssessmentIds;
           return rest;
         },
       }

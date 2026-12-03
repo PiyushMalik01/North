@@ -68,7 +68,6 @@ function snap(overrides: Partial<Parameters<typeof buildSnapshot>[0]> = {}) {
     tree: tree(),
     completedMaterialIds: [],
     completedCourseIds: [],
-    passedAssessmentIds: [],
     quests: [],
     streak: 0,
     courses: contentSeed.courses,
@@ -145,7 +144,6 @@ describe('a learner mid-way through', () => {
     activity,
     streak: 3,
     tree: tree({ html: 'done', css: 'done', js: 'in-progress', react: 'locked' }),
-    passedAssessmentIds: ['quiz-html'],
     completedMaterialIds: ['m-html-1', 'm-html-2'],
   });
 

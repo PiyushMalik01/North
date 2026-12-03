@@ -17,6 +17,8 @@ export interface AssessmentSummary {
   best: { scorePercent: number; passed: boolean } | null;
   /** An unfinished attempt the learner can pick up, or one waiting for review. */
   attempt: { id: string; status: AttemptStatus } | null;
+  /** The newest attempt of any status except an expired unfinished one, so a result can be reopened. */
+  latest: { id: string; status: AttemptStatus } | null;
 }
 
 /** A question as served: never the answer, explanation or rubric. */
@@ -29,6 +31,8 @@ export interface ServedQuestion {
 export interface OpenedSection {
   kind: SectionKind;
   startedAt: string;
+  /** The server's clock when it answered, so a device with the wrong time can still count down correctly. */
+  now: string;
   timeLimitSec: number | null;
   questions: ServedQuestion[];
 }

@@ -136,6 +136,7 @@ describe('assessment routes', () => {
       ['REASONING', 50, 1, null],
     ]);
     expect(summary.attempt).toEqual({ id: attemptId, status: 'PENDING_REVIEW' });
+    expect(summary.latest).toEqual({ id: attemptId, status: 'PENDING_REVIEW' });
     expect(summary.passPercent).toBe(70);
 
     await prisma.skillNode.update({ where: { id: first.id }, data: { retiredAt: new Date() } });
@@ -167,6 +168,25 @@ describe('assessment routes', () => {
     expect(stale.status).toBe(409);
   });
 
+  it('leave an expired unfinished attempt out of latest', async () => {
+    const { first } = await seed();
+    signInAs(await createUser());
+    const a = (await (await start(first.id)).json()) as { attempt: AttemptDTO };
+    const summaryOf = async () => {
+      const res = await getSummary(getRequest(`/api/assessments?skill=${first.id}`), NO_PARAMS);
+      return ((await res.json()) as { summary: AssessmentSummary }).summary;
+    };
+    expect((await summaryOf()).latest?.id).toBe(a.attempt.id);
+
+    await prisma.assessmentAttempt.update({
+      where: { id: a.attempt.id },
+      data: { startedAt: new Date(Date.now() - 3 * 60 * 60 * 1000) },
+    });
+    const summary = await summaryOf();
+    expect(summary.latest).toBeNull();
+    expect(summary.attempt).toBeNull();
+  });
+
   it('never show answers before grading, and show the review after', async () => {
     const { first } = await seed();
     signInAs(await createUser());
@@ -180,7 +200,8 @@ describe('assessment routes', () => {
       expect(opened.section.questions.length).toBeGreaterThan(0);
       bodies.push(JSON.stringify(opened));
       const reopened = await (await section(attemptId, { kind, action: 'open' })).json();
-      expect(reopened).toEqual(opened);
+      // Reopening gives the same section and clock; only the server's own time moves on.
+      expect({ ...reopened.section, now: '' }).toEqual({ ...opened.section, now: '' });
     }
     const sub = await section(attemptId, {
       kind: 'QUIZ',

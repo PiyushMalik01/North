@@ -200,7 +200,6 @@ export const seedCourses: Course[] = [
       'sk-data-structures',
     ],
     prereqIds: [],
-    proveId: 'quiz-js',
   },
   {
     id: 'c-cs50ai',
@@ -329,7 +328,6 @@ export const seedCourses: Course[] = [
       'sk-jest',
     ],
     prereqIds: [],
-    proveId: 'quiz-react',
   },
   {
     id: 'c-fso-ext',
@@ -350,7 +348,6 @@ export const seedCourses: Course[] = [
     externalUrl: 'https://fullstackopen.com/en/part8',
     skillIds: ['sk-graphql', 'sk-typescript', 'sk-docker', 'sk-ci-cd', 'sk-react-native'],
     prereqIds: ['c-fso-core'],
-    proveId: 'quiz-ts',
   },
   {
     id: 'c-android-compose',

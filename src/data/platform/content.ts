@@ -72,7 +72,7 @@ export interface Course {
   summary: string;
   tags: string[];
   xp: number; // granted when the whole course is completed
-  proveId?: string; // optional assessment that caps the course (see prove.ts)
+  proveId?: string; // optional assessment that caps the course
 
   // Catalog metadata - present on externally-sourced courses, optional for
   // courses authored in the admin CMS.
