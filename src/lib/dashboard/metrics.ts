@@ -185,11 +185,11 @@ function pickNextStep(args: {
   if (isNewcomer) {
     const first = shortestStarter(notStarted);
     return {
-      title: first ? `Start with ${first.course.title}` : 'Take the diagnostic',
+      title: first ? `Start with ${first.course.title}` : 'Take a skill test',
       why: first
         ? `${first.materials.length} lesson${first.materials.length === 1 ? '' : 's'}, worth ${first.course.xp} xp. Finishing it puts your first skill on the board.`
-        : 'A ten-minute check tells North what you already know so it can skip you ahead.',
-      href: first ? `/trace/course/${first.course.id}` : '/diagnostic',
+        : 'A skill test shows North what you already know, and passing it marks the skill as done.',
+      href: first ? `/trace/course/${first.course.id}` : '/prove',
       cta: 'Start learning',
       minutes: first?.materials[0]?.minutes,
     };

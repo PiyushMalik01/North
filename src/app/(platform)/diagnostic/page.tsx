@@ -1,10 +1,7 @@
-import { DiagnosticPage } from '@/components/diagnostic/DiagnosticPage';
+import { redirect } from 'next/navigation';
+import { ROUTES } from '@/constants';
 
-export const metadata = {
-  title: 'Diagnostic — North',
-  description: 'Skip what you already know. We adapt the path to you.',
-};
-
-export default function Page() {
-  return <DiagnosticPage />;
+/** The skip checks moved into the real skill tests, so the old address goes to them. */
+export default function DiagnosticPage() {
+  redirect(ROUTES.PROVE);
 }
