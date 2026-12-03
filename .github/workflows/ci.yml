@@ -84,3 +84,69 @@ jobs:
 
       - name: Build
         run: npm run build:no-migrate
+
+  # The real app in a real browser, against a seeded throwaway database.
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: north
+          POSTGRES_PASSWORD: north
+          POSTGRES_DB: north_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U north -d north_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://north:north@localhost:5432/north_ci
+      DIRECT_URL: postgresql://north:north@localhost:5432/north_ci
+      # Not secrets: fixed values for a database that exists for one job.
+      AUTH_SECRET: ci-only-placeholder-secret-not-used-anywhere-real
+      SEED_PASSWORD: ci-only-seed-password
+      SEED_ADMIN_EMAIL: admin@north.dev
+      SEED_DEMO_CONTENT: "true"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Apply migrations to the CI database
+        run: npx prisma migrate deploy
+
+      - name: Seed the CI database
+        run: npm run db:seed
+
+      - name: Build
+        run: npm run build:no-migrate
+
+      - name: Browser tests
+        run: npm run test:e2e
+
+      - name: Upload the report when a test fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
