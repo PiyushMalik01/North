@@ -249,3 +249,70 @@ export async function socialPoints(learner: Learner): Promise<number> {
     return rows[0].socialPoints;
   });
 }
+
+/** The seeded North note and video lessons of the root skill. */
+export const NOTE_LESSON = { slug: 'web-platform', key: 'north-note' };
+export const VIDEO_LESSON = { slug: 'web-platform', key: 'video-1' };
+
+export interface LessonFacts {
+  id: string;
+  modelAnswer: string | null;
+  checkpoint: { options: string[]; answerIndex: number } | null;
+}
+
+/** What the seed wrote for one lesson, so a test knows the right answer without hard-coding it. */
+export async function lessonFacts(slug: string, key: string): Promise<LessonFacts> {
+  return withDb(async (db) => {
+    const { rows } = await db.query<{
+      id: string;
+      modelAnswer: string | null;
+      options: string[] | null;
+      answerIndex: number | null;
+    }>(
+      `SELECT c.id, c."modelAnswer", cp.options, cp."answerIndex"
+         FROM "LearningContent" c
+         JOIN "SkillNode" s ON s.id = c."skillId"
+         LEFT JOIN "LessonCheckpoint" cp ON cp."contentId" = c.id
+        WHERE s.slug = $1 AND c.key = $2`,
+      [slug, key]
+    );
+    const row = rows[0];
+    if (!row) throw new Error(`Seeded lesson ${slug}/${key} not found`);
+    return {
+      id: row.id,
+      modelAnswer: row.modelAnswer,
+      checkpoint:
+        row.options && row.answerIndex !== null
+          ? { options: row.options, answerIndex: row.answerIndex }
+          : null,
+    };
+  });
+}
+
+/**
+ * Forget the student's checkpoint answers, explanations and feedback for one
+ * lesson, so a test can answer it again. Each of those rows is unique per
+ * learner and lesson, so a re-run would otherwise see the last run's answer.
+ */
+export async function forgetLessonPractice(lessonId: string): Promise<void> {
+  await withDb(async (db) => {
+    const { rows } = await db.query<{ id: string }>('SELECT id FROM "User" WHERE email = $1', [
+      STUDENT_EMAIL,
+    ]);
+    const userId = rows[0]?.id;
+    if (!userId) throw new Error(`Seeded student ${STUDENT_EMAIL} not found`);
+    await db.query(
+      `DELETE FROM "CheckpointAnswer" WHERE "userId" = $1
+         AND "checkpointId" IN (SELECT id FROM "LessonCheckpoint" WHERE "contentId" = $2)`,
+      [userId, lessonId]
+    );
+    await db.query('DELETE FROM "LessonExplanation" WHERE "userId" = $1 AND "contentId" = $2', [
+      userId,
+      lessonId,
+    ]);
+    await db.query('DELETE FROM "LessonFeedback" WHERE "userId" = $1 AND "contentId" = $2', [
+      userId,
+      lessonId,
+    ]);
+  });
+}
