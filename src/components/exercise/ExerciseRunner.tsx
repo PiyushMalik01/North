@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { isPreviewable } from '@/lib/exercise/previewDoc';
+import { loadDraft } from '@/lib/exercise/draft';
 import { TaskPanel, type PracticeChallenge } from './TaskPanel';
 import { ExerciseEditor, type CodeFile } from './ExerciseEditor';
 import { ExercisePreview } from './ExercisePreview';
@@ -21,6 +22,17 @@ export function ExerciseRunner({ skill, challenges }: ExerciseRunnerProps) {
   const [codeValues, setCodeValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(files.map((f) => [f.filename, f.content])),
   );
+
+  // After a hung tab was reloaded: put back the files saved at the last run.
+  useEffect(() => {
+    const saved = loadDraft(
+      sessionStorage,
+      skill.slug,
+      files.map((f) => f.filename),
+    );
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sessionStorage exists only in the browser, so this can not be the initial state
+    if (saved) setCodeValues((prev) => ({ ...prev, ...saved }));
+  }, [skill.slug, files]);
 
   const onCodeChange = useCallback((filename: string, content: string) => {
     setCodeValues((prev) => ({ ...prev, [filename]: content }));
@@ -56,7 +68,7 @@ export function ExerciseRunner({ skill, challenges }: ExerciseRunnerProps) {
           />
         </div>
 
-        {isPreviewable(previewFiles) && <ExercisePreview files={previewFiles} />}
+        {isPreviewable(previewFiles) && <ExercisePreview slug={skill.slug} files={previewFiles} />}
       </main>
     </div>
   );
