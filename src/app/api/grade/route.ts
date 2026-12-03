@@ -3,10 +3,11 @@ import { z } from 'zod';
 
 import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/api/guard';
-import { badRequest, notFound, readJson, route } from '@/lib/api/errors';
+import { HttpError, badRequest, notFound, readJson, route } from '@/lib/api/errors';
 import { callerKey, enforce } from '@/lib/api/rate-limit';
 import { applyActivity, ensureProfile } from '@/lib/progress/service';
 import { gradeSubmission } from '@/lib/grader';
+import { graderEnabled } from '@/lib/grader/enabled';
 
 // Grading runs untrusted code in a worker sandbox, so it must be the Node runtime.
 export const runtime = 'nodejs';
@@ -37,6 +38,11 @@ const bodySchema = z.object({
  */
 export const POST = route(async (request: Request) => {
   const user = await requireUser();
+
+  // Checked before anything is parsed or run. See `graderEnabled` for why.
+  if (!graderEnabled()) {
+    throw new HttpError(503, 'Code grading is switched off on this deployment.');
+  }
 
   // 20 submissions a minute is far above deliberate use and far below abuse.
   enforce(callerKey(request, user.id), 20, 60_000);
