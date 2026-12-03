@@ -58,7 +58,6 @@ export function QuestCard({ quest, claiming, busy, onClaim }: QuestCardProps) {
 
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <span className="text-[11.5px] font-semibold text-[var(--ink-2)]">
-          {claimed ? 'Claimed. ' : ''}
           {resetLabel(quest.resetsAt)}
         </span>
 
