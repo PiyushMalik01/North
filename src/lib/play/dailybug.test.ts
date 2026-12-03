@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bugRefFor } from '@/lib/play/dailybug';
+import { bugRefFor } from '@/lib/play/bugday';
 
 const POOL = ['a', 'b', 'c', 'd', 'e'];
 

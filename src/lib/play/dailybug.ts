@@ -1,13 +1,12 @@
 import type { DailyPuzzle, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { conflict, notFound } from '@/lib/api/errors';
-import { shuffle } from '@/lib/assessments/scoring';
 import { lockUser } from '@/lib/progress/service';
 import { siteUrl } from '@/lib/site-url';
 import { bugHuntCard } from '@/lib/play/cards-code';
-import { BUG_HUNT_ITEMS } from '@/lib/play/items';
+import { bugRefFor } from '@/lib/play/bugday';
 import { puzzleNumber } from '@/lib/play/oneshot';
-import { playDay, seeded } from '@/lib/play/rules';
+import { playDay } from '@/lib/play/rules';
 
 /** The Daily Bug: one bug hunt card a day, the same for everyone, one try, line pick only. */
 
@@ -15,16 +14,8 @@ type Tx = Prisma.TransactionClient;
 
 export const DAILY_BUG_XP = 5;
 export const DAILY_BUG_COMMUNITY = 'daily-bug';
-
-// shortcut: the rotation depends on the pool's size and key order, so adding or removing a bug
-// reshuffles the days not yet played (played days keep their stored ref), fine until the pool settles.
-const POOL = BUG_HUNT_ITEMS.map((i) => i.key).sort();
-
-/** The bug of a puzzle number: every bug once, in a fresh order each round, then again. */
-export function bugRefFor(number: number, pool: readonly string[] = POOL): string {
-  const round = Math.floor((number - 1) / pool.length);
-  return shuffle([...pool], seeded(round))[(number - 1) % pool.length];
-}
+/** The discussion post of a puzzle has the id `daily-bug-<puzzleId>`. */
+export const DAILY_BUG_POST_PREFIX = 'daily-bug-';
 
 export interface DailyBugDTO {
   number: number;
@@ -57,7 +48,8 @@ async function todaysPuzzle(day: Date): Promise<DailyPuzzle> {
  * Returns its id, or null while the community, an admin or the post is missing.
  */
 async function ensurePost(db: Tx | typeof prisma, puzzle: DailyPuzzle): Promise<string | null> {
-  const id = `daily-bug-${puzzle.id}`;
+  // The post is written by the server, so it skips membership and AI moderation, which are for learners' text.
+  const id = `${DAILY_BUG_POST_PREFIX}${puzzle.id}`;
   const post = await db.post.findUnique({ where: { id }, select: { removedAt: true } });
   if (post) return post.removedAt ? null : id;
   const [community, admin] = await Promise.all([
@@ -111,8 +103,9 @@ export async function finishDailyBug(
 }
 
 /** Today's bug for this learner: makes the puzzle, the learner's one prompt and the attempt on first read. */
-export async function readDailyBug(userId: string): Promise<DailyBugDTO> {
-  const puzzle = await todaysPuzzle(playDay(new Date()));
+export async function readDailyBug(userId: string, now = new Date()): Promise<DailyBugDTO> {
+  // `now` is read once: the puzzle, the prompt and its day all come from the same instant.
+  const puzzle = await todaysPuzzle(playDay(now));
   const { prompt, attempt } = await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId); // two quick reads cannot both make a card
     const where = { userId, kind: 'BUG_HUNT' as const, day: puzzle.day, answer: { path: ['daily'], equals: puzzle.id } };
