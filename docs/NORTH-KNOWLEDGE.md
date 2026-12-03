@@ -82,7 +82,7 @@ There is no separate backend service; the API is Next.js route handlers under `s
 - **Hosting target**: Vercel.
 
 ```
-prisma/            schema, 13 migrations, seed scripts, seed data (including the question bank)
+prisma/            schema, 16 migrations, seed scripts, seed data (including the question bank)
 src/app/           pages and API handlers
 src/components/    UI by feature; app/ is the shell and shared kit
 src/lib/           server logic and client helpers
@@ -116,7 +116,7 @@ There has been no commit since 22 August 2026.
 
 ## 4. Data model
 
-59 Prisma models.
+60 Prisma models.
 Grouped by domain:
 
 - **Auth**: `User` (role, status, bio, college, year), `Account`, `Session`, `VerificationToken`.
@@ -355,7 +355,7 @@ Older placeholder quest rows without a rule stay in existing databases and the A
 - The server always picks the system prompt; the client only names one of three: `nor` (legacy onboarding), `nor-onboarding`, `nor-assistant`.
 - For `nor-assistant` the server builds context from the learner's real progress and the whole catalog, and instructs the model to answer only from it.
 - Nor cannot take actions; it only answers.
-- Chat history is not stored.
+- Chat history is stored per learner (`NorMessage`, latest 100 until the learner clears it); see section 20.
 
 ### Community
 
@@ -495,7 +495,7 @@ This is the most important table in the document.
 | Activity history, dashboard chart, time studied | Real | A 35-day window. |
 | Coding challenges (`/prove/code`) | Real where a runner is configured | Three challenges for one skill, in five languages, graded in the Piston runner. Without `PISTON_URL` grading answers 503. A History panel with Load and Download is on each challenge screen. |
 | Huddle: communities (create, search, join), posts, nested comments, votes, awards, reports, direct and group chat, blocks, hubs | Real | Polling, not push. Social points come from votes and awards. Hubs show a shared progress board for members who opt in. An automatic first pass files reports when an AI provider is connected. |
-| Nor assistant, onboarding chat | Real | Needs an AI provider connected. |
+| Nor assistant (with stored history, test-aware hints, page and code context), onboarding chat | Real | Needs an AI provider connected. |
 | Settings: personal details, avatar builder, skills you know, retake personality | Real | Saved through `PATCH /api/profile` and `PUT /api/skills/known`. The avatar shows in the settings preview and the app rail only. |
 | Recommendations, saved track, "Your plan" (`/trace`, dashboard card) | Real | Computed on the server from the learner's real state. Weights are first guesses. |
 | Placement check (skill page) | Real | Five questions, signed single-use token; a pass clears the skill as a prerequisite, with no XP. |
@@ -539,9 +539,10 @@ Test counts were measured again on 2026-12-04, after section 14 wave 1.
 - Unit tests: 49 files, 753 tests, all passing (`npm test`).
 - Database tests (`npm run test:db`): 39 files, 352 tests, all passing, run against a throwaway database.
   Several runs at once deadlock on the shared test database, so give each run its own `TEST_DATABASE_URL`.
-- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 64 tests in 17 spec files, each run at a desktop width and at 400 px, so 128 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more (130 listed in 18 files).
+- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 73 tests in 18 spec files, each run at a desktop width and at 400 px, so 146 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more (148 listed in 19 files).
   They only run against a local database.
   The Section 8 files are `e2e/communities.spec.ts` (create and find a community, join and leave it, a duplicate name) and `e2e/chat.spec.ts` (a direct chat between two learners, reopening it, blocking, a group and leaving it), `e2e/awards.spec.ts` (replies, awards and social points), `e2e/hubs.spec.ts` (the shared progress board and removing a member) and `e2e/moderation.spec.ts` (an automatic report in the admin queue).
+  The Section 6 file is `e2e/nor.spec.ts` (the Nor panel with the chat endpoint faked, and the three Say it straight outcomes with the explain route faked).
   The Section 4 file is `e2e/profile-recommender.spec.ts` (details and avatar, a claimed skill, the recommender and the plan); the onboarding gate has `e2e/onboarding-gate.spec.ts`.
 - Runner tests (`npm run test:runner`): 28 tests against a real Piston, 6 in `src/lib/play/items/items.runner.test.ts` (every stored output of the play items is run again) and 22 in `src/lib/grader/piston.runner.test.ts`: each of the 3 challenges solved in all 5 languages, and 7 more (wrong answer, infinite loop, compile error, Java compile error, runtime error, no network, huge output).
   They are skipped when `PISTON_URL` is not set.
@@ -912,7 +913,7 @@ The learner types up to 200 characters in their own words, with paste and drop b
 `POST /api/lessons/[id]/explain` stores the text (`LessonExplanation`) and returns the model answer, which is never in the page before that.
 The first call is the reveal and pays nothing.
 Pressing "I got it" afterwards pays 2 XP (`EXPLAIN_XP`) once per learner and lesson, ever.
-Nothing marks the text yet: the learner judges themselves.
+Section 6 added an AI mark of the first sentence (section 20); without a connected AI the learner still judges themselves.
 Code: `src/lib/lessons/practice.ts`, `src/components/lesson/LessonExplain.tsx`.
 
 **Feedback.**
@@ -946,7 +947,7 @@ Browser tests: `e2e/lessons.spec.ts`.
 
 **Deferred.**
 Timers on the lesson page waited for calm mode, which now exists (section 19), and are not built.
-AI marking of "Say it straight" waits for Section 6.
+AI marking of "Say it straight" was built in Section 6 (section 20).
 The other wave 2 mechanics are not built.
 Videos are links to YouTube and nothing checks that they stay up.
 
@@ -1148,3 +1149,78 @@ Without them a learner who has passed nothing gets no `QUIZ` card.
 - A practice question is not tied to a node being open: a learner can meet one for a skill they have not reached.
 - The Parsons retry is the only retry.
 - Not built: team or hub mechanics (challenges, shared streak rules and rewards for a hub), the wave 2 kinds, authored items in languages other than JavaScript, and any ranking or board of play results.
+
+
+---
+
+## 20. Section 6: Nor upgrades (2026-12-04)
+
+Nor now remembers the conversation, knows whether a test is open, reads the page and the code the learner is on, and answers in Markdown.
+"Say it straight" is marked by the AI.
+One migration, `20261211000600_nor_upgrades`, carries the schema.
+
+**What a learner sees.**
+Opening the dock shows the stored conversation, with a line saying it is kept until cleared.
+A trash button asks "Delete this conversation?" before it deletes.
+Replies render as Markdown (lists, links, code blocks) and a wide code block scrolls inside its bubble, not the page.
+On a coding challenge with an editor, an "Include my code" switch is on by default and can be turned off.
+While a skill test is open the header shows "Test open: hints only".
+Every fault has its own sentence (offline, signed out, rate limited, too long, network, history or clear failed), in `src/components/nor/norFaults.ts`.
+
+**History.**
+`NorMessage` rows (user, role `USER` or `ASSISTANT`, content, mode, time) are the only copy.
+`GET /api/ai/chat` returns the mode and the latest 100 messages, oldest first, and `DELETE` clears them.
+After each reply older rows beyond 100 are deleted (`KEEP_MESSAGES`).
+The model sees up to 20 turns (`MODEL_TURNS`) that fit a 24,000 character budget.
+A question whose provider call fails is dropped again, so no unanswered turn is stored.
+A reply that breaks off is stored as far as it got.
+Code: `src/lib/ai/nor-history.ts`.
+
+**Modes.**
+The server decides the mode from the database, never from the browser: `ASSESSMENT` while the learner has an `IN_PROGRESS` skill test attempt younger than the resume window, else `ASSIST` (`src/lib/ai/nor-mode.ts`).
+In `ASSESSMENT` the prompt asks for hints only, the reply is buffered, and any fenced code block longer than 3 lines is replaced by a placeholder before it is sent or stored (`cutLongCode`).
+The stream starts with a `{ mode }` frame, which sets the chip.
+
+**Context.**
+The browser sends one message plus `context: { path, code? }`.
+The path is only a hint: `parseNorPath` (`src/lib/ai/nor-page.ts`) recognises skill, lesson and challenge pages and looks them up for that learner.
+It reads published rows only, and never model answers, answer keys or hidden tests.
+An unknown path is echoed only if it is made of safe characters.
+Code is capped at 8,000 characters (413 above) and, like every learner-supplied text, goes into the prompt inside a random per-request fence, as data.
+The prompt also carries the skill tree and catalog (`src/lib/ai/nor-context.ts`).
+The editor publishes its code to `src/store/editorCodeStore.ts` from `src/components/shared/CodeEditor.tsx`.
+The provider call is bound to 90 seconds.
+
+**One chat component.**
+`src/components/nor/NorChat.tsx` (with `NorBubble`, `NorComposer`, `NorCodeSwitch`, `NorPanelHeader`) renders the dock panel and the onboarding Nor step (`NorStep.tsx`, plus its parts `NorIntro`, `NorChips`, `NorEnter`, `NorSkip`).
+The dock uses `useNorChat` and the `nor-assistant` prompt; onboarding keeps its own prompt and does not store history.
+
+**AI marking of Say it straight.**
+On the first submission of a lesson's sentence, with no self-check yet, `markFirstSentence` (`src/lib/lessons/practice.ts`) scores it against the lesson's rubric with `scoreReasoning`.
+A rubric is up to 4 short points per lesson (`LearningContent.explainRubric`, seeded in `prisma/seeds/data/lesson-extras.ts`, editable in the admin lesson form); a lesson without one is marked against its model answer.
+A pass is a score of 70 or more with confidence 0.7 or more.
+The mark, feedback and pass are stored once on `LessonExplanation` (`aiScore`, `aiFeedback`, `aiPassed`, `aiMarkedAt`); only the first sentence is ever marked.
+A pass pays 5 XP (`EXPLAIN_AI_XP`), once, in place of the 2 XP self-check, and hides the self-check buttons.
+A fail shows the mark, the feedback and the model answer, then the self-check as before.
+With no AI connected, or when the call fails, the response has no `ai` and the flow is the old one.
+The model call runs outside the database transaction; the XP claim inside it uses `xpAwarded` so the AI and the self-check can never both pay.
+UI: `LessonExplain.tsx` and `LessonExplainResult.tsx`.
+
+**Migration.**
+`20261211000600_nor_upgrades` is additive and guarded: enums `NorRole` and `NorMode`, table `NorMessage` (row level security on), and the four `LessonExplanation` columns and `LearningContent.explainRubric`.
+
+**Tests.**
+Unit tests: `src/lib/ai/nor-mode.test.ts`, `nor-page.test.ts`, `nor-context.test.ts`.
+Database test: `src/app/api/ai/chat/route.db.test.ts`.
+Browser tests: `e2e/nor.spec.ts`, which fakes `/api/ai/chat` and `/api/lessons/*/explain` at the network edge because CI has no AI provider.
+
+**Decisions.**
+- The server owns history, mode and facts, so the browser cannot raise its own privileges or invent context.
+- Test mode cuts code in the reply by code, not only by prompt, because a prompt is a request and the cut is a guarantee.
+- A pass replaces the 2 XP self-check rather than adding to it, so the mark cannot be farmed.
+
+**Known gaps.**
+Mode is read once per message, so a test started mid-conversation applies from the next message.
+Only the first sentence of an explanation is marked.
+Long code is cut by line count, not by meaning; indented code and inline code are left alone.
+The Markdown reply is trusted for formatting only; it never runs HTML.
