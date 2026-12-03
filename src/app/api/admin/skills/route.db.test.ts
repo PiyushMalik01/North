@@ -266,6 +266,9 @@ describe('admin skills: lessons', () => {
     });
     expect(ok.status).toBe(200);
     expect((await prisma.learningContent.findUniqueOrThrow({ where: { id } })).explainRubric).toEqual(['one', 'two']);
+    const keep = await post({ op: 'lesson.update', id, data: { minutes: 12 } });
+    expect(keep.status).toBe(200);
+    expect((await prisma.learningContent.findUniqueOrThrow({ where: { id } })).explainRubric).toEqual(['one', 'two']);
   });
 
   it('sets, replaces and removes a checkpoint, and validates its shape', async () => {

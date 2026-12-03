@@ -94,7 +94,7 @@ export function LessonExplain({ lessonId, prompt }: { lessonId: string; prompt: 
           {ai && (
             <div>
               <p className="text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                North&apos;s mark: {ai.score}
+                North&apos;s mark: {ai.score}/100
               </p>
               <p className="mt-1 text-sm text-[var(--text-secondary)]">{ai.feedback}</p>
             </div>

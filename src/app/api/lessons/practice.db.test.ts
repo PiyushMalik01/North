@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { isAIConnected } from '@/lib/ai/openai-client';
 import { scoreReasoning } from '@/lib/assessments/rubric';
 import { prisma } from '@/lib/prisma';
 import { readNode } from '@/lib/skills/service';
@@ -8,8 +9,12 @@ import * as checkpointRoute from './[id]/checkpoint/route';
 import * as explainRoute from './[id]/explain/route';
 
 vi.mock('@/lib/assessments/rubric', () => ({ scoreReasoning: vi.fn() }));
+vi.mock('@/lib/ai/openai-client', () => ({ isAIConnected: vi.fn() }));
 const mark = vi.mocked(scoreReasoning);
-beforeEach(() => mark.mockReset().mockResolvedValue(null));
+beforeEach(() => {
+  mark.mockReset().mockResolvedValue(null);
+  vi.mocked(isAIConnected).mockReset().mockResolvedValue(false);
+});
 
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const post = (handler: typeof checkpointRoute.POST, id: string, body: unknown) =>
@@ -253,7 +258,7 @@ describe('AI-marked Say it straight', () => {
     expect(await xpOf(user.id)).toBe(5);
   });
 
-  it('pays 5 total when "I got it" lands while the mark is pending', async () => {
+  it('pays only the 2 XP self-check when "I got it" lands while the mark is pending', async () => {
     const { user, id } = await setup();
     let release: (v: ReturnType<typeof verdict>) => void = () => undefined;
     mark.mockReturnValue(new Promise((r) => (release = r)));
@@ -263,6 +268,31 @@ describe('AI-marked Say it straight', () => {
     release(verdict(90, 0.9));
     await first;
     expect(await xpOf(user.id)).toBe(2);
+  });
+
+  it('keeps a marked sentence when the learner posts different words', async () => {
+    const { user, id } = await setup();
+    mark.mockResolvedValue(verdict(90, 0.9));
+    await explain(id, { text: 'A', gotIt: false });
+    await explain(id, { text: 'B', gotIt: false });
+    const row = await prisma.lessonExplanation.findFirstOrThrow({ where: { userId: user.id } });
+    expect(row.text).toBe('A');
+  });
+
+  it('does not mark a first post that already says "got it"', async () => {
+    await setup().then(({ id }) => explain(id, { text: 'x', gotIt: true }));
+    expect(mark).not.toHaveBeenCalled();
+  });
+
+  it('limits only markable posts: 429 on the 11th with AI on, never with AI off', async () => {
+    const { id } = await setup();
+    for (let i = 0; i < 11; i++) expect((await explain(id, { text: 'x', gotIt: false })).status).toBe(200);
+    vi.mocked(isAIConnected).mockResolvedValue(true);
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i++) statuses.push((await explain(id, { text: 'x', gotIt: false })).status);
+    expect(statuses.slice(0, 10).every((s) => s === 200)).toBe(true);
+    expect(statuses[10]).toBe(429);
+    expect(mark).toHaveBeenCalledTimes(1);
   });
 
   it('refuses a locked node before marking', async () => {

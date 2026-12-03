@@ -134,12 +134,13 @@ export async function submitExplanation(
     await assertUnlocked(tx, userId, lesson.skill);
     const existed = await tx.lessonExplanation.findUnique({
       where: { userId_contentId: { userId, contentId } },
-      select: { id: true },
+      select: { id: true, aiMarkedAt: true },
     });
     await tx.lessonExplanation.upsert({
       where: { userId_contentId: { userId, contentId } },
       create: { userId, contentId, text, gotIt },
-      update: { text, gotIt },
+      // A marked sentence stays, so the mark never sits beside different words.
+      update: existed?.aiMarkedAt ? { gotIt } : { text, gotIt },
     });
     // The reveal (gotIt false) comes first and creates the row, so a first
     // call that already says "got it" never saw the answer and pays nothing.
@@ -157,8 +158,8 @@ export async function submitExplanation(
     return { xp: EXPLAIN_XP, created: false };
   });
 
-  // Only the creating post is marked; the learner lock made it unique.
-  const aiXp = created && lesson.explainPrompt ? await markFirstSentence(userId, lesson, text) : 0;
+  // Only the creating reveal post (gotIt false) is marked; the learner lock made it unique.
+  const aiXp = created && !gotIt && lesson.explainPrompt ? await markFirstSentence(userId, lesson, text) : 0;
   const xp = selfXp + aiXp;
   const mark = await prisma.lessonExplanation.findUnique({
     where: { userId_contentId: { userId, contentId } },

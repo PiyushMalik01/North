@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { requireUser } from '@/lib/api/guard';
 import { route, readJson } from '@/lib/api/errors';
 import { enforce } from '@/lib/api/rate-limit';
+import { isAIConnected } from '@/lib/ai/openai-client';
 import { submitExplanation } from '@/lib/lessons/practice';
 
 export const dynamic = 'force-dynamic';
@@ -20,8 +21,9 @@ const bodySchema = z
 export const POST = route(async (req: Request, ctx: Ctx) => {
   const user = await requireUser();
   await enforce(`lesson-explain:${user.id}`, 60, 60_000);
-  await enforce(`lesson-explain-ai:${user.id}`, 10, 60_000);
   const id = idSchema.parse((await ctx.params).id);
   const body = bodySchema.parse(await readJson(req));
+  // Before any write, so a 429 never burns the one AI try. Only posts that can be marked count.
+  if (!body.gotIt && (await isAIConnected())) await enforce(`lesson-explain-ai:${user.id}`, 10, 60_000);
   return NextResponse.json(await submitExplanation(user.id, id, body));
 });
