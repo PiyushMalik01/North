@@ -34,7 +34,7 @@ import { PASTEL, type PastelKey } from './ui/palette';
 export type { PastelKey };
 export { PASTEL };
 
-export interface ZoneMeta {
+interface ZoneMeta {
   icon: LucideIcon;
   hue: PastelKey;
   /** What a first-time user would call this place. */
@@ -126,7 +126,7 @@ export const ZONE_META: Record<string, ZoneMeta> = {
 
 export interface NavItem extends NavZone, ZoneMeta {}
 
-export interface NavSection {
+interface NavSection {
   title: string;
   /** What the group is for, shown when the rail is open. */
   caption: string;

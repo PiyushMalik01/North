@@ -3,7 +3,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { readSSE } from '@/lib/utils/parseSSE';
 
-export interface NorMessage {
+interface NorMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;

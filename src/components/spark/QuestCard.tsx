@@ -16,7 +16,7 @@ interface QuestCardProps {
 }
 
 /** "in 5h", "in 3d". Under an hour is rounded up so it never reads "in 0h". */
-export function resetLabel(iso: string | null, now = Date.now()): string {
+function resetLabel(iso: string | null, now = Date.now()): string {
   if (!iso) return 'Never resets';
   const hours = Math.max(1, Math.ceil((new Date(iso).getTime() - now) / 3_600_000));
   return hours < 24 ? `Resets in ${hours}h` : `Resets in ${Math.ceil(hours / 24)}d`;

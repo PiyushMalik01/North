@@ -17,7 +17,7 @@ import { clearStoredAnswers } from './useStoredState';
 /** What a failed load means for the screen: a missing skill, a lost session, or a fault worth retrying. */
 export type LoadFailure = 'notfound' | 'unauthorized' | 'error';
 
-export type Phase =
+type Phase =
   | { name: 'loading' }
   | { name: 'fail'; why: LoadFailure }
   | { name: 'intro'; summary: AssessmentSummary }

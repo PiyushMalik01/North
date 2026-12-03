@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { readAssessmentSummary } from '@/lib/platform/sync';
 import type { AssessmentSummary } from '@/lib/assessments/types';
 
-export type SummaryEntry =
+type SummaryEntry =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'ready'; summary: AssessmentSummary };
