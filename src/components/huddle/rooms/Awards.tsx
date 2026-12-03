@@ -7,6 +7,7 @@ import { Chip } from '@/components/app/ui/Chip';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
@@ -67,22 +68,27 @@ export function AwardButton({
         <Award size={13} /> Award
         <span className="sr-only">, {left} left today</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <DropdownMenuLabel>{left} of 3 awards left today</DropdownMenuLabel>
-        {KINDS.map((kind) => (
-          <DropdownMenuItem
-            key={kind}
-            disabled={left === 0}
-            onClick={() =>
-              give.mutate(
-                { ...target, kind },
-                { onError: (e) => toast.error(e instanceof Error ? e.message : 'Could not give that award.') },
-              )
-            }
-          >
-            {LABEL[kind]}
-          </DropdownMenuItem>
-        ))}
+      <DropdownMenuContent align="start" className="w-56">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{left} of 3 awards left today</DropdownMenuLabel>
+          {KINDS.map((kind) => (
+            <DropdownMenuItem
+              key={kind}
+              disabled={left === 0}
+              onClick={() =>
+                give.mutate(
+                  { ...target, kind },
+                  {
+                    onError: (e) =>
+                      toast.error(e instanceof Error ? e.message : 'Could not give that award.'),
+                  }
+                )
+              }
+            >
+              {LABEL[kind]}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
