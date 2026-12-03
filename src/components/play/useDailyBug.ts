@@ -28,22 +28,22 @@ export function useDailyBug() {
     };
   }, []);
 
-  const read = useCallback(async () => {
+  const read = useCallback(() => {
     const seen = ++version.current;
-    try {
-      const got = await playRequest<DailyBugDTO>(URL);
-      if (!alive.current || seen !== version.current) return;
-      if (shown.current !== null && shown.current !== got.number) setNote('A new bug has started. Your pick was not counted.');
-      shown.current = got.number;
-      setDto(got);
-      setLoadError(null);
-    } catch (e) {
-      if (alive.current && seen === version.current) setLoadError(e as PlayError);
-    }
+    const fresh = () => alive.current && seen === version.current;
+    playRequest<DailyBugDTO>(URL)
+      .then((got) => {
+        if (!fresh()) return;
+        if (shown.current !== null && shown.current !== got.number) setNote('A new bug has started. Your pick was not counted.');
+        shown.current = got.number;
+        setDto(got);
+        setLoadError(null);
+      })
+      .catch((e: unknown) => fresh() && setLoadError(e as PlayError));
   }, []);
 
   useEffect(() => {
-    void read();
+    read();
   }, [read, tries]);
 
   const reload = useCallback(() => {
@@ -51,10 +51,10 @@ export function useDailyBug() {
     setTries((n) => n + 1);
   }, []);
 
-  const play = usePromptSlot(dto?.promptId, dto?.state === 'open', () => void read());
+  const play = usePromptSlot(dto?.promptId, dto?.state === 'open', read);
   const stale = play.slot?.error?.cause.status === 409;
   useEffect(() => {
-    if (stale) void read();
+    if (stale) read();
   }, [stale, read]);
 
   return { dto, loadError, note, reload, play };

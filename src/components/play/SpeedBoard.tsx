@@ -45,7 +45,7 @@ export function SpeedBoard() {
               <li key={r.id} className={cn('flex min-h-11 items-center gap-3 rounded-[12px] px-3 py-1.5', r.you ? 'bg-[var(--panel-2)]' : '')}>
                 <span className="w-6 shrink-0 text-right text-[13px] font-extrabold tabular-nums text-[var(--ink-2)]">{r.rank}</span>
                 <BuiltAvatar value={r.avatar} size={32} label={`${r.name}'s avatar`} />
-                <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-[var(--ink)]">
+                <span className="min-w-0 flex-1 break-words text-[13.5px] font-semibold text-[var(--ink)]">
                   {r.name}
                   {r.you && <span className="ml-1.5 text-[12px] font-bold text-[var(--ink-2)]">(You)</span>}
                 </span>

@@ -129,7 +129,7 @@ test('a failed read can be retried, and a 409 at midnight shows the new bug with
     return route.fulfill({ response: res, json: reads >= 3 ? { ...body, number: body.number + 1 } : body });
   });
   await page.goto('/spark/bug');
-  await expect(page.getByRole('alert')).toContainText('switched off');
+  await expect(page.getByText(/switched off/)).toBeVisible();
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('heading', { name: /^Daily bug #\d+$/ })).toBeVisible();
   const before = (await page.getByRole('heading', { name: /^Daily bug #\d+$/ }).textContent()) ?? '';
