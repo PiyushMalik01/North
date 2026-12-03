@@ -240,6 +240,52 @@ describe('POST /api/skills/[id]/lessons', () => {
     expect(await prisma.userContentProgress.count()).toBe(0);
   });
 
+  it('lets a lesson be handed back after its node has locked again', async () => {
+    const user = await createUser();
+    signInAs(user);
+    const { first, second } = await createSkillTree();
+    for (const l of first.content) await lesson(first.id, { contentId: l.id, done: true });
+    await lesson(second.id, { contentId: second.content[0].id, done: true });
+    expect(await xpOf(user.id)).toBe(30);
+
+    // Un-ticking a lesson of the first node locks the second one again.
+    await lesson(first.id, { contentId: first.content[0].id, done: false });
+    const res = await lesson(second.id, { contentId: second.content[0].id, done: false });
+
+    expect(res.status).toBe(200);
+    expect(await xpOf(user.id)).toBe(10);
+  });
+
+  it('pays once when the same lesson is ticked by several requests at the same moment', async () => {
+    const user = await createUser();
+    signInAs(user);
+    const { first } = await createSkillTree();
+    const body = { contentId: first.content[0].id, done: true };
+
+    const results = await Promise.all(Array.from({ length: 5 }, () => lesson(first.id, body)));
+
+    expect(results.map((r) => r.status)).toEqual([200, 200, 200, 200, 200]);
+    expect(await xpOf(user.id)).toBe(10);
+    expect(await prisma.userContentProgress.count()).toBe(1);
+  });
+
+  it('leaves a completed node completed when it is started or studied again', async () => {
+    const user = await createUser();
+    signInAs(user);
+    const { first } = await createSkillTree();
+    await prisma.userSkillProgress.create({
+      data: { userId: user.id, skillId: first.id, status: 'COMPLETED', completedAt: new Date() },
+    });
+
+    expect((await start(first.id)).status).toBe(200);
+    await lesson(first.id, { contentId: first.content[0].id, done: true });
+
+    const row = await prisma.userSkillProgress.findFirstOrThrow({ where: { userId: user.id } });
+    expect(row.status).toBe('COMPLETED');
+    expect(row.startedAt).not.toBeNull();
+    expect((await node(first.id)).body.node.state).toBe('done');
+  });
+
   it('will not tick a lesson that belongs to another node', async () => {
     signInAs(await createUser());
     const { first, second } = await createSkillTree();
