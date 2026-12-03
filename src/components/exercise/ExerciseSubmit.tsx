@@ -44,11 +44,11 @@ export function ExerciseSubmit({
             <div className="flex items-center gap-2 mb-1.5">
               <Check size={16} strokeWidth={2.5} className="text-[var(--skill-completed)]" />
               <span className="text-sm font-semibold text-[var(--skill-completed)]">
-                Submitted
+                Practice complete
               </span>
             </div>
             <p className="text-sm text-[var(--text-primary)] mb-3">
-              Nice work. +{state.xp} XP added to your profile.
+              Nice work. Exercises are practice for now: nothing is graded or added to your XP yet.
             </p>
             <button
               type="button"
