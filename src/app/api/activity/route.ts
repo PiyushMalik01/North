@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { currentUser } from '@/lib/api/guard';
 import { route } from '@/lib/api/errors';
+import { dayKey, playDay, playDayStart } from '@/lib/play/rules';
 
 export const dynamic = 'force-dynamic';
 
@@ -26,7 +27,7 @@ export interface ActivityEntry {
  * a flattering constant, and two screens cannot disagree.
  */
 export interface ActivityDay {
-  /** `YYYY-MM-DD`, UTC. */
+  /** `YYYY-MM-DD`, an IST day (`playDay`). */
   day: string;
   xp: number;
   /** Summed from the length of the materials completed that day. */
@@ -37,22 +38,19 @@ export interface ActivityDay {
 }
 
 export interface ActivityResponse {
-  /** One entry per UTC day, oldest first. `count` is events logged that day. */
+  /** One entry per IST day, oldest first. `count` is events logged that day. */
   calendar: { day: string; count: number }[];
   /** Same window as `calendar`, with the per-day totals the dashboard needs. */
   days: ActivityDay[];
+  /** The server's IST day key. The client must not derive "today" from its own clock or zone. */
+  today: string;
   trail: ActivityEntry[];
   totalEvents: number;
 }
 
-function windowDays(): string[] {
-  const today = new Date();
-  const start =
-    Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()) -
-    (CALENDAR_DAYS - 1) * 86_400_000;
-  return Array.from({ length: CALENDAR_DAYS }, (_, i) =>
-    new Date(start + i * 86_400_000).toISOString().slice(0, 10)
-  );
+function windowDays(now: Date): string[] {
+  const start = playDay(now).getTime() - (CALENDAR_DAYS - 1) * 86_400_000;
+  return Array.from({ length: CALENDAR_DAYS }, (_, i) => dayKey(new Date(start + i * 86_400_000)));
 }
 
 const emptyDay = (day: string): ActivityDay => ({
@@ -77,25 +75,29 @@ const emptyDay = (day: string): ActivityDay => ({
  */
 export const GET = route(async () => {
   const user = await currentUser();
-  const days = windowDays();
+  const now = new Date();
+  const days = windowDays(now);
+  const today = days[days.length - 1];
 
   if (!user) {
     return NextResponse.json<ActivityResponse>({
       calendar: days.map((day) => ({ day, count: 0 })),
       days: days.map(emptyDay),
       trail: [],
+      today,
       totalEvents: 0,
     });
   }
 
-  const since = new Date(`${days[0]}T00:00:00.000Z`);
+  const since = playDayStart(new Date(`${days[0]}T12:00:00.000Z`));
 
+  // `createdAt` is a UTC timestamp without zone; the 5:30 shift buckets it by IST day.
   // Grouped in the database: a heavy user logs thousands of rows in the window.
   // Minutes are joined from `Material.minutes` for completed materials, and for un-ticked ones only when
   // their completion is also inside the window.
   const [rows, trail, totalEvents] = await Promise.all([
     prisma.$queryRaw<{ day: string; action: string; n: number; xp: number; minutes: number }[]>`
-      SELECT to_char(date_trunc('day', l."createdAt"), 'YYYY-MM-DD') AS day, l.action,
+      SELECT to_char(date_trunc('day', l."createdAt" + interval '5 hours 30 minutes'), 'YYYY-MM-DD') AS day, l.action,
         COUNT(*)::int AS n, COALESCE(SUM(l."xpEarned"), 0)::int AS xp,
         COALESCE(SUM(m.minutes), 0)::int AS minutes
       FROM "ActivityLog" l
@@ -154,6 +156,7 @@ export const GET = route(async () => {
       details: t.details,
       at: t.createdAt.toISOString(),
     })),
+    today,
     totalEvents,
   });
 });
