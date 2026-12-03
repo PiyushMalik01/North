@@ -17,7 +17,7 @@ export const xpIntoLevel = (xp: number) =>
 /** XP still to earn before the next level. */
 export const xpToNextLevel = (xp: number) => XP_PER_LEVEL - (Math.max(0, xp) % XP_PER_LEVEL);
 
-export const RANKS: { min: number; name: string }[] = [
+const RANKS: { min: number; name: string }[] = [
   { min: 0, name: 'Newcomer' },
   { min: 500, name: 'Explorer' },
   { min: 1500, name: 'Navigator' },

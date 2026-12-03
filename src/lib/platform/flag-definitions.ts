@@ -11,7 +11,7 @@ import { MAIN_ZONES } from '@/components/nest/zones';
 
 export const MAINTENANCE_FLAG = 'maintenance';
 
-export interface FlagDefinition {
+interface FlagDefinition {
   key: string;
   enabled: boolean;
   description: string;

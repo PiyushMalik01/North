@@ -10,7 +10,7 @@ import { auth } from '@/lib/auth';
 import type { Role } from '@prisma/client';
 import { forbidden, unauthorized } from '@/lib/api/errors';
 
-export interface SessionUser {
+interface SessionUser {
   id: string;
   name: string | null;
   email: string | null;

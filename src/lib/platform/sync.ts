@@ -21,7 +21,7 @@ import type {
 
 // ─── Response shapes ──────────────────────────────────────────────────────────
 
-export interface ContentResponse {
+interface ContentResponse {
   providers: Provider[];
   topics: Topic[];
   skills: SkillTag[];
@@ -53,7 +53,7 @@ type ContentData =
 // ─── Progress mutate body ─────────────────────────────────────────────────────
 
 /** No XP field: the server decides every amount. */
-export type ProgressMutateBody =
+type ProgressMutateBody =
   | { op: 'toggleMaterial'; materialId: string }
   | { op: 'completeCourse'; courseId: string };
 
@@ -134,7 +134,7 @@ export async function fetchContent(): Promise<ContentResponse | null> {
   return getJson<ContentResponse>(`${BASE}/content`);
 }
 
-export interface ContentMutateResult {
+interface ContentMutateResult {
   ok: boolean;
   /** The server-generated id, present on a successful create. */
   id?: string;
@@ -196,7 +196,7 @@ export async function fetchSkillNode(ref: string): Promise<SkillNodeDetail | nul
   return body?.node ?? null;
 }
 
-export interface SkillWriteResult {
+interface SkillWriteResult {
   node: SkillNodeDetail;
   /** Present when the write could have changed XP. */
   progress?: ProgressResponse;

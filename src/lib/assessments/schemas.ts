@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-export const REASONING_MIN = 200;
-export const REASONING_MAX = 4000;
+const REASONING_MIN = 200;
+const REASONING_MAX = 4000;
 
 export const summaryQuery = z.object({ skill: z.string().min(1).max(64) });
 

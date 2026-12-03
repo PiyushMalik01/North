@@ -15,7 +15,7 @@ import type { PastelKey } from '@/components/app/ui/palette';
 
 export type SearchScope = 'all' | 'learn' | 'prove' | 'people' | 'jobs' | 'places';
 
-export interface SearchHit {
+interface SearchHit {
   id: string;
   /** What the user reads first. */
   title: string;

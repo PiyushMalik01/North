@@ -42,7 +42,7 @@ export interface CourseProgress {
   complete: boolean;
 }
 
-export interface BranchProgress {
+interface BranchProgress {
   /** The branch's slug: stable across databases, unlike its row id. */
   id: string;
   name: string;

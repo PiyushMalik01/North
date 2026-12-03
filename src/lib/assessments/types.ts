@@ -3,7 +3,7 @@
 export type SectionKind = 'QUIZ' | 'RAPID_FIRE' | 'REASONING';
 export type AttemptStatus = 'IN_PROGRESS' | 'PENDING_REVIEW' | 'GRADED';
 
-export interface SectionSpec {
+interface SectionSpec {
   kind: SectionKind;
   weight: number;
   questionCount: number;

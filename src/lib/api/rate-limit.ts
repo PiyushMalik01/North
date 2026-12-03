@@ -27,7 +27,7 @@ function sweep(now: number): void {
   }
 }
 
-export interface RateLimitResult {
+interface RateLimitResult {
   ok: boolean;
   remaining: number;
   resetAt: number;

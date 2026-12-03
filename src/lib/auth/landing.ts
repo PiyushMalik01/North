@@ -5,8 +5,8 @@
  * and the requested `callbackUrl`, never on the request object.
  */
 
-export const STUDENT_HOME = '/dashboard';
-export const ADMIN_HOME = '/admin';
+const STUDENT_HOME = '/dashboard';
+const ADMIN_HOME = '/admin';
 
 /**
  * A `callbackUrl` is only honoured when it is a same-origin, single-slash path.

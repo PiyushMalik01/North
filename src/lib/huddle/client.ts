@@ -8,7 +8,7 @@ import { messageFrom } from '@/lib/platform/sync';
  * a 403 ("Join this community before posting in it") surfaces something the
  * user can act on instead of a bare status code.
  */
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string

@@ -14,7 +14,7 @@ import { buildReadback, interestLabels } from '@/lib/onboarding/profile';
 /** The midpoint on a 0-100 axis: "we have no signal either way". */
 const NO_SIGNAL = 50;
 
-export interface DerivedProfile {
+interface DerivedProfile {
   interests: string[];
   goal: string | null;
   personalityType: string;
