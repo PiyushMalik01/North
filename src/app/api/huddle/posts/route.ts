@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, requireCommunityMember } from '@/lib/huddle/session';
 import {
@@ -7,6 +7,7 @@ import {
   encodeCursor,
   olderThan,
 } from '@/lib/huddle/schemas';
+import { firstPass } from '@/lib/huddle/moderation';
 import { route, readJson, notFound } from '@/lib/api/errors';
 import { enforce } from '@/lib/api/rate-limit';
 import type { PostDTO, Page } from '@/lib/huddle/types';
@@ -87,5 +88,6 @@ export const POST = route(async (req: Request) => {
     community: { slug: community.slug, name: community.name },
     commentCount: 0,
   };
+  after(() => firstPass({ postId: p.id }));
   return NextResponse.json(dto, { status: 201 });
 });
