@@ -9,7 +9,7 @@ import { inkAlpha } from './palette';
  *
  * Nothing in the app should show a number whose meaning a new user has to
  * guess. Where the label alone cannot carry it, this puts one plain sentence a
- * hover or a keyboard focus away — no modal, no docs page.
+ * hover or a keyboard focus away - no modal, no docs page.
  */
 export function Explain({ text, on = 'theme' }: { text: string; on?: 'ink' | 'theme' }) {
   const [open, setOpen] = useState(false);

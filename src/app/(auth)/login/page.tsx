@@ -2,7 +2,7 @@ import { Suspense } from 'react';
 import AuthPage from '@/components/auth/AuthPage';
 
 export const metadata = {
-  title: 'Log in — North',
+  title: 'Log in - North',
   description: 'Log in to your North account and continue building your skill profile.',
 };
 

@@ -3,7 +3,7 @@
  *
  * Routes and sub-routes stay sourced from `constants/zones.ts` (single source of
  * truth). What this file adds is *presentation and comprehension*: an icon, a
- * pastel hue, and — most importantly — a plain-English name and a one-line
+ * pastel hue, and - most importantly - a plain-English name and a one-line
  * explanation for every zone.
  *
  * North's zone names (nest, trace, prove, drift…) are deliberately invented, so

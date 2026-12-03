@@ -22,7 +22,7 @@ import { INK, PASTEL, inkAlpha, type PastelKey } from '@/components/app/ui/palet
 import { cn } from '@/lib/utils';
 
 /**
- * drift — the feed.
+ * drift - the feed.
  *
  * A feed is only useful if you can tell at a glance what kind of thing each
  * item is and why it is in front of you. Each signal now carries a labelled

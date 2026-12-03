@@ -12,7 +12,7 @@ const painPoints = [
   },
   {
     before: 'You check LinkedIn',
-    after: 'and everyone seems three steps ahead — except they\'re guessing too.',
+    after: 'and everyone seems three steps ahead - except they\'re guessing too.',
   },
   {
     before: 'You Google "what to learn"',
@@ -29,7 +29,7 @@ export const Problem = () => {
     <section className="py-16 lg:py-24">
       <div className="max-w-[1100px] mx-auto px-6 md:px-12">
         <div className="flex flex-col lg:flex-row lg:items-center gap-10 lg:gap-16">
-          {/* Left — heading + cards */}
+          {/* Left - heading + cards */}
           <div className="flex-1">
             <div ref={headingRef} className="mb-8 lg:mb-10 opacity-0">
               <p className="text-xs font-medium uppercase tracking-[0.08em] text-[#EF4444] mb-3">
@@ -73,12 +73,12 @@ export const Problem = () => {
             </div>
           </div>
 
-          {/* Right — GIF */}
+          {/* Right - GIF */}
           <div ref={imageRef} className="opacity-0 shrink-0 w-full lg:w-[42%]">
             <div className="relative rounded-2xl overflow-hidden border-2 border-[#EF4444]/20">
               <Image
                 src="/images/compass.gif"
-                alt="Animated illustration of a person stuck between rigid walls — representing feeling trapped in the education system"
+                alt="Animated illustration of a person stuck between rigid walls - representing feeling trapped in the education system"
                 width={560}
                 height={400}
                 className="w-full h-auto"

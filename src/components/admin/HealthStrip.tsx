@@ -16,7 +16,7 @@ const TONE: Record<HealthState, { label: string; className: string }> = {
 /**
  * Live health checks, shared by the Overview and System screens.
  *
- * Both used to render literal strings — including "Database: Offline (ENOTFOUND)"
+ * Both used to render literal strings - including "Database: Offline (ENOTFOUND)"
  * which would have kept showing after the database recovered.
  */
 export function HealthStrip({ detailed = false }: { detailed?: boolean }) {

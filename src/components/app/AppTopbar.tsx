@@ -15,8 +15,8 @@ import { INK, PASTEL } from './ui/palette';
  *
  * Search used to match zone names only, so typing "hooks" or "vercel" found
  * nothing, and the "In:" chips navigated away rather than narrowing anything.
- * It now searches the real library — courses, skills, assessments, quests,
- * roles — with the scope chips acting as filters, and every result says what it
+ * It now searches the real library - courses, skills, assessments, quests,
+ * roles - with the scope chips acting as filters, and every result says what it
  * is and where it lives. The right-hand side dropped three buttons that only
  * duplicated the rail, and shows your streak and XP instead.
  */
@@ -198,7 +198,7 @@ export function AppTopbar() {
         )}
       </div>
 
-      {/* live status — the two numbers worth carrying on every screen */}
+      {/* live status - the two numbers worth carrying on every screen */}
       <div className="hidden shrink-0 items-center gap-2 sm:flex">
         <StatusPill
           href="/halo"

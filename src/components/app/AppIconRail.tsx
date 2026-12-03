@@ -135,7 +135,7 @@ function RailItem({ zone, open, active }: { zone: NavItem; open: boolean; active
       href={zone.href}
       aria-label={`${zone.plain} (${zone.label})`}
       aria-current={active ? 'page' : undefined}
-      title={open ? undefined : `${zone.plain} — ${zone.label}`}
+      title={open ? undefined : `${zone.plain} - ${zone.label}`}
       className="relative flex h-10 shrink-0 items-center gap-2.5 rounded-full pl-[7px] pr-2"
     >
       {active && (
@@ -190,7 +190,7 @@ function FootLink({
   return (
     <Link
       href={href}
-      aria-label={sub ? `${label} — ${sub}` : label}
+      aria-label={sub ? `${label} - ${sub}` : label}
       title={open ? undefined : label}
       className="flex h-10 shrink-0 items-center gap-2.5 rounded-full pl-[7px] pr-2 transition-colors hover:bg-[var(--panel-2)]"
     >

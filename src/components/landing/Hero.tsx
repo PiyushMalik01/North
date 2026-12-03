@@ -107,7 +107,7 @@ export const Hero = () => {
           )}
         >
           North maps the skills you actually need, tests you on them, and
-          builds a profile that proves what you can do — from first semester
+          builds a profile that proves what you can do - from first semester
           to first job.
         </p>
 

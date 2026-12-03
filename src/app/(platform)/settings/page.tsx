@@ -4,7 +4,7 @@ import { loadProfile } from '@/lib/profile/service';
 import { SettingsView } from '@/components/settings/SettingsView';
 
 export const metadata = {
-  title: 'settings — North',
+  title: 'settings - North',
   description: 'Your account and preferences.',
 };
 

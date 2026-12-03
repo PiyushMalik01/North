@@ -22,7 +22,7 @@ import {
 } from '@/data/platform/chart';
 
 /**
- * chart — the academic side.
+ * chart - the academic side.
  *
  * Four real routes now, matching the four things a student actually keeps in
  * one place: what they are taking, when it happens, what came up last year, and
@@ -35,7 +35,7 @@ const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const;
 function computeGPA(subjectList: Subject[]) {
   const graded = subjectList.filter((s) => s.grade !== undefined);
   const totalCredits = subjectList.reduce((sum, s) => sum + s.credits, 0);
-  if (graded.length === 0) return { gpa: '—', totalCredits, gradedCredits: 0, gradedCount: 0 };
+  if (graded.length === 0) return { gpa: '-', totalCredits, gradedCredits: 0, gradedCount: 0 };
   const weightedPoints = graded.reduce(
     (sum, s) => sum + (gradePoints[s.grade!] ?? 0) * s.credits,
     0,

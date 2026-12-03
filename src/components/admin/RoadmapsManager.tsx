@@ -75,7 +75,7 @@ function StepBuilder({ roadmapId }: StepBuilderProps) {
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <Route className="h-4 w-4 text-primary" />
-          Step Builder — {roadmap.title}
+          Step Builder - {roadmap.title}
           <Badge variant="secondary" className="ml-auto">
             {steps.length} step{steps.length !== 1 ? 's' : ''}
           </Badge>
@@ -248,7 +248,7 @@ function RoadmapCard({ roadmapId, isSelected, onSelect }: RoadmapCardProps) {
             <span className="leading-tight">{roadmap.title}</span>
           </span>
 
-          {/* action buttons — stop propagation so clicks don&apos;t also select */}
+          {/* action buttons - stop propagation so clicks don&apos;t also select */}
           <span className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
             <RoadmapFormDialog
               roadmap={roadmap}
@@ -356,7 +356,7 @@ export function RoadmapsManager() {
         </div>
       )}
 
-      {/* Step builder — shown below the grid when a roadmap is selected */}
+      {/* Step builder - shown below the grid when a roadmap is selected */}
       {selectedId != null && <StepBuilder roadmapId={selectedId} />}
     </div>
   );

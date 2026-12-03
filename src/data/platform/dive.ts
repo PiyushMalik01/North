@@ -1,5 +1,5 @@
 /**
- * dive — JS playground exercises. Each exercise gives the learner a brief
+ * dive - JS playground exercises. Each exercise gives the learner a brief
  * and starter code they can edit, run, and iterate on inside the browser.
  */
 
@@ -15,7 +15,7 @@ export const diveExercises: DiveExercise[] = [
     id: 'sum-array',
     title: 'Sum an array',
     brief:
-      'Write a function that takes an array of numbers and returns their total. Use Array.reduce — no for loops allowed.',
+      'Write a function that takes an array of numbers and returns their total. Use Array.reduce - no for loops allowed.',
     starter: `function sumArray(nums) {
   return nums.reduce((acc, n) => acc + n, 0);
 }
@@ -81,7 +81,7 @@ const log = debounce((msg) => {
 log('a');
 log('b');
 log('c');
-console.log('debounced function created — final call wins after 200 ms');
+console.log('debounced function created - final call wins after 200 ms');
 `,
   },
 ];

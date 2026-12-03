@@ -14,7 +14,7 @@ import { INK, PASTEL, hueOf, inkAlpha } from '@/components/app/ui/palette';
 import { cn } from '@/lib/utils';
 
 /**
- * perch — the standings.
+ * perch - the standings.
  *
  * The two filters used to be "all-time" and "this-week", but the second one
  * sorted by streak length, which is not a week of anything. They now say what
@@ -89,7 +89,7 @@ export default function PerchView() {
       <PageHeader
         zone="perch"
         title="Where you stand"
-        lead="Ranked against other students on North. This is opt-in and it changes nothing about your learning — it is here because some people go faster with a scoreboard."
+        lead="Ranked against other students on North. This is opt-in and it changes nothing about your learning - it is here because some people go faster with a scoreboard."
       />
 
       <Pills
@@ -165,7 +165,7 @@ interface PodiumEntry {
 
 function Podium({ top3, unit }: { top3: PodiumEntry[]; unit: string }) {
   const reduce = useReducedMotion();
-  // Left to right: silver, gold, bronze — the shape everybody already reads.
+  // Left to right: silver, gold, bronze - the shape everybody already reads.
   const order = [
     { u: top3[1], place: 2, height: 96, hue: 'blue' as const },
     { u: top3[0], place: 1, height: 132, hue: 'gold' as const },
@@ -236,7 +236,7 @@ function PerchRail({
           />
         </p>
         <p className="mt-2 text-[30px] font-extrabold leading-none tabular-nums">
-          #{me?.rank ?? '—'}
+          #{me?.rank ?? '-'}
           <span className="ml-1.5 text-[14px] font-bold">of {total}</span>
         </p>
         <p className="mt-2.5 text-[12px] leading-[1.5]" style={{ color: inkAlpha(0.66) }}>

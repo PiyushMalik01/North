@@ -5,7 +5,7 @@ import { ZoneStub } from '@/components/nest/ZoneStub';
 /**
  * One catch-all renders every zone + sub-place as a stub from the nav map, so the
  * whole platform is navigable without a file per route. Replace a zone with its
- * own static page when it's ready — static routes take precedence over this.
+ * own static page when it's ready - static routes take precedence over this.
  */
 export default async function ZonePage({ params }: { params: Promise<{ slug?: string[] }> }) {
   const { slug } = await params;

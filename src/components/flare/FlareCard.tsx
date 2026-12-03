@@ -66,7 +66,7 @@ export function FlareCard({ ev, isReg, onToggle }: FlareCardProps) {
       >
         {isReg ? (
           <span className="flex items-center justify-center gap-1.5">
-            <Check size={13} strokeWidth={2.6} /> You are in — tap to cancel
+            <Check size={13} strokeWidth={2.6} /> You are in - tap to cancel
           </span>
         ) : isFull ? (
           'No places left'

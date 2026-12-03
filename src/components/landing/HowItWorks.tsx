@@ -19,7 +19,7 @@ const steps = [
   {
     num: '03',
     title: 'Prove what you know',
-    description: 'Complete coding challenges, reasoning tasks, and projects. Not video completions — real proof.',
+    description: 'Complete coding challenges, reasoning tasks, and projects. Not video completions - real proof.',
   },
   {
     num: '04',

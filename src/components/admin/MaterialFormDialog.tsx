@@ -147,7 +147,7 @@ export function MaterialFormDialog({
             />
           </div>
 
-          {/* URL — not applicable to an in-app exercise */}
+          {/* URL - not applicable to an in-app exercise */}
           {needsUrl && (
             <div className="space-y-1.5">
               <Label htmlFor="m-url">URL</Label>

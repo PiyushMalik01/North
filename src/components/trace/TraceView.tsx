@@ -20,7 +20,7 @@ import { RecommendedPanel } from './RecommendedPanel';
 import type { Roadmap } from '@/data/platform/content';
 
 /**
- * trace — the route north.
+ * trace - the route north.
  *
  * One page per tab, driven by the URL, so the sub-nav in the header and the
  * content below it can never disagree. Previously `/trace` carried its own
@@ -41,7 +41,7 @@ export function TraceView() {
     tab === 'map'
       ? 'Every skill North tracks, and what each one is waiting on. Finishing the lessons of a skill opens the ones below it.'
       : tab === 'courses'
-        ? 'The full library. Pick anything — a course is a short set of lessons that ends in an assessment.'
+        ? 'The full library. Pick anything - a course is a short set of lessons that ends in an assessment.'
         : 'A roadmap is a set of courses in a fixed order. Follow one and you never have to guess what comes next.';
 
   return (

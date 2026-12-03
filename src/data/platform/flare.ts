@@ -1,5 +1,5 @@
 /**
- * flare — live events: hackathons, contests, workshops, meetups.
+ * flare - live events: hackathons, contests, workshops, meetups.
  * Registration state lives in local component state (no persistence needed for mock).
  */
 
@@ -33,7 +33,7 @@ export const flareEvents: FlareEvent[] = [
     host: 'North × MLH',
     date: 'Jun 28',
     blurb:
-      'Build something audacious in 36 hours. Open to all tracks — AI, systems, web, hardware. Prizes, mentors, and enough cold brew to survive the night.',
+      'Build something audacious in 36 hours. Open to all tracks - AI, systems, web, hardware. Prizes, mentors, and enough cold brew to survive the night.',
     tags: ['AI', 'Open Track', '36 hrs', 'Prizes'],
     spots: 200,
     spotsLeft: 47,
@@ -58,7 +58,7 @@ export const flareEvents: FlareEvent[] = [
     host: 'Aarav Mehta · Staff Eng',
     date: 'Jun 25',
     blurb:
-      'Server components, use(), and the new compiler in a live coding session. Bring your laptop — the second half is hands-on.',
+      'Server components, use(), and the new compiler in a live coding session. Bring your laptop - the second half is hands-on.',
     tags: ['React', 'Frontend', 'Live Coding'],
     spots: 60,
     spotsLeft: 14,
@@ -94,7 +94,7 @@ export const flareEvents: FlareEvent[] = [
     host: 'Priya Nair · Open Source Lead',
     date: 'Jul 7',
     blurb:
-      'Objects, refs, the index — how Git actually stores your history. You\'ll leave able to rescue any disaster and impress any interviewer.',
+      'Objects, refs, the index - how Git actually stores your history. You\'ll leave able to rescue any disaster and impress any interviewer.',
     tags: ['Git', 'DevTools', 'Beginner-Friendly'],
     spots: 40,
     spotsLeft: 28,
@@ -106,7 +106,7 @@ export const flareEvents: FlareEvent[] = [
     host: 'North Design Guild',
     date: 'Jul 10',
     blurb:
-      'Pure CSS only — no JavaScript, no images. Theme revealed at noon. Community vote decides the winner. The bar is always unreasonably high.',
+      'Pure CSS only - no JavaScript, no images. Theme revealed at noon. Community vote decides the winner. The bar is always unreasonably high.',
     tags: ['CSS', 'Creative', 'Community Vote'],
     spots: 150,
     spotsLeft: 99,

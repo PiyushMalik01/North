@@ -96,7 +96,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
         }
         const res = await signIn('credentials', { email, password, redirect: false });
         if (res?.error) {
-          setError('Account created — please log in.');
+          setError('Account created - please log in.');
           switchMode('login');
           return;
         }
@@ -112,9 +112,9 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
 
   return (
     <div className="min-h-screen flex">
-      {/* Left — Form */}
+      {/* Left - Form */}
       <div className="flex-1 flex flex-col px-6 sm:px-12 lg:px-20 py-8">
-        {/* Top bar — logo + theme toggle */}
+        {/* Top bar - logo + theme toggle */}
         <div className="flex items-center justify-between">
           <Link
             href="/"
@@ -126,7 +126,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
           <ThemeToggle />
         </div>
 
-        {/* Form area — vertically centered */}
+        {/* Form area - vertically centered */}
         <div className="flex-1 flex items-center">
           <div className="w-full max-w-[380px] mx-auto">
             {/* Heading */}
@@ -160,7 +160,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
                   transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1], delay: 0.04 }}
                   className="space-y-4"
                 >
-                  {/* Name — signup only */}
+                  {/* Name - signup only */}
                   {!isLogin && (
                     <FieldBlock label="Full name" htmlFor="auth-name">
                       <input
@@ -264,7 +264,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
                 <SocialButton
                   icon={<GitHubIcon />}
                   label="GitHub"
-                  onClick={() => setError('GitHub sign-in isn’t enabled yet — use email or Google.')}
+                  onClick={() => setError('GitHub sign-in isn’t enabled yet - use email or Google.')}
                 />
               </div>
             </form>
@@ -284,7 +284,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
         </div>
       </div>
 
-      {/* Right — Image + Quote panel (desktop only) */}
+      {/* Right - Image + Quote panel (desktop only) */}
       <div className="hidden lg:flex w-[44%] relative overflow-hidden">
         {/* Bird image as full background */}
         <Image
@@ -329,7 +329,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
                 </p>
                 {quotes[quoteIndex].author && (
                   <footer className="mt-3.5 text-sm text-white/50">
-                    — {quotes[quoteIndex].author}
+                    - {quotes[quoteIndex].author}
                   </footer>
                 )}
               </motion.blockquote>

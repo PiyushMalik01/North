@@ -14,7 +14,7 @@ import { seedDemoProgress } from './seeds/demo-progress';
  *
  * There used to be three scripts with an undocumented required order, two of
  * which owned the same table and disagreed about it, and only one of which was
- * wired to `db:seed` — so the default seed left the app unusable.
+ * wired to `db:seed` - so the default seed left the app unusable.
  *
  * Environment:
  *   SEED_PASSWORD        password for newly created demo accounts (random if unset)

@@ -9,7 +9,7 @@ export function MaintenanceNotice() {
         back shortly
       </h1>
       <p className="mt-3 max-w-sm text-sm leading-relaxed text-[var(--text-secondary)]">
-        We are making some changes. Your progress is safe — nothing is lost while the platform is
+        We are making some changes. Your progress is safe - nothing is lost while the platform is
         paused.
       </p>
       <Link
