@@ -6,6 +6,8 @@
  * them from the service pulled the `pg` driver into the browser bundle.
  */
 
+import { playDay } from '@/lib/play/rules';
+
 /** XP needed per level. A flat curve keeps the arithmetic legible. */
 export const XP_PER_LEVEL = 500;
 
@@ -32,9 +34,9 @@ export function rankFromXp(xp: number): string {
   return name;
 }
 
-/** UTC calendar day. Streaks need a fixed frame or they drift with travel. */
+/** IST calendar day, the one day rule (see `playDay`). A fixed frame, so streaks do not drift with travel. */
 export function dayIndex(date: Date): number {
-  return Math.floor(date.getTime() / 86_400_000);
+  return Math.round(playDay(date).getTime() / 86_400_000);
 }
 
 /**
@@ -47,6 +49,11 @@ export function nextStreak(previous: number, lastActive: Date | null, now: Date)
   const gap = dayIndex(now) - dayIndex(lastActive);
   if (gap <= 0) return Math.max(previous, 1); // already counted today
   if (gap === 1) return previous + 1;
+  // Streaks earned on UTC days survive the switch: two IST days apart but on
+  // consecutive UTC days (active before 18:30 UTC, back after 18:30 UTC next day).
+  const utcGap =
+    Math.floor(now.getTime() / 86_400_000) - Math.floor(lastActive.getTime() / 86_400_000);
+  if (gap === 2 && utcGap === 1) return previous + 1;
   return 1; // missed at least one day
 }
 

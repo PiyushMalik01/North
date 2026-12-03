@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { levelFromXp, nextStreak, rankFromXp, xpIntoLevel, XP_PER_LEVEL } from './shared';
+import { dayIndex, levelFromXp, nextStreak, rankFromXp, xpIntoLevel, XP_PER_LEVEL } from './shared';
 
 describe('levelFromXp', () => {
   it('starts everyone at level 1', () => {
@@ -63,14 +63,31 @@ describe('nextStreak', () => {
     expect(nextStreak(9, day('2026-08-19'), day('2026-08-22'))).toBe(1);
   });
 
-  it('counts calendar days, not 24-hour windows', () => {
-    // 23:30 one night, 00:30 the next: one hour apart, but two days.
-    const late = new Date('2026-08-21T23:30:00.000Z');
-    const early = new Date('2026-08-22T00:30:00.000Z');
+  it('counts IST calendar days, not 24-hour windows', () => {
+    // 18:29:59 UTC is the last second of an IST day, 18:30:00 UTC the first of the next.
+    const late = new Date('2026-08-21T18:29:59.000Z');
+    const early = new Date('2026-08-21T18:30:00.000Z');
     expect(nextStreak(2, late, early)).toBe(3);
+    expect(
+      nextStreak(2, new Date('2026-08-21T18:30:00.000Z'), new Date('2026-08-22T18:29:59.000Z'))
+    ).toBe(2);
+  });
+
+  it('keeps a streak earned on consecutive UTC days across the switch', () => {
+    // Two IST days apart, one UTC day apart.
+    const last = new Date('2026-08-21T10:00:00.000Z');
+    expect(nextStreak(6, last, new Date('2026-08-22T19:00:00.000Z'))).toBe(7);
+    expect(nextStreak(6, last, new Date('2026-08-23T19:00:00.000Z'))).toBe(1);
   });
 
   it('never returns 0 for an account that has been active', () => {
     expect(nextStreak(0, day('2026-08-22'), day('2026-08-22'))).toBe(1);
+  });
+});
+
+describe('dayIndex', () => {
+  it('turns over at 18:30 UTC', () => {
+    const before = dayIndex(new Date('2026-08-21T18:29:59.999Z'));
+    expect(dayIndex(new Date('2026-08-21T18:30:00.000Z'))).toBe(before + 1);
   });
 });
