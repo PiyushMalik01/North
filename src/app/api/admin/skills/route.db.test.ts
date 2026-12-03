@@ -264,6 +264,20 @@ describe('admin skills: lessons', () => {
     expect(ok.status).toBe(200);
   });
 
+  it('refuses to draft a lesson that learners have finished', async () => {
+    const admin = await createUser('ADMIN');
+    signInAs(admin);
+    const { first } = await createSkillTree();
+    const lessonId = first.content[0].id;
+    await prisma.userContentProgress.create({ data: { userId: admin.id, contentId: lessonId } });
+
+    const res = await post({ op: 'lesson.update', id: lessonId, data: { status: 'DRAFT' } });
+    expect(res.status).toBe(409);
+    expect((await prisma.learningContent.findUniqueOrThrow({ where: { id: lessonId } })).status).toBe(
+      'PUBLISHED'
+    );
+  });
+
   it('refuses a lesson link that is not a web address', async () => {
     await asAdmin();
     const { third } = await createSkillTree();

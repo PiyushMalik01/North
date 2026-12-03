@@ -1,6 +1,6 @@
 import type { ContentType, Difficulty, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { badRequest, notFound } from '@/lib/api/errors';
+import { badRequest, conflict, notFound } from '@/lib/api/errors';
 import { wouldCreateCycle } from '@/lib/skills/state';
 import type { AdminSkillMutation } from '@/lib/skills/admin-schemas';
 import type { LessonOrigin, LessonType, SkillDifficulty, TreeKindName } from '@/lib/skills/types';
@@ -293,6 +293,10 @@ export async function mutateSkills(m: AdminSkillMutation): Promise<string> {
     }
     case 'lesson.update': {
       const { type, ...rest } = m.data;
+      // Drafting a finished lesson would re-lock nodes learners already cleared.
+      if (rest.status === 'DRAFT' && (await prisma.userContentProgress.count({ where: { contentId: m.id } })) > 0) {
+        throw conflict('Learners have finished this lesson, so it stays published.');
+      }
       await prisma.learningContent.update({
         where: { id: m.id },
         data: { ...rest, ...(type ? { type: TO_CONTENT[type] } : {}) },
