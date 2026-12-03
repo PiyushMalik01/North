@@ -2,7 +2,17 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { conflict, notFound } from '@/lib/api/errors';
 import { lockUser } from '@/lib/progress/service';
-import { CARDS, type Built, type Candidate, type CardDef, type Learner } from '@/lib/play/cards';
+import { readOpenNodes } from '@/lib/skills/service';
+import { readOneShotSummary } from '@/lib/play/oneshot';
+import { SWIPE_FIRST_WIN, SWIPE_REF } from '@/lib/play/cards-sort';
+import {
+  CARDS,
+  type Built,
+  type BuildItem,
+  type Candidate,
+  type CardDef,
+  type Learner,
+} from '@/lib/play/cards';
 import { recordEcho } from '@/lib/play/choice';
 import {
   bestRun,
@@ -50,7 +60,14 @@ async function learnerOf(userId: string, now: Date, skillId?: string): Promise<L
     where: { userId, completedAt: { not: null } },
     select: { skillId: true },
   });
-  return { userId, now, skillId, passed: new Set(rows.map((r) => r.skillId)) };
+  let open: ReturnType<Learner['openNodes']> | undefined;
+  return {
+    userId,
+    now,
+    skillId,
+    passed: new Set(rows.map((r) => r.skillId)),
+    openNodes: () => (open ??= readOpenNodes(userId)),
+  };
 }
 
 /** Refs dealt in the last 7 days, and each node's miss rate over the last 30, counted in SQL. */
@@ -94,7 +111,7 @@ async function buildAll(cards: Planned[]): Promise<BuiltCard[]> {
   await Promise.all(
     [...new Set(cards.map((c) => c.kind))].map(async (kind) => {
       const at = cards.flatMap((c, i) => (c.kind === kind ? [i] : []));
-      const items = at.map((i) => ({ ref: cards[i].ref, variant: randomVariant() }));
+      const items: BuildItem[] = at.map((i) => ({ ref: cards[i].ref, variant: randomVariant() }));
       const built = await cardOf(kind).build(items);
       at.forEach((i, j) => (out[i] = { ...cards[i], variant: items[j].variant, ...built[j] }));
     })
@@ -104,24 +121,15 @@ async function buildAll(cards: Planned[]): Promise<BuiltCard[]> {
 
 // ── Free play ───────────────────────────────────────────────────────────────
 
-/** One standalone card of `kind` (an Echo only for a node that is due). */
-export async function issuePrompt(
+/** Store one built card as a free-play prompt. */
+async function storeFree(
   userId: string,
   kind: PlayKind,
-  skillId?: string
+  card: Built & { ref: string; variant: number; skillId: string | null },
+  now: Date,
+  db: Tx | PrismaClient = prisma
 ): Promise<IssuedPrompt> {
-  const def = cardOf(kind);
-  const now = new Date();
-  const candidates = await def.candidates(await learnerOf(userId, now, skillId));
-  if (candidates.length === 0) {
-    throw conflict(
-      kind === 'ECHO' ? 'Nothing is due for recall yet.' : 'Nothing to practise here yet.'
-    );
-  }
-  const { seen, missRate } = await history(userId, now);
-  const pick = kind === 'ECHO' ? candidates[0] : rankCandidates(candidates, seen, missRate)[0];
-  const [card] = await buildAll([{ kind, ...pick }]);
-  const { id } = await prisma.playPrompt.create({
+  const { id } = await db.playPrompt.create({
     data: {
       userId,
       kind,
@@ -136,6 +144,68 @@ export async function issuePrompt(
     select: { id: true },
   });
   return { promptId: id };
+}
+
+/**
+ * The same Parsons item once more, untimed, after a miss. Only for the learner's
+ * own card, answered wrong in today's play day, that is not itself a retry and
+ * has none yet. Anything else is a 409, so a stranger's id says nothing.
+ */
+export async function issueRetry(userId: string, promptId: string): Promise<IssuedPrompt> {
+  const now = new Date();
+  const none = () => conflict('There is no retry for this card.');
+  return prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId); // two quick taps cannot both pass the check below
+    const p = await tx.playPrompt.findFirst({
+      where: { id: promptId, userId, kind: 'PARSONS', correct: false },
+    });
+    if (!p || !p.answeredAt || p.answeredAt < playDayStart(now)) throw none();
+    if ((p.answer as { retry?: boolean }).retry) throw none();
+    const again = await tx.playPrompt.count({
+      where: { userId, kind: 'PARSONS', answer: { path: ['retryOf'], equals: p.id } },
+    });
+    if (again > 0) throw none();
+    const variant = randomVariant();
+    const [card] = await cardOf('PARSONS').build([{ ref: p.ref, variant, retry: { of: p.id } }]);
+    return storeFree(userId, 'PARSONS', { ...card, ref: p.ref, variant, skillId: p.skillId }, now, tx);
+  });
+}
+
+/** A short swipe round for a learner who has not finished onboarding, whatever their nodes. */
+async function issueFirstWin(userId: string): Promise<IssuedPrompt> {
+  const profile = await prisma.userProfile.findUnique({
+    where: { userId },
+    select: { onboardingCompleted: true },
+  });
+  if (profile?.onboardingCompleted) throw conflict('The first win is only for new learners.');
+  const variant = randomVariant();
+  const [card] = await cardOf('SWIPE_SORT').build([
+    { ref: SWIPE_REF, variant, size: SWIPE_FIRST_WIN },
+  ]);
+  return storeFree(userId, 'SWIPE_SORT', { ...card, ref: SWIPE_REF, variant, skillId: null }, new Date());
+}
+
+/** One standalone card of `kind` (an Echo only for a node that is due). */
+export async function issuePrompt(
+  userId: string,
+  kind: PlayKind,
+  opts: { skill?: string; retryOf?: string; firstWin?: boolean } = {}
+): Promise<IssuedPrompt> {
+  if (opts.retryOf) return issueRetry(userId, opts.retryOf);
+  if (opts.firstWin) return issueFirstWin(userId);
+  const skillId = opts.skill;
+  const def = cardOf(kind);
+  const now = new Date();
+  const candidates = await def.candidates(await learnerOf(userId, now, skillId));
+  if (candidates.length === 0) {
+    throw conflict(
+      kind === 'ECHO' ? 'Nothing is due for recall yet.' : 'Nothing to practise here yet.'
+    );
+  }
+  const { seen, missRate } = await history(userId, now);
+  const pick = kind === 'ECHO' ? candidates[0] : rankCandidates(candidates, seen, missRate)[0];
+  const [card] = await buildAll([{ kind, ...pick }]);
+  return storeFree(userId, kind, card, now);
 }
 
 /** Show a card. The clock starts on the first open only; calm mode is fixed then. */
@@ -449,7 +519,7 @@ export async function getOrDealStack(userId: string): Promise<StackDTO> {
 export async function readToday(userId: string): Promise<PlayToday> {
   const now = new Date();
   const day = playDay(now);
-  const [profile, deal, earned, echoes] = await Promise.all([
+  const [profile, deal, earned, echoes, oneShot] = await Promise.all([
     prisma.userProfile.findUnique({ where: { userId }, select: { calmMode: true } }),
     prisma.stackDeal.findUnique({
       where: { userId_day: { userId, day } },
@@ -457,6 +527,7 @@ export async function readToday(userId: string): Promise<PlayToday> {
     }),
     practiceEarned(prisma, userId, now),
     CARDS.ECHO ? learnerOf(userId, now).then((l) => CARDS.ECHO!.candidates(l)) : [],
+    readOneShotSummary(userId),
   ]);
   return {
     day: dayKey(day),
@@ -470,5 +541,6 @@ export async function readToday(userId: string): Promise<PlayToday> {
         }
       : null,
     echoesDue: echoes.length,
+    oneShot,
   };
 }
