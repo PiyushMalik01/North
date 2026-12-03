@@ -20,9 +20,9 @@ export type { AttributeKey };
  * Two kinds of state live here:
  *
  *  - **server-owned** (xp, rank, streak, attributes, completed materials and
- *    courses) — read from `/api/progress` and never invented. Every write goes
+ *    courses) - read from `/api/progress` and never invented. Every write goes
  *    through the API, which decides the XP; the response replaces local state.
- *  - **local-only** (saved drift items, assessments passed) — these
+ *  - **local-only** (saved drift items, assessments passed) - these
  *    have no backend yet, so they are kept in localStorage and are explicitly
  *    scoped to the account that produced them.
  *
@@ -78,7 +78,7 @@ interface ProgressState extends ServerProgress, LocalProgress {
   hydrated: boolean;
 
   /** Pull the server snapshot for `userId`. Clears local state first if the
-   *  persisted data belongs to a different account — otherwise one person's
+   *  persisted data belongs to a different account - otherwise one person's
    *  progress leaks into the next on a shared browser. */
   hydrate: (userId: string) => Promise<void>;
   /** Take a snapshot the server returned with some other write, so XP and
@@ -129,7 +129,7 @@ export const useProgressStore = create<ProgressState>()(
 
           set({
             loading: true,
-            // A different account is signing in on this browser — the persisted
+            // A different account is signing in on this browser - the persisted
             // local-only state is not theirs.
             ...(ownerId && ownerId !== userId ? EMPTY_LOCAL : {}),
             ownerId: userId,
@@ -178,7 +178,6 @@ export const useProgressStore = create<ProgressState>()(
               ? s.registeredEventIds.filter((x) => x !== id)
               : [...s.registeredEventIds, id],
           })),
-
       }),
       {
         name: 'north-progress',
