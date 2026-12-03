@@ -71,7 +71,7 @@ export const questions: SkillQuestionSet = {
       options: [
         'You swap the model object and keep the calling code',
         'Every provider will then return identical answers',
-        'You no longer need separate API keys for each provider',
+        'Prompts tuned for one provider then work unchanged on every other one',
         'The SDK makes every provider cheaper per token',
       ],
       answer: 0,
