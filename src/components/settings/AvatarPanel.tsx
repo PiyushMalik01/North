@@ -98,7 +98,11 @@ export function AvatarPanel({ profile }: { profile: UserProfileView }) {
                       {o.color && (
                         <span
                           aria-hidden
-                          className="h-3 w-3 rounded-full border border-[var(--line)]"
+                          className={cn(
+                            'h-3 w-3 rounded-full border',
+                            // On the pressed (ink) button a line-coloured ring vanishes.
+                            on ? 'border-[var(--active-fg)]' : 'border-[var(--line)]'
+                          )}
                           style={{ background: o.color }}
                         />
                       )}
