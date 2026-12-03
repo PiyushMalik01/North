@@ -88,6 +88,12 @@ describe.skipIf(!process.env.PISTON_URL)('the Piston runner', () => {
     expect(r.results).toEqual([]);
   });
 
+  it('reports a Java compile error once', async () => {
+    const r = await pistonGrader.grade('public class Main { int x = ; }', 'java', CHALLENGES[0]);
+    expect(r.compileError).toMatch(/error/i);
+    expect(r.results).toEqual([]);
+  });
+
   it('reports a runtime error', async () => {
     const r = await pistonGrader.grade('raise SystemExit(3)\n', 'python', single('x'));
     expect(r.results[0]).toMatchObject({ pass: false, failure: 'runtime-error' });

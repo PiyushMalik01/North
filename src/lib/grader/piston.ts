@@ -26,6 +26,8 @@ const HTTP_SLACK_MS = 10_000;
 /** Longest piece of learner-visible output, compiler message or stderr we return. */
 const MAX_TEXT = 2_000;
 const MAX_SCORE = 100;
+/** Java runs in source-launcher mode, so Piston reports its compile errors as a failed run, not a compile stage. */
+const JAVA_COMPILE_FAILED = 'error: compilation failed';
 
 interface Stage {
   stdout: string;
@@ -108,10 +110,11 @@ async function runTest(
   const sample = Boolean(test.sample);
   const base = { name: test.name, sample };
 
-  if (compile && compile.code !== 0) {
+  const failedCompile = compile?.code ? compile : !compile && run.stderr.includes(JAVA_COMPILE_FAILED) ? run : null;
+  if (failedCompile) {
     return {
       result: { ...base, pass: false, failure: 'runtime-error' },
-      compileError: cut(compile.stderr || compile.stdout || 'Compilation failed.'),
+      compileError: cut(failedCompile.stderr || failedCompile.stdout || 'Compilation failed.'),
     };
   }
 

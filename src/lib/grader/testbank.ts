@@ -12,17 +12,17 @@
 import type { CodingChallenge } from './types';
 
 const SUM_PROMPT =
-  'Write sumArray: return the sum of a list of integers. An empty list sums to 0.\n\n' +
+  'Fill in the function in the starter code so it returns the sum of a list of integers. An empty list sums to 0.\n\n' +
   'Input: the first number is n, the count of integers, followed by n integers, separated by spaces or newlines.\n' +
   'Output: the sum, on one line.';
 
 const REVERSE_PROMPT =
-  'Write reverseString: return the text reversed.\n\n' +
+  'Fill in the function in the starter code so it returns the text reversed.\n\n' +
   'Input: one line of text, which may be empty.\n' +
   'Output: that line reversed, on one line.';
 
 const VOWELS_PROMPT =
-  'Write countVowels: return how many vowels (a, e, i, o, u, in either case) the text contains.\n\n' +
+  'Fill in the function in the starter code so it returns how many vowels (a, e, i, o, u, in either case) the text contains.\n\n' +
   'Input: one line of text, which may be empty.\n' +
   'Output: the count, on one line.';
 

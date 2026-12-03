@@ -77,6 +77,16 @@ describe('pistonGrader', () => {
     expect(r.results).toEqual([]);
   });
 
+  it('treats a failed Java source launch as a compile error', async () => {
+    const fn = stubRunner(() =>
+      reply({ code: 1, status: 'RE', stderr: 'Main.java:1: error: oops\nerror: compilation failed\n' })
+    );
+    const r = await pistonGrader.grade('src', 'java', challenge);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(r.compileError).toContain('oops');
+    expect(r.results).toEqual([]);
+  });
+
   it('cuts a long compile error', async () => {
     stubRunner(() => reply({}, { code: 1, stderr: 'e'.repeat(50_000) }));
     const r = await pistonGrader.grade('src', 'c', challenge);
