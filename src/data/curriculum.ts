@@ -972,16 +972,8 @@ export function getSkill(slug: string): CurriculumSkill | null {
   return curriculum.find((s) => s.slug === slug) ?? null;
 }
 
-export function getSkillsByBranch(branch: CurriculumBranch): CurriculumSkill[] {
-  return curriculum.filter((s) => s.branch === branch);
-}
-
 export function getAllSlugs(): string[] {
   return curriculum.map((s) => s.slug);
-}
-
-export function totalEstimatedHours(): number {
-  return curriculum.reduce((sum, s) => sum + s.estimatedHours, 0);
 }
 
 // ─── Progress ─────────────────────────────────────────────────────────────

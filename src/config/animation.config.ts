@@ -32,25 +32,3 @@ export const ANIMATION_CONFIG = {
    */
   easing: 'cubic-bezier(0.25, 0.1, 0.25, 1)',
 } as const;
-
-export const GSAP_DEFAULTS = {
-  ease: {
-    enter: 'power3.out',
-    move: 'power2.inOut',
-    exit: 'power2.in',
-  },
-  duration: {
-    fast: 0.2,
-    normal: 0.4,
-    slow: 0.7,
-  },
-  stagger: {
-    fast: 0.06,
-    normal: 0.12,
-    slow: 0.2,
-  },
-  scrollTrigger: {
-    start: 'top 85%',
-    toggleActions: 'play none none none' as const,
-  },
-} as const;

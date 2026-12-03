@@ -48,6 +48,3 @@ export const traceNodes: TraceNode[] = [
   { id: 'testing', title: 'Testing', branchId: 'craft', tier: 4, deps: ['ts'], xp: 220, summary: 'Unit, integration, and the testing pyramid.' },
   { id: 'auth-flow', title: 'Auth Flow', branchId: 'craft', tier: 5, deps: ['server-actions', 'ts'], xp: 320, summary: 'Sessions, tokens, and protecting routes.' },
 ];
-
-/** Nodes seeded as already done for the demo player (also reflected in progress store default). */
-export const seedCompletedNodeIds = ['html', 'css', 'js'];
