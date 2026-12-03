@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { Briefcase, Check, TrendingDown, TrendingUp, Minus } from 'lucide-react';
+import { ZoneTabs } from '@/components/app/ZoneSubnav';
 import { Page } from '@/components/app/ui/Page';
 import { EmptyState } from '@/components/app/ui/EmptyState';
 import { Chip } from '@/components/app/ui/Chip';
@@ -112,6 +113,7 @@ export function CareersPage({
     return (
       <Page>
         {header}
+        <ZoneTabs />
         {isPending ? (
           <div
             className="h-64 animate-pulse rounded-[24px]"
@@ -140,6 +142,7 @@ export function CareersPage({
       }
     >
       {header}
+      <ZoneTabs />
       {data.roles.length === 0 ? (
         <EmptyState
           icon={Briefcase}

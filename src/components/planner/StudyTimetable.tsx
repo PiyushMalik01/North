@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { CalendarClock, Feather } from 'lucide-react';
 import { Page, Section } from '@/components/app/ui/Page';
+import { ZoneTabs } from '@/components/app/ZoneSubnav';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { EmptyState } from '@/components/app/ui/EmptyState';
 import { Stat } from '@/components/app/ui/Stat';
@@ -22,11 +23,14 @@ export default function StudyTimetable() {
   const [busyKey, setBusyKey] = useState<string | null>(null);
 
   const header = (
-    <PageHeader
-      zone="chart"
-      title="Your study timetable"
-      lead="Built from your plan and the hours you have. Miss a day and the next one is lighter: the plan moves along, it does not pile up."
-    />
+    <>
+      <PageHeader
+        zone="chart"
+        title="Your study timetable"
+        lead="Built from your plan and the hours you have. Miss a day and the next one is lighter: the plan moves along, it does not pile up."
+      />
+      <ZoneTabs />
+    </>
   );
 
   if (isPending || isError || !data) {

@@ -2,6 +2,7 @@
 
 import { Map as MapIcon } from 'lucide-react';
 import { Page, Section } from '@/components/app/ui/Page';
+import { ZoneTabs } from '@/components/app/ZoneSubnav';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { EmptyState } from '@/components/app/ui/EmptyState';
 import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
@@ -19,11 +20,14 @@ const month = (iso: string) => {
 export default function LifePlanner() {
   const { data, isPending, isError, refetch } = useLifePlan();
   const header = (
-    <PageHeader
-      zone="chart"
-      title="Your life planner"
-      lead="This week, this month, this half and every year to graduation. Your plan fills it in; add what only you know."
-    />
+    <>
+      <PageHeader
+        zone="chart"
+        title="Your life planner"
+        lead="This week, this month, this half and every year to graduation. Your plan fills it in; add what only you know."
+      />
+      <ZoneTabs />
+    </>
   );
 
   if (isPending || isError || !data) {
