@@ -1,5 +1,6 @@
 'use client';
 
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -22,17 +23,32 @@ export function ConfirmDialog({
   confirm,
   busy,
   onClose,
+  fallback,
 }: {
   confirm: Confirm | null;
   busy: boolean;
   onClose: () => void;
+  /** Where focus goes when the button that opened the dialog is gone (a removed row). */
+  fallback: RefObject<HTMLElement | null>;
 }) {
+  // The last question stays while the dialog fades out, so it never empties mid-animation.
+  const held = useRef<Confirm | null>(null);
+  const trigger = useRef<Element | null>(null);
+  useLayoutEffect(() => {
+    if (confirm) {
+      held.current = confirm;
+      trigger.current = document.activeElement;
+    }
+  }, [confirm]);
+  const shown = confirm ?? held.current;
   return (
     <Dialog open={!!confirm} onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent showCloseButton={false} className="napp bg-[var(--panel)] text-[var(--ink)] ring-[var(--line-2)]">
+      <DialogContent showCloseButton={false}
+        finalFocus={() => (trigger.current instanceof HTMLElement && trigger.current.isConnected ? trigger.current : fallback.current)}
+        className="napp bg-[var(--panel)] text-[var(--ink)] ring-[var(--line-2)]">
         <DialogHeader>
-          <DialogTitle>{confirm?.title}</DialogTitle>
-          <DialogDescription>{confirm?.body}</DialogDescription>
+          <DialogTitle>{shown?.title}</DialogTitle>
+          <DialogDescription>{shown?.body}</DialogDescription>
         </DialogHeader>
         <DialogFooter className="border-[var(--line)] bg-[var(--panel-2)]">
           <button type="button" className={BTN_QUIET} disabled={busy} onClick={onClose}>
@@ -44,7 +60,7 @@ export function ConfirmDialog({
             disabled={busy}
             onClick={() => void confirm?.run().then(onClose)}
           >
-            {confirm?.label}
+            {shown?.label}
           </button>
         </DialogFooter>
       </DialogContent>

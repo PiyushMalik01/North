@@ -45,13 +45,15 @@ function Row({ row, unitLabel }: { row: BoardRow; unitLabel: string }) {
       <span className="w-7 shrink-0 text-right text-[13px] font-bold tabular-nums text-[var(--ink-2)]">{row.rank}</span>
       <Who person={row} size={32} note={row.you ? 'You' : undefined} />
       {row.streak > 0 && (
-        <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-semibold text-[var(--ink-2)]" title={`${row.streak} day streak`}>
+        <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-semibold text-[var(--ink-2)]">
           <Flame size={13} aria-hidden />
-          <span aria-label={`${row.streak} day streak`}>{row.streak}</span>
+          <span aria-hidden>{row.streak}</span>
+          <span className="sr-only">{row.streak} day streak</span>
         </span>
       )}
-      <span className="shrink-0 text-right text-[13px] font-bold tabular-nums text-[var(--ink)]" aria-label={`${row.value} ${unitLabel}`}>
-        {row.value}
+      <span className="shrink-0 text-right text-[13px] font-bold tabular-nums text-[var(--ink)]">
+        <span aria-hidden>{row.value}</span>
+        <span className="sr-only">{row.value} {unitLabel}</span>
       </span>
     </li>
   );
@@ -92,7 +94,7 @@ function BoardList({ board }: { board: BoardResponse }) {
       )}
       {(rows.length > 0 || me) && <p className="px-3 text-right text-[11px] font-medium text-[var(--ink-2)]">{label}</p>}
       {rows.length > 0 && (
-        <ol className="flex flex-col gap-1">
+        <ol aria-label={`${label}, ranked`} className="flex flex-col gap-1">
           {rows.map((r) => (
             <Row key={r.id} row={r} unitLabel={label} />
           ))}
@@ -100,7 +102,7 @@ function BoardList({ board }: { board: BoardResponse }) {
       )}
       {me && (
         <div className="border-t border-[var(--line)] pt-2">
-          <ol>
+          <ol aria-label="Your place">
             <Row row={me} unitLabel={label} />
           </ol>
         </div>

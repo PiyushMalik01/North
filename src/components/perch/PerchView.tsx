@@ -40,7 +40,10 @@ export default function PerchView() {
 
   return (
     <Page>
-      <PageHeader zone="perch" />
+      <PageHeader
+        zone="perch"
+        lead="Compare with friends, or with people at your college and everyone else who chose to appear on those boards. Friends see each other's rank, score and streak."
+      />
       <div className="mt-5 grid min-w-0 gap-3.5 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <BoardsPanel refreshKey={boardKey} />
         <div className="flex min-w-0 flex-col gap-3.5">
@@ -48,7 +51,6 @@ export default function PerchView() {
           <FriendsPanel
             friends={friends}
             onChange={changed}
-            duoFull={(duos.data?.duos.length ?? 0) >= 3}
             duoWith={new Set(duos.data?.duos.map((d) => d.friend.id))}
             onDuo={invite}
           />

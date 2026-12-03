@@ -1,15 +1,22 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Flame } from 'lucide-react';
 import { BuiltAvatar } from '@/components/avatar/BuiltAvatar';
-import { Panel, PanelTitle } from '@/components/app/ui/Panel';
+import { Panel } from '@/components/app/ui/Panel';
 import type { DuoView } from '@/lib/friends/duo';
 import { ConfirmDialog, type Confirm } from './ConfirmDialog';
 import { describe, useLoad, useWrite } from './api';
 import { BTN_QUIET, BTN_SOLID, ErrorLine, LoadFailed, Skeleton } from './parts';
 
 type Duos = ReturnType<typeof useLoad<{ duos: DuoView[] }>>;
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "2026-12-01" as "1 Dec", read from the key itself: it is already the IST day. */
+const shortDate = (key: string) => {
+  const [, m, d] = key.split('-').map(Number);
+  return MONTHS[m - 1] ? `${d} ${MONTHS[m - 1]}` : key;
+};
 
 /** Plain facts about today, never a nudge. */
 function today(d: DuoView): string {
@@ -28,15 +35,17 @@ function Active({ d, me, busy, onEnd }: { d: DuoView; me: unknown; busy: boolean
           <BuiltAvatar value={me} size={36} label="You" />
           <BuiltAvatar value={d.friend.avatar} size={36} label="" />
         </div>
-        <p className="min-w-0 flex-1 truncate text-[14px] font-semibold text-[var(--ink)]">{d.friend.name}</p>
-        <span className="flex shrink-0 items-center gap-1 text-[14px] font-bold tabular-nums text-[var(--ink)]">
-          <Flame size={15} aria-hidden />
-          {d.streak} {d.streak === 1 ? 'day' : 'days'}
-        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[14px] font-semibold text-[var(--ink)]">{d.friend.name}</p>
+          <p className="flex items-center gap-1 text-[13px] font-bold tabular-nums text-[var(--ink)]">
+            <Flame size={14} aria-hidden />
+            {d.streak} {d.streak === 1 ? 'day' : 'days'}
+          </p>
+        </div>
       </div>
       <p className="text-[13px] text-[var(--ink-2)]">{today(d)}</p>
       {d.repairedDay && (
-        <p className="text-[13px] text-[var(--ink-2)]">This streak was kept going by a repair on {d.repairedDay}.</p>
+        <p className="text-[13px] text-[var(--ink-2)]">This streak was kept going by a repair on {shortDate(d.repairedDay)}.</p>
       )}
       {d.repairAvailable && (
         <p className="text-[13px] text-[var(--ink-2)]">A repair is available this week if a day is missed.</p>
@@ -50,6 +59,7 @@ function Active({ d, me, busy, onEnd }: { d: DuoView; me: unknown; busy: boolean
 
 export default function DuosPanel({ duos, onChange, me }: { duos: Duos; onChange: () => void; me: unknown }) {
   const write = useWrite(onChange);
+  const heading = useRef<HTMLHeadingElement>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const { data, error, loading, reload } = duos;
   const list = data?.duos ?? [];
@@ -59,7 +69,7 @@ export default function DuosPanel({ duos, onChange, me }: { duos: Duos; onChange
   return (
     <Panel as="section" className="flex flex-col gap-3">
       <div>
-        <PanelTitle>Duo streaks</PanelTitle>
+        <h3 ref={heading} tabIndex={-1} className="text-[15px] font-bold tracking-[-0.01em] outline-none">Duo streaks</h3>
         <p className="mt-0.5 text-[12.5px] text-[var(--ink-2)]">
           A streak you keep with one friend. It grows each day you both play a card. Up to three at a time.
         </p>
@@ -90,7 +100,7 @@ export default function DuosPanel({ duos, onChange, me }: { duos: Duos; onChange
             ) : (
               <li key={d.friend.id} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1 rounded-[18px] bg-[var(--panel-2)] px-3 py-2">
                 <BuiltAvatar value={d.friend.avatar} size={32} label="" />
-                <p className="min-w-0 flex-1 text-[13px] text-[var(--ink)]">
+                <p className="min-w-0 flex-1 break-words text-[13px] text-[var(--ink)]">
                   <span className="font-semibold">{d.friend.name}</span>{' '}
                   {d.state === 'incoming' ? 'asked you to start a duo streak.' : 'has been asked to a duo streak.'}
                 </p>
@@ -114,7 +124,7 @@ export default function DuosPanel({ duos, onChange, me }: { duos: Duos; onChange
         </ul>
       )}
       <ErrorLine text={write.error} />
-      <ConfirmDialog confirm={confirm} busy={write.busy} onClose={() => setConfirm(null)} />
+      <ConfirmDialog confirm={confirm} busy={write.busy} onClose={() => setConfirm(null)} fallback={heading} />
     </Panel>
   );
 }

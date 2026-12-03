@@ -1,7 +1,7 @@
 'use client';
 
-import { useState } from 'react';
-import { Panel, PanelTitle } from '@/components/app/ui/Panel';
+import { useRef, useState } from 'react';
+import { Panel } from '@/components/app/ui/Panel';
 import { Eyebrow } from '@/components/app/ui/Page';
 import type { FriendList } from '@/lib/friends/service';
 import AddFriend from './AddFriend';
@@ -16,13 +16,11 @@ type Friends = ReturnType<typeof useLoad<FriendList>>;
 export default function FriendsPanel({
   friends,
   onChange,
-  duoFull,
   duoWith,
   onDuo,
 }: {
   friends: Friends;
   onChange: () => void;
-  duoFull: boolean;
   /** Friends who already have a duo or an invite with me. */
   duoWith: Set<string>;
   /** Ask a friend to a duo; the server's sentence when it refused, else null. */
@@ -34,11 +32,14 @@ export default function FriendsPanel({
   const { data, error, loading, reload } = friends;
 
   const ask = (c: Confirm) => setConfirm(c);
-  const run = (what: string, id: string) => write.run(what, `/api/friends/${id}`, 'DELETE');
+  const heading = useRef<HTMLHeadingElement>(null);
+  // Any new write clears an older duo message.
+  const go: typeof write.run = (...a) => (setDuoError(null), write.run(...a));
+  const run = (what: string, id: string) => go(what, `/api/friends/${id}`, 'DELETE');
 
   return (
     <Panel as="section" className="flex flex-col gap-4">
-      <PanelTitle>Friends</PanelTitle>
+      <h3 ref={heading} tabIndex={-1} className="text-[15px] font-bold tracking-[-0.01em] outline-none">Friends</h3>
       {loading && <Skeleton />}
       {error && !data && <LoadFailed text={describe(error, 'load your friends')} onRetry={reload} />}
       {data && (
@@ -60,7 +61,7 @@ export default function FriendsPanel({
                           title: `Accept ${p.name}?`,
                           body: SEE,
                           label: 'Accept',
-                          run: () => write.run('accept the request', `/api/friends/${p.id}`, 'PATCH', { action: 'accept' }),
+                          run: () => go('accept the request', `/api/friends/${p.id}`, 'PATCH', { action: 'accept' }),
                         })
                       }
                     >
@@ -83,7 +84,7 @@ export default function FriendsPanel({
                 {data.friends.map((p) => (
                   <li key={p.id} className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1">
                     <Who person={p} size={32} />
-                    {!duoFull && !duoWith.has(p.id) && (
+                    {!duoWith.has(p.id) && (
                       <button
                         type="button"
                         disabled={write.busy}
@@ -138,13 +139,13 @@ export default function FriendsPanel({
             outgoingIds={new Set(data.outgoing.map((p) => p.id))}
             incomingIds={new Set(data.incoming.map((p) => p.id))}
             busy={write.busy}
-            onAdd={(id) => void write.run('send the request', '/api/friends', 'POST', { userId: id })}
+            onAdd={(id) => void go('send the request', '/api/friends', 'POST', { userId: id })}
           />
           <p className="text-[12px] text-[var(--ink-2)]">{SEE}</p>
           <ErrorLine text={write.error ?? duoError} />
         </>
       )}
-      <ConfirmDialog confirm={confirm} busy={write.busy} onClose={() => setConfirm(null)} />
+      <ConfirmDialog confirm={confirm} busy={write.busy} onClose={() => setConfirm(null)} fallback={heading} />
     </Panel>
   );
 }
