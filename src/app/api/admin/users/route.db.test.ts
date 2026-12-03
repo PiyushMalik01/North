@@ -40,4 +40,19 @@ describe('PATCH /api/admin/users', () => {
     await createUser('ADMIN');
     expect((await patch({ userId: target.id, role: 'STUDENT' })).status).toBe(200);
   });
+
+  it('keeps an active admin when changes race', async () => {
+    await signInAsOutsideAdmin();
+    const only = await createUser('ADMIN');
+    const other = await createUser();
+    await Promise.allSettled([
+      Promise.resolve(patch({ userId: other.id, role: 'ADMIN' })).then(() =>
+        patch({ userId: other.id, status: 'SUSPENDED' })
+      ),
+      patch({ userId: only.id, role: 'STUDENT' }),
+    ]);
+    expect(await prisma.user.count({ where: { role: 'ADMIN', status: 'ACTIVE' } })).toBeGreaterThan(
+      0
+    );
+  });
 });
