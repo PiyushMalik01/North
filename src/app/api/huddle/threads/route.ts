@@ -1,7 +1,10 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/huddle/session';
-import { route } from '@/lib/api/errors';
+import { route, readJson, badRequest } from '@/lib/api/errors';
+import { enforce } from '@/lib/api/rate-limit';
+import { startThreadSchema } from '@/lib/huddle/schemas';
+import { assertCanChatWith } from '@/lib/huddle/blocks';
 import { toThreadDTO, threadInclude } from '@/lib/huddle/threads';
 import type { ThreadDTO } from '@/lib/huddle/types';
 
@@ -28,4 +31,45 @@ export const GET = route(async () => {
 
   const data: ThreadDTO[] = threads.map((t) => toThreadDTO(t, me.id));
   return NextResponse.json(data);
+});
+
+export const POST = route(async (req: Request) => {
+  const me = await getCurrentUser();
+  const { userIds, name } = startThreadSchema.parse(await readJson(req));
+  if (userIds.includes(me.id)) throw badRequest('Pick someone other than yourself');
+  await enforce(`chat-new:${me.id}`, 10, 3_600_000);
+  await assertCanChatWith(me.id, userIds);
+
+  const isGroup = userIds.length > 1 || !!name;
+  const { thread, created } = await prisma.$transaction(async (tx) => {
+    if (!isGroup) {
+      // One lock per pair, so two simultaneous requests cannot both create a chat.
+      const pair = [me.id, userIds[0]].sort().join(':');
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`dm:${pair}`}))`;
+      const existing = await tx.thread.findFirst({
+        where: {
+          type: 'DM',
+          AND: [
+            { participants: { some: { userId: me.id } } },
+            { participants: { some: { userId: userIds[0] } } },
+          ],
+        },
+        include: threadInclude,
+      });
+      if (existing) return { thread: existing, created: false };
+    }
+    const made = await tx.thread.create({
+      data: {
+        type: isGroup ? 'GROUP' : 'DM',
+        name: isGroup ? name : null,
+        ownerId: isGroup ? me.id : null,
+        participants: { create: [me.id, ...userIds].map((userId) => ({ userId })) },
+      },
+      include: threadInclude,
+    });
+    return { thread: made, created: true };
+  });
+
+  const dto: ThreadDTO = toThreadDTO(thread, me.id);
+  return NextResponse.json(dto, { status: created ? 201 : 200 });
 });
