@@ -92,6 +92,7 @@ describe('quests API', () => {
     const back = new Date(Date.now() - 2 * 86_400_000);
     await prisma.userQuest.updateMany({ data: { completedAt: back } });
     await prisma.activityLog.updateMany({ data: { createdAt: back } });
+    await prisma.userContentProgress.updateMany({ data: { completedAt: back } });
     expect((await quest('daily-lessons')).state).toBe('open');
 
     await tickLessons();
@@ -107,6 +108,26 @@ describe('quests API', () => {
     const q = await quest('daily-lessons');
     expect([q.progress, q.state]).toEqual([1, 'open']);
     expect((await claim('daily-lessons')).status).toBe(409);
+  });
+
+  it('does not let an un-tick of an older lesson cancel a new one', async () => {
+    const user = await createUser();
+    signInAs(user);
+    // Two lessons ticked yesterday, one of them un-ticked today.
+    await tickLessons();
+    await prisma.userContentProgress.updateMany({
+      where: { userId: user.id },
+      data: { completedAt: new Date(Date.now() - 86_400_000) },
+    });
+    const old = await prisma.userContentProgress.findFirstOrThrow({ where: { userId: user.id } });
+    await prisma.userContentProgress.delete({ where: { id: old.id } });
+    await prisma.activityLog.create({
+      data: { userId: user.id, action: 'lesson.uncompleted', xpEarned: -10 },
+    });
+    // Two new lessons today still count in full.
+    await tickLessons();
+    expect((await quest('daily-lessons')).progress).toBe(2);
+    expect((await claim('daily-lessons')).status).toBe(200);
   });
 
   it('never pays a once quest twice', async () => {

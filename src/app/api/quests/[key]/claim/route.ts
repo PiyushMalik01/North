@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { requireUser } from '@/lib/api/guard';
-import { route } from '@/lib/api/errors';
+import { notFound, route } from '@/lib/api/errors';
 import { enforce } from '@/lib/api/rate-limit';
 import { readProgress } from '@/lib/progress/service';
 import { claimQuest } from '@/lib/quests/service';
@@ -18,6 +18,8 @@ export const POST = route(async (_req: Request, ctx: Ctx) => {
   await enforce(`quests:${user.id}`, 60, 60_000);
   const { key } = await ctx.params;
 
-  const reward = await claimQuest(user.id, key.slice(0, 64));
+  if (!/^[a-z0-9-]{1,64}$/.test(key)) throw notFound('Quest not found');
+
+  const reward = await claimQuest(user.id, key);
   return NextResponse.json({ ok: true, reward, progress: await readProgress(user.id) });
 });

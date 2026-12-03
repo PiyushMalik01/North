@@ -15,7 +15,6 @@ type Tx = Prisma.TransactionClient | PrismaClient;
 
 // Explicit lists, so the XP a claim pays (`quest.claimed`) never feeds a metric.
 const DONE = ['lesson.completed', 'material.completed'];
-const UNDONE = ['lesson.uncompleted', 'material.uncompleted'];
 const SAT = ['assessment.passed', 'assessment.attempted'];
 const ACTIVE = [...DONE, ...SAT, 'course.completed'];
 
@@ -36,11 +35,13 @@ async function measure(
   const since = periodBounds(period, now).start;
   switch (metric) {
     case 'lessons': {
-      const [done, undone] = await Promise.all([
-        count(tx, userId, DONE, since),
-        count(tx, userId, UNDONE, since),
+      // Ticks still standing, not events: un-ticking an old lesson must not cancel a new one.
+      const ticked = since ? { completedAt: { gte: since } } : {};
+      const [lessons, materials] = await Promise.all([
+        tx.userContentProgress.count({ where: { userId, ...ticked } }),
+        tx.userMaterialProgress.count({ where: { userId, ...ticked } }),
       ]);
-      return Math.max(0, done - undone);
+      return lessons + materials;
     }
     case 'testsSat':
       return count(tx, userId, SAT, since);
@@ -66,7 +67,9 @@ export async function listQuests(userId: string, now = new Date()): Promise<Ques
   });
 
   // One query per distinct (metric, period), however many quests share it.
-  const pairs = [...new Set(rows.map((q) => `${QUEST_RULES[q.key].metric}:${QUEST_RULES[q.key].period}`))];
+  const pairs = [
+    ...new Set(rows.map((q) => `${QUEST_RULES[q.key].metric}:${QUEST_RULES[q.key].period}`)),
+  ];
   const values = new Map(
     await Promise.all(
       pairs.map(async (pair) => {
@@ -123,7 +126,11 @@ export async function claimQuest(userId: string, key: string): Promise<number> {
       update: done,
       create: { userId, questId: quest.id, ...done },
     });
-    await applyActivity(tx, userId, { action: 'quest.claimed', xp: quest.reward, details: { key } });
+    await applyActivity(tx, userId, {
+      action: 'quest.claimed',
+      xp: quest.reward,
+      details: { key },
+    });
     return quest.reward;
   });
 }

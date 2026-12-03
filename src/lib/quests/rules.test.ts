@@ -9,17 +9,27 @@ describe('periodBounds', () => {
 
   it('runs a day from UTC midnight', () => {
     const { start, end } = periodBounds('daily', thursday);
-    expect([iso(start), iso(end)]).toEqual(['2026-12-03T00:00:00.000Z', '2026-12-04T00:00:00.000Z']);
+    expect([iso(start), iso(end)]).toEqual([
+      '2026-12-03T00:00:00.000Z',
+      '2026-12-04T00:00:00.000Z',
+    ]);
   });
 
   it('starts the week on Monday', () => {
     const { start, end } = periodBounds('weekly', thursday);
-    expect([iso(start), iso(end)]).toEqual(['2026-11-30T00:00:00.000Z', '2026-12-07T00:00:00.000Z']);
+    expect([iso(start), iso(end)]).toEqual([
+      '2026-11-30T00:00:00.000Z',
+      '2026-12-07T00:00:00.000Z',
+    ]);
   });
 
   it('keeps Monday and Sunday in the right week', () => {
-    expect(iso(periodBounds('weekly', new Date('2026-11-30T00:00:00Z')).start)).toBe('2026-11-30T00:00:00.000Z');
-    expect(iso(periodBounds('weekly', new Date('2026-12-06T23:59:59Z')).start)).toBe('2026-11-30T00:00:00.000Z');
+    expect(iso(periodBounds('weekly', new Date('2026-11-30T00:00:00Z')).start)).toBe(
+      '2026-11-30T00:00:00.000Z'
+    );
+    expect(iso(periodBounds('weekly', new Date('2026-12-06T23:59:59Z')).start)).toBe(
+      '2026-11-30T00:00:00.000Z'
+    );
   });
 
   it('never resets a once quest', () => {
