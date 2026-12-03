@@ -108,7 +108,7 @@ export const questions: SkillQuestionSet = {
       options: [
         'It is faster at runtime',
         'It only holds numbers',
-        'It requires narrowing before you can use the value',
+        'It must be narrowed before use',
         'It includes null by default',
       ],
       answer: 2,
@@ -120,7 +120,7 @@ export const questions: SkillQuestionSet = {
       prompt: 'What do generics let you do?',
       options: [
         'Avoid types entirely',
-        'Write reusable code that keeps its type information',
+        'Write reusable code that stays typed',
         'Disable strict mode for one function',
         'Import plain JavaScript files',
       ],
