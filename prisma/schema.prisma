@@ -34,6 +34,9 @@ model User {
   college String?
   year    Int?
 
+  /// Community standing. Only ever written inside the transaction of the vote, award or report decision that changes it.
+  socialPoints Int @default(0)
+
   accounts Account[]
   sessions Session[]
 
@@ -47,13 +50,19 @@ model User {
   activityLog      ActivityLog[]
 
   // huddle
-  memberships  Membership[]
-  posts        Post[]
-  comments     Comment[]
-  postVotes    PostVote[]
-  commentVotes CommentVote[]
-  threads      ThreadParticipant[]
-  messages     Message[]
+  memberships      Membership[]
+  posts            Post[]
+  comments         Comment[]
+  postVotes        PostVote[]
+  commentVotes     CommentVote[]
+  threads          ThreadParticipant[]
+  messages         Message[]
+  ownedCommunities Community[]         @relation("communityOwner")
+  ownedThreads     Thread[]            @relation("threadOwner")
+  awardsGiven      Award[]             @relation("awardGiver")
+  awardsReceived   Award[]             @relation("awardReceiver")
+  blocking         UserBlock[]         @relation("blocker")
+  blockedBy        UserBlock[]         @relation("blocked")
 
   // moderation
   reportsFiled    Report[] @relation("reporter")
@@ -671,8 +680,15 @@ model Community {
   description String
   createdAt   DateTime @default(now())
 
+  ownerId String?
+  owner   User?   @relation("communityOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  /// A label copied from the creator's profile. Not a gate until colleges are verified.
+  college String?
+
   members Membership[]
   posts   Post[]
+
+  @@index([ownerId])
 }
 
 model Membership {
@@ -707,6 +723,7 @@ model Post {
   comments Comment[]
   votes    PostVote[]
   reports  Report[]
+  awards   Award[]
 
   @@index([communityId, createdAt])
   @@index([createdAt])
@@ -735,6 +752,7 @@ model Comment {
 
   votes   CommentVote[]
   reports Report[]
+  awards  Award[]
 
   @@index([postId, createdAt])
   @@index([authorId])
@@ -800,8 +818,9 @@ model Report {
   post    Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
   comment Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
 
-  reporterId String
-  reporter   User   @relation("reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  /// Null means the automatic first pass filed it.
+  reporterId String?
+  reporter   User?   @relation("reporter", fields: [reporterId], references: [id], onDelete: Cascade)
 
   reason ReportReason
   note   String?
@@ -833,6 +852,9 @@ model Thread {
   createdAt     DateTime   @default(now())
   lastMessageAt DateTime   @default(now())
 
+  ownerId String?
+  owner   User?   @relation("threadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
   participants ThreadParticipant[]
   messages     Message[]
 
@@ -849,6 +871,8 @@ model ThreadParticipant {
 
   lastReadMessageId String?
   joinedAt          DateTime @default(now())
+  /// A hub's progress board shows this member's numbers only when true.
+  sharesProgress    Boolean  @default(false)
 
   @@unique([threadId, userId])
   @@index([userId])
@@ -863,7 +887,7 @@ model Message {
   sender User   @relation(fields: [senderId], references: [id], onDelete: Cascade)
 
   body      String   @db.Text
-  clientId  String? // optimistic-send dedupe
+  clientId  String? // optimistic-send dedupe, unique per thread and sender in SQL
   createdAt DateTime @default(now())
 
   @@index([threadId, createdAt])
@@ -1084,4 +1108,46 @@ model CoursePrerequisite {
 
   @@id([courseId, prereqId])
   @@index([prereqId])
+}
+
+// ─── Huddle: awards and blocks ────────────────────────────
+
+enum AwardKind {
+  HELPFUL
+  CLEAR
+  KIND
+}
+
+/// SQL-only constraints: exactly one target, no self award, one award per giver per target.
+model Award {
+  id         String @id @default(cuid())
+  giverId    String
+  receiverId String
+  giver      User   @relation("awardGiver", fields: [giverId], references: [id], onDelete: Cascade)
+  receiver   User   @relation("awardReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  postId    String?
+  commentId String?
+  post      Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment   Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  kind      AwardKind
+  createdAt DateTime  @default(now())
+
+  @@index([receiverId])
+  @@index([giverId, createdAt])
+  @@index([postId])
+  @@index([commentId])
+}
+
+model UserBlock {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  blocker   User     @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
 }

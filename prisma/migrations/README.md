@@ -16,6 +16,7 @@ The migrations, in order.
 | `20261203000100_skill_tree_model` | Tree kind and owner, branches, node rewards and rules, node-to-course links, and per-lesson progress. Additive; the tree's content comes from `npm run db:seed`. |
 | `20261204000000_assessment_engine` | The question bank, test sections, attempts, attempt sections and code submissions, plus the `SKILL` assessment type. Additive; the questions and each node's test come from `npm run db:seed`. |
 | `20261205000000_profile_details` | Optional personal details, avatar, saved track and weekly hours (with a CHECK) on `UserProfile`, and placement columns on `UserSkillProgress`. Columns only. |
+| `20261208000000_community_completion` | Community and thread owners, a college label, `User.socialPoints`, a progress-sharing flag, automatic reports (`Report.reporterId` nullable), `Award` and `UserBlock` with RLS, and a unique index that makes `Message.clientId` a dedupe key per thread and sender (repeats are blanked first). Additive apart from the nullable `reporterId` and that one-time blanking of repeated `clientId` values (no message is deleted). |
 
 ## A fresh database
 
