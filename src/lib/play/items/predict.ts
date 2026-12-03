@@ -86,10 +86,10 @@ export const PREDICT_ITEMS: PredictItem[] = [
     key: 'predict:sort-numbers',
     skill: SKILL,
     title: 'sort() on numbers',
-    variants: set("// Sort the list, then show it.\nconst nums = [$0];\nnums.sort();\nconst text = nums.join(',');\nconsole.log(text);", [
-      [['10, 9, 1'], '1,10,9', ['1,9,10', '10,9,1', '9,10,1']],
-      [['5, 25, 100'], '100,25,5', ['5,25,100', '25,5,100', '100,5,25']],
-      [['3, 20, 100, 1'], '1,100,20,3', ['1,3,20,100', '100,20,3,1', '3,20,100,1']],
+    variants: set("const nums = [$0];\nnums.sort();\nconst text = nums.join(',');\nconsole.log(text);", [
+      [['9, 1, 10'], '1,10,9', ['1,9,10', '9,1,10', '10,9,1']],
+      [['25, 5, 100'], '100,25,5', ['5,25,100', '25,5,100', '100,5,25']],
+      [['30, 4, 100, 2'], '100,2,30,4', ['2,4,30,100', '30,4,100,2', '100,30,4,2']],
     ]),
     hints: [
       'sort() with no argument does not know it is sorting numbers.',
@@ -105,9 +105,9 @@ export const PREDICT_ITEMS: PredictItem[] = [
     skill: SKILL,
     title: '== and + on a string and a number',
     variants: set('const a = $0;\nconst b = $1;\nconst same = a == b;\nconst strict = a === b;\nconsole.log(same, strict, a + b);', [
-      [["'2'", '2'], 'true false 22', ['true true 4', 'false false 22', 'true false 4']],
-      [["'9'", '9'], 'true false 99', ['true true 18', 'false false 99', 'true false 18']],
-      [["'12'", '12'], 'true false 1212', ['true true 24', 'false false 1212', 'true false 24']],
+      [["'2'", '2'], 'true false 22', ['true true 4', 'true true 22', 'true false 4']],
+      [["'9'", '9'], 'true false 99', ['true true 18', 'true true 99', 'true false 18']],
+      [["'12'", '12'], 'true false 1212', ['true true 24', 'true true 1212', 'true false 24']],
     ]),
     hints: [
       '== converts the types before comparing, === does not.',
@@ -122,14 +122,14 @@ export const PREDICT_ITEMS: PredictItem[] = [
     key: 'predict:typeof-surprises',
     skill: SKILL,
     title: 'What typeof says',
-    variants: set('// What does typeof say?\nconst value = $0;\nconst kind = typeof value;\n// Print the answer.\nconsole.log(kind);', [
-      [['null'], 'object', ['null', 'undefined', 'string']],
+    variants: set('const value = $0;\nconst kind = typeof value;\nconsole.log(kind);', [
+      [['null'], 'object', ['null', 'undefined', 'number']],
       [['NaN'], 'number', ['NaN', 'undefined', 'object']],
-      [['() => 1'], 'function', ['object', 'Function', 'undefined']],
+      [['() => 1'], 'function', ['object', 'Function', 'arrow']],
     ]),
     hints: [
       'typeof gives one of a short fixed list of words, and never the value itself.',
-      'Some of the words are older than the language rules around them.',
+      'null, NaN and a function each follow a rule of their own in typeof.',
       'Think about what kind of thing the value really is inside the engine.',
     ],
     explanation:
@@ -140,10 +140,10 @@ export const PREDICT_ITEMS: PredictItem[] = [
     key: 'predict:float-sum',
     skill: SKILL,
     title: 'Adding decimals',
-    variants: set('const a = $0;\nconst b = $1;\nconst sum = a + b;\n// Print the sum as it is.\nconsole.log(sum);', [
-      [['0.1', '0.2'], '0.30000000000000004', ['0.3', '0.30', '0.3000']],
-      [['0.7', '0.1'], '0.7999999999999999', ['0.8', '0.80', '0.8000']],
-      [['1.1', '2.2'], '3.3000000000000003', ['3.3', '3.30', '3.3000']],
+    variants: set('const a = $0;\nconst b = $1;\nconst sum = a + b;\nconsole.log(sum);', [
+      [['0.1', '0.2'], '0.30000000000000004', ['0.3', '0.10.2', '0.2999999999999999']],
+      [['0.7', '0.1'], '0.7999999999999999', ['0.8', '0.70.1', '0.8000000000000002']],
+      [['1.1', '2.2'], '3.3000000000000003', ['3.3', '1.12.2', '3.2999999999999994']],
     ]),
     hints: [
       'Numbers are stored in binary, not in tens.',
@@ -172,7 +172,7 @@ export const PREDICT_ITEMS: PredictItem[] = [
       'Without an object in front, this is not user.',
     ],
     explanation:
-      'In user.hello() the object before the dot becomes this. In f() there is no object, so this is the global object, which has no label.',
+      'In user.hello() the object before the dot becomes this. In f() there is no object, so this is the global object in a plain script, which has no label. In strict mode this would be undefined, and the line would print the same result here.',
     oneShot: true,
   },
   {
@@ -203,9 +203,9 @@ export const PREDICT_ITEMS: PredictItem[] = [
     variants: set(
       "const nums = [$0];\nconst doubled = nums.map((n) => n * 2);\nconst result = nums.forEach((n) => n * 2);\nconst text = doubled.join(',');\nconsole.log(text, result);",
       [
-        [['1, 2, 3'], '2,4,6 undefined', ['2,4,6 2,4,6', '1,2,3 undefined', '2,4,6 3']],
-        [['5, 10'], '10,20 undefined', ['10,20 10,20', '5,10 undefined', '10,20 2']],
-        [['4, 0, 8, 1'], '8,0,16,2 undefined', ['8,0,16,2 8,0,16,2', '4,0,8,1 undefined', '8,0,16,2 4']],
+        [['1, 2, 3'], '2,4,6 undefined', ['2,4,6 [ 2, 4, 6 ]', '2,4,6 [ 1, 2, 3 ]', '2,4,6 3']],
+        [['5, 10'], '10,20 undefined', ['10,20 [ 10, 20 ]', '10,20 [ 5, 10 ]', '10,20 2']],
+        [['4, 0, 8, 1'], '8,0,16,2 undefined', ['8,0,16,2 [ 8, 0, 16, 2 ]', '8,0,16,2 [ 4, 0, 8, 1 ]', '8,0,16,2 4']],
       ]
     ),
     hints: [
@@ -223,9 +223,9 @@ export const PREDICT_ITEMS: PredictItem[] = [
     title: 'Timer, promise and plain code',
     variants: raw(
       [
-        "// Think about the order.\nconsole.log('A');\nsetTimeout(() => console.log('B'), 0);\nPromise.resolve().then(() => console.log('C'));\nconsole.log('D');",
-        "// Think about the order.\nconsole.log('one');\nsetTimeout(() => console.log('two'), 0);\nPromise.resolve().then(() => console.log('three'));\nconsole.log('four');",
-        "// Think about the order.\nconsole.log('x');\nsetTimeout(() => console.log('y'), 0);\nqueueMicrotask(() => console.log('z'));\nconsole.log('w');",
+        "console.log('A');\nsetTimeout(() => console.log('B'), 0);\nPromise.resolve().then(() => console.log('C'));\nconsole.log('D');",
+        "console.log('one');\nsetTimeout(() => console.log('two'), 0);\nPromise.resolve().then(() => console.log('three'));\nconsole.log('four');",
+        "console.log('x');\nsetTimeout(() => console.log('y'), 0);\nqueueMicrotask(() => console.log('z'));\nconsole.log('w');",
       ],
       [
         ['A\nD\nC\nB', ['A\nB\nC\nD', 'A\nD\nB\nC', 'A\nC\nD\nB']],
@@ -234,9 +234,9 @@ export const PREDICT_ITEMS: PredictItem[] = [
       ]
     ),
     hints: [
-      'Plain lines run first, top to bottom.',
-      'Promise callbacks wait until the plain code is done.',
-      'Timers run last, even with a delay of 0.',
+      'Some callbacks must wait until the plain code has finished.',
+      'Promise callbacks and timer callbacks wait in different queues.',
+      'The two queues are not emptied equally often.',
     ],
     explanation:
       'The plain code runs first. Then the promise callbacks run, and the timer callback runs last, because timers wait for the next turn of the event loop.',
@@ -267,7 +267,7 @@ export const PREDICT_ITEMS: PredictItem[] = [
     key: 'predict:destructuring-defaults',
     skill: SKILL,
     title: 'Destructuring with a skip and a rest',
-    variants: set('// Take items out of the list.\nconst list = [$1];\nconst [a, , b = $0, ...rest] = list;\nconst count = rest.length;\nconsole.log(a, b, count);', [
+    variants: set('const list = [$1];\nconst [a, , b = $0, ...rest] = list;\nconst count = rest.length;\nconsole.log(a, b, count);', [
       [['9', '1, 2, undefined, 4, 5'], '1 9 2', ['1 2 2', '1 undefined 2', '1 9 3']],
       [['9', '1, 2, 3, 4'], '1 3 1', ['1 2 1', '1 9 1', '1 3 2']],
       [['9', '7, 8'], '7 9 0', ['7 8 0', '7 undefined 0', '8 9 0']],
@@ -308,7 +308,7 @@ export const PREDICT_ITEMS: PredictItem[] = [
     title: 'Writing past the end of an array',
     variants: set("const arr = [1, 2, 3];\narr[$0] = 9;\nconst size = arr.length;\nconst text = arr.join(',');\nconsole.log(size, text);", [
       [['5'], '6 1,2,3,,,9', ['4 1,2,3,9', '6 1,2,3,undefined,undefined,9', '6 1,2,3,0,0,9']],
-      [['3'], '4 1,2,3,9', ['3 1,2,3', '4 9,2,3,', '4 9,1,2,3']],
+      [['3'], '4 1,2,3,9', ['3 1,2,9', '3 1,2,3', '4 9,1,2,3']],
       [['4'], '5 1,2,3,,9', ['5 1,2,3,undefined,9', '4 1,2,3,9', '5 1,2,3,0,9']],
     ]),
     hints: [
@@ -342,10 +342,10 @@ export const PREDICT_ITEMS: PredictItem[] = [
     key: 'predict:replace-vs-replaceall',
     skill: SKILL,
     title: 'replace and replaceAll',
-    variants: set("const s = '$0';\nconst first = s.replace('$1', '-');\nconst all = s.replaceAll('$1', '-');\n// Show both results.\nconsole.log(first, all);", [
-      [['a.b.c', '.'], 'a-b.c a-b-c', ['a-b-c a-b-c', 'a-b.c a-b.c', 'a.b.c a-b-c']],
-      [['x1x1x', 'x'], '-1x1x -1-1-', ['-1-1- -1-1-', '-1x1x -1x1x', 'x1x1x -1-1-']],
-      [['ha ha ha', 'ha'], '- ha ha - - -', ['- - - - - -', '- ha ha - ha ha', 'ha ha ha - - -']],
+    variants: set("const s = '$0';\nconst first = s.replace('$1', '-');\nconst all = s.replaceAll('$1', '-');\nconsole.log(first, all);", [
+      [['a.b.c', '.'], 'a-b.c a-b-c', ['a-b-c a-b-c', 'a-b.c a-b.c', 'a-b-c a-b.c']],
+      [['x1x1x', 'x'], '-1x1x -1-1-', ['-1-1- -1-1-', '-1x1x -1x1x', '-1-1- -1x1x']],
+      [['ha ha ha', 'ha'], '- ha ha - - -', ['- - - - - -', '- ha ha - ha ha', '- - - - ha ha']],
     ]),
     hints: [
       'The two methods differ in how many matches they change.',
@@ -381,7 +381,7 @@ export const PREDICT_ITEMS: PredictItem[] = [
     key: 'predict:parseint-map',
     skill: SKILL,
     title: 'map with parseInt',
-    variants: set("const parts = [$0];\nconst numbers = parts.map(parseInt);\nconst text = numbers.join(',');\n// Show the numbers.\nconsole.log(text);", [
+    variants: set("const parts = [$0];\nconst numbers = parts.map(parseInt);\nconst text = numbers.join(',');\nconsole.log(text);", [
       [["'1', '2', '3'"], '1,NaN,NaN', ['1,2,3', '1,2,NaN', 'NaN,NaN,NaN']],
       [["'10', '10', '10'"], '10,NaN,2', ['10,10,10', '10,NaN,NaN', '10,1,2']],
       [["'11', '12', '13'"], '11,NaN,1', ['11,12,13', '11,NaN,NaN', 'NaN,NaN,NaN']],
@@ -392,14 +392,14 @@ export const PREDICT_ITEMS: PredictItem[] = [
       'The second argument of parseInt is the base, and map passes the index there.',
     ],
     explanation:
-      'map calls parseInt(item, index, array), so the index becomes the base. Base 0 means ordinary decimal, base 1 is not allowed, and base 2 accepts only 0 and 1.',
+      'map calls parseInt(item, index, array), so the index becomes the base. Base 0 means ordinary decimal and base 1 is not allowed. Base 2 accepts only the digits 0 and 1, and parseInt reads digits until one the base does not allow, so "13" gives 1.',
     oneShot: true,
   },
   {
     key: 'predict:object-key-order',
     skill: SKILL,
     title: 'Order of object keys',
-    variants: set("const o = { x: 1, $0: 2, y: 3, $1: 4 };\nconst keys = Object.keys(o);\nconst text = keys.join(',');\n// Show the keys in order.\nconsole.log(text);", [
+    variants: set("const o = { x: 1, $0: 2, y: 3, $1: 4 };\nconst keys = Object.keys(o);\nconst text = keys.join(',');\nconsole.log(text);", [
       [['9', '3'], '3,9,x,y', ['x,9,y,3', '9,3,x,y', 'x,y,3,9']],
       [['20', '100'], '20,100,x,y', ['x,20,y,100', '100,20,x,y', 'x,y,20,100']],
       [['5', '1'], '1,5,x,y', ['x,5,y,1', '5,1,x,y', 'x,y,5,1']],
@@ -424,15 +424,15 @@ export const PREDICT_ITEMS: PredictItem[] = [
         "async function main() {\n  console.log('x');\n  await Promise.resolve();\n  console.log('z');\n}\nmain();\nconsole.log('y');",
       ],
       [
-        ['A\nC\nB', ['A\nB\nC', 'C\nA\nB', 'B\nA\nC']],
-        ['one\ntwo\nthree', ['one\nthree\ntwo', 'two\none\nthree', 'three\none\ntwo']],
-        ['x\ny\nz', ['x\nz\ny', 'y\nx\nz', 'z\ny\nx']],
+        ['A\nC\nB', ['A\nB\nC', 'C\nA\nB', 'A\nC']],
+        ['one\ntwo\nthree', ['one\nthree\ntwo', 'two\none\nthree', 'one\ntwo']],
+        ['x\ny\nz', ['x\nz\ny', 'y\nx\nz', 'x\ny']],
       ]
     ),
     hints: [
       'An async function runs like a normal function until its first await.',
-      'At await, the function pauses and the caller carries on.',
-      'The rest of the function runs later, after the plain code.',
+      'Ask what await does to the function that is running.',
+      'Think about who gets to carry on while the async function waits.',
     ],
     explanation:
       'The async function runs normally up to the await and then pauses. The code after the call runs next, and the rest of the async function runs after that.',
@@ -445,9 +445,9 @@ export const PREDICT_ITEMS: PredictItem[] = [
     variants: set(
       "function label(n) {\n  let out = '';\n  switch (n) {\n    case 1: out += 'a';\n    case 2: out += 'b'; break;\n    case 3: out += 'c';\n    default: out += 'd';\n  }\n  return out;\n}\nconsole.log(label($0));",
       [
-        [['1'], 'ab', ['a', 'b', 'abd']],
-        [['3'], 'cd', ['c', 'd', 'bcd']],
-        [['7'], 'd', ['', 'undefined', 'cd']],
+        [['1'], 'ab', ['a', 'abcd', 'abc']],
+        [['3'], 'cd', ['c', 'd', 'abcd']],
+        [['7'], 'd', ['', 'abcd', 'cd']],
       ]
     ),
     hints: [
@@ -481,7 +481,7 @@ export const PREDICT_ITEMS: PredictItem[] = [
     key: 'predict:truthy-count',
     skill: SKILL,
     title: 'Counting truthy values',
-    variants: set('const items = [$0];\nconst truthy = items.filter(Boolean);\nconst count = truthy.length;\n// Show how many are truthy.\nconsole.log(count);', [
+    variants: set('const items = [$0];\nconst truthy = items.filter(Boolean);\nconst count = truthy.length;\nconsole.log(count);', [
       [["0, '0', [], {}, '', null"], '3', ['1', '2', '4']],
       [["NaN, 'false', -1, ' ', undefined, 0.1"], '4', ['2', '3', '5']],
       [["[], [], '', 0, null"], '2', ['0', '3', '4']],
@@ -500,8 +500,8 @@ export const PREDICT_ITEMS: PredictItem[] = [
     skill: SKILL,
     title: 'splice changes the array',
     variants: set("const a = [$0];\nconst b = a.splice(1, 2);\nconst left = a.join(',');\nconst removed = b.join(',');\nconsole.log(left, removed);", [
-      [['1, 2, 3, 4, 5'], '1,4,5 2,3', ['1,2,3,4,5 2,3', '1,3,4,5 2', '1,4,5 2,3,4']],
-      [['10, 20, 30, 40'], '10,40 20,30', ['10,20,30,40 20,30', '10,30,40 20', '10,40 20,30,40']],
+      [['1, 2, 3, 4, 5'], '1,4,5 2,3', ['1,2,3,4,5 2,3', '1,3,4,5 2', '2,3 1,4,5']],
+      [['10, 20, 30, 40'], '10,40 20,30', ['10,20,30,40 20,30', '10,30,40 20', '20,30 10,40']],
       [['5, 6, 7'], '5 6,7', ['5,6,7 6,7', '5,7 6', '6,7 5']],
     ]),
     hints: [
@@ -520,9 +520,9 @@ export const PREDICT_ITEMS: PredictItem[] = [
     variants: set(
       'const a = { v: $0 };\nconst b = a;\nb.v++;\nconst c = { ...a };\nc.v++;\nconsole.log(a.v, b.v, c.v, a === b, a === c);',
       [
-        [['5'], '6 6 7 true false', ['5 6 7 true false', '6 6 6 true true', '5 5 6 false false']],
-        [['0'], '1 1 2 true false', ['0 1 2 true false', '1 1 1 true true', '0 0 1 false false']],
-        [['99'], '100 100 101 true false', ['99 100 101 true false', '100 100 100 true true', '99 99 100 false false']],
+        [['5'], '6 6 7 true false', ['7 7 7 true true', '5 6 6 false false', '6 6 6 false true']],
+        [['0'], '1 1 2 true false', ['2 2 2 true true', '0 1 1 false false', '1 1 1 false true']],
+        [['99'], '100 100 101 true false', ['101 101 101 true true', '99 100 100 false false', '100 100 100 false true']],
       ]
     ),
     hints: [
@@ -559,7 +559,7 @@ export const PREDICT_ITEMS: PredictItem[] = [
     key: 'predict:plus-order',
     skill: SKILL,
     title: 'Order of + with text',
-    variants: set("// Look at the order of the + signs.\nconst a = '$0';\nconst x = $1;\nconst y = $2;\nconsole.log(a + x + y, x + y + a);", [
+    variants: set("const a = '$0';\nconst x = $1;\nconst y = $2;\nconsole.log(a + x + y, x + y + a);", [
       [['3', '1', '2'], '312 33', ['6 6', '312 312', '33 33']],
       [['a', '4', '5'], 'a45 9a', ['a9 9a', 'a45 a45', '9a 9a']],
       [['', '10', '20'], '1020 30', ['30 30', '1020 1020', '30 1020']],
@@ -578,7 +578,7 @@ export const PREDICT_ITEMS: PredictItem[] = [
     skill: SKILL,
     title: 'Array.fill with an array',
     variants: set(
-      "const grid = Array($0).fill([]);\ngrid[0].push('x');\nconst lengths = grid.map((row) => row.length);\n// Show how long each row is.\nconsole.log(lengths.join(','));",
+      "const grid = Array($0).fill([]);\ngrid[0].push('x');\nconst lengths = grid.map((row) => row.length);\nconsole.log(lengths.join(','));",
       [
         [['3'], '1,1,1', ['1,0,0', '0,0,0', '3,0,0']],
         [['2'], '1,1', ['1,0', '0,0', '2,0']],
@@ -598,7 +598,7 @@ export const PREDICT_ITEMS: PredictItem[] = [
     key: 'predict:let-var-timeout',
     skill: SKILL,
     title: 'Timers in a loop',
-    variants: set('// Schedule one print per turn.\nfor ($0 i = 0; i < $1; i++) {\n  setTimeout(() => console.log(i), 0);\n}\n// The loop is finished here.', [
+    variants: set('for ($0 i = 0; i < $1; i++) {\n  setTimeout(() => console.log(i), 0);\n}', [
       [['let', '3'], '0\n1\n2', ['3\n3\n3', '0\n0\n0', '1\n2\n3']],
       [['var', '3'], '3\n3\n3', ['0\n1\n2', '0\n0\n0', '2\n2\n2']],
       [['var', '2'], '2\n2', ['0\n1', '1\n1', '0\n0']],
