@@ -49,5 +49,30 @@ export function cutLongCode(text: string): string {
     }
   }
   if (block) out.push(...(block.length - 1 > MAX_CODE_LINES ? [CODE_HIDDEN] : block));
-  return out.join('\n');
+  return cutIndentedCode(out).join('\n');
+}
+
+const INDENTED = /^( {4}|\t)/;
+
+/**
+ * A run of more than 3 indented lines right after a blank line (or the start)
+ * is Markdown indented code, so it is cut like a long fenced block.
+ * shortcut: a long indented list continuation after a blank line is cut too,
+ * which fails safe in test mode.
+ */
+function cutIndentedCode(lines: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; ) {
+    if (INDENTED.test(lines[i]) && (i === 0 || !lines[i - 1].trim())) {
+      let j = i;
+      while (j < lines.length && INDENTED.test(lines[j])) j++;
+      if (j - i > MAX_CODE_LINES) {
+        out.push(CODE_HIDDEN);
+        i = j;
+        continue;
+      }
+    }
+    out.push(lines[i++]);
+  }
+  return out;
 }

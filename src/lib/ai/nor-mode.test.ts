@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { CODE_HIDDEN, cutLongCode } from './nor-mode';
 
 describe('cutLongCode', () => {
+  it('cuts a long indented code run but not short ones or nested lists', () => {
+    const nl = String.fromCharCode(10);
+    const join = (...l: string[]) => l.join(nl);
+    expect(cutLongCode(join('Try:', '', '    a', '    b', '    c', '    d', '', 'Why?'))).toBe(
+      join('Try:', '', CODE_HIDDEN, '', 'Why?')
+    );
+    const short = join('Try:', '', '    a', '    b', '    c', '', 'Why?');
+    expect(cutLongCode(short)).toBe(short);
+    const list = join('- one', '    - two', '    - three', '    - four', '    - five');
+    expect(cutLongCode(list)).toBe(list);
+  });
+
   it('keeps prose and short blocks', () => {
     const t = 'Try this:\n```js\nlet a = 1;\nlet b = 2;\nlet c = 3;\n```\nWhat happens?';
     expect(cutLongCode(t)).toBe(t);
