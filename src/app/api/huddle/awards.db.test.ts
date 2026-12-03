@@ -125,21 +125,25 @@ describe('POST /api/huddle/award', () => {
     ).toBe(0);
   });
 
-  it('counts the IST day: awards given before IST midnight do not count today', async () => {
+  it('counts the IST day at any hour: a minute before IST midnight is yesterday, a minute after is today', async () => {
     const { author, other, makePost } = await setup();
-    const old = [await makePost(), await makePost(), await makePost()];
-    const justBefore = new Date(playDayStart(new Date()).getTime() - 60_000);
+    const midnight = playDayStart(new Date()).getTime();
+    const row = async (offsetMs: number) => ({
+      giverId: other.id,
+      receiverId: author.id,
+      postId: (await makePost()).id,
+      kind: 'KIND' as const,
+      createdAt: new Date(midnight + offsetMs),
+    });
     await prisma.award.createMany({
-      data: old.map((p) => ({
-        giverId: other.id,
-        receiverId: author.id,
-        postId: p.id,
-        kind: 'KIND' as const,
-        createdAt: justBefore,
-      })),
+      data: [await row(-60_000), await row(-60_000), await row(-60_000)],
     });
     signInAs(other);
+    // The three before midnight do not count: this is the first of today.
     expect((await award({ postId: (await makePost()).id, kind: 'KIND' })).status).toBe(201);
+    await prisma.award.createMany({ data: [await row(60_000), await row(60_000)] });
+    // Three today now (one given, two a minute past midnight): the fourth is refused.
+    expect((await award({ postId: (await makePost()).id, kind: 'KIND' })).status).toBe(429);
   });
 
   it('shows awards and points in the feed and the comment tree', async () => {
