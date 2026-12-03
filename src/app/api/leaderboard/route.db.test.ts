@@ -28,6 +28,22 @@ describe('GET /api/leaderboard', () => {
     expect(body.standings.map((row: { id: string }) => row.id)).toEqual([shown.id]);
   });
 
+  it('ranks the display streak: a lapsed one reads 0, a covered one is held', async () => {
+    const lapsed = await createUser();
+    const covered = await createUser();
+    const day = 86_400_000;
+    await prisma.userProfile.create({
+      data: { userId: lapsed.id, xp: 500, leaderboardOptIn: true, dayStreak: 9, lastActiveDate: new Date(Date.now() - 30 * day) },
+    });
+    await prisma.userProfile.create({
+      data: { userId: covered.id, xp: 400, leaderboardOptIn: true, dayStreak: 6, streakFreezes: 1, lastActiveDate: new Date(Date.now() - 2 * day) },
+    });
+    signInAs(lapsed);
+    const body = await (await get()).json();
+    const streak = (id: string) => body.standings.find((r: { id: string }) => r.id === id).streak;
+    expect([streak(lapsed.id), streak(covered.id)]).toEqual([0, 6]);
+  });
+
   it('leaves suspended accounts off the board and out of the rank', async () => {
     const shown = await createUser();
     const suspended = await createUser();

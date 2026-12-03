@@ -1,6 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { badRequest } from '@/lib/api/errors';
-import { dayIndex } from '@/lib/progress/shared';
+import { dayIndex, displayStreak } from '@/lib/progress/shared';
 import { periodBounds } from '@/lib/quests/rules';
 import { refused } from '@/lib/huddle/blocks';
 import type { HubBoardDTO, HubMemberDTO } from '@/lib/huddle/types';
@@ -56,7 +56,7 @@ export async function hubBoard(threadId: string, now = new Date()): Promise<HubB
   const [profiles, xp, passed, lessons, materials] = await Promise.all([
     prisma.userProfile.findMany({
       where: mine,
-      select: { userId: true, dayStreak: true, lastActiveDate: true },
+      select: { userId: true, dayStreak: true, streakFreezes: true, lastActiveDate: true },
     }),
     prisma.activityLog.groupBy({
       by: ['userId'],
@@ -86,8 +86,9 @@ export async function hubBoard(threadId: string, now = new Date()): Promise<HubB
       ...base,
       shares: true,
       xp: Math.max(0, xp.find((x) => x.userId === r.userId)?._sum.xpEarned ?? 0),
-      // The stored streak, as the dashboard shows it; display decay belongs in the shared streak code (Section 7).
-      streak: p?.dayStreak ?? 0,
+      streak: p
+        ? displayStreak({ streak: p.dayStreak, freezes: p.streakFreezes, lastActive: p.lastActiveDate }, now)
+        : 0,
       lessons: sum(lessons, r.userId) + sum(materials, r.userId),
       testsPassed: sum(passed, r.userId),
       activeToday: gap === 0,

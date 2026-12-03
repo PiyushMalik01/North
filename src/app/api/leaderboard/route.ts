@@ -3,12 +3,15 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/api/guard';
 import { route } from '@/lib/api/errors';
-import { levelFromXp } from '@/lib/progress/service';
+import { displayStreak, levelFromXp } from '@/lib/progress/service';
 import { periodBounds } from '@/lib/quests/rules';
 
 export const dynamic = 'force-dynamic';
 
 const TOP_N = 25;
+
+const shownStreak = (p: { dayStreak: number; streakFreezes: number; lastActiveDate: Date | null }) =>
+  displayStreak({ streak: p.dayStreak, freezes: p.streakFreezes, lastActive: p.lastActiveDate }, new Date());
 
 export interface StandingRow {
   id: string;
@@ -57,6 +60,8 @@ export const GET = route(async (req: Request) => {
         userId: true,
         xp: true,
         dayStreak: true,
+        streakFreezes: true,
+        lastActiveDate: true,
         user: { select: { name: true, email: true } },
       },
     });
@@ -66,7 +71,7 @@ export const GET = route(async (req: Request) => {
       name: r.user.name ?? r.user.email.split('@')[0],
       xp: r.xp,
       level: levelFromXp(r.xp),
-      streak: r.dayStreak,
+      streak: shownStreak(r),
       rank: i + 1,
       you: r.userId === viewer.id,
     }));
@@ -98,6 +103,8 @@ export const GET = route(async (req: Request) => {
     select: {
       userId: true,
       dayStreak: true,
+      streakFreezes: true,
+      lastActiveDate: true,
       user: { select: { name: true, email: true, status: true } },
     },
   });
@@ -111,7 +118,7 @@ export const GET = route(async (req: Request) => {
       name: profile.user.name ?? profile.user.email.split('@')[0],
       xp,
       level: levelFromXp(xp),
-      streak: profile.dayStreak,
+      streak: shownStreak(profile),
       rank: i + 1,
       you: g.userId === viewer.id,
     };
@@ -140,7 +147,13 @@ async function meRow(
 
   const profile = await prisma.userProfile.findUnique({
     where: { userId },
-    select: { xp: true, dayStreak: true, user: { select: { name: true, email: true } } },
+    select: {
+      xp: true,
+      dayStreak: true,
+      streakFreezes: true,
+      lastActiveDate: true,
+      user: { select: { name: true, email: true } },
+    },
   });
   if (!profile) return null;
 
@@ -174,7 +187,7 @@ async function meRow(
     name: profile.user.name ?? profile.user.email.split('@')[0],
     xp,
     level: levelFromXp(xp),
-    streak: profile.dayStreak,
+    streak: shownStreak(profile),
     rank: ahead + 1,
     you: true,
   };

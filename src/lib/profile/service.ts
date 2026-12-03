@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { notFound } from '@/lib/api/errors';
 import { resolveAvatar } from '@/lib/avatar/parts';
-import { levelFromXp, xpIntoLevel } from '@/lib/progress/service';
+import { displayStreak, levelFromXp, xpIntoLevel } from '@/lib/progress/service';
 
 /** The profile shape shared by `GET /api/profile` and the settings page, so the
  *  two can never disagree about what a profile is. */
@@ -63,6 +63,8 @@ export async function loadProfile(userId: string): Promise<UserProfileView> {
           xp: true,
           rank: true,
           dayStreak: true,
+          streakFreezes: true,
+          lastActiveDate: true,
           goal: true,
           interests: true,
           personalityType: true,
@@ -103,7 +105,16 @@ export async function loadProfile(userId: string): Promise<UserProfileView> {
     level: levelFromXp(xp),
     xpIntoLevel: xpIntoLevel(xp),
     rank: user.profile?.rank ?? 'Newcomer',
-    streakDays: user.profile?.dayStreak ?? 0,
+    streakDays: user.profile
+      ? displayStreak(
+          {
+            streak: user.profile.dayStreak,
+            freezes: user.profile.streakFreezes,
+            lastActive: user.profile.lastActiveDate,
+          },
+          new Date()
+        )
+      : 0,
     goal: user.profile?.goal ?? null,
     interests: user.profile?.interests ?? [],
     personalityType: user.profile?.personalityType ?? null,
