@@ -26,12 +26,12 @@ export const questions: SkillQuestionSet = {
       options: [
         'Ask for JSON in the prompt and call JSON.parse on the reply',
         'Write regular expressions for every email format you expect',
-        'Use `generateObject` with a Zod schema and use the validated result',
+        'Request structured output against a Zod schema and use the validated result',
         'Fine-tune a model on your own emails first',
       ],
       answer: 2,
       explanation:
-        'generateObject constrains the output to your schema and validates it, which avoids parsing free text that may be malformed.',
+        'Structured output constrains the reply to your schema and validates it, which avoids parsing free text that may be malformed.',
     },
     {
       key: 'ai-sdk-llms:q03',
@@ -167,7 +167,7 @@ export const questions: SkillQuestionSet = {
       prompt:
         'Your product team wants a feature that turns a pasted support email into a ticket with a category, priority and summary that feeds a database. Explain how you would build it with the AI SDK, how you would handle a bad model response, and why.',
       rubric: [
-        'Chooses structured output such as generateObject with a Zod schema, instead of parsing free text.',
+        'Chooses schema-validated structured output with a Zod schema, instead of parsing free text.',
         'Defines constrained fields, for example enums for category and priority.',
         'Handles failure: validation errors, retries or a safe fallback, and never writes unvalidated output to the database.',
         'Treats the pasted email as untrusted input that could contain instructions.',
