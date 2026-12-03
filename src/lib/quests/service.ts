@@ -2,6 +2,8 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { conflict, notFound } from '@/lib/api/errors';
 import { applyActivity, ensureProfile, lockUser } from '@/lib/progress/service';
+import { playDay } from '@/lib/play/rules';
+import { readRun } from '@/lib/play/run';
 import {
   QUEST_RULES,
   periodBounds,
@@ -56,6 +58,20 @@ async function measure(
     }
     case 'skillsProven':
       return tx.userSkillProgress.count({ where: { userId, completedAt: { not: null } } });
+    case 'runs':
+      return (await readRun(userId, now)).runsThisWeek;
+    case 'echoesRight': {
+      // Sunday relight cards were not due, so they do not count. Raw, because a JSON NOT filter drops rows without the key.
+      const rows = await tx.$queryRaw<{ n: bigint }[]>`
+        SELECT COUNT(*)::bigint AS n FROM "PlayPrompt"
+        WHERE "userId" = ${userId} AND kind = 'ECHO' AND correct = true AND "answeredAt" >= ${since}
+          AND answer->>'relight' IS DISTINCT FROM 'true'`;
+      return Number(rows[0]?.n ?? 0);
+    }
+    case 'oneShotsSolved':
+      return tx.dailyPuzzleAttempt.count({
+        where: { userId, solved: true, puzzle: { kind: 'PREDICT', day: { gte: playDay(since!) } } },
+      });
   }
 }
 

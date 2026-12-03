@@ -7,7 +7,15 @@ import { playDayStart } from '@/lib/play/rules';
  */
 
 export type QuestPeriod = 'daily' | 'weekly' | 'once';
-export type QuestMetric = 'lessons' | 'testsSat' | 'testsPassed' | 'activeDays' | 'skillsProven';
+export type QuestMetric =
+  | 'lessons'
+  | 'testsSat'
+  | 'testsPassed'
+  | 'activeDays'
+  | 'skillsProven'
+  | 'runs'
+  | 'echoesRight'
+  | 'oneShotsSolved';
 export type QuestState = 'open' | 'claimable' | 'claimed';
 
 interface QuestRule {
@@ -22,6 +30,9 @@ export const QUEST_RULES: Record<string, QuestRule> = {
   'weekly-lessons': { period: 'weekly', metric: 'lessons', target: 8 },
   'weekly-active-days': { period: 'weekly', metric: 'activeDays', target: 4 },
   'weekly-pass-test': { period: 'weekly', metric: 'testsPassed', target: 1 },
+  'weekly-runs': { period: 'weekly', metric: 'runs', target: 3 },
+  'weekly-echoes': { period: 'weekly', metric: 'echoesRight', target: 10 },
+  'weekly-one-shots': { period: 'weekly', metric: 'oneShotsSolved', target: 3 },
   'prove-first-skill': { period: 'once', metric: 'skillsProven', target: 1 },
   'prove-five-skills': { period: 'once', metric: 'skillsProven', target: 5 },
 };
