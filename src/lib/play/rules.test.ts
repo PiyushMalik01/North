@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import {
   answerWindow,
+  auraOf,
   bestRun,
   capPay,
   dayKey,
+  dimAfter,
   echoAfter,
   firstEcho,
   firstEchoes,
   isLate,
+  isRelightDay,
   playDay,
   playDayStart,
   rankCandidates,
   seeded,
+  titlesOf,
   trailingRun,
 } from '@/lib/play/rules';
 
@@ -63,7 +67,8 @@ describe('practice XP cap', () => {
 describe('echo schedule', () => {
   const now = at('2026-12-03T10:00:00Z');
   /** Due an hour ago, no lapse counted yet. */
-  const due = { dueAt: new Date(now.getTime() - HOUR), lapseCountedFor: null };
+  const lit = { rightInARow: 0, dimmedAt: null };
+  const due = { dueAt: new Date(now.getTime() - HOUR), lapseCountedFor: null, ...lit };
 
   it('first comes due a day after the pass', () => {
     expect(firstEcho(now).getTime()).toBe(now.getTime() + DAY);
@@ -79,7 +84,7 @@ describe('echo schedule', () => {
   });
 
   it('counts at most one lapse per due date', () => {
-    const late = { dueAt: new Date(now.getTime() - 49 * HOUR), lapseCountedFor: null };
+    const late = { dueAt: new Date(now.getTime() - 49 * HOUR), lapseCountedFor: null, ...lit };
     // Answered more than 48 hours late, right: one lapse, still promoted.
     expect(echoAfter({ box: 2, lapses: 0, ...late }, true, 'think', now)).toMatchObject({
       box: 3,
@@ -150,5 +155,94 @@ describe('runs and ranking', () => {
         weakFirst++;
     }
     expect(weakFirst).toBeGreaterThan(700);
+  });
+});
+
+describe('dimming', () => {
+  const now = at('2026-12-06T10:00:00Z');
+  const lit = { lapses: 0, rightInARow: 0, dimmedAt: null };
+
+  it('does not dim on the first lapse, and dims on two in a row', () => {
+    const first = dimAfter(lit, 'lapse', now);
+    expect(first.dimmedAt).toBeNull();
+    const second = dimAfter({ lapses: 1, ...first }, 'lapse', now);
+    expect(second).toEqual({ rightInARow: 0, dimmedAt: now });
+  });
+
+  it('keeps the first dim time on a later lapse', () => {
+    const was = at('2026-11-01T00:00:00Z');
+    expect(dimAfter({ lapses: 3, rightInARow: 2, dimmedAt: was }, 'lapse', now)).toEqual({
+      rightInARow: 0,
+      dimmedAt: was,
+    });
+  });
+
+  it('a right answer between two lapses prevents dimming', () => {
+    const right = dimAfter({ lapses: 1, rightInARow: 0, dimmedAt: null }, 'right', now);
+    expect(right.rightInARow).toBe(1);
+    expect(dimAfter({ lapses: 1, ...right }, 'lapse', now).dimmedAt).toBeNull();
+  });
+
+  it('three right answers relight, and a wrong one during relight resets the run', () => {
+    const dim = { lapses: 2, rightInARow: 0, dimmedAt: at('2026-12-01T00:00:00Z') };
+    const one = dimAfter(dim, 'right', now);
+    const two = dimAfter({ ...dim, ...one }, 'right', now);
+    expect(two.dimmedAt).not.toBeNull();
+    expect(dimAfter({ ...dim, ...two }, 'right', now)).toEqual({ rightInARow: 3, dimmedAt: null });
+    expect(dimAfter({ ...dim, ...two }, 'wrong', now)).toEqual({
+      rightInARow: 0,
+      dimmedAt: dim.dimmedAt,
+    });
+  });
+
+  it('echoAfter counts a lapse into the dim rule, but a wrong answer already counted only resets', () => {
+    const due = { box: 2, lapses: 1, dueAt: new Date(now.getTime() - HOUR), lapseCountedFor: null };
+    expect(echoAfter({ ...due, rightInARow: 0, dimmedAt: null }, false, 'think', now).dimmedAt).toEqual(now);
+    const counted = { ...due, lapseCountedFor: due.dueAt, rightInARow: 2, dimmedAt: null };
+    expect(echoAfter(counted, false, 'think', now)).toMatchObject({ lapses: 1, rightInARow: 0, dimmedAt: null });
+    expect(echoAfter({ ...due, rightInARow: 0, dimmedAt: null }, true, 'think', now).rightInARow).toBe(1);
+  });
+
+  it('opens relight on an IST Sunday only', () => {
+    expect(isRelightDay(at('2026-12-06T10:00:00Z'))).toBe(true);
+    expect(isRelightDay(at('2026-12-05T18:30:00Z'))).toBe(true);
+    expect(isRelightDay(at('2026-12-06T18:30:00Z'))).toBe(false);
+    expect(isRelightDay(at('2026-12-05T10:00:00Z'))).toBe(false);
+  });
+});
+
+describe('aura and titles', () => {
+  it('sums score and box, halved while dim', () => {
+    expect(auraOf([])).toBe(0);
+    expect(auraOf([{ score: 85, box: 2, dim: false }])).toBe(9 + 4);
+    expect(auraOf([{ score: 85, box: 2, dim: true }])).toBe(6);
+    expect(auraOf([{ score: 70, box: 0, dim: false }, { score: 100, box: 4, dim: false }])).toBe(7 + 18);
+  });
+
+  it('falls when an echo lapses', () => {
+    const before = auraOf([{ score: 80, box: 3, dim: false }]);
+    const after = auraOf([{ score: 80, box: 0, dim: false }]);
+    expect(after).toBeLessThan(before);
+  });
+
+  it('derives the titles', () => {
+    const branches = [
+      { id: 'b1', name: 'Web', nodeIds: ['a', 'b'] },
+      { id: 'b2', name: 'Data', nodeIds: ['c'] },
+    ];
+    const earned = (passed: string[], memory: Record<string, { box: number; dim: boolean }> = {}) =>
+      titlesOf(new Set(passed), branches, new Map(Object.entries(memory)))
+        .filter((t) => t.earned)
+        .map((t) => t.name);
+    expect(earned([])).toEqual([]);
+    expect(earned(['a'])).toEqual(['First proof']);
+    expect(earned(['a', 'b'])).toEqual(['First proof', 'Web complete']);
+    const five = ['a', 'b', 'c', 'd', 'e'];
+    const strong = Object.fromEntries(five.map((id) => [id, { box: 2, dim: false }]));
+    expect(earned(five, strong)).toContain('Sharp memory');
+    expect(earned(five, { ...strong, e: { box: 1, dim: false } })).not.toContain('Sharp memory');
+    expect(earned(five, { ...strong, e: { box: 3, dim: true } })).not.toContain('Sharp memory');
+    expect(earned(five)).not.toContain('Sharp memory');
+    expect(titlesOf(new Set(), branches, new Map())).toHaveLength(4);
   });
 });
