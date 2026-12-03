@@ -87,6 +87,9 @@ model User {
   friendshipsLow  Friendship[] @relation("friendLow")
   friendshipsHigh Friendship[] @relation("friendHigh")
 
+  // ranked sets
+  rankedEntries RankedEntry[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1329,6 +1332,7 @@ model PlayPrompt {
 
   @@index([userId, day])
   @@index([dealId, position])
+  @@index([userId, answeredAt])
 }
 
 /// The day's Stack: one per learner per play day.
@@ -1370,6 +1374,7 @@ model DailyPuzzleAttempt {
   createdAt  DateTime    @default(now())
 
   @@unique([puzzleId, userId])
+  @@index([userId, createdAt])
 }
 
 /// Spaced recall for a passed node (Echo).
@@ -1446,4 +1451,28 @@ model Friendship {
 
   @@unique([lowId, highId])
   @@index([highId])
+}
+
+// ─── Ranked Sets ────────────────────────────────────────────
+
+/// One Ranked Set per learner per IST week: ten practice questions, one attempt,
+/// and a predicted score first (Call your shot). Rank is not XP: a set pays none.
+model RankedEntry {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The Monday (IST play day) the week starts on.
+  week         DateTime  @db.Date
+  /// The score the learner called before the first question, 0 to 100 (CHECK in the migration).
+  predicted    Int
+  /// The ten stored prompts, in order.
+  promptIds    String[]
+  ratingBefore Int
+  /// Null until the set is finished: all answered, or the week ended.
+  score        Int?
+  ratingAfter  Int?
+  startedAt    DateTime  @default(now())
+  finishedAt   DateTime?
+
+  @@unique([userId, week])
 }
