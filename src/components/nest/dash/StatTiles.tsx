@@ -8,6 +8,7 @@ import { Meter } from '@/components/app/ui/Meter';
 import { Explain } from '@/components/app/ui/Explain';
 import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
 import { formatMinutes, useLoadStatus, type Snapshot } from '@/lib/dashboard/metrics';
+import { useActivityStatus } from '@/lib/activity/useActivity';
 
 /**
  * The four dashboard tiles, each answering one question and nothing else:
@@ -22,8 +23,10 @@ import { formatMinutes, useLoadStatus, type Snapshot } from '@/lib/dashboard/met
  * carries a one-sentence explanation.
  */
 /** A figure, or a dash until the learner's progress has actually loaded. */
-function useFigure() {
-  const ready = useLoadStatus() === 'ready';
+function useFigure(source: 'progress' | 'activity' = 'progress') {
+  const progress = useLoadStatus() === 'ready';
+  const activity = useActivityStatus() === 'ready';
+  const ready = source === 'progress' ? progress : activity;
   return <T,>(value: T): T | '-' => (ready ? value : '-');
 }
 
@@ -72,6 +75,8 @@ function Tile({
 
 function StreakTile({ snap }: { snap: Snapshot }) {
   const fig = useFigure();
+  const figActivity = useFigure('activity');
+  const logged = useActivityStatus() === 'ready';
   const reduce = useReducedMotion();
   const max = Math.max(1, ...snap.week.map((d) => d.day.xp));
 
@@ -79,7 +84,7 @@ function StreakTile({ snap }: { snap: Snapshot }) {
     <Tile
       fill={PASTEL.gold.fill}
       title="Streak"
-      hint="A day counts once you finish a lesson, pass an assessment or claim a quest. A freeze covers one missed day: you earn one for every 7 days of streak and can hold 2."
+      hint="A day counts once you finish a lesson, pass an assessment or claim a quest. A freeze covers one missed day. You earn one for every 7 days of streak, up to 2 held at a time."
       glyph={
         <svg
           className="pointer-events-none absolute -right-8 -top-7 rotate-[18deg]"
@@ -100,14 +105,14 @@ function StreakTile({ snap }: { snap: Snapshot }) {
           label="Running now"
         />
         <Stat value={fig(snap.bestStreak)} unit="days" label="Your best" />
-        <Stat value={fig(`${snap.weekActiveDays}/7`)} label="Days this week" />
+        <Stat value={figActivity(`${snap.weekActiveDays}/7`)} label="Days this week" />
       </div>
 
       {/* one bar per day of the last seven, today last */}
       <div className="mt-5 flex items-end justify-between gap-1.5">
         {snap.week.map(({ key, label, day }, i) => {
           const isToday = i === snap.week.length - 1;
-          const active = day.xp > 0 || day.materials > 0;
+          const active = logged && (day.xp > 0 || day.materials > 0);
           const h = active ? 16 + (day.xp / max) * 40 : 6;
           return (
             <div key={key} className="flex flex-1 flex-col items-center gap-2">
@@ -120,7 +125,7 @@ function StreakTile({ snap }: { snap: Snapshot }) {
                 initial={reduce ? false : { height: 6 }}
                 animate={{ height: h }}
                 transition={{ type: 'spring', stiffness: 260, damping: 26, delay: i * 0.03 }}
-                title={`${label} - ${day.xp} xp`}
+                title={logged ? `${label} - ${day.xp} xp` : label}
               />
               <span
                 className="text-[10px] font-bold"
@@ -133,9 +138,11 @@ function StreakTile({ snap }: { snap: Snapshot }) {
         })}
       </div>
       <p className="mt-2 text-[11px] font-medium" style={{ color: inkAlpha(0.5) }}>
-        {snap.activeToday
-          ? 'Today is logged. The streak holds.'
-          : 'Nothing logged today yet - bar height is XP earned.'}
+        {!logged
+          ? 'Your activity is not available yet.'
+          : snap.activeToday
+            ? 'Today is logged. The streak holds.'
+            : 'Nothing logged today yet - bar height is XP earned.'}
       </p>
     </Tile>
   );
@@ -151,7 +158,8 @@ function delta(now: number, before: number): { text: string; up: boolean } | nul
 }
 
 function WeekTile({ snap }: { snap: Snapshot }) {
-  const fig = useFigure();
+  const fig = useFigure('activity');
+  const logged = useActivityStatus() === 'ready';
   const reduce = useReducedMotion();
   const d = delta(snap.weekTotal.xp, snap.prevWeekTotal.xp);
   const points = snap.week.map((w) => w.day.xp);
@@ -190,6 +198,7 @@ function WeekTile({ snap }: { snap: Snapshot }) {
         <Stat value={fig(formatMinutes(snap.weekTotal.minutes))} label="Time studied" />
       </div>
 
+      {logged && (
       <div className="relative mt-4">
         <svg viewBox={`0 0 ${w} ${h}`} className="h-[56px] w-full" fill="none" aria-hidden>
           <line x1="0" y1={h - 4} x2={w} y2={h - 4} stroke={inkAlpha(0.14)} strokeWidth="1" />
@@ -206,9 +215,12 @@ function WeekTile({ snap }: { snap: Snapshot }) {
           {last && <circle cx={last[0]} cy={last[1]} r="4" fill={INK} />}
         </svg>
       </div>
+      )}
 
       <p className="mt-1 flex items-center gap-1.5 text-[11px] font-semibold" style={{ color: inkAlpha(0.55) }}>
-        {d ? (
+        {!logged ? (
+          'Your activity is not available yet.'
+        ) : d ? (
           <>
             {d.up && <ArrowUpRight size={12} strokeWidth={2.4} />}
             {d.text}

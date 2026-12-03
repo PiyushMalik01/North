@@ -3,13 +3,14 @@
 import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ActivityDay, ActivityEntry, ActivityResponse } from '@/app/api/activity/route';
-import { EMPTY_DAY, dayKey, type ActivityEvent, type ActivityLog } from '@/lib/platform/activity';
+import { EMPTY_DAY, type ActivityEvent, type ActivityLog } from '@/lib/platform/activity';
 
 export type { ActivityEntry, ActivityDay, ActivityResponse } from '@/app/api/activity/route';
 
 async function getActivity(): Promise<ActivityResponse | null> {
   try {
-    const res = await fetch('/api/activity');
+    // A hung request ends like a network failure, so "loading" never lasts forever.
+    const res = await fetch('/api/activity', { signal: AbortSignal.timeout(15_000) });
     return res.ok ? ((await res.json()) as ActivityResponse) : null;
   } catch {
     return null;
@@ -34,6 +35,12 @@ function useActivityQuery() {
   });
 }
 
+/** Whether the activity read is here, on its way, or not coming. */
+export function useActivityStatus(): 'loading' | 'ready' | 'failed' {
+  const { data, isPending } = useActivityQuery();
+  return isPending ? 'loading' : data == null ? 'failed' : 'ready';
+}
+
 /** Which kind of thing an `ActivityLog.action` describes. */
 export function kindOf(action: string): ActivityEvent['kind'] {
   if (action.startsWith('material.')) return 'material';
@@ -54,8 +61,8 @@ export function kindOf(action: string): ActivityEvent['kind'] {
  */
 export function useActivityLog(): {
   activity: ActivityLog;
-  /** The server's IST day until it answers, then the server's own `today`. */
-  today: string;
+  /** The server's IST day; null until it has answered, and after a failure. */
+  today: string | null;
   /** Quests ever claimed. */
   questsClaimed: number;
   /** IST days a streak freeze covered, for the calendar. */
@@ -70,13 +77,10 @@ export function useActivityLog(): {
   const activity = useMemo<ActivityLog>(() => toActivityLog(data?.days ?? []), [data]);
   const events = useMemo<ActivityEvent[]>(() => toEvents(data?.trail ?? []), [data]);
 
-  // An unanswered or failed request falls back to the pure IST day, never the browser's.
-  const today = data?.today ?? dayKey();
-
   return {
     activity,
     events,
-    today,
+    today: data?.today ?? null,
     questsClaimed: data?.questsClaimed ?? 0,
     frozen: data?.frozen ?? NO_DAYS,
     loading: isPending,

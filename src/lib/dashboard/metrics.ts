@@ -266,7 +266,10 @@ export function useSnapshot(): Snapshot & { status: LoadStatus } {
   const status = useLoadStatus();
   const xp = useProgressStore((s) => s.xp);
   // The per-day log is the server's, not the browser's. See useActivityLog.
-  const { activity, today, questsClaimed, frozen } = useActivityLog();
+  const { activity, today: serverToday, questsClaimed, frozen } = useActivityLog();
+  // Before the server answers the log is empty, and every figure drawn from it is gated on
+  // useActivityStatus; the fallback day only keeps this builder total.
+  const today = serverToday ?? dayKey();
   const tree = useSkillStore((s) => primaryTree(s.trees));
   const completedMaterialIds = useProgressStore((s) => s.completedMaterialIds);
   const completedCourseIds = useProgressStore((s) => s.completedCourseIds);

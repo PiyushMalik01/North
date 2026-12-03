@@ -2,14 +2,13 @@
 
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { Search, CornerDownLeft, Flame, Zap } from 'lucide-react';
+import { Search, CornerDownLeft, Zap } from 'lucide-react';
 import { useContentStore } from '@/store/contentStore';
 import { useProgressStore } from '@/store/progressStore';
-import { useLoadStatus } from '@/lib/dashboard/metrics';
 import { useSkillStore, primaryTree } from '@/store/skillStore';
 import { buildIndex, search, SCOPES, type SearchScope } from '@/lib/app/search';
 import { INK, PASTEL } from './ui/palette';
+import { StatusPill, StreakPill } from './StatusPill';
 
 /**
  * The app header: one search field and a live status.
@@ -25,8 +24,6 @@ export function AppTopbar() {
   const router = useRouter();
   const courses = useContentStore((s) => s.courses);
   const roadmaps = useContentStore((s) => s.roadmaps);
-  const streak = useProgressStore((s) => s.streakDays);
-  const status = useLoadStatus();
   const xp = useProgressStore((s) => s.xp);
 
   const [query, setQuery] = useState('');
@@ -202,19 +199,7 @@ export function AppTopbar() {
 
       {/* live status - the two numbers worth carrying on every screen */}
       <div className="hidden shrink-0 items-center gap-2 sm:flex">
-        <StatusPill
-          href="/halo"
-          label={
-            status === 'ready'
-              ? `${streak} day streak`
-              : status === 'failed'
-                ? 'Streak not available'
-                : 'Streak loading'
-          }
-          short={status === 'ready' ? `${streak}` : '-'}
-          fill={PASTEL.gold.fill}
-          icon={<Flame size={14} strokeWidth={2.2} />}
-        />
+        <StreakPill />
         <StatusPill
           href="/spark"
           label={`${xp.toLocaleString()} xp`}
@@ -224,32 +209,5 @@ export function AppTopbar() {
         />
       </div>
     </div>
-  );
-}
-
-function StatusPill({
-  href,
-  label,
-  short,
-  fill,
-  icon,
-}: {
-  href: string;
-  label: string;
-  short: string;
-  fill: string;
-  icon: React.ReactNode;
-}) {
-  return (
-    <Link
-      href={href}
-      title={label}
-      aria-label={label}
-      className="flex h-10 items-center gap-1.5 rounded-full px-3.5 text-[12.5px] font-bold transition-transform hover:scale-105"
-      style={{ background: fill, color: INK }}
-    >
-      {icon}
-      <span className="tabular-nums">{short}</span>
-    </Link>
   );
 }

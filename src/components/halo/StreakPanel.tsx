@@ -9,7 +9,7 @@ import { FREEZE_EVERY, MAX_FREEZES } from '@/lib/progress/shared';
 import type { LoadStatus } from '@/lib/dashboard/metrics';
 import { StreakGrid } from './StreakGrid';
 
-const FREEZE_RULE = `A freeze covers one missed day. You earn one for every ${FREEZE_EVERY} days of streak, and can hold ${MAX_FREEZES}.`;
+const FREEZE_RULE = `A freeze covers one missed day. You earn one for every ${FREEZE_EVERY} days of streak, up to ${MAX_FREEZES} held at a time.`;
 
 /** A dash with a spoken reason, shown until the progress read has answered. */
 export function Pending({ status }: { status: LoadStatus }) {
@@ -18,6 +18,15 @@ export function Pending({ status }: { status: LoadStatus }) {
       <span aria-hidden>-</span>
       <span className="sr-only">{status === 'failed' ? 'not available' : 'loading'}</span>
     </>
+  );
+}
+
+/** Names a figure for assistive tech and tests: the group is the label, its first line the value. */
+function Group({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={label}>
+      {children}
+    </div>
   );
 }
 
@@ -66,13 +75,19 @@ export function StreakPanel({
       ) : (
         <>
           <div className="mt-3 grid grid-cols-3 gap-3">
-            <Stat on="theme" value={value(streak)} unit={ready ? (streak === 1 ? 'day' : 'days') : undefined} label="Current streak" />
-            <Stat on="theme" value={value(longest)} unit={ready ? (longest === 1 ? 'day' : 'days') : undefined} label="Longest streak" />
-            <Stat on="theme" value={value(`${freezes} of ${MAX_FREEZES}`)} label="Freezes held" />
+            <Group label="Current streak">
+              <Stat on="theme" value={value(streak)} unit={ready ? (streak === 1 ? 'day' : 'days') : undefined} label="Current streak" />
+            </Group>
+            <Group label="Longest streak">
+              <Stat on="theme" value={value(longest)} unit={ready ? (longest === 1 ? 'day' : 'days') : undefined} label="Longest streak" />
+            </Group>
+            <Group label="Freezes held">
+              <Stat on="theme" value={value(`${freezes} of ${MAX_FREEZES}`)} label="Freezes held" />
+            </Group>
           </div>
           {ready && (
             <p className="mt-3 text-[12.5px] leading-[1.5] text-[var(--ink)]">
-              {note(streak, longest, frozen.includes(shiftDay(today, -1)))}
+              {note(streak, longest, today !== null && frozen.includes(shiftDay(today, -1)))}
             </p>
           )}
         </>

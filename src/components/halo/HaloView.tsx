@@ -30,7 +30,7 @@ export function HaloView() {
 
   const gleamStates = earnedGleams(snap);
   const earned = gleamStates.filter((g) => g.earned).length;
-  const activeDays = activeCount(activity, lastDays(30, today));
+  const activeDays = today ? activeCount(activity, lastDays(30, today)) : null;
 
   return (
     <Page rail={<HaloRail snap={snap} activeDays={activeDays} />}>
