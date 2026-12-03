@@ -49,10 +49,9 @@ export async function scoreReasoning(input: {
     try {
       // A fence the answer cannot contain, so the answer cannot close it.
       const fence = `=== ${randomUUID()} ===`;
-      const system = SYSTEM.replace(
-        '{{RUBRIC}}',
-        input.rubric.map((r, i) => `${i + 1}. ${r}`).join('\n')
-      ).replace('{{FENCE}}', fence);
+      // Function replacers: rubric text containing $& or $1 must not be expanded.
+      const rubric = input.rubric.map((r, i) => `${i + 1}. ${r}`).join('\n');
+      const system = SYSTEM.replace('{{RUBRIC}}', () => rubric).replace('{{FENCE}}', () => fence);
       const user = `Question: ${input.prompt}\n\n${fence}\n${input.answer}\n${fence}`;
       const text = await Promise.race([
         createJsonCompletion(system, user, controller.signal),
