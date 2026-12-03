@@ -79,18 +79,59 @@ describe('friends API', () => {
     expect(await rows(a.id, c.id)).toHaveLength(0);
   });
 
-  it('answers a block, unknown or suspended target without saying why', async () => {
-    const [a, b, gone] = [await createUser(), await createUser(), await createUser()];
+  it('answers a block, unknown or suspended target without saying who blocked', async () => {
+    const [a, b, gone, mine] = [await createUser(), await createUser(), await createUser(), await createUser()];
     await prisma.user.update({ where: { id: gone.id }, data: { status: 'SUSPENDED' } });
     signInAs(b);
     await blockUser(jsonRequest('/api/huddle/blocks', { userId: a.id }), NO_PARAMS);
     signInAs(a);
     const blocked = await ask(b.id);
-    expect(blocked.status).toBe(403);
-    expect(await blocked.json()).toEqual({ ok: false, error: 'You cannot do that.' });
+    const unknown = await ask('missing');
+    expect(blocked.status).toBe(404);
+    expect(await blocked.json()).toEqual(await unknown.json());
     expect((await ask(gone.id)).status).toBe(404);
-    expect((await ask('missing')).status).toBe(404);
     expect(await rows(a.id, b.id)).toHaveLength(0);
+
+    await blockUser(jsonRequest('/api/huddle/blocks', { userId: mine.id }), NO_PARAMS);
+    expect((await ask(mine.id)).status).toBe(403);
+    expect(await rows(a.id, mine.id)).toHaveLength(0);
+  });
+
+  it('hides suspended people and refuses their request', async () => {
+    const [a, b, c] = [await createUser(), await createUser(), await createUser()];
+    await prisma.friendship.createMany({
+      data: [
+        { ...pairOf(a.id, b.id), requesterId: b.id },
+        { ...pairOf(a.id, c.id), requesterId: c.id, status: 'ACCEPTED' },
+      ],
+    });
+    await prisma.user.updateMany({ where: { id: { in: [b.id, c.id] } }, data: { status: 'SUSPENDED' } });
+    signInAs(a);
+    expect((await accept(b.id)).status).toBe(404);
+    const mine = await list();
+    expect([mine.incoming, mine.friends, mine.outgoing]).toEqual([[], [], []]);
+    expect(await friendIds(a.id)).toEqual([]);
+  });
+
+  it('keeps friends listed when many requests arrive', async () => {
+    const [a, pal] = [await createUser(), await createUser()];
+    const stamp = Date.now();
+    await prisma.user.createMany({
+      data: Array.from({ length: 120 }, (_, i) => ({ email: `flood${stamp}-${i}@test.local` })),
+    });
+    const flood = await prisma.user.findMany({ where: { email: { startsWith: `flood${stamp}-` } }, select: { id: true } });
+    await prisma.friendship.create({ data: { ...pairOf(a.id, pal.id), requesterId: pal.id, status: 'ACCEPTED' } });
+    await prisma.friendship.createMany({ data: flood.map((u) => ({ ...pairOf(a.id, u.id), requesterId: u.id })) });
+    signInAs(a);
+    const mine = await list();
+    expect(mine.friends.map((p: { id: string }) => p.id)).toEqual([pal.id]);
+    expect(mine.incoming).toHaveLength(100);
+  });
+
+  it('rejects a bad path parameter', async () => {
+    signInAs(await createUser());
+    expect((await remove('x'.repeat(65))).status).toBe(400);
+    expect((await accept('x'.repeat(65))).status).toBe(400);
   });
 
   it('is ended by a block and not restored by an unblock', async () => {
@@ -109,13 +150,13 @@ describe('friends API', () => {
     const [a, b] = [await createUser(), await createUser()];
     // The session is module state, so run the service directly for the true race.
     const { requestFriend } = await import('@/lib/friends/service');
-    const results = await Promise.allSettled([
-      requestFriend(a.id, b.id),
-      requestFriend(b.id, a.id),
-      requestFriend(a.id, b.id),
-      requestFriend(b.id, a.id),
+    expect((await Promise.all([requestFriend(a.id, b.id), requestFriend(b.id, a.id)])).sort()).toEqual([
+      'friends',
+      'outgoing',
     ]);
-    expect(results.filter((r) => r.status === 'rejected').map((r) => String((r as PromiseRejectedResult).reason))).toEqual([]);
+    const [c, d] = [await createUser(), await createUser()];
+    expect(await Promise.all([requestFriend(c.id, d.id), requestFriend(c.id, d.id)])).toEqual(['outgoing', 'outgoing']);
+    expect(await rows(c.id, d.id)).toHaveLength(1);
     expect(await rows(a.id, b.id)).toHaveLength(1);
   });
 

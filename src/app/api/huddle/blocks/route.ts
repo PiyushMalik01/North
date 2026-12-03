@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/huddle/session';
 import { blockSchema } from '@/lib/huddle/schemas';
 import { refused } from '@/lib/huddle/blocks';
-import { pairOf } from '@/lib/friends/service';
+import { lockPair, pairOf } from '@/lib/friends/service';
 import { route, readJson } from '@/lib/api/errors';
 import { enforce } from '@/lib/api/rate-limit';
 import type { HuddleUser } from '@/lib/huddle/types';
@@ -28,14 +28,16 @@ export const POST = route(async (req: Request) => {
   if (!(await prisma.user.findUnique({ where: { id: userId }, select: { id: true } }))) throw refused();
 
   // A block ends any friendship (and its duo) in the same step; unblocking restores nothing.
-  await prisma.$transaction([
-    prisma.userBlock.upsert({
+  // The pair lock orders this against a friend request, so none can slip in beside the block.
+  await prisma.$transaction(async (tx) => {
+    await lockPair(tx, me.id, userId);
+    await tx.userBlock.upsert({
       where: { blockerId_blockedId: { blockerId: me.id, blockedId: userId } },
       create: { blockerId: me.id, blockedId: userId },
       update: {},
-    }),
-    prisma.friendship.deleteMany({ where: pairOf(me.id, userId) }),
-  ]);
+    });
+    await tx.friendship.deleteMany({ where: pairOf(me.id, userId) });
+  });
   return NextResponse.json({ ok: true });
 });
 
