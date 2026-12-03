@@ -4,6 +4,7 @@ import { conflict, notFound } from '@/lib/api/errors';
 import { lockUser } from '@/lib/progress/service';
 import { readOpenNodes } from '@/lib/skills/service';
 import { readOneShotSummary } from '@/lib/play/oneshot';
+import { DAILY_BUG_XP, dailyBugPuzzle, finishDailyBug } from '@/lib/play/dailybug';
 import { SWIPE_FIRST_WIN, SWIPE_REF } from '@/lib/play/cards-sort';
 import {
   CARDS,
@@ -341,6 +342,9 @@ export async function answerPrompt(
 
     const response = def.response.parse(raw);
     const now = new Date();
+    // The Daily Bug: a stored marker, so a card from yesterday is refused and today's pays 5.
+    const dailyId = (p.answer as { daily?: unknown }).daily;
+    const daily = typeof dailyId === 'string' ? await dailyBugPuzzle(tx, dailyId, now) : null;
     const { correct } = def.grade(p.answer, response);
     const late = isLate(p.issuedAt, p.windowMs, now);
 
@@ -363,14 +367,14 @@ export async function answerPrompt(
       const earlier = await tx.playPrompt.count({
         where: { userId, ref: p.ref, answeredAt: { gte: playDayStart(now) }, ...notRanked },
       });
-      xp = earlier === 0 ? def.xp : 0;
+      xp = earlier === 0 ? (daily ? DAILY_BUG_XP : def.xp) : 0;
     }
     // A ranked answer writes no activity row either: no cap use, no streak.
     const paid = ranked
       ? 0
       : (
           await awardPractice(tx, userId, {
-            action: `play.${p.kind.toLowerCase()}`,
+            action: daily ? 'play.dailybug' : `play.${p.kind.toLowerCase()}`,
             xp,
             details: { promptId: p.id },
           })
@@ -385,6 +389,7 @@ export async function answerPrompt(
         xpAwarded: paid,
       },
     });
+    if (daily) await finishDailyBug(tx, daily, userId, correct, paid, now);
     if (p.kind === 'ECHO' && p.skillId)
       await recordEcho(tx, userId, p.skillId, response, correct, now, relight);
     if (ranked) await afterRankedAnswer(tx, userId, ranked, now);
