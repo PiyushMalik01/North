@@ -11,6 +11,8 @@ export default defineConfig({
     environment: 'node',
     include: ['src/**/*.runner.test.ts'],
     testTimeout: 60_000,
+    // Every file shares one runner. Two files at once starve a Java compile of its 3 s run limit.
+    fileParallelism: false,
   },
   resolve: {
     alias: {
