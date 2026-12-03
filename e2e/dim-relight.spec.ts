@@ -104,7 +104,7 @@ test('on Sunday a 409 from the server is shown as its message', async ({ page },
   );
   await page.goto('/spark/relight');
   await page.getByRole('button', { name: `Relight ${name}` }).click();
-  await expect(page.getByRole('alert')).toHaveText('That is enough relight rounds for today.');
+  await expect(page.getByRole('alert').filter({ hasText: 'enough relight' })).toHaveText('That is enough relight rounds for today.');
   await expectNoSidewaysScroll(page);
   await shot(page, 'relight-409', info.project.name);
   await page.getByRole('button', { name: 'Back to the list' }).click();
@@ -148,7 +148,7 @@ test('the real server answers the relight call: a card on Sunday, its reason on 
   // Real POST: a real Sunday gives a card, any other day this message.
   const inIst = new Date(Date.now() + 5.5 * 3_600_000).getUTCDay();
   if (inIst === 0) await expect(page.getByRole('group', { name: 'Current card', exact: true })).toBeVisible();
-  else await expect(page.getByRole('alert')).toHaveText('Relight rounds are open on Sundays.');
+  else await expect(page.getByRole('alert').filter({ hasText: 'Sundays' })).toHaveText('Relight rounds are open on Sundays.');
 });
 
 test('a learner with nothing dim gets an empty state, not a list', async ({ page }, info) => {

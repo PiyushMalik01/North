@@ -64,7 +64,7 @@ export function RelightPlayer() {
                   </Link>
                   <Meter
                     className="mt-2"
-                    label={`${d.name}: recalls in a row`}
+                    label="Right in a row"
                     caption={`${d.rightInARow} of ${RELIGHT_RUN}`}
                     value={(d.rightInARow / RELIGHT_RUN) * 100}
                   />
