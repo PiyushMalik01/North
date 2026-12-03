@@ -284,7 +284,7 @@ This is the most important table in the document.
 | Dive playground | Real, browser only | Runs code on the page with no timeout; nothing is saved. |
 | Skill exercises (`/skills/[slug]/exercise`) | Mock submit | Submit always succeeds after 850 ms and claims "+120 XP"; nothing is sent. |
 | `/codespaces` | Fake | A hardcoded "Two Sum" with canned "all tests passed" output. |
-| `/diagnostic` | Static, not saved | Results are lost on navigation; only 3 of 25 skills have a check. Questions live in `src/data/skip-challenges.ts`, a holding file until the assessment engine grades them on the server; a pass there is not recorded. |
+| `/diagnostic` | Redirect | Redirects to `/prove`, where each skill has a real server-graded test. The old skip checks are deleted. |
 | Teacher, college and recruiter features, public profiles, resume, crest | Not built | |
 
 ### The skill-tree problem (resolved 2026-12-03)
@@ -356,7 +356,7 @@ Items marked *verified* were reproduced or read directly; others are noted as in
 5. **`npm run build` applies migrations**, and CI runs it on every pull request with the real `DIRECT_URL`.
    A pull request that contains a migration changes the shared database before it is merged.
 6. **`/api/leaderboard` needs no session** and returns names, or email prefixes when a name is missing.
-7. **Maintenance mode and zone flags do not cover the API** or pages outside the zone layout (`/settings`, `/codespaces`, `/diagnostic`, `/onboarding`).
+7. **Maintenance mode and zone flags do not cover the API** or pages outside the zone layout (`/settings`, `/codespaces`, `/onboarding`).
 8. **The proxy skips any path ending in a file extension**; whether that can be abused depends on the layouts' own checks (not audited).
 
 ### Misleading to users
@@ -428,7 +428,7 @@ Lint, type-check, tests and the production build all pass afterwards.
 
 - `/api/leaderboard`: unused but working, and it is what perch should be wired to.
 - `src/constants/index.ts`: unread, but `CLAUDE.md` tells contributors to maintain it.
-- `/codespaces`, the exercise runner, the diagnostic and `OnboardingTestNav`: fake or debug, but they are visible product surfaces, so removing them is a product decision.
+- `/codespaces`, the exercise runner, and `OnboardingTestNav`: fake or debug, but they are visible product surfaces, so removing them is a product decision.
 - `.claude/skills/moodforge`: a design-workflow skill with content from another project (a fintech example); not North code, but part of the team's tooling.
 - Unused shadcn sub-exports and the seeded-but-unused database tables.
 
@@ -450,7 +450,7 @@ Suggested order of work:
 
 1. Replace the grader sandbox with real isolation, and keep `/api/grade` off until then.
 2. Mount the toast container in the student app, and remove the false "XP added" messages.
-3. Build the assessment engine so a passed assessment marks a skill done, and connect coding challenges and the diagnostic to it. (The one skill model itself is done.)
+3. Build the assessment engine so a passed assessment marks a skill done, and connect coding challenges to it. (The one skill model itself is done.)
 4. Wire perch to `/api/leaderboard`.
 5. Move quiz passes and quest claims to the server so they earn XP and count toward streaks.
 6. Add handler-level tests for the gate, the guards and the progress writer.
@@ -484,7 +484,7 @@ Lesson and course material links must be http or https.
 
 - Every learner reads "0 of 25 proven" until the assessment engine exists.
 - The exercise runner submits nowhere.
-- Diagnostic results are not saved.
+- The diagnostic page redirects to prove.
 - Links between skills use the slug alone.
 - Un-ticking a lesson still counts as activity for the day streak.
 - Vercel deployments are failing because the build cannot reach the production database, so none of this is live.

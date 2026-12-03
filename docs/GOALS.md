@@ -33,7 +33,7 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
 - [x] Rate limits stored in Postgres (`RateLimitWindow`)
 - [ ] Not live yet: Vercel deployments fail because the build cannot reach the production database, and the shared database has neither new migration applied nor the tree seeded
 - [ ] Nothing can mark a skill done: every learner reads "0 of 25 proven" until the assessment engine exists
-- [ ] The exercise runner submits nowhere and diagnostic results are not saved
+- [ ] The exercise runner submits nowhere. The diagnostic page now redirects to prove
 
 **Biggest remaining gap**: quests, the drift feed, events and the job market still read
 from static modules rather than the database. See Milestone 9 and 10.
