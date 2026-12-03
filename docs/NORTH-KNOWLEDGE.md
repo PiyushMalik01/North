@@ -3,6 +3,9 @@
 Written 2026-12-01 from a full read of the repository at commit `2242798` (33 commits, last change 2026-08-22).
 Everything here was checked against the code, not copied from the older docs.
 Where something was inferred rather than verified, it says so.
+Updated 2026-12-03 for "Section 1 - one skill model" (pull requests #14 to #19).
+Sections 4, 6, 7, 8, 9, 10, 11 and 13 reflect that work; section 14 summarises it.
+Sections 3 and 12 are history and are left as written.
 
 Companion documents: `GOALS.md` (roadmap), `audit/2026-08-22-audit-and-fix-plan.md` (the August audit), `demo/demo-script.md` (demo walkthrough), `brand/lexicon.md` (vocabulary).
 
@@ -57,16 +60,17 @@ There is no separate backend service; the API is Next.js route handlers under `s
 - **Styling**: Tailwind CSS 4 with CSS variables; shadcn components for the admin panel.
 - **AI**: the OpenAI SDK.
 - **Editor**: Monaco.
-- **Tests**: Vitest. CI runs lint, type-check, tests and a build on GitHub Actions.
+- **Tests**: Vitest for unit and database tests, Playwright for browser tests. CI runs two jobs, `Verify` and `Browser tests`, on GitHub Actions.
 - **Hosting target**: Vercel.
 
 ```
-prisma/            schema, 5 migrations, seed scripts
+prisma/            schema, 7 migrations, seed scripts, seed data
 src/app/           pages and API handlers
 src/components/    UI by feature; app/ is the shell and shared kit
 src/lib/           server logic and client helpers
 src/store/         Zustand stores
 src/data/          authored static content and the catalog seed
+e2e/               Playwright browser tests
 src/proxy.ts       route gate (Next 16's name for middleware)
 docs/              all documentation
 .claude/skills/    two design-workflow skills (moodforge, design-stack-coordinator)
@@ -101,19 +105,25 @@ Grouped by domain:
 - **Progress**: `UserMaterialProgress`, `UserCourseProgress`, `ActivityLog` (also the admin audit trail).
 - **Assessments**: `Assessment`, `AssessmentResult`. Written only by the code grader.
 - **Community**: `Community`, `Membership`, `Post`, `Comment`, `PostVote`, `CommentVote`, `Report`, `Thread`, `ThreadParticipant`, `Message`.
-- **Platform**: `AIConfig` (a single row), `FeatureFlag`.
-- **Seeded but unused at runtime**: `SkillTree`, `SkillNode`, `SkillPrerequisite`, `UserSkillProgress`, `Quest`, `UserQuest`, `LearningContent`.
+- **Platform**: `AIConfig` (a single row), `FeatureFlag`, `RateLimitWindow` (rate limit counters).
+- **Skills** (added 2026-12-03, not yet applied to the shared database): `SkillTree`, `SkillBranch`, `SkillNode`, `SkillPrerequisite`, `SkillNodeCourse`, `LearningContent`, `UserSkillProgress`, `UserContentProgress`.
+  `SkillTree` has `kind` (SKILL or SUBJECT), `ownerType` (PLATFORM or COLLEGE), `collegeId` and `published`.
+  `SkillNode` has `branchId`, `whyNow`, `xp`, `passPercent` (default 70), `exercise` and `retiredAt`.
+  `LearningContent` has `key`, `source`, `minutes` and `sortOrder`.
+- **Seeded but unused at runtime**: `Quest`, `UserQuest`.
 
 Migrations are versioned and written to be additive and idempotent, because the database is shared across working copies.
-The last two add integrity checks (vote values, XP not negative, axes 0 to 100, URLs must be http or https) and the catalog tables.
+Two add integrity checks (vote values, XP not negative, axes 0 to 100, URLs must be http or https) and the catalog tables.
+The newest two, both additive, are `20261203000000_rate_limit_window` (the `RateLimitWindow` table) and `20261203000100_skill_tree_model` (the skill columns and tables above).
 Row level security is enabled on every table with no policies: the app connects as the owner and bypasses it, so its only job is to block Supabase's public roles.
 All authorization is in application code.
 
 ### Seeding
 
-`npm run db:seed` creates five student accounts (`piyush`, `aanya`, `rohan`, `meera`, `kabir` at `north.dev`), an admin if `SEED_ADMIN_EMAIL` is set, the 10-course catalog, one 17-node skill tree, five quests, three communities and the default feature flags.
+`npm run db:seed` creates five student accounts (`piyush`, `aanya`, `rohan`, `meera`, `kabir` at `north.dev`), an admin if `SEED_ADMIN_EMAIL` is set, the 10-course catalog, the `web-development` skill tree (6 branches, 25 skills, 73 lessons, 40 prerequisite edges), five quests, three communities and the default feature flags.
 With `SEED_DEMO_CONTENT=true` it adds posts, chats and per-account progress.
 It refuses to run in production unless `ALLOW_SEED=true`.
+On a database that still holds the earlier 17-node tree, the rows are renamed in place and 3 are retired, never deleted.
 
 ---
 
@@ -142,9 +152,10 @@ Handler conventions: wrap in `route()` for one error envelope, validate with Zod
 |---|---|---|
 | Auth | `auth/[...nextauth]`, `auth/register` | Register is limited to 5 per hour per IP. |
 | Learner | `progress`, `activity`, `profile`, `onboarding`, `content` (GET), `grade` | `content` GET is public. |
+| Skills | `skills/trees`, `skills/[id]` (id or slug), `skills/[id]/start`, `skills/[id]/lessons` | All need a session. `lessons` sets one lesson done or not done. |
 | Community | `huddle/me`, `communities`, `posts`, `posts/[id]`, `comments`, `vote`, `report`, `threads`, `threads/[id]/messages`, `threads/[id]/read` | All need a session. |
 | AI | `ai/chat` (any user), `ai/status`, `ai/connect`, `ai/poll`, `ai/disconnect` (admin) | Chat streams server-sent events. |
-| Admin | `admin/stats`, `health`, `users`, `moderation`, `flags`, and `content` (POST) | All need `ADMIN`. |
+| Admin | `admin/stats`, `health`, `users`, `moderation`, `flags`, `skills` (GET, POST), and `content` (POST) | All need `ADMIN`. |
 | Unused | `dashboard`, `leaderboard` | Built and working, but no page calls them. |
 
 Unknown `/api/*` paths return a JSON 404.
@@ -158,12 +169,25 @@ Unknown `/api/*` paths return a JSON 404.
 All decided on the server in `src/lib/progress`.
 
 - Ticking a lesson: +10 XP. Un-ticking: -10.
+- Ticking a skill lesson (`POST /api/skills/[id]/lessons`): a fixed 10 XP per lesson, taken back on un-tick, paid at most once.
 - Completing a course: the course's own `xp` value, once, and only when every lesson is ticked.
 - Finishing onboarding: +50, once.
 - Passing a coding challenge: 100 to 120, on the first pass only.
 - Level = `floor(xp / 500) + 1`.
 - Ranks by XP: Newcomer 0, Explorer 500, Navigator 1,500, Pathfinder 3,000, Cartographer 6,000, Northbound 10,000.
 - Streak: counted in UTC days; a gap of more than one day resets it to 1.
+
+### Skill node state
+
+Computed only on the server, in `src/lib/skills/state.ts` (pure) and `src/lib/skills/service.ts`.
+State is never stored and never accepted from a client.
+
+- A node is **done** only when an assessment has been passed. Nothing can do that yet; the assessment engine is the next section of work.
+- A node is **cleared** as a prerequisite when it is done or every lesson is finished.
+- A node is **locked** until every prerequisite is cleared.
+- A node is **in progress** once it is started or one lesson is finished.
+- Otherwise it is **open**.
+- Retired nodes are hidden and gate nothing.
 
 ### Code grader
 
@@ -223,11 +247,13 @@ Zones are defined once in `src/components/nest/zones.ts`; grouping and plain nam
 
 | Store | Holds | Persistence |
 |---|---|---|
-| `progressStore` | Server snapshot (XP, level, streak, completed lessons and courses) plus local-only state (passed quizzes, quest steps and claims, saved feed items, event registrations, completed map nodes) | The local part is saved in the browser, scoped to the account |
+| `progressStore` | Server snapshot (XP, level, streak, completed lessons and courses) plus local-only state (passed quizzes, quest steps and claims, saved feed items, event registrations) | The local part is saved in the browser, scoped to the account |
 | `contentStore` | A mirror of `/api/content` | None |
+| `skillStore` | A mirror of the server skill tree, per account | None |
 | `onboardingStore` | Wizard answers and step | Browser |
 | `themeStore` | Dark or light | Browser |
 
+`completedNodeIds` was removed from `progressStore`; skill state now comes from `skillStore`.
 `useSnapshot()` in `src/lib/dashboard/metrics.ts` merges the stores, the activity query and the static modules into the figures that nest, trace, prove, spark and halo display.
 
 ---
@@ -248,43 +274,46 @@ This is the most important table in the document.
 | Settings, profile edit | Real | |
 | Admin: users, moderation, content, flags, AI, stats, health | Real | |
 | Halo profile, gleams (badges), ping personal items | Derived | Computed from real progress and activity. |
-| Skill map (`/trace/map`) | Static + browser | 11 authored nodes; "proven" state lives in the browser only. |
-| Prove quizzes (`/prove`) | Static + browser | Eight quizzes with the answers shipped to the client. Passing says XP was added; none is. |
+| Skill tree, skill map (`/trace/map`), `/skills/[slug]` | Real | 25 skills from the database; state computed on the server. Every learner reads "0 of 25 proven" until the assessment engine exists. |
+| Prove quizzes (`/prove`) | Static + browser | Eight practice quizzes with the answers shipped to the client. They no longer mark skills. Passing says XP was added; none is. |
 | Spark quests | Static + browser | Steps are unchecked checkboxes; claiming says XP was banked; none is. |
 | Perch leaderboard | Mock | Shows eight hardcoded people. The real `/api/leaderboard` and the opt-in setting are not connected to it. |
 | Drift feed, flare events, field jobs, chart, ping broadcasts | Static | Flare events are dated June. Chart shows every student the same grades. |
 | Dive playground | Real, browser only | Runs code on the page with no timeout; nothing is saved. |
-| `/skills/[slug]` (25 pages) and their exercises | Static, mock submit | Submit always succeeds after 850 ms and claims "+120 XP"; nothing is sent. |
+| Skill exercises (`/skills/[slug]/exercise`) | Mock submit | Submit always succeeds after 850 ms and claims "+120 XP"; nothing is sent. |
 | `/codespaces` | Fake | A hardcoded "Two Sum" with canned "all tests passed" output. |
-| `/diagnostic` | Static, not saved | Results are lost on navigation; only 3 of 25 skills have a check. |
+| `/diagnostic` | Static, not saved | Results are lost on navigation; only 3 of 25 skills have a check. Questions live in `src/data/skip-challenges.ts`, a holding file until the assessment engine grades them on the server; a pass there is not recorded. |
 | Teacher, college and recruiter features, public profiles, resume, crest | Not built | |
 
-### The skill-tree problem
+### The skill-tree problem (resolved 2026-12-03)
 
-Before this cleanup there were three unrelated skill datasets; one was dead and has been deleted.
-Two remain, plus the catalog and an unused set of tables:
-
-1. `src/data/platform/trace.ts`: 11 nodes, 3 branches. The scored tree used by the map, dashboard, quizzes and badges.
-2. `src/data/curriculum.ts`: 25 skills, 6 branches, with lessons and exercises. Used only by `/skills/*` and the diagnostic, and not connected to progress.
-3. The database course catalog. Finishing a course does not prove a node; only 3 of 10 courses even name a quiz.
-4. The Prisma `SkillTree` and `SkillNode` tables: seeded with a 17-node tree that no page reads.
-
-Deciding which of these is the real skill model is the largest open product question.
+There used to be three unrelated skill sets: 11 nodes in `src/data/platform/trace.ts`, 25 in `src/data/curriculum.ts`, and 17 seeded database rows that nothing read.
+The database tree is now the single source of truth.
+`trace.ts` is deleted.
+`curriculum.ts` moved to `prisma/seeds/data/curriculum.ts` and is seed data only.
+No screen imports a static skill list.
+The map, dashboard snapshot, header search, badge rules and `/skills/[slug]` all read the server tree.
+What remains open is that nothing can prove a skill yet, and that course completion and coding challenges are still not connected to nodes (section 14).
 
 ---
 
 ## 10. Tests and coverage
 
-Measured on 2026-12-01 after the cleanup.
+The coverage and per-area figures below were measured on 2026-12-01 and have not been re-measured.
+Test counts were updated on 2026-12-03.
 
-- 19 test files, 218 tests, all passing.
+- Unit tests: 23 files, 249 tests, all passing (checked by running `npm test`).
+- Database tests (`npm run test:db`): 73 tests, as reported with the section 1 work; not re-run here.
+- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 10 tests: 5 tests, each run at a desktop width and at 400 px. They only run against a local database.
+- CI has two jobs, `Verify` and `Browser tests`.
 - Lint: 0 errors, 2 warnings (`exhaustive-deps` in two GSAP hooks).
 - Type-check: clean.
 - Production build: succeeds.
 - **Line coverage across `src`: 9.0%** (460 of 5,083 lines).
 
-Every test is a pure-function or data-integrity test.
-Nothing exercises a route handler, the database, the route gate or a component.
+The 2026-12-01 figures describe a suite of pure-function and data-integrity tests.
+Since then the skill service and skill handlers have database tests, and the skill path and admin tree editor have browser tests.
+The route gate, the other guards and handlers, and the XP writer are still largely untested.
 
 | Area | Line coverage |
 |---|---|
@@ -300,8 +329,8 @@ Nothing exercises a route handler, the database, the route gate or a component.
 | `components` (about 160 files) | under 1% |
 | `store` | 9% |
 
-The security-critical paths (the gate, the guards, the XP writer, every handler) have no tests.
-There are no component or end-to-end tests.
+The security-critical paths other than the skill code (the gate, the guards, the XP writer, the other handlers) still have no tests.
+Component tests do not exist; browser tests cover only the skill path and the admin tree editor.
 
 ---
 
@@ -320,7 +349,8 @@ Items marked *verified* were reproduced or read directly; others are noted as in
    The dummy hash used for unknown emails is 66 characters, and bcryptjs rejects any hash that is not 60 instantly.
    Registration also answers 409 for an existing email.
 3. **No rate limit on sign-in attempts.**
-4. **The rate limiter is in-memory per process**, so on serverless hosting limits are per instance and reset on cold start (inferred).
+4. **The rate limiter** was in-memory per process.
+   Since migration `20261203000000_rate_limit_window` it stores counters in Postgres (`RateLimitWindow`), so limits are shared across instances.
 5. **`npm run build` applies migrations**, and CI runs it on every pull request with the real `DIRECT_URL`.
    A pull request that contains a migration changes the shared database before it is merged.
 6. **`/api/leaderboard` needs no session** and returns names, or email prefixes when a name is missing.
@@ -344,7 +374,7 @@ Items marked *verified* were reproduced or read directly; others are noted as in
 
 18. Leaderboard API: the "me" row ignores the weekly range; opted-in users can be dropped from the weekly list.
 19. Time zones: the server counts days in UTC and the browser in local time, so for users in India "today" is wrong between midnight and 05:30.
-20. Un-ticking a lesson and failed attempts still extend the streak.
+20. Un-ticking a lesson and failed attempts still extend the streak. This includes un-ticking a skill lesson.
 21. If skills are not seeded, a passed coding challenge reports success but records nothing.
 22. A course with no lessons can be completed immediately for full XP.
 23. The admin "system prompt" field is saved but never used by the chat endpoint.
@@ -355,7 +385,8 @@ Items marked *verified* were reproduced or read directly; others are noted as in
 
 ### Structural
 
-28. Two skill datasets plus the catalog plus unused tables (section 9).
+28. Skills and the course catalog are separate models. Finishing a course does not clear a skill node; a node can link to courses (`SkillNodeCourse`) as material only.
+    Links between skills use the slug alone, which is fine with one tree but must carry the tree once subject trees exist.
 29. Four code editor implementations and two chat UIs with separate stream parsers.
 30. 32 components exceed the repo's own 200-line limit; the largest are `CoursesManager` (541) and `CourseDetail` (538).
 31. `src/constants/index.ts` `ROUTES` is maintained by rule but read by nothing.
@@ -405,9 +436,11 @@ Lint, type-check, tests and the production build all pass afterwards.
 
 The foundation is solid and honest: auth, authorization, a migrated schema, server-owned progress, a real catalog, a working community, an admin panel and an AI assistant.
 That covers Milestones 0 to 3 and most of 5, 6, 7 and 8 in `GOALS.md`.
+The skill tree is now a single database-backed model with server-computed state.
 
 The core promise, "prove a skill and it counts", is not yet delivered.
-Courses, the skill map, quizzes and coding challenges are four separate things that do not update each other.
+Nothing can mark a skill done yet, because that needs a passed assessment.
+Courses, quizzes and coding challenges still do not update skill nodes.
 Roughly half of the zones are still static showcases.
 Teacher, college and recruiter features (Milestones 9 and 10) have not started beyond roles in the schema.
 
@@ -415,8 +448,42 @@ Suggested order of work:
 
 1. Replace the grader sandbox with real isolation, and keep `/api/grade` off until then.
 2. Mount the toast container in the student app, and remove the false "XP added" messages.
-3. Choose one skill model and connect course completion, quizzes and coding challenges to it.
+3. Build the assessment engine so a passed assessment marks a skill done, and connect coding challenges and the diagnostic to it. (The one skill model itself is done.)
 4. Wire perch to `/api/leaderboard`.
 5. Move quiz passes and quest claims to the server so they earn XP and count toward streaks.
 6. Add handler-level tests for the gate, the guards and the progress writer.
 7. Stop CI builds from migrating the shared database.
+
+---
+
+## 14. Section 1: one skill model (2026-12-03)
+
+Merged to `main` on 2026-12-03 as pull requests #14 to #19.
+
+**What changed.**
+The skill tree in the database is the single source of truth (see section 9).
+Node state rules are in section 7.
+The schema additions are in section 4.
+The endpoints are in section 6.
+
+**Frontend.**
+`src/store/skillStore.ts` mirrors the server tree per account and is not persisted.
+`/trace/map`, the dashboard snapshot, header search and badge rules read it.
+`/skills/[slug]` is public, rendered from the database on first request and cached for five minutes.
+A signed-in learner's state is overlaid on the client, and lessons can be ticked there.
+The sitemap is built from published platform skills.
+
+**Admin.**
+A "Skill tree" tab in `/admin/content` (components in `src/components/admin/skills/`) can publish or hide a tree, add and rename branches, add and edit skills, set prerequisites, edit lessons, and retire and restore skills.
+Prerequisites cannot form loops and must stay inside one tree; the server enforces both.
+Lesson and course material links must be http or https.
+
+**Known gaps.**
+
+- Every learner reads "0 of 25 proven" until the assessment engine exists.
+- The exercise runner submits nowhere.
+- Diagnostic results are not saved.
+- Links between skills use the slug alone.
+- Un-ticking a lesson still counts as activity for the day streak.
+- Vercel deployments are failing because the build cannot reach the production database, so none of this is live.
+  The shared database has neither new migration applied nor the tree seeded.
