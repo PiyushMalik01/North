@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Search, MoreHorizontal, ShieldCheck, Ban, CheckCircle2, UserCog, GraduationCap } from 'lucide-react';
 import { toast } from 'sonner';
 import { AdminHeader } from '@/components/admin/AdminHeader';
@@ -77,21 +77,28 @@ export function UsersTable() {
     return () => clearTimeout(t);
   }, [query]);
 
+  // Bumped by every new query, so a slow reply for an older one is dropped.
+  const requestRef = useRef(0);
+
   const load = useCallback(async (q: string) => {
+    const mine = ++requestRef.current;
     setLoading(true);
     setError(null);
+    setCursor(null);
     try {
       const params = new URLSearchParams();
       if (q) params.set('q', q);
       const data = await adminGet<AdminUsersResponse>(
         `/api/admin/users${params.toString() ? `?${params}` : ''}`
       );
+      if (mine !== requestRef.current) return;
       setUsers(data.items);
       setCursor(data.nextCursor);
     } catch (err) {
+      if (mine !== requestRef.current) return;
       setError(err instanceof Error ? err.message : 'Could not load users.');
     } finally {
-      setLoading(false);
+      if (mine === requestRef.current) setLoading(false);
     }
   }, []);
 
@@ -101,10 +108,12 @@ export function UsersTable() {
 
   async function loadMore() {
     if (!cursor) return;
+    const mine = requestRef.current;
     const params = new URLSearchParams({ cursor });
     if (debounced) params.set('q', debounced);
     try {
       const data = await adminGet<AdminUsersResponse>(`/api/admin/users?${params}`);
+      if (mine !== requestRef.current) return;
       setUsers((prev) => [...prev, ...data.items]);
       setCursor(data.nextCursor);
     } catch (err) {
