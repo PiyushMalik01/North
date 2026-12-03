@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import type { Prisma, ReportStatus } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/api/guard';
@@ -21,120 +21,129 @@ const PAGE = 50;
 
 type Target = { kind: 'post' | 'comment'; id: string };
 
+// The exact shape `nextCursor` emits: the target's latest report time, then its key.
+const cursorSchema = z
+  .string()
+  .max(100)
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z\|(post|comment):[A-Za-z0-9_-]{1,40}$/);
+
+const querySchema = z.object({
+  status: z.enum(['APPROVED', 'REMOVED', 'PENDING']).optional().catch(undefined),
+  cursor: cursorSchema.optional(),
+});
+
+interface TargetRow {
+  key: string;
+  postId: string | null;
+  commentId: string | null;
+  reports: number;
+  auto: boolean;
+  latest: Date;
+}
+
 export const GET = route(async (req: Request) => {
   await requireAdmin();
 
-  const url = new URL(req.url);
-  const status = url.searchParams.get('status');
-  const cursor = url.searchParams.get('cursor')?.slice(0, 64) ?? null;
-  const where: Prisma.ReportWhereInput =
-    status === 'APPROVED' || status === 'REMOVED' || status === 'PENDING'
-      ? { status: status as ReportStatus }
-      : {};
-
-  const reports = await prisma.report.findMany({
-    where,
-    orderBy: [{ status: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
-    take: PAGE + 1,
-    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    select: {
-      id: true,
-      reporterId: true,
-      reason: true,
-      note: true,
-      status: true,
-      createdAt: true,
-      resolvedAt: true,
-      reporter: { select: { name: true, email: true } },
-      post: {
-        select: {
-          id: true,
-          title: true,
-          body: true,
-          removedAt: true,
-          author: { select: { name: true, email: true } },
-        },
-      },
-      comment: {
-        select: {
-          id: true,
-          body: true,
-          removedAt: true,
-          postId: true,
-          author: { select: { name: true, email: true } },
-        },
-      },
-    },
+  const params = new URL(req.url).searchParams;
+  const { status, cursor } = querySchema.parse({
+    status: params.get('status') ?? undefined,
+    cursor: params.get('cursor') ?? undefined,
   });
+  const where: Prisma.ReportWhereInput = status ? { status } : {};
 
-  const hasMore = reports.length > PAGE;
-  const page = hasMore ? reports.slice(0, PAGE) : reports;
-
-  // Group by target: five reports on one post is one decision, not five.
-  const byTarget = new Map<
-    string,
-    {
-      key: string;
-      kind: 'post' | 'comment';
-      targetId: string;
-      author: string;
-      excerpt: string;
-      removed: boolean;
-      status: string;
-      reasons: string[];
-      reportIds: string[];
-      reports: number;
-      auto: boolean;
-      autoNote: string | null;
-      firstReportedAt: string;
-      postId: string | null;
+  // Page by target, not by report, so a target's count and automatic flag are
+  // always whole. The cursor is the (latest report time, key) of the last target.
+  const [cursorTime, cursorKey] = cursor ? cursor.split('|') : [];
+  const targets = await prisma.$queryRaw<TargetRow[]>(Prisma.sql`
+    SELECT
+      CASE WHEN "postId" IS NOT NULL THEN 'post:' || "postId" ELSE 'comment:' || "commentId" END AS key,
+      "postId", "commentId",
+      COUNT(*)::int AS reports,
+      bool_or("reporterId" IS NULL) AS auto,
+      MAX("createdAt") AS latest
+    FROM "Report"
+    ${status ? Prisma.sql`WHERE "status" = ${status}::"ReportStatus"` : Prisma.empty}
+    GROUP BY "postId", "commentId"
+    ${
+      cursor
+        ? Prisma.sql`HAVING (MAX("createdAt"), CASE WHEN "postId" IS NOT NULL THEN 'post:' || "postId" ELSE 'comment:' || "commentId" END)
+            < (${cursorTime}::timestamp, ${cursorKey})`
+        : Prisma.empty
     }
-  >();
+    ORDER BY latest DESC, key DESC
+    LIMIT ${PAGE + 1}
+  `);
 
-  for (const r of page) {
-    const target = r.post
-      ? { kind: 'post' as const, id: r.post.id }
-      : r.comment
-        ? { kind: 'comment' as const, id: r.comment.id }
-        : null;
-    if (!target) continue;
+  const hasMore = targets.length > PAGE;
+  const page = hasMore ? targets.slice(0, PAGE) : targets;
+  const postIds = page.flatMap((t) => (t.postId ? [t.postId] : []));
+  const commentIds = page.flatMap((t) => (t.commentId ? [t.commentId] : []));
 
-    const key = `${target.kind}:${target.id}`;
-    const author = r.post
-      ? (r.post.author.name ?? r.post.author.email)
-      : (r.comment!.author.name ?? r.comment!.author.email);
-    const excerpt = r.post ? `${r.post.title} - ${r.post.body}` : r.comment!.body;
+  const reports = page.length
+    ? await prisma.report.findMany({
+        where: { ...where, OR: [{ postId: { in: postIds } }, { commentId: { in: commentIds } }] },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        select: {
+          id: true,
+          reporterId: true,
+          reason: true,
+          note: true,
+          status: true,
+          postId: true,
+          commentId: true,
+          post: {
+            select: {
+              title: true,
+              body: true,
+              removedAt: true,
+              author: { select: { name: true, email: true } },
+            },
+          },
+          comment: {
+            select: {
+              body: true,
+              removedAt: true,
+              postId: true,
+              author: { select: { name: true, email: true } },
+            },
+          },
+        },
+      })
+    : [];
 
-    const existing = byTarget.get(key);
-    const auto = r.reporterId === null;
-    if (existing) {
-      existing.reports += 1;
-      if (auto) {
-        existing.auto = true;
-        existing.autoNote = r.note;
-      }
-      existing.reportIds.push(r.id);
-      if (!existing.reasons.includes(r.reason)) existing.reasons.push(r.reason);
-      continue;
-    }
-
-    byTarget.set(key, {
-      key,
-      kind: target.kind,
-      targetId: target.id,
-      author,
-      excerpt: excerpt.slice(0, 280),
-      removed: !!(r.post?.removedAt ?? r.comment?.removedAt),
-      status: r.status,
-      reasons: [r.reason],
-      reportIds: [r.id],
-      reports: 1,
-      auto,
-      autoNote: auto ? r.note : null,
-      firstReportedAt: r.createdAt.toISOString(),
-      postId: r.post ? r.post.id : (r.comment?.postId ?? null),
-    });
+  const byKey = new Map<string, (typeof reports)[number][]>();
+  for (const r of reports) {
+    const key = r.postId ? `post:${r.postId}` : `comment:${r.commentId}`;
+    byKey.set(key, [...(byKey.get(key) ?? []), r]);
   }
+
+  const items = page.flatMap((t) => {
+    const rs = byKey.get(t.key);
+    const first = rs?.[0]; // the newest report
+    if (!rs || !first) return [];
+    const content = first.post ?? first.comment;
+    if (!content) return [];
+    const author = content.author.name ?? content.author.email;
+    const excerpt = first.post ? `${first.post.title} - ${first.post.body}` : first.comment!.body;
+    return [
+      {
+        key: t.key,
+        kind: first.post ? ('post' as const) : ('comment' as const),
+        targetId: (t.postId ?? t.commentId)!,
+        author,
+        excerpt: excerpt.slice(0, 280),
+        removed: !!content.removedAt,
+        status: first.status,
+        reasons: [...new Set(rs.map((r) => r.reason))],
+        reportIds: rs.map((r) => r.id),
+        reports: t.reports,
+        auto: t.auto,
+        autoNote: rs.find((r) => r.reporterId === null)?.note ?? null,
+        firstReportedAt: t.latest.toISOString(),
+        postId: first.post ? t.postId : (first.comment?.postId ?? null),
+      },
+    ];
+  });
 
   const [pending, approved, removed] = await Promise.all([
     prisma.report.count({ where: { status: 'PENDING' } }),
@@ -143,9 +152,11 @@ export const GET = route(async (req: Request) => {
   ]);
 
   return NextResponse.json({
-    items: [...byTarget.values()],
+    items,
     counts: { pending, approved, removed },
-    nextCursor: hasMore ? page[page.length - 1].id : null,
+    nextCursor: hasMore
+      ? `${page[page.length - 1].latest.toISOString()}|${page[page.length - 1].key}`
+      : null,
   });
 });
 

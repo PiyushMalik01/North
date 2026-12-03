@@ -47,18 +47,61 @@ describe('admin moderation', () => {
     expect(items[0]).toMatchObject({ auto: true, autoNote: 'Looks like an advert.', reports: 2 });
   });
 
-  it('pages with a cursor', async () => {
+  it('shows a target with more reports than a page as one row, flag kept', async () => {
     const { post } = await setup();
     const reporters = await Promise.all(Array.from({ length: 51 }, () => createUser()));
     await prisma.report.createMany({
       data: reporters.map((r) => ({ postId: post.id, reporterId: r.id, reason: 'SPAM' as const })),
     });
-    const first = await (await list()).json();
-    expect(first.items[0].reports).toBe(50);
-    expect(first.nextCursor).toBeTruthy();
-    const second = await (await list(`?cursor=${first.nextCursor}`)).json();
-    expect(second.items[0].reports).toBe(1);
+    await prisma.report.create({
+      data: { postId: post.id, reporterId: null, reason: 'SPAM', note: 'n' },
+    });
+    const { items, nextCursor } = await (await list()).json();
+    expect(items).toHaveLength(1);
+    expect(items[0]).toMatchObject({ reports: 52, auto: true, autoNote: 'n' });
+    expect(nextCursor).toBeNull();
+  });
+
+  it('pages by target and survives a report resolved between page loads', async () => {
+    const { author, post } = await setup();
+    const reporter = await createUser();
+    const community = await prisma.community.findFirstOrThrow();
+    const posts = [post];
+    for (let i = 0; i < 54; i++) {
+      posts.push(
+        await prisma.post.create({
+          data: { communityId: community.id, authorId: author.id, title: `t${i}`, body: 'b' },
+        })
+      );
+    }
+    const base = Date.now() - 3_600_000;
+    await prisma.report.createMany({
+      data: posts.map((p, i) => ({
+        postId: p.id,
+        reporterId: reporter.id,
+        reason: 'SPAM' as const,
+        createdAt: new Date(base + i * 1000),
+      })),
+    });
+    const first = await (await list('?status=PENDING')).json();
+    expect(first.items).toHaveLength(50);
+    // An admin resolves the target the cursor points at, between the two loads.
+    await patch({ kind: 'post', targetId: first.items[49].targetId, action: 'approve' });
+    const second = await (
+      await list(`?status=PENDING&cursor=${encodeURIComponent(first.nextCursor)}`)
+    ).json();
+    const keys = [...first.items, ...second.items].map((i: { key: string }) => i.key);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(second.items).toHaveLength(5);
     expect(second.nextCursor).toBeNull();
+    // Everything still pending was seen exactly once, bar the one resolved.
+    expect(keys.filter((k) => k !== `post:${first.items[49].targetId}`)).toHaveLength(54);
+  });
+
+  it('answers 400 to a malformed cursor', async () => {
+    await setup();
+    expect((await list('?cursor=nonsense')).status).toBe(400);
+    expect((await list(`?cursor=${'x'.repeat(500)}`)).status).toBe(400);
   });
 
   it('charges the author once for a removal, even when PATCHed twice', async () => {
