@@ -31,7 +31,7 @@ export async function requireGroup(threadId: string): Promise<void> {
  * The board for one hub. Six queries whatever the member count. A member who
  * does not share contributes no figures at all: their numbers are never read.
  *
- * The week and the sources are the quests' own: UTC week from Monday,
+ * The week and the sources are the quests' own: IST week from Monday,
  * `lessons` = lesson and material ticks still standing since the start,
  * `testsPassed` = `assessment.passed` log rows. XP is the net `xpEarned` of the
  * week's log rows (an un-tick takes its XP back); the streak is the profile's,

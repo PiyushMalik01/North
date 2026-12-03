@@ -1,4 +1,5 @@
 import { dayIndex } from '@/lib/progress/shared';
+import { playDayStart } from '@/lib/play/rules';
 
 /**
  * Which quests exist and what finishes them. Nothing here touches Prisma, so
@@ -41,8 +42,8 @@ export interface QuestDTO {
 const DAY_MS = 86_400_000;
 
 /**
- * The current period, on the same UTC day the streak uses so the two never
- * disagree. Weeks start on Monday (day 0 was a Thursday). `once` has no bounds.
+ * The current period, on the same IST day the streak uses so the two never
+ * disagree. Bounds are real instants: IST midnight. Weeks start on Monday (day 0 was a Thursday). `once` has no bounds.
  */
 export function periodBounds(
   period: QuestPeriod,
@@ -52,7 +53,10 @@ export function periodBounds(
   const today = dayIndex(now);
   const first = period === 'daily' ? today : today - ((today + 3) % 7);
   const length = period === 'daily' ? 1 : 7;
-  return { start: new Date(first * DAY_MS), end: new Date((first + length) * DAY_MS) };
+  return {
+    start: playDayStart(new Date(first * DAY_MS)),
+    end: playDayStart(new Date((first + length) * DAY_MS)),
+  };
 }
 
 /** Claimed when the last claim falls inside the current period. */
