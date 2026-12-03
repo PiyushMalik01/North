@@ -20,6 +20,8 @@ export const ROUTES = {
   SETTINGS: '/settings',
   SKILLS: '/skills',
   DIAGNOSTIC: '/diagnostic',
+  PROVE: '/prove',
+  PROVE_TEST: '/prove/test',
   CODESPACES: '/codespaces',
 
   // admin

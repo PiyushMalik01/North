@@ -12,6 +12,13 @@ import type { ProgressSnapshot } from '@/lib/progress/shared';
 import type { SkillNodeDetail, SkillTreeDTO } from '@/lib/skills/types';
 import type { QuestDTO } from '@/lib/quests/rules';
 
+import type {
+  AssessmentSummary,
+  AttemptDTO,
+  OpenedSection,
+  SectionKind,
+} from '@/lib/assessments/types';
+
 // ─── Response shapes ──────────────────────────────────────────────────────────
 
 export interface ContentResponse {
@@ -232,4 +239,70 @@ export async function claimQuestReward(key: string): Promise<ProgressResponse | 
     toast.error('Could not claim this quest. You may be offline.');
     return null;
   }
+}
+
+// ─── Skill tests ──────────────────────────────────────────────────────────────
+
+/** What the learner can do with a skill's test: its shape, best score and any attempt. */
+export async function fetchAssessmentSummary(ref: string): Promise<AssessmentSummary | null> {
+  const body = await getJson<{ summary: AssessmentSummary }>(
+    `${BASE}/assessments?skill=${encodeURIComponent(ref)}`
+  );
+  return body?.summary ?? null;
+}
+
+/** One attempt, with scores and the review once it is graded. */
+export async function fetchAttempt(id: string): Promise<AttemptDTO | null> {
+  const body = await getJson<{ attempt: AttemptDTO }>(
+    `${BASE}/assessments/attempts/${encodeURIComponent(id)}`
+  );
+  return body?.attempt ?? null;
+}
+
+async function assessmentWrite<T>(path: string, body: unknown): Promise<T | null> {
+  try {
+    const res = await fetch(`${BASE}/assessments${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      toast.error(await messageFrom(res, 'Could not save your test.'));
+      return null;
+    }
+    return (await res.json()) as T;
+  } catch {
+    toast.error('Could not save your test. You may be offline.');
+    return null;
+  }
+}
+
+/** Begin a test, or pick up the one already running. */
+export async function startAssessment(ref: string): Promise<AttemptDTO | null> {
+  return (await assessmentWrite<{ attempt: AttemptDTO }>('', { skill: ref }))?.attempt ?? null;
+}
+
+/** Open a section. The server starts its clock the first time only. */
+export async function openAssessmentSection(
+  attemptId: string,
+  kind: SectionKind
+): Promise<OpenedSection | null> {
+  const body = await assessmentWrite<{ section: OpenedSection }>(
+    `/attempts/${encodeURIComponent(attemptId)}/sections`,
+    { kind, action: 'open' }
+  );
+  return body?.section ?? null;
+}
+
+/** Hand in a section: chosen option indexes for quizzes, text for the written answer. */
+export async function submitAssessmentSection(
+  attemptId: string,
+  kind: SectionKind,
+  answers: (number | null)[] | string
+): Promise<AttemptDTO | null> {
+  const body = await assessmentWrite<{ attempt: AttemptDTO }>(
+    `/attempts/${encodeURIComponent(attemptId)}/sections`,
+    { kind, action: 'submit', answers }
+  );
+  return body?.attempt ?? null;
 }
