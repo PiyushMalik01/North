@@ -160,6 +160,8 @@ async function meRow(
       where: { ...window, user: { status: 'ACTIVE', profile: { leaderboardOptIn: true } } },
       having: { xpEarned: { _sum: { gt: xp } } },
     });
+    // Earned nothing in the window: not ranked, so no row rather than a rank-1 zero.
+    if (xp === 0) return null;
     ahead = better.length;
   } else {
     ahead = await prisma.userProfile.count({
