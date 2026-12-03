@@ -8,6 +8,8 @@ import { GET as board } from './threads/[id]/progress/route';
 import { PATCH as setSharing } from './threads/[id]/sharing/route';
 import { POST as addMembers, DELETE as removeMember } from './threads/[id]/members/route';
 import { POST as blockUser } from './blocks/route';
+import { GET as listThreads } from './threads/route';
+import { POST as sendMessage } from './threads/[id]/messages/route';
 
 const params = (id: string) => ({ params: Promise.resolve({ id }) });
 const send = (url: string, method: string, body: unknown) =>
@@ -24,12 +26,12 @@ const share = (id: string, on: boolean) =>
   setSharing(send(`/api/huddle/threads/${id}/sharing`, 'PATCH', { share: on }), params(id));
 const getBoard = (id: string) => board(getRequest('/x'), params(id));
 
-async function hub(extra = 1) {
+async function hub(extra = 1, share = true) {
   const owner = await createUser();
   const others = await Promise.all(Array.from({ length: extra }, () => createUser()));
   signInAs(owner);
   const res = await startThread(
-    jsonRequest('/api/huddle/threads', { userIds: others.map((o) => o.id), name: 'Crew', group: true }),
+    jsonRequest('/api/huddle/threads', { userIds: others.map((o) => o.id), name: 'Crew', group: true, share }),
     NO_PARAMS,
   );
   return { owner, others, id: ((await res.json()) as { id: string }).id };
@@ -98,8 +100,33 @@ describe('hub board', () => {
   });
 });
 
+describe('board access', () => {
+  it('turns a removed member away at once', async () => {
+    const { others, id } = await hub();
+    await remove(id, others[0].id);
+    signInAs(others[0]);
+    expect((await getBoard(id)).status).toBe(403);
+  });
+
+  it('drops a member numbers from the JSON when they stop sharing', async () => {
+    const { others, id } = await hub();
+    signInAs(others[0]);
+    await share(id, true);
+    const keys = async () =>
+      Object.keys((await (await getBoard(id)).json()).members.find((m: { id: string }) => m.id === others[0].id));
+    expect(await keys()).toContain('xp');
+    await share(id, false);
+    expect(await keys()).not.toContain('xp');
+  });
+});
+
 describe('sharing', () => {
-  it('is on for the creator, off for the rest, and flips only the caller', async () => {
+  it('is off for the creator unless they chose it', async () => {
+    const { id } = await hub(1, false);
+    expect(await prisma.threadParticipant.count({ where: { threadId: id, sharesProgress: true } })).toBe(0);
+  });
+
+  it('is on for a creator who chose it, off for the rest, and flips only the caller', async () => {
     const { owner, others, id } = await hub(2);
     const rows = () => prisma.threadParticipant.findMany({ where: { threadId: id } });
     expect((await rows()).filter((r) => r.sharesProgress).map((r) => r.userId)).toEqual([owner.id]);
@@ -164,5 +191,35 @@ describe('hub members', () => {
     expect((await share(id, true)).status).toBe(401);
     expect((await add(id, ['u'])).status).toBe(401);
     expect((await remove(id, 'u')).status).toBe(401);
+  });
+});
+
+describe('a group of two is closed by a block like a direct chat', () => {
+  const send = (id: string) =>
+    sendMessage(jsonRequest(`/api/huddle/threads/${id}/messages`, { body: 'hi' }), params(id));
+  const listIds = async () =>
+    ((await (await listThreads(getRequest('/x'), NO_PARAMS)).json()) as { id: string }[]).map((t) => t.id);
+
+  it('when made with two people', async () => {
+    const { owner, others, id } = await hub();
+    signInAs(others[0]);
+    await blockUser(jsonRequest('/api/huddle/blocks', { userId: owner.id }), NO_PARAMS);
+    expect((await send(id)).status).toBe(403);
+    expect(await listIds()).not.toContain(id);
+    signInAs(owner);
+    expect((await send(id)).status).toBe(403);
+  });
+
+  it('when a larger group shrinks to two, but not while three remain', async () => {
+    const { owner, others, id } = await hub(2);
+    signInAs(others[0]);
+    await blockUser(jsonRequest('/api/huddle/blocks', { userId: owner.id }), NO_PARAMS);
+    expect((await send(id)).status).toBe(201);
+    expect(await listIds()).toContain(id);
+    signInAs(owner);
+    await remove(id, others[1].id);
+    expect((await send(id)).status).toBe(403);
+    signInAs(others[0]);
+    expect(await listIds()).not.toContain(id);
   });
 });
