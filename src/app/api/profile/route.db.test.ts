@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { prisma } from '@/lib/prisma';
-import { PATCH } from './route';
+import { GET, PATCH } from './route';
 import { NO_PARAMS, createUser } from '@/test/db/helpers';
 import { signInAs, signOut } from '@/test/db/session';
 
@@ -70,5 +70,22 @@ describe('profile personal details', () => {
   it('requires a session', async () => {
     signOut();
     expect((await patch({ location: 'Pune' })).status).toBe(401);
+  });
+});
+
+describe('profile avatar', () => {
+  it('saves, reads back, and clears with null', async () => {
+    signInAs(await createUser());
+    const avatar = { hair: 'curly', eyes: 'happy', background: 'mint' };
+    const saved = await (await patch({ avatar })).json();
+    expect(saved.avatar).toMatchObject(avatar);
+    expect((await (await GET(new Request('http://localhost/api/profile'), NO_PARAMS)).json()).avatar).toMatchObject(avatar);
+    expect((await (await patch({ avatar: null })).json()).avatar).toBeNull();
+  });
+
+  it('rejects an unknown option or part', async () => {
+    signInAs(await createUser());
+    expect((await patch({ avatar: { hair: 'mohawk' } })).status).toBe(400);
+    expect((await patch({ avatar: { cape: 'red' } })).status).toBe(400);
   });
 });

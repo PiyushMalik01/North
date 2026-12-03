@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 
 import { prisma } from '@/lib/prisma';
@@ -6,6 +7,7 @@ import { requireUser } from '@/lib/api/guard';
 import { route, readJson } from '@/lib/api/errors';
 import { enforce } from '@/lib/api/rate-limit';
 import { loadProfile } from '@/lib/profile/service';
+import { avatarSchema } from '@/lib/avatar/parts';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,6 +44,7 @@ const patchSchema = z
     pronouns: optionalText(40),
     branch: optionalText(120),
     weeklyHours: z.number().int().min(1).max(80).nullable().optional(),
+    avatar: avatarSchema.nullable().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
 
@@ -76,6 +79,7 @@ export const PATCH = route(async (req: Request) => {
       ...(patch.pronouns !== undefined ? { pronouns: patch.pronouns } : {}),
       ...(patch.branch !== undefined ? { branch: patch.branch } : {}),
       ...(patch.weeklyHours !== undefined ? { weeklyHours: patch.weeklyHours } : {}),
+      ...(patch.avatar !== undefined ? { avatar: patch.avatar ?? Prisma.DbNull } : {}),
     };
     if (Object.keys(profileFields).length > 0) {
       await tx.userProfile.upsert({

@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { notFound } from '@/lib/api/errors';
+import { resolveAvatar } from '@/lib/avatar/parts';
 import { levelFromXp, xpIntoLevel } from '@/lib/progress/service';
 
 /** The profile shape shared by `GET /api/profile` and the settings page, so the
@@ -30,6 +31,8 @@ export interface UserProfileView {
   pronouns: string | null;
   branch: string | null;
   weeklyHours: number | null;
+  /** Part name to option id, or null when the student has not built one. */
+  avatar: Record<string, string> | null;
   attributes: {
     depth: number;
     execution: number;
@@ -69,6 +72,7 @@ export async function loadProfile(userId: string): Promise<UserProfileView> {
           pronouns: true,
           branch: true,
           weeklyHours: true,
+          avatar: true,
           depth: true,
           execution: true,
           consistency: true,
@@ -108,6 +112,7 @@ export async function loadProfile(userId: string): Promise<UserProfileView> {
     pronouns: user.profile?.pronouns ?? null,
     branch: user.profile?.branch ?? null,
     weeklyHours: user.profile?.weeklyHours ?? null,
+    avatar: user.profile?.avatar ? resolveAvatar(user.profile.avatar) : null,
     attributes: {
       depth: user.profile?.depth ?? 0,
       execution: user.profile?.execution ?? 0,
