@@ -10,6 +10,7 @@ import {
   communitySearchSchema,
   slugify,
   nameKey,
+  escapeLike,
   userSearchSchema,
   startThreadSchema,
   blockSchema,
@@ -97,6 +98,12 @@ describe('createCommentSchema', () => {
     expect(
       createCommentSchema.safeParse({ postId: 'p1', body: 'x'.repeat(2001) }).success
     ).toBe(false);
+  });
+});
+
+describe('escapeLike', () => {
+  it('escapes backslash, percent and underscore', () => {
+    expect(escapeLike('50%_off\\')).toBe('50\\%\\_off\\\\');
   });
 });
 
