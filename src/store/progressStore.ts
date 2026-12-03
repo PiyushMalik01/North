@@ -58,14 +58,12 @@ const EMPTY_SERVER: ServerProgress = {
 
 interface LocalProgress {
   savedDriftIds: string[];
-  earnedGleamIds: string[];
   /** Events the learner has said they are attending, in flare. */
   registeredEventIds: string[];
 }
 
 const EMPTY_LOCAL: LocalProgress = {
   savedDriftIds: [],
-  earnedGleamIds: [],
   registeredEventIds: [],
 };
 
@@ -175,7 +173,6 @@ export const useProgressStore = create<ProgressState>()(
         partialize: (s) => ({
           ownerId: s.ownerId,
           savedDriftIds: s.savedDriftIds,
-          earnedGleamIds: s.earnedGleamIds,
           registeredEventIds: s.registeredEventIds,
         }),
         // v1/v2 persisted a fabricated 2340 XP and a 7-day streak. Discard it.
