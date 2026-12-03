@@ -5,38 +5,44 @@
 
 **Last audited**: 2026-08-22, after merging the design-system branch into main.
 Every box below was checked by reading the code, not from memory.
+The state sections were brought up to date on 2026-12-03 after "Section 2 - Assessment engine" (pull requests #21 to #30).
 A box is ticked only when the feature actually runs; partial work is left unticked with a note saying what exists and what is missing.
 
 Audit and remaining work: `docs/audit/2026-08-22-audit-and-fix-plan.md` (this file lives in `docs/` too).
 
 ---
 
-## Current State (August 2026, skill model updated 2026-12-03)
+## Current State (August 2026, updated 2026-12-03 after the assessment engine)
 
 The foundation is no longer missing.
-North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 30+ API route handlers, and a signed-in product of 30+ pages across 12 zones on one design system.
+North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 41 API route handler files, and a signed-in product of 30+ pages across 12 zones on one design system.
 
 - [x] Landing page, blog, intro story, dark/light theme system
 - [x] PostgreSQL (Supabase) via Prisma 7, with a versioned migration history
 - [x] Auth.js: credentials + Google, JWT sessions, role and suspension enforced
 - [x] Deny-by-default route gate (`src/proxy.ts`) plus per-handler authorization
-- [x] Backend API: content, progress, onboarding, profile, activity, dashboard,
-      leaderboard, huddle (rooms, chat, votes, reports), AI, and `/api/admin/*`
+- [x] Backend API: content, progress, onboarding, profile, activity,
+      leaderboard, assessments, quests, huddle (rooms, chat, votes, reports), AI, and `/api/admin/*`
 - [x] Shared design system - `src/components/app/ui` drives every zone
 - [x] Real data flow for progress, XP, streaks, the activity log, and the
       admin panel, all server-owned
-- [x] Server-side code grading in an isolated sandbox, with hidden test cases
-- [x] Test suite - 249 unit tests across 23 files, 73 database tests (`npm run test:db`) and 10 Playwright browser tests (`npm run test:e2e`, local database only); CI runs `Verify` and `Browser tests`. Line coverage was about 9% on 2026-12-01 and has not been re-measured
-- [ ] Assessments, quests, the drift feed, events, notifications and the job
-      market still read from static modules in `src/data/platform/`
+- [x] Server-side code grading in a worker sandbox, with hidden test cases; `POST /api/grade` is off unless `GRADER_ENABLED` is `true`
+- [x] Test suite - 407 unit tests across 29 files and 122 database tests across 16 files (both run on 2026-12-03), and 6 Playwright browser tests in 3 files, each run at desktop and phone width (`npm run test:e2e`, local database only); CI runs `Verify` and `Browser tests`
+- [ ] Line coverage was about 9% on 2026-12-01 and has not been re-measured
+- [x] Assessment engine: server-graded skill tests, a passing score completes the skill node, XP scaled by score; written answers marked by the AI or by an admin at `/admin/reviews`
+- [x] Quests counted and paid on the server (`src/lib/quests/`, `/api/quests`)
+- [x] Self-hosted fonts (`src/app/fonts`)
+- [ ] The drift feed, events, notifications, the job market and the leaderboard page
+      still read from static modules in `src/data/platform/`
 - [x] One skill-tree dataset - the database tree is the single source of truth (merged 2026-12-03, pull requests #14 to #19); `trace.ts` is deleted and `curriculum.ts` is seed data only
 - [x] Rate limits stored in Postgres (`RateLimitWindow`)
-- [ ] Not live yet: Vercel deployments fail because the build cannot reach the production database, and the shared database has neither new migration applied nor the tree seeded
-- [ ] Nothing can mark a skill done: every learner reads "0 of 25 proven" until the assessment engine exists
+- [ ] The shared database needs `npm run db:seed` (skills, questions, quests) from the owner's side, or skill tests have no questions
+- [ ] Skill tests have no coding section until the code runner exists (Section 3 of the work plan)
 - [ ] The exercise runner submits nowhere. The diagnostic page now redirects to prove
 
-**Biggest remaining gap**: quests, the drift feed, events and the job market still read
-from static modules rather than the database. See Milestone 9 and 10.
+**Biggest remaining gap**: the drift feed, events, the job market and the leaderboard page still
+read from static modules rather than the database, and skill tests have no coding section.
+See Milestone 4, 9 and 10.
 
 ---
 
@@ -48,7 +54,7 @@ from static modules rather than the database. See Milestone 9 and 10.
 - [x] Set up database connection and environment variables
 - [x] Install ORM (Prisma 7)
 - [x] Create initial schema: `User`, `Account`, `Session` tables
-- [x] Run first migration - five migrations, including RLS and integrity constraints
+- [x] Run first migration - eight migrations, including RLS, integrity constraints and the skill, rate limit and assessment tables
 - [x] Seed script for development data
 
 ### 0.2 - Authentication
@@ -130,13 +136,12 @@ Anything not explicitly listed as public now requires a session, and role plus s
 - [x] Admin "Skill tree" tab in `/admin/content`: publish or hide a tree, add and rename branches, add and edit skills, set prerequisites, edit lessons, retire and restore skills; material links must be http or https
 - [x] Sitemap built from published platform skills
 
-**Status**: met in code and merged to `main` on 2026-12-03, but not live.
-The shared database does not yet have the migration or the seeded tree, and Vercel builds are failing.
+**Status**: met in code and merged to `main`.
+A skill is now marked done by passing its test (Milestone 4).
 Remaining work:
-- Every learner reads "0 of 25 proven" until the assessment engine (Milestone 4) can mark a skill done.
 - Links between skills use the slug alone; they must carry the tree once subject trees exist.
-- Un-ticking a lesson still counts as activity for the day streak.
-- The eight practice quizzes in prove no longer mark skills, and skip-challenge questions sit in `src/data/skip-challenges.ts` until the assessment engine grades them on the server.
+- Finishing a course does not clear a skill node.
+- The old practice quizzes and the skip checks are deleted; `/diagnostic` redirects to `/prove`.
 
 ---
 
@@ -167,23 +172,27 @@ A new account reads 0 rather than a flattering constant, and local-only state is
 ### 4.1 - Assessment Schema
 - [x] `Assessment` table with an `AssessmentType` enum
 - [x] `AssessmentResult` table
-- [x] Coding challenges with hidden test cases (`src/lib/grader/testbank.ts`, server-only)
-- [ ] `QuizQuestion` table
-- [ ] Seed data: assessments per skill node
+- [x] Coding challenges with hidden test cases (`src/lib/grader/testbank.ts`, server-only); each names its skill
+- [x] `Question`, `AssessmentSection`, `AssessmentAttempt`, `AttemptSection` and `CodeSubmission` tables, and `AssessmentType.SKILL` (migration `20261204000000_assessment_engine`)
+- [x] Seed data: 350 questions for the 25 skills (6 quiz, 6 rapid-fire, 2 reasoning each) in `prisma/seeds/data/questions/`, loaded by `prisma/seeds/questions.ts`
 
 ### 4.2 - Assessment API
 - [x] `POST /api/grade` - grades a submission and returns the verdict
 - [x] Grading logic - the submission runs against the test cases in a sandbox
 - [x] Pass/fail determination - every test must pass
 - [x] XP awarded on first pass, through the same `applyActivity` path as everything else
-- [ ] `GET /api/assessments/[skillId]` and `[id]`
-- [ ] Auto-complete a skill node on pass
+- [x] `GET` and `POST /api/assessments`, `GET /api/assessments/attempts/[id]` and `POST /api/assessments/attempts/[id]/sections` (open and submit a section); answers are never sent before grading
+- [x] Server grading in `src/lib/assessments/`: weighted score rounded down, pass at `SkillNode.passPercent` (70 by default), attempts expire after two hours
+- [x] Auto-complete a skill node on pass, with XP scaled by the best passing score
+- [x] AI rubric for written answers (`rubric.ts`); below 0.7 confidence, or with no AI connected, the answer waits for an admin at `/admin/reviews` (`/api/admin/assessments/reviews`)
+- [x] Code similarity signal: a fingerprint of each passing code submission, written from `/api/grade`; no screen shows it
 
 ### 4.3 - Assessment Pages
 - [x] Challenge list (`/prove/code`) and challenge page (`/prove/code/[id]`)
 - [x] Coding exercise page with Monaco (`/skills/[slug]/exercise`)
 - [x] Results: per-test verdict, captured console output, runtime errors
-- [ ] Quiz assessment page
+- [x] Skill test list in the prove zone, the test runner at `/prove/test/[skill]`, the result page, and "Take the test" on the skill page
+- [x] Review queue for written answers (`/admin/reviews`)
 
 ### 4.4 - Code Execution
 - [x] Server-side execution in an isolated sandbox, and a test case runner
@@ -191,7 +200,10 @@ A new account reads 0 rather than a flattering constant, and local-only state is
 - [ ] Harden the sandbox to OS-level isolation (isolated-vm, container or micro-VM)
 
 **Done when**: Users can take coding and quiz assessments, get graded, and have skills auto-complete on pass.
-**Status**: coding challenges are graded for real; quizzes are not built.
+**Status**: met for quiz, rapid-fire and written sections; the coding section waits for the code runner.
+A skill test has three sections (quiz 25, rapid-fire 25, reasoning 50) and `CODING` exists in the schema but the engine ignores it.
+Coding challenges are graded for real and pay XP, but passing one does not complete a skill node.
+Reviewers are admins only.
 A submission runs in a Node worker on a fresh `vm` context with no Node globals, capped memory and a hard wall-clock kill, so an infinite loop cannot hang the request.
 Hidden test cases and their expected values never leave the server, so answers cannot be hard-coded to the visible checks.
 The `Grader` interface exists so the backend can be swapped for stronger isolation without touching callers; that hardening is the remaining work here.
@@ -252,9 +264,10 @@ A failed content fetch keeps what is already on screen rather than blanking the 
 - [x] User stats: XP, streaks, skills completed, time studied
 - [x] Level and rank system (`src/lib/progress/shared.ts`)
 - [x] Achievement badges - gleams, derived from real progress in `gleam-rules.ts`
-- [ ] XP for passing assessments - blocked on Milestone 4
+- [x] XP for passing assessments - scaled by the best passing score, once per test
+- [x] Quests with rewards, counted on the server
 
-**Status**: met, minus the assessment half.
+**Status**: met.
 The client no longer invents XP: it sends the intent, the server decides the reward and returns the new snapshot.
 
 ---
@@ -310,6 +323,9 @@ Track major technical decisions here so we remember why.
 | 2026-05-15 | Start with Next.js API routes, not separate NestJS | Faster MVP. One codebase. Can extract later. |
 | 2026-08-22 | Serve skill trees and the course catalog from typed data modules, not skill endpoints | The tree is authored content, not user data. Static data prerenders, stays type safe and needs no round trip. Progress, which is per user, still goes through the API. |
 | 2026-12-03 | Skill trees live in the database, and node state is computed on the server; this replaces the 2026-08-22 decision to serve trees from static modules | Three unrelated skill sets existed. A database tree can be edited by admins, owned by a college later, and joined to per-user progress. State is never stored or accepted from a client. |
+| 2026-12-03 | A skill is done only by passing its test: quiz 25, rapid-fire 25, reasoning 50, pass at `SkillNode.passPercent` | The explanation in the learner's own words carries the most weight. Weights live in `AssessmentSection` rows so later sections (mock exams) can compose their own. |
+| 2026-12-03 | Written answers are marked by the AI with a 0.7 confidence threshold, else by an admin | The AI cannot be the only judge. A low-confidence suggestion is kept and never shown to the learner before a reviewer acts. |
+| 2026-12-03 | Code similarity is a signal only | It never changes a verdict, XP or a response; it is stored for a reviewer. |
 | 2026-08-22 | One design system in `components/app/ui` for every zone | Three visual languages and six page widths were running at once. |
 | 2026-08-22 | Derive badges from progress rather than granting them through a store call | The granting call was never invoked, so badges stayed locked. Deriving is correct retroactively. |
 | 2026-08-22 | The server owns XP, streak, level and rank; the client only sends intent | The client used to award its own XP from localStorage, so the figures were only as honest as the browser. Local-only state is scoped to an account so it cannot leak between users. |
@@ -332,6 +348,6 @@ Track major technical decisions here so we remember why.
 
 ## Next Three Sessions
 
-1. **Get the skill model live**: fix the Vercel build, apply the two new migrations to the shared database and seed the tree.
-2. **Build the assessment engine (Milestone 4)**: quiz assessments, and let passing an assessment complete the skill node it belongs to rather than only awarding XP.
-3. **Move quests, events and the job market off static modules** onto the database, the way courses and progress already are.
+1. **Seed the shared database**: run `npm run db:seed` so skills, questions and quests exist where the app is deployed.
+2. **Build the code runner (Section 3)**: real isolation behind the `Grader` interface, more languages, and a coding section in skill tests.
+3. **Move events, the drift feed, the leaderboard page and the job market off static modules** onto the database, the way courses, progress and quests already are.
