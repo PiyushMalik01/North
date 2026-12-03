@@ -510,7 +510,8 @@ This is the most important table in the document.
 | Ghost runs on coding practice | Real, private | The learner's own best earlier sitting, from stored submissions; the times are measured in the browser. |
 | Perch leaderboard | Mock | Shows hardcoded people (`adminUsers`). The real `/api/leaderboard` and the opt-in setting are not connected to it. |
 | Ping inbox (`/ping`) | Real | Stored notifications sent by `notify()`, admin announcements from `/admin/announcements`, and the learner's own activity log. Read state is stored on the server. |
-| Drift feed, flare events, field jobs, chart | Static | Flare events are dated June. Chart shows every student the same grades. |
+| Study timetable (`/chart/timetable`), life planner (`/chart/planner`) | Real | Built from the learner's own plan and weekday hours; missed days repair themselves on read. |
+| Drift feed, flare events, field jobs, chart subjects, past papers, mocks | Static | Flare events are dated June. Chart shows every student the same grades. |
 | Dive playground | Real, browser only | Runs code on the page with no timeout; nothing is saved. |
 | Skill exercises (`/skills/[slug]/exercise`) | Practice only | A practice space: editor tabs, paste allowed, and a live preview in a sandboxed frame for HTML, CSS, JavaScript and TypeScript files, rebuilt when the learner presses Run (Ctrl+Enter). Nothing is graded, awarded or sent to the server; a draft is kept in the browser tab. It links to the skill test and, when the skill has one, a graded challenge. |
 | `/codespaces` | Redirect | Sends the old address to the real practice list at `/prove/code`. |
@@ -1193,3 +1194,48 @@ Admins publish and withdraw announcements at `/admin/announcements`.
 - Announcements go to every learner; there is no audience by college or role yet (Section 10's college broadcasts will call `notify()` per member instead).
 - An unread dot in the sidebar is not built; the count shows on the ping page only.
 - No email is sent for a notification yet (layer c).
+
+### Timetable and life planner (layer b)
+
+**Tables** (migration `20261212000100_study_planner`).
+
+- `UserProfile.studyMinutes`: seven weekday budgets in minutes, Monday first, 0 to 600, or empty when not set.
+  When empty the week is spread from `weeklyHours` (or the plan's default of 6 hours) by `spreadWeekly`, and the screen says so.
+- `StudySession`: one block of study for one skill on one IST day (`playDay`), with a status of `PLANNED`, `DONE` or `MISSED`, a position in the day and a `lighter` flag.
+  Unique on learner, day and skill.
+- `LifeCheckpoint`: a checkpoint the learner wrote, with a horizon (`WEEK`, `MONTH`, `HALF_YEAR`, `YEAR`) and the first day of its period.
+
+**The timetable rule** (`src/lib/planner/schedule.ts`, pure, and `timetable.ts`).
+
+- The order comes from `loadPlan` (Section 4), so the timetable, the plan card and the next move card cannot disagree.
+- Blocks are whole quarter hours, at most 90 minutes of one skill a day and at most three blocks a day; a skill appears once per day.
+- Every read repairs first, under a per-learner advisory lock: `PLANNED` blocks before today become `MISSED`, then every `PLANNED` block from today on is deleted and the next 14 days are rebuilt.
+  `DONE` and `MISSED` rows are history and are never rebuilt.
+- The lighter day: when the last day before today that had blocks has a missed block and nothing done, today runs at 60 percent of its budget (`LIGHTER_SHARE`), its blocks are flagged, and the learner gets one `REMINDER` notification (key `planner:lighter:<day>`).
+- Minutes already done today come out of today's budget, and a skill done today is not scheduled again today.
+- Done minutes are taken off the skill's remaining hours (`shortcut:` comment: the plan's hours also shrink as lessons are ticked).
+- Ticking a block pays nothing; skills still count only through lessons and tests.
+  Today and the last six days can be ticked; the future cannot.
+
+**The life planner** (`src/lib/planner/life.ts`, pure, and `lifeService.ts`).
+
+- Periods: this week, this month, this half-year (January or July), then every academic year (July to June) from the current one to graduation.
+- Graduation comes from `User.year` on a four-year degree; with no year set, year 1 is assumed and the screen says so.
+- Checkpoints from the plan are computed on read and never stored: the week lists this week's timetable per skill (done when its minutes are done), the month lists the 1-month bucket, the half-year the 3 and 6 month buckets, and the year holding the plan's end says when the plan finishes.
+- Each year carries two general suggestions for that year of study, labelled as suggestions.
+- The learner's own checkpoints are stored and slotted into their period; at most 100 per learner.
+
+**Endpoints.**
+
+| Route | What |
+|---|---|
+| `GET /api/planner/timetable` | Repair, rebuild and return the last 7 days, today and 13 days ahead, with counts. 60 a minute. |
+| `PUT /api/planner/timetable` | `{ minutes: [7 values, multiples of 15, 0 to 600] }`, or `[]` to go back to weekly hours. |
+| `POST /api/planner/sessions` | `{ day, nodeId, done }`: tick or untick one block. 400 outside today and the last six days, 404 for a block that is not the caller's. |
+| `GET /api/planner/life` | The life plan. |
+| `POST /api/planner/checkpoints`, `PATCH`/`DELETE /api/planner/checkpoints/[id]` | The learner's own checkpoints; `day` is any day inside the period. Only the owner can change one. |
+
+**Known limits.**
+
+- No reminder is sent before a study day yet; that needs the cron jobs of layer (c).
+- The class timetable that `/chart/timetable` used to show (static rooms and times) is gone from that page; `ChartView` still holds its unused `Timetable` function, which belongs to lane A's chart home.
