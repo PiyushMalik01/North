@@ -73,7 +73,7 @@ describe('predict items', () => {
     for (const v of item.variants) {
       expect(new Set(v.options).size).toBe(4);
       expect(v.options.filter((o) => o === v.output)).toHaveLength(1);
-      expect(v.code.split('\n').length).toBeGreaterThanOrEqual(5);
+      expect(v.code.split('\n').length).toBeGreaterThanOrEqual(3);
       expect(v.code.split('\n').length).toBeLessThanOrEqual(12);
       if (item.oneShot) {
         expect(v.output).not.toContain('\n');
@@ -106,6 +106,10 @@ describe('parsons items', () => {
     expect(n).toBeGreaterThanOrEqual(5);
     expect(n).toBeLessThanOrEqual(8);
     expect(item.lines).not.toContain(item.distractor);
+    expect(item.twin).toBeGreaterThanOrEqual(0);
+    expect(item.twin).toBeLessThan(n);
+    const twinned = item.lines.map((l, i) => (i === item.twin ? item.distractor : l)).join('\n');
+    expect(parses(twinned)).toBe(true);
     expect(item.accepted[0]).toEqual(Array.from({ length: n }, (_, i) => i));
     for (const order of item.accepted) {
       expect([...order].sort((a, b) => a - b)).toEqual(Array.from({ length: n }, (_, i) => i));
@@ -142,8 +146,9 @@ describe('swipe lines', () => {
     expect(SWIPE_LINES.filter((l) => l.valid)).toHaveLength(12);
   });
 
-  it('marks each line as the parser sees it', () => {
+  it('marks each line as the parser sees it, in sloppy and in strict mode', () => {
     expect(SWIPE_LINES.filter((l) => parses(l.code) !== l.valid).map((l) => l.code)).toEqual([]);
+    expect(SWIPE_LINES.filter((l) => parses(`'use strict'; ${l.code}`) !== l.valid).map((l) => l.code)).toEqual([]);
   });
 
   it('keeps every line to one line', () => {

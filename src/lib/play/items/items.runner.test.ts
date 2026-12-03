@@ -135,7 +135,7 @@ Promise.resolve().then(() => ${call}).then((v) => console.log(String(v)), (e) =>
   const PARSONS_CALLS: Record<string, [call: string, expected: string]> = {
     'parsons:sum-array': ['sum([1, 2, 3, 4])', '10'],
     'parsons:max-of': ['maxOf([3, 9, 2])', '9'],
-    'parsons:reverse-words': ["reverseWords('a b c')", 'c b a'],
+    'parsons:reverse-words': ["reverseWords('learn to code')", 'code to learn'],
     'parsons:factorial': ['factorial(5)', '120'],
     'parsons:is-palindrome': ["isPalindrome('Level')", 'true'],
     'parsons:count-words': ["JSON.stringify(countWords('a b a'))", '{"a":2,"b":1}'],
@@ -145,7 +145,7 @@ Promise.resolve().then(() => ${call}).then((v) => console.log(String(v)), (e) =>
     'parsons:title-case': ["titleCase('hello north')", 'Hello North'],
   };
 
-  it('every accepted Parsons order works', async () => {
+  it('every accepted Parsons order works, and its distractor twin breaks it', async () => {
     const jobs = PARSONS_ITEMS.flatMap((i) =>
       i.accepted.map((order, n) => ({ id: `${i.key}#${n}`, key: i.key, code: order.map((k) => i.lines[k]).join('\n') }))
     );
@@ -156,5 +156,14 @@ Promise.resolve().then(() => ${call}).then((v) => console.log(String(v)), (e) =>
     }));
     expect(Object.keys(PARSONS_CALLS).sort()).toEqual(PARSONS_ITEMS.map((i) => i.key).sort());
     expect(got.filter((g) => g.actual !== g.expected)).toEqual([]);
+
+    const twinned = await pool(PARSONS_ITEMS, async (i) => ({
+      key: i.key,
+      actual: await callAfter(
+        i.lines.map((l, n) => (n === i.twin ? i.distractor : l)).join('\n'),
+        PARSONS_CALLS[i.key][0]
+      ),
+    }));
+    expect(twinned.filter((t) => t.actual === PARSONS_CALLS[t.key][1])).toEqual([]);
   });
 });
