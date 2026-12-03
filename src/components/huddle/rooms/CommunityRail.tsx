@@ -61,8 +61,7 @@ export function CommunityRail({
         maxLength={50}
         aria-label="Search communities"
         placeholder="search communities"
-        className="w-full rounded-lg border bg-transparent px-3 py-1.5 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus-visible:border-[var(--text-secondary)]"
-        style={{ borderColor: 'var(--scene-card-border)' }}
+        className="w-full rounded-lg border bg-transparent px-3 py-1.5 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] border-[var(--scene-card-border)] focus-visible:border-[var(--text-secondary)]"
       />
 
       <button
