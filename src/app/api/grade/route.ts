@@ -45,7 +45,7 @@ export const POST = route(async (request: Request) => {
   }
 
   // 20 submissions a minute is far above deliberate use and far below abuse.
-  enforce(callerKey(request, user.id), 20, 60_000);
+  await enforce(callerKey(request, user.id), 20, 60_000);
 
   const parsed = bodySchema.safeParse(await readJson(request));
   if (!parsed.success) throw badRequest('challengeId and source are required');

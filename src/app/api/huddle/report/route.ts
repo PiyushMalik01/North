@@ -14,7 +14,7 @@ import { enforce } from '@/lib/api/rate-limit';
  */
 export const POST = route(async (req: Request) => {
   const me = await getCurrentUser();
-  enforce(`report:${me.id}`, 20, 60_000);
+  await enforce(`report:${me.id}`, 20, 60_000);
 
   const { postId, commentId, reason, note } = reportSchema.parse(await readJson(req));
 

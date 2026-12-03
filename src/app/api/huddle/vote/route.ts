@@ -14,7 +14,7 @@ import { enforce } from '@/lib/api/rate-limit';
  */
 export const POST = route(async (req: Request) => {
   const me = await getCurrentUser();
-  enforce(`vote:${me.id}`, 120, 60_000);
+  await enforce(`vote:${me.id}`, 120, 60_000);
 
   const { postId, commentId, value } = voteSchema.parse(await readJson(req));
 
