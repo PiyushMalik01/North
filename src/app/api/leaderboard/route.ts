@@ -49,28 +49,26 @@ export const GET = route(async (req: Request) => {
 
   if (range === 'all-time') {
     const rows = await prisma.userProfile.findMany({
-      where: { leaderboardOptIn: true },
+      where: { leaderboardOptIn: true, user: { status: 'ACTIVE' } },
       orderBy: [{ xp: 'desc' }, { userId: 'asc' }],
       take: TOP_N,
       select: {
         userId: true,
         xp: true,
         dayStreak: true,
-        user: { select: { name: true, email: true, status: true } },
+        user: { select: { name: true, email: true } },
       },
     });
 
-    const standings = rows
-      .filter((r) => r.user.status === 'ACTIVE')
-      .map((r, i) => ({
-        id: r.userId,
-        name: r.user.name ?? r.user.email.split('@')[0],
-        xp: r.xp,
-        level: levelFromXp(r.xp),
-        streak: r.dayStreak,
-        rank: i + 1,
-        you: r.userId === viewer.id,
-      }));
+    const standings = rows.map((r, i) => ({
+      id: r.userId,
+      name: r.user.name ?? r.user.email.split('@')[0],
+      xp: r.xp,
+      level: levelFromXp(r.xp),
+      streak: r.dayStreak,
+      rank: i + 1,
+      you: r.userId === viewer.id,
+    }));
 
     return NextResponse.json<LeaderboardResponse>({
       range,
@@ -141,7 +139,7 @@ async function meRow(
   if (!profile) return null;
 
   const ahead = await prisma.userProfile.count({
-    where: { leaderboardOptIn: true, xp: { gt: profile.xp } },
+    where: { leaderboardOptIn: true, user: { status: 'ACTIVE' }, xp: { gt: profile.xp } },
   });
 
   return {

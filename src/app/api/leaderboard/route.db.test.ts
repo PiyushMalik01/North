@@ -14,13 +14,35 @@ describe('GET /api/leaderboard', () => {
   it('lists only people who opted in', async () => {
     const shown = await createUser();
     const hidden = await createUser();
-    await prisma.userProfile.create({ data: { userId: shown.id, xp: 300, leaderboardOptIn: true } });
-    await prisma.userProfile.create({ data: { userId: hidden.id, xp: 900, leaderboardOptIn: false } });
+    await prisma.userProfile.create({
+      data: { userId: shown.id, xp: 300, leaderboardOptIn: true },
+    });
+    await prisma.userProfile.create({
+      data: { userId: hidden.id, xp: 900, leaderboardOptIn: false },
+    });
 
     signInAs(hidden);
     const body = await (await get()).json();
     expect(body.optedIn).toBe(false);
     expect(body.standings.map((row: { id: string }) => row.id)).toEqual([shown.id]);
+  });
+
+  it('leaves suspended accounts off the board and out of the rank', async () => {
+    const shown = await createUser();
+    const suspended = await createUser();
+    await prisma.user.update({ where: { id: suspended.id }, data: { status: 'SUSPENDED' } });
+    await prisma.userProfile.create({
+      data: { userId: shown.id, xp: 300, leaderboardOptIn: true },
+    });
+    await prisma.userProfile.create({
+      data: { userId: suspended.id, xp: 900, leaderboardOptIn: true },
+    });
+
+    signInAs(shown);
+    const body = await (await get()).json();
+    expect(body.standings.map((row: { id: string; rank: number }) => [row.id, row.rank])).toEqual([
+      [shown.id, 1],
+    ]);
   });
 
   it('keeps opted-in people on the weekly board when others earn more', async () => {
