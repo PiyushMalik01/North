@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { GET } from './route';
 import { PUT } from './track/route';
+import { GET as getPlan } from './plan/route';
 import { NO_PARAMS, createSkillTree, createUser, getRequest } from '@/test/db/helpers';
 import { signInAs, signOut } from '@/test/db/session';
 
@@ -54,5 +55,34 @@ describe('recommendations', () => {
     expect((await put([second.id])).status).toBe(400);
     expect((await put([first.id, first.id])).status).toBe(400);
     expect((await put(Array.from({ length: 31 }, (_, i) => `n${i}`))).status).toBe(400);
+  });
+});
+
+describe('plan', () => {
+  it('requires a session', async () => {
+    signOut();
+    expect((await getPlan(getRequest('/api/recommendations/plan'), NO_PARAMS)).status).toBe(401);
+  });
+
+  it('buckets a seeded tree and moves nodes earlier with more weekly hours', async () => {
+    const { first, second, third } = await createSkillTree();
+    const user = await createUser();
+    signInAs(user);
+    const read = async () => (await getPlan(getRequest('/api/recommendations/plan'), NO_PARAMS)).json();
+
+    // Nodes are 2 hours each, so 6 hours total; the default of 6 a week takes 1 week.
+    const assumed = await read();
+    expect(assumed).toMatchObject({ weeklyHours: 6, assumedHours: true, totalHours: 6, weeks: 1 });
+    expect(assumed.buckets[0].nodes.map((n: { nodeId: string }) => n.nodeId)).toEqual([first.id, second.id, third.id]);
+
+    await prisma.userProfile.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, weeklyHours: 1 },
+      update: { weeklyHours: 1 },
+    });
+    const slow = await read();
+    expect(slow).toMatchObject({ weeklyHours: 1, assumedHours: false, weeks: 6 });
+    expect(slow.buckets[0].nodes).toHaveLength(2);
+    expect(slow.buckets[1].nodes).toHaveLength(1);
   });
 });
