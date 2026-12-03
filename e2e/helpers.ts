@@ -316,3 +316,33 @@ export async function forgetLessonPractice(lessonId: string): Promise<void> {
     ]);
   });
 }
+
+/**
+ * Give a learner something to practise: `count` practice questions on one skill
+ * and that skill passed three days ago (so an echo is due). The questions are
+ * removed by `forgetPractice`; the pass goes with the learner.
+ */
+export async function seedPractice(learner: Learner, count: number): Promise<void> {
+  await withDb(async (db) => {
+    const { rows } = await db.query<{ id: string }>('SELECT id FROM "SkillNode" ORDER BY id LIMIT 1');
+    const skillId = rows[0]?.id;
+    if (!skillId) throw new Error('The seed has no skill node');
+    for (let i = 0; i < count; i++) {
+      await db.query(
+        `INSERT INTO "Question" (id, key, "skillId", kind, prompt, options, "answerIndex", explanation, practice, "updatedAt")
+         VALUES ($1, $1, $2, 'QUIZ', $3, ARRAY['alpha','beta','gamma','delta'], 1, 'Because beta.', true, now())`,
+        [`e2e-play-${learner.id}-${i}`, skillId, `Practice question ${i + 1}?`]
+      );
+    }
+    await db.query(
+      `INSERT INTO "UserSkillProgress" (id, "userId", "skillId", status, "completedAt", "updatedAt")
+       VALUES ($1, $2, $3, 'COMPLETED', now() - interval '3 days', now())`,
+      [`e2e-play-pass-${learner.id}`, learner.id, skillId]
+    );
+  });
+}
+
+/** Removes every practice question `seedPractice` made. */
+export async function forgetPractice(): Promise<void> {
+  await withDb((db) => db.query(`DELETE FROM "Question" WHERE key LIKE 'e2e-play-%'`));
+}
