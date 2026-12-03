@@ -157,7 +157,15 @@ describe('POST /api/grade', () => {
       expect((await res.json()).passed).toBe(true);
       const rows = await prisma.codeSubmission.findMany();
       expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ userId: user.id, challengeId: 'sum-array', source: reduceSolution });
+      expect(rows[0]).toMatchObject({
+        userId: user.id,
+        challengeId: 'sum-array',
+        source: reduceSolution,
+        language: 'javascript',
+        passed: true,
+        passedCount: 5,
+        total: 5,
+      });
       expect(rows[0].fingerprint.length).toBeGreaterThan(0);
       expect(rows[0].similarToId).toBeNull();
     });
@@ -212,13 +220,65 @@ describe('POST /api/grade', () => {
       expect(row.fingerprint).toEqual([]);
     });
 
-    it('stores nothing for a failing submission', async () => {
+    it('stores a failing submission without a similarity signal', async () => {
       await seedSkillNode();
-      signInAs(await createUser());
+      const user = await createUser();
+      signInAs(user);
       vi.mocked(grader.grade).mockResolvedValue(verdict(false));
       const res = await submit();
       expect((await res.json()).passed).toBe(false);
-      expect(await prisma.codeSubmission.count()).toBe(0);
+      const [row] = await prisma.codeSubmission.findMany();
+      expect(row).toMatchObject({
+        userId: user.id,
+        language: 'python',
+        passed: false,
+        passedCount: 0,
+        total: 5,
+        similarity: null,
+        similarToId: null,
+      });
+      expect(row.fingerprint).toEqual([]);
+    });
+
+    it('compares a pass only with other learners passes, never their failures', async () => {
+      await seedSkillNode();
+      signInAs(await createUser());
+      vi.mocked(grader.grade).mockResolvedValue(verdict(false));
+      await submitJs(reduceSolution);
+      vi.mocked(grader.grade).mockResolvedValue(verdict(true));
+      signInAs(await createUser());
+      await submitJs(renamedSolution);
+      const rows = await prisma.codeSubmission.findMany({ orderBy: { createdAt: 'asc' } });
+      expect(rows.map((r) => r.passed)).toEqual([false, true]);
+      expect(rows[1]).toMatchObject({ similarity: 0, similarToId: null });
+    });
+  });
+
+  describe('history bound', () => {
+    it('keeps the newest 30 per learner and challenge and leaves other learners alone', async () => {
+      await seedSkillNode();
+      const other = await createUser();
+      signInAs(other);
+      await submit();
+      const user = await createUser();
+      signInAs(user);
+      // The route allows 20 submissions a minute, so the first 30 are seeded directly.
+      await prisma.codeSubmission.createMany({
+        data: Array.from({ length: 30 }, (_, i) => ({
+          userId: user.id,
+          challengeId: 'sum-array',
+          source: `attempt ${i}`,
+          createdAt: new Date(Date.UTC(2026, 0, 1, 0, i)),
+        })),
+      });
+      await submitSource('attempt 30');
+      const mine = await prisma.codeSubmission.findMany({
+        where: { userId: user.id },
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(mine).toHaveLength(30);
+      expect(mine[0].source).toBe('attempt 1');
+      expect(await prisma.codeSubmission.count({ where: { userId: other.id } })).toBe(1);
     });
   });
 });

@@ -10,7 +10,7 @@ import { grader } from '@/lib/grader';
 import { LANGUAGE_IDS } from '@/lib/grader/languages';
 import { findChallenge } from '@/lib/grader/testbank';
 import { RunnerError, type GraderResult } from '@/lib/grader/types';
-import { MAX_SOURCE, similaritySignal } from '@/lib/grader/submission';
+import { MAX_SOURCE, recordSubmission, similaritySignal } from '@/lib/grader/submission';
 import { graderEnabled } from '@/lib/grader/enabled';
 
 // Submitted code runs in the Piston runner, never here; this route only talks to it.
@@ -122,16 +122,14 @@ export const POST = route(async (request: Request) => {
       },
     });
 
-    if (result.passed) {
-      await tx.codeSubmission.create({
-        data: {
-          userId: user.id,
-          challengeId: challenge.id,
-          source: parsed.data.source,
-          ...signal,
-        },
-      });
-    }
+    await recordSubmission(tx, {
+      userId: user.id,
+      challengeId: challenge.id,
+      language,
+      source: parsed.data.source,
+      result,
+      signal,
+    });
 
     if (firstPass) xpAwarded = challenge.xp ?? 0;
 
