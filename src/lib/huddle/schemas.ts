@@ -33,9 +33,29 @@ export const sendMessageSchema = z.object({
 
 export const readSchema = z.object({ messageId: id });
 
-export const membershipSchema = z.object({
-  communitySlug: z.string().min(1).max(64),
+export const createCommunitySchema = z.object({
+  name: z.string().trim().min(3).max(50),
+  description: z.string().trim().min(1).max(300),
+  forCollege: z.boolean().optional(),
 });
+
+export const communitySearchSchema = z.object({
+  q: z.string().trim().max(50).optional(),
+});
+
+/** Lower case letters and digits joined by hyphens; never empty. */
+export function slugify(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || 'community';
+}
+
+/** Two names with the same key differ only by case or spacing. */
+export function nameKey(name: string): string {
+  return name.toLowerCase().replace(/\s+/g, '');
+}
 
 export const reportSchema = z
   .object({

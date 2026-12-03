@@ -1,8 +1,13 @@
-/** Shared DTOs for the huddle API — used by both route handlers and the frontend. */
+/** Shared DTOs for the huddle API - used by both route handlers and the frontend. */
 
 export interface HuddleUser {
   id: string;
   name: string;
+}
+
+/** The caller: the public user plus the college they set on their profile. */
+export interface MeDTO extends HuddleUser {
+  college: string | null;
 }
 
 export interface CommunityDTO {
@@ -10,6 +15,8 @@ export interface CommunityDTO {
   slug: string;
   name: string;
   description: string;
+  college: string | null;
+  owned: boolean;
   memberCount: number;
   postCount: number;
   joined: boolean;

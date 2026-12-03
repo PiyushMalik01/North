@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  keepPreviousData,
   useQuery,
   useInfiniteQuery,
   useMutation,
@@ -13,6 +14,7 @@ import type {
   CommentDTO,
   CommunityDTO,
   HuddleUser,
+  MeDTO,
   MessageDTO,
   Page,
   PostDTO,
@@ -27,11 +29,15 @@ type VoteInput = { postId?: string; commentId?: string; value: number };
 // ─── Queries ──────────────────────────────────────────────
 
 export function useMe() {
-  return useQuery({ queryKey: qk.me, queryFn: () => apiGet<HuddleUser>('/api/huddle/me'), staleTime: Infinity });
+  return useQuery({ queryKey: qk.me, queryFn: () => apiGet<MeDTO>('/api/huddle/me'), staleTime: 60_000 });
 }
 
-export function useCommunities() {
-  return useQuery({ queryKey: qk.communities, queryFn: () => apiGet<CommunityDTO[]>('/api/huddle/communities') });
+export function useCommunities(q = '') {
+  return useQuery({
+    queryKey: [...qk.communities, q],
+    queryFn: () => apiGet<CommunityDTO[]>(`/api/huddle/communities${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+    placeholderData: keepPreviousData,
+  });
 }
 
 /**
@@ -45,14 +51,25 @@ export function useMembership() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ communitySlug, join }: { communitySlug: string; join: boolean }) =>
-      apiSend<CommunityDTO[]>('/api/huddle/communities', join ? 'POST' : 'DELETE', {
-        communitySlug,
-      }),
-    onSuccess: (communities) => {
-      qc.setQueryData(qk.communities, communities);
+      apiSend<void>(
+        `/api/huddle/communities/${encodeURIComponent(communitySlug)}/membership`,
+        join ? 'POST' : 'DELETE'
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.communities });
       // Leaving hides that community's posts from the caller's feed.
       qc.invalidateQueries({ queryKey: ['huddle', 'feed'] });
     },
+  });
+}
+
+/** Create a community; the caller then selects it from the returned DTO. */
+export function useCreateCommunity() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { name: string; description: string; forCollege: boolean }) =>
+      apiPost<CommunityDTO>('/api/huddle/communities', vars),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.communities }),
   });
 }
 
