@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/app/ui/PageHeader';
 import { ZoneTabs } from '@/components/app/ZoneSubnav';
 import { ThreadList } from './ThreadList';
 import { Conversation } from './Conversation';
+import { NewChatDialog } from './NewChatDialog';
 
 /**
  * Two-pane chat: thread list plus conversation, single-pane with a back button
@@ -18,6 +19,7 @@ import { Conversation } from './Conversation';
  */
 export function ChatView() {
   const [selected, setSelected] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const { data: threads } = useThreads();
   const current = threads?.find((t) => t.id === selected) ?? null;
 
@@ -38,16 +40,12 @@ export function ChatView() {
           className={cn('w-full md:w-80', selected && 'hidden md:block')}
           style={{ borderRight: '1px solid var(--line)' }}
         >
-          <ThreadList selectedId={selected} onSelect={setSelected} />
+          <ThreadList selectedId={selected} onSelect={setSelected} onNew={() => setCreating(true)} />
         </div>
 
         <div className={cn('min-w-0 flex-1', !selected && 'hidden md:flex')}>
           {selected && current ? (
-            <Conversation
-              threadId={selected}
-              title={current.title}
-              onBack={() => setSelected(null)}
-            />
+            <Conversation key={selected} thread={current} onBack={() => setSelected(null)} />
           ) : (
             <div className="hidden h-full w-full flex-col items-center justify-center gap-1 px-6 text-center md:flex">
               <p className="text-[14px] font-bold text-[var(--ink)]">No conversation open</p>
@@ -58,6 +56,7 @@ export function ChatView() {
           )}
         </div>
       </div>
+      <NewChatDialog open={creating} onOpenChange={setCreating} onCreated={setSelected} />
     </div>
   );
 }

@@ -63,3 +63,8 @@ export function clientId(): string {
   counter += 1;
   return `c_${Date.now().toString(36)}_${counter}`;
 }
+
+export const qkChat = {
+  people: (q: string) => ['huddle', 'people', q] as QueryKey,
+  blocks: ['huddle', 'blocks'] as QueryKey,
+};

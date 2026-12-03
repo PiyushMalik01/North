@@ -9,7 +9,7 @@ import {
   type InfiniteData,
   type QueryKey,
 } from '@tanstack/react-query';
-import { apiGet, apiPost, apiSend, qk } from './client';
+import { apiGet, apiPost, apiSend, qk, qkChat } from './client';
 import type {
   CommentDTO,
   CommunityDTO,
@@ -17,6 +17,7 @@ import type {
   MeDTO,
   MessageDTO,
   Page,
+  PersonDTO,
   PostDTO,
   ThreadDTO,
 } from './types';
@@ -248,6 +249,53 @@ export function useCreateComment(postId: string) {
           );
         return { ...old, post, comments: insert(old.comments) };
       });
+    },
+  });
+}
+
+// --- Chats and blocks ---
+
+export function usePeopleSearch(q: string) {
+  return useQuery({
+    queryKey: qkChat.people(q),
+    queryFn: () => apiGet<PersonDTO[]>(`/api/huddle/users?q=${encodeURIComponent(q)}`),
+    enabled: q.length >= 2,
+  });
+}
+
+export function useStartThread() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { userIds: string[]; name?: string }) =>
+      apiPost<ThreadDTO>('/api/huddle/threads', vars),
+    // Returned so the new thread is in the list before the screen opens it.
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.threads }),
+  });
+}
+
+export function useLeaveThread(threadId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiPost<{ ok: true }>(`/api/huddle/threads/${threadId}/leave`, {}),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.threads }),
+  });
+}
+
+export function useBlocks() {
+  return useQuery({
+    queryKey: qkChat.blocks,
+    queryFn: () => apiGet<HuddleUser[]>('/api/huddle/blocks'),
+  });
+}
+
+export function useSetBlock() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, block }: { userId: string; block: boolean }) =>
+      apiSend<{ ok: true }>('/api/huddle/blocks', block ? 'POST' : 'DELETE', { userId }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qkChat.blocks });
+      qc.invalidateQueries({ queryKey: qk.threads });
     },
   });
 }
