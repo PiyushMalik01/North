@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/huddle/session';
-import { route, notFound } from '@/lib/api/errors';
+import { requireUser } from '@/lib/api/guard';
+import { route, notFound, forbidden } from '@/lib/api/errors';
+import { DAILY_BUG_POST_PREFIX } from '@/lib/play/dailybug';
 import { loadAwards } from '@/lib/huddle/awards';
 import type { CommentDTO, PostDTO } from '@/lib/huddle/types';
 
@@ -22,6 +24,14 @@ export const GET = route(async (_req: Request, ctx: { params: Promise<{ id: stri
     },
   });
   if (!post) throw notFound('Post not found');
+  // The Daily Bug thread stays shut until the learner has had their try (admins read it always).
+  if (id.startsWith(DAILY_BUG_POST_PREFIX) && (await requireUser()).role !== 'ADMIN') {
+    const tried = await prisma.dailyPuzzleAttempt.findFirst({
+      where: { userId: me.id, puzzleId: id.slice(DAILY_BUG_POST_PREFIX.length), finishedAt: { not: null } },
+      select: { id: true },
+    });
+    if (!tried) throw forbidden('Try today’s bug first');
+  }
 
   const comments = await prisma.comment.findMany({
     where: { postId: id, removedAt: null },
