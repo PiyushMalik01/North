@@ -2,6 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
+import type { ExplainResultDTO } from '@/lib/lessons/practice';
 import { postExplain } from '@/lib/lessons/client';
 import { useAbsorbXp } from './useAbsorbXp';
 
@@ -20,6 +21,7 @@ export function LessonExplain({ lessonId, prompt }: { lessonId: string; prompt: 
   const [text, setText] = useState('');
   const [modelAnswer, setModelAnswer] = useState<string | null>(null);
   const [verdict, setVerdict] = useState<{ gotIt: boolean; xp: number } | null>(null);
+  const [ai, setAi] = useState<ExplainResultDTO['ai'] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -36,8 +38,10 @@ export function LessonExplain({ lessonId, prompt }: { lessonId: string; prompt: 
     setBusy(false);
     if (!res.ok) return setError(res.message);
     setModelAnswer(res.data.modelAnswer);
-    // The first call only reveals (gotIt false); the verdict comes from the buttons.
-    if (modelAnswer !== null) setVerdict({ gotIt, xp: res.data.xp });
+    if (res.data.ai) setAi(res.data.ai);
+    // A pass has nothing left to earn. Otherwise the first call only reveals and the buttons give the verdict.
+    if (res.data.ai?.passed) setVerdict({ gotIt: true, xp: res.data.xp });
+    else if (modelAnswer !== null) setVerdict({ gotIt, xp: res.data.xp });
     absorb(res.data.progress);
   };
 
@@ -87,6 +91,14 @@ export function LessonExplain({ lessonId, prompt }: { lessonId: string; prompt: 
             <p className="text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Model answer</p>
             <p className="mt-1 text-sm text-[var(--text-primary)]">{modelAnswer}</p>
           </div>
+          {ai && (
+            <div>
+              <p className="text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
+                North&apos;s mark: {ai.score}
+              </p>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">{ai.feedback}</p>
+            </div>
+          )}
           {verdict ? (
             <p className="text-sm text-[var(--text-secondary)]">
               {verdict.gotIt ? 'Nice.' : 'Read it once more, then try again later.'}

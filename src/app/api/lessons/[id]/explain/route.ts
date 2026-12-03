@@ -20,6 +20,7 @@ const bodySchema = z
 export const POST = route(async (req: Request, ctx: Ctx) => {
   const user = await requireUser();
   await enforce(`lesson-explain:${user.id}`, 60, 60_000);
+  await enforce(`lesson-explain-ai:${user.id}`, 10, 60_000);
   const id = idSchema.parse((await ctx.params).id);
   const body = bodySchema.parse(await readJson(req));
   return NextResponse.json(await submitExplanation(user.id, id, body));
