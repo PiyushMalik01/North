@@ -15,6 +15,8 @@ export async function playRequest<T>(url: string, body?: unknown): Promise<T> {
       method: body === undefined && url.endsWith('/today') ? 'GET' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
+      // A call that hangs is shown as a network failure, so it ends in a retry and never a spinner.
+      signal: AbortSignal.timeout(15_000),
     });
   } catch {
     throw new PlayError(0, 'network');
@@ -23,20 +25,34 @@ export async function playRequest<T>(url: string, body?: unknown): Promise<T> {
   return (await res.json()) as T;
 }
 
-/** What to tell the learner for each status, and whether trying again can help. */
-export function describeError(error: PlayError): { text: string; retry: boolean } {
+export type PlayCall = 'load' | 'open' | 'answer';
+
+const WHAT: Record<PlayCall, string> = {
+  load: 'load your Stack',
+  open: 'open this card',
+  answer: 'send your answer',
+};
+
+/** What to tell the learner for each status and call, and whether trying again can help. */
+export function describeError(error: PlayError, call: PlayCall): { text: string; retry: boolean } {
+  const what = WHAT[call];
+  const kept = call === 'answer' ? ' Your answer was not lost.' : '';
   switch (error.status) {
     case 0:
-      return { text: 'Could not reach the server. Check your connection.', retry: true };
+      return { text: `Could not ${what}: no answer from the server. Check your connection.${kept}`, retry: true };
     case 401:
       return { text: 'Your session ended. Sign in again to carry on.', retry: false };
     case 404:
-      return { text: 'This card is gone. Skip it to carry on.', retry: false };
+      return call === 'load'
+        ? { text: 'Could not find your Stack.', retry: true }
+        : { text: 'This card is gone. Skip it to carry on.', retry: false };
     case 409:
-      return { text: 'This card is out of step with the server. Try again.', retry: true };
+      return { text: `Could not ${what}: the card is out of step with the server.${kept}`, retry: true };
     case 429:
-      return { text: 'Too many tries in a short time. Wait a moment, then try again.', retry: true };
+      return { text: `Too many tries in a short time. Wait a moment, then try again.${kept}`, retry: true };
+    case 400:
+      return { text: `The server did not accept that request to ${what}.`, retry: false };
     default:
-      return { text: 'Something went wrong on our side. Your answer was not lost; try again.', retry: true };
+      return { text: `Something went wrong on our side while trying to ${what}.${kept}`, retry: true };
   }
 }

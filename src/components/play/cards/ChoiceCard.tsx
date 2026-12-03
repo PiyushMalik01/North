@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { isTyping } from '../keys';
 import { cn } from '@/lib/utils';
 import type { ChoicePayload, ChoiceReveal, EchoResponse, JsonValue } from '@/lib/play/types';
 import type { CardProps } from './types';
@@ -41,9 +42,17 @@ function ChoiceCard({ payload, locked, reveal, onRespond, echo }: CardProps & { 
     if (!locked && picked !== null) onRespond({ choice: picked, confidence });
   }
 
+  // One listener for the life of the card; `latest` always holds this render's handlers.
+  const latest = useRef({ pick, sure, count });
   useEffect(() => {
+    latest.current = { pick, sure, count };
+  });
+  const heading = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    heading.current?.focus();
     function onKey(e: KeyboardEvent) {
-      if (locked || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
+      const { pick, sure, count } = latest.current;
       const n = Number(e.key);
       if (n >= 1 && n <= count) pick(n - 1);
       const level = CONFIDENCE.find((c) => c.key === e.key.toLowerCase());
@@ -51,13 +60,19 @@ function ChoiceCard({ payload, locked, reveal, onRespond, echo }: CardProps & { 
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, [echo]);
 
   if (!choice) return <p className="text-[15px] font-semibold">This card is not available yet.</p>;
 
   return (
     <div>
-      <p className="text-[17px] font-bold leading-snug text-[var(--ink)]">{choice.prompt}</p>
+      <p
+        ref={heading}
+        tabIndex={-1}
+        className="text-[17px] font-bold leading-snug text-[var(--ink)] outline-none"
+      >
+        {choice.prompt}
+      </p>
       <ol className="mt-4 flex flex-col gap-2.5">
         {choice.options.map((option, i) => {
           const right = answer?.answerIndex === i;

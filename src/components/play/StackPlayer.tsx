@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { Layers, RefreshCw } from 'lucide-react';
 import { ROUTES } from '@/constants';
@@ -15,6 +15,7 @@ import { Clock } from './Clock';
 import { Recap } from './Recap';
 import { Verdict } from './Verdict';
 import { describeError } from './api';
+import { isTyping } from './keys';
 import { useStackPlayer } from './useStackPlayer';
 
 const BUTTON =
@@ -25,20 +26,23 @@ export function StackPlayer() {
   const p = useStackPlayer();
   const { load, card, slot, canNext, next } = p;
 
+  const go = useRef(next);
   useEffect(() => {
-    if (!canNext) return;
+    go.current = canNext ? next : () => {};
+  });
+  useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-      const onControl = (e.target as HTMLElement).closest('button:not([aria-disabled=true]),a,input,select,textarea');
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || isTyping(e)) return;
+      const onControl = (e.target as HTMLElement).closest('button:not([aria-disabled=true]),a');
       if ((e.key === 'Enter' || e.key === ' ') && onControl) return; // the control's own click does it
       if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
         e.preventDefault();
-        next();
+        go.current();
       }
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [canNext, next]);
+  }, []);
 
   const header = (
     <PageHeader zone="spark" title="Stack" lead="Today's practice, a few cards at a time. Nothing here is a test." />
@@ -53,15 +57,16 @@ export function StackPlayer() {
     );
 
   if (load.status === 'failed') {
-    const { text } = describeError(load.error);
+    const { text, retry } = describeError(load.error, 'load');
     return (
       <Page>
         {header}
         <div className="flex flex-col items-center">
           <EmptyState icon={RefreshCw} hue="salmon" title="Could not load your Stack" body={text} className="w-full" />
-          {load.error.status !== 401 && (
-            <button type="button" onClick={p.reload} className={BUTTON}>Try again</button>
+          {load.error.status === 401 && (
+            <Link href={ROUTES.LOGIN} className={`${BUTTON} inline-flex items-center`}>Sign in</Link>
           )}
+          {retry && <button type="button" onClick={p.reload} className={BUTTON}>Try again</button>}
         </div>
       </Page>
     );
@@ -76,7 +81,7 @@ export function StackPlayer() {
           icon={Layers}
           hue="gold"
           title="Nothing to practise yet"
-          body="Your Stack fills up once you pass a skill node. Head to the skill map and prove one."
+          body="Open the skill map to pick a skill to work on."
           action={{ label: 'Open the skill map', href: ROUTES.SKILL_MAP }}
         />
       </Page>
@@ -102,7 +107,7 @@ export function StackPlayer() {
 
   const Card = card ? CARDS[card.kind] : undefined;
   const error = slot?.error;
-  const fault = error ? describeError(error.cause) : null;
+  const fault = error ? describeError(error.cause, error.at) : null;
   const inFlight = !slot?.opened && !error && Card;
 
   return (
@@ -120,6 +125,7 @@ export function StackPlayer() {
         {!Card && <UnavailableCard />}
         {inFlight && <p role="status" className="text-[13px] text-[var(--ink-2)]">Opening the card...</p>}
         {Card && slot?.opened && card && (
+          <div role="group" aria-label="Current card">
           <Card
             key={card.promptId}
             payload={slot.opened.payload}
@@ -128,6 +134,7 @@ export function StackPlayer() {
             reveal={slot.result?.reveal ?? null}
             onRespond={(r) => void p.respond(r)}
           />
+          </div>
         )}
         {slot?.result && <Verdict result={slot.result} onNext={next} />}
         {fault && (

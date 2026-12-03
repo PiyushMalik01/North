@@ -7,7 +7,7 @@ import { useToday } from '@/components/play/useToday';
 import type { PlayToday } from '@/lib/play/types';
 
 const LINK =
-  'rounded-[14px] bg-[var(--panel-2)] p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--active)]';
+  'flex items-baseline justify-between gap-3 rounded-[14px] sm:block bg-[var(--panel-2)] p-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--active)]';
 
 function stackLine(stack: PlayToday['stack']): string {
   if (!stack) return 'Start';
@@ -30,7 +30,7 @@ export function TodayPanel() {
   return (
     <Panel className="mt-4">
       <PanelTitle>Today&apos;s practice</PanelTitle>
-      <div className="mt-3 grid grid-cols-1 gap-2.5 min-[400px]:grid-cols-3">
+      <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
         {cells.map((c) => (
           <Link key={c.label} href={ROUTES.SPARK_STACK} className={LINK}>
             <span className="block text-[11.5px] font-semibold text-[var(--ink-2)]">{c.label}</span>
