@@ -20,8 +20,6 @@ test.afterEach(async () => {
 });
 
 test.use({ storageState: ADMIN_SESSION });
-// The admin area has no navigation below md, so the queue is only reachable on the desktop project.
-test.beforeEach(({}, testInfo) => test.skip(testInfo.project.name !== 'desktop'));
 
 test('an automatic report shows its label and note, and removing the post costs the author 10 points', async ({
   page,

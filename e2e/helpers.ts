@@ -194,7 +194,7 @@ export async function seedCommunity(owner: Learner, members: Learner[], name: st
     );
     for (const m of members) {
       await db.query(`INSERT INTO "Membership" (id, "userId", "communityId") VALUES ($1, $2, $3)`, [
-        `e2e-member-${m.id}`,
+        `e2e-member-${id}-${m.id}`,
         m.id,
         id,
       ]);

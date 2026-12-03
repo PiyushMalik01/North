@@ -129,9 +129,12 @@ test('an author has no Award control on their own post', async ({ page, browser 
   const community = await seedCommunity(a, [a, b], `Orchard ${t}`);
   const postId = await seedPost(community, a, `Pruning ${t}`, 'When do you prune apple trees?');
   await signIn(page, a.email);
+  // The control stays hidden until the signed-in user has loaded, so wait for that answer before trusting "none".
+  const me = page.waitForResponse((r) => r.url().includes('/api/huddle/me') && r.ok());
   await page.goto(`/huddle/post/${postId}`);
+  await me;
   await expect(page.getByRole('heading', { name: `Pruning ${t}` })).toBeVisible();
-  // The control loads with the signed-in user, so look for it on B's page first to know it can appear.
+  // Look for it on B's page first to know it can appear.
   const other = await learnerPage(browser, page, b.email);
   try {
     await other.goto(`/huddle/post/${postId}`);
