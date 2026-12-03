@@ -15,6 +15,7 @@ import {
   Megaphone,
   Briefcase,
   UserSearch,
+  Newspaper,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -29,6 +30,7 @@ const NAV = [
   { href: '/admin/system', label: 'System', icon: SlidersHorizontal },
   { href: '/admin/announcements', label: 'Announcements', icon: Megaphone },
   { href: '/admin/market', label: 'Careers data', icon: Briefcase },
+  { href: '/admin/newsletter', label: 'Newsletter', icon: Newspaper },
   { href: '/recruit', label: 'Find learners', icon: UserSearch },
 ];
 
