@@ -128,6 +128,8 @@ export interface ModerationItem {
   status: 'PENDING' | 'APPROVED' | 'REMOVED';
   reasons: string[];
   reports: number;
+  auto: boolean;
+  autoNote: string | null;
   firstReportedAt: string;
   postId: string | null;
 }
@@ -135,6 +137,7 @@ export interface ModerationItem {
 export interface ModerationResponse {
   items: ModerationItem[];
   counts: { pending: number; approved: number; removed: number };
+  nextCursor: string | null;
 }
 
 export interface ReviewItem {
