@@ -3,7 +3,7 @@ import { auraOf, titlesOf } from '@/lib/play/rules';
 import type { DimNode, Title } from '@/lib/play/types';
 
 /**
- * The learner's dim nodes, Aura and titles: five queries however many nodes.
+ * The learner's dim nodes, Aura and titles: four queries however many nodes.
  * Aura counts passed nodes only (`UserSkillProgress.completedAt`), so a node that
  * was only placed adds nothing. The best score is `AssessmentResult.score`, which
  * grading keeps at the highest percent; a passed node with none counts 0.
