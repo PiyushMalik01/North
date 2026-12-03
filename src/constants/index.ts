@@ -23,6 +23,9 @@ export const ROUTES = {
   PROVE: '/prove',
   PROVE_TEST: '/prove/test',
   PROVE_CODE: '/prove/code',
+  SPARK: '/spark',
+  SPARK_STACK: '/spark/stack',
+  SKILL_MAP: '/trace/map',
 
   // admin
   ADMIN: '/admin',
