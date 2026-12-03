@@ -54,7 +54,8 @@ export type CardState = 'new' | 'open' | 'answered';
 
 /** POST /api/play/stack */
 export interface StackDTO {
-  id: string;
+  /** Null when there was nothing to deal: no Stack is stored then. */
+  id: string | null;
   day: string;
   cards: {
     promptId: string;
@@ -85,7 +86,8 @@ export interface OpenedPrompt {
   /** What the card shows. Never contains the answer. */
   payload: JsonValue;
   issuedAt: string;
-  windowMs: number;
+  /** Null for an untimed card. */
+  windowMs: number | null;
   calm: boolean;
   serverNow: string;
 }

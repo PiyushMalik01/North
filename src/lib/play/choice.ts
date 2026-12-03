@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { notFound } from '@/lib/api/errors';
 import { shuffle } from '@/lib/assessments/scoring';
 import type { CardDef, Learner } from '@/lib/play/cards';
-import { echoAfter, ECHO_LAPSE_MS, firstEcho, seeded } from '@/lib/play/rules';
+import { echoAfter, ECHO_LAPSE_MS, firstEchoes, seeded } from '@/lib/play/rules';
 import type { ChoiceReveal, EchoResponse, QuizResponse } from '@/lib/play/types';
 
 /** QUIZ and ECHO: one multiple-choice question from the bank. */
@@ -31,11 +31,12 @@ const echoResponse: z.ZodType<EchoResponse> = z.object({
   confidence: z.enum(['sure', 'think', 'guess']),
 });
 
-/** Options shuffled by the variant, so the key is stable for the prompt. */
-async function build(ref: string, variant: number) {
-  const q = await prisma.question.findFirst({
-    where: { id: ref, ...choiceWhere },
+/** Options shuffled by each variant, so the key is stable for the prompt. */
+async function build(items: { ref: string; variant: number }[]) {
+  const rows = await prisma.question.findMany({
+    where: { id: { in: items.map((i) => i.ref) }, ...choiceWhere },
     select: {
+      id: true,
       prompt: true,
       options: true,
       answerIndex: true,
@@ -43,17 +44,21 @@ async function build(ref: string, variant: number) {
       skill: { select: { name: true } },
     },
   });
-  if (!q || q.answerIndex === null) throw notFound('Question not found');
-  const order = shuffle(
-    q.options.map((_, i) => i),
-    seeded(variant)
-  );
-  const key: ChoiceKey = { index: order.indexOf(q.answerIndex), explanation: q.explanation };
-  return {
-    payload: { prompt: q.prompt, options: order.map((i) => q.options[i]), skill: q.skill.name },
-    answer: { ...key },
-    windowMs: WINDOW_MS,
-  };
+  const byId = new Map(rows.map((q) => [q.id, q]));
+  return items.map(({ ref, variant }) => {
+    const q = byId.get(ref);
+    if (!q || q.answerIndex === null) throw notFound('Question not found');
+    const order = shuffle(
+      q.options.map((_, i) => i),
+      seeded(variant)
+    );
+    const key: ChoiceKey = { index: order.indexOf(q.answerIndex), explanation: q.explanation };
+    return {
+      payload: { prompt: q.prompt, options: order.map((i) => q.options[i]), skill: q.skill.name },
+      answer: { ...key },
+      windowMs: WINDOW_MS,
+    };
+  });
 }
 
 function grade(answer: Prisma.JsonValue, response: QuizResponse) {
@@ -84,19 +89,30 @@ export const quizCard: CardDef<QuizResponse> = {
 
 /**
  * Bring the learner's echo rows up to date: one per passed node (first due a day
- * after the pass), and one lapse for each echo left more than 48 hours past due,
- * counted once per due date. The row stays due.
+ * after the pass, an old backlog spread out so creating a row never counts a
+ * lapse), and one lapse for each echo left more than 48 hours past due, counted
+ * once per due date. The row stays due.
  */
 export async function syncMemory(userId: string, now: Date): Promise<void> {
-  const passed = await prisma.userSkillProgress.findMany({
-    where: { userId, completedAt: { not: null } },
+  const missing = await prisma.userSkillProgress.findMany({
+    where: {
+      userId,
+      completedAt: { not: null },
+      skill: { memories: { none: { userId } } },
+    },
+    orderBy: { completedAt: 'asc' },
     select: { skillId: true, completedAt: true },
   });
-  if (passed.length === 0) return;
-  await prisma.nodeMemory.createMany({
-    data: passed.map((p) => ({ userId, skillId: p.skillId, dueAt: firstEcho(p.completedAt!) })),
-    skipDuplicates: true,
-  });
+  if (missing.length > 0) {
+    const due = firstEchoes(
+      missing.map((p) => p.completedAt!),
+      now
+    );
+    await prisma.nodeMemory.createMany({
+      data: missing.map((p, i) => ({ userId, skillId: p.skillId, dueAt: due[i] })),
+      skipDuplicates: true,
+    });
+  }
   await prisma.$executeRaw`
     UPDATE "NodeMemory"
     SET "lapses" = "lapses" + 1, "lapseCountedFor" = "dueAt", "updatedAt" = ${now}

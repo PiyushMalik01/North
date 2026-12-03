@@ -2,7 +2,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { conflict, notFound } from '@/lib/api/errors';
 import { lockUser } from '@/lib/progress/service';
-import { CARDS, type Candidate, type CardDef, type Learner } from '@/lib/play/cards';
+import { CARDS, type Built, type Candidate, type CardDef, type Learner } from '@/lib/play/cards';
 import { recordEcho } from '@/lib/play/choice';
 import {
   bestRun,
@@ -34,6 +34,8 @@ const STACK_SIZE = 12;
 const STACK_ECHOES = 3;
 /** 1-based position of the Wait-for-it card. */
 const WAIT_POSITION = 11;
+/** How far back the free-play combo looks: a run longer than this reads as this. */
+const COMBO_LOOKBACK = 100;
 
 const randomVariant = () => Math.floor(Math.random() * 2 ** 31);
 
@@ -51,20 +53,31 @@ async function learnerOf(userId: string, now: Date, skillId?: string): Promise<L
   return { userId, now, skillId, passed: new Set(rows.map((r) => r.skillId)) };
 }
 
-/** Refs dealt in the last 7 days, and each node's miss rate over the last 30. */
+/** Refs dealt in the last 7 days, and each node's miss rate over the last 30, counted in SQL. */
 async function history(userId: string, now: Date) {
-  const rows = await prisma.playPrompt.findMany({
-    where: { userId, createdAt: { gte: new Date(now.getTime() - 30 * DAY_MS) } },
-    select: { ref: true, skillId: true, correct: true, createdAt: true },
-  });
-  const weekAgo = now.getTime() - 7 * DAY_MS;
-  const seen = new Set(rows.filter((r) => r.createdAt.getTime() >= weekAgo).map((r) => r.ref));
+  const [recent, answers] = await Promise.all([
+    prisma.playPrompt.groupBy({
+      by: ['ref'],
+      where: { userId, createdAt: { gte: new Date(now.getTime() - 7 * DAY_MS) } },
+    }),
+    prisma.playPrompt.groupBy({
+      by: ['skillId', 'correct'],
+      where: {
+        userId,
+        createdAt: { gte: new Date(now.getTime() - 30 * DAY_MS) },
+        skillId: { not: null },
+        correct: { not: null },
+      },
+      _count: { _all: true },
+    }),
+  ]);
+  const seen = new Set(recent.map((r) => r.ref));
   const tally = new Map<string, { n: number; miss: number }>();
-  for (const r of rows) {
-    if (!r.skillId || r.correct === null) continue;
+  for (const r of answers) {
+    if (!r.skillId) continue;
     const t = tally.get(r.skillId) ?? { n: 0, miss: 0 };
-    t.n += 1;
-    if (!r.correct) t.miss += 1;
+    t.n += r._count._all;
+    if (r.correct === false) t.miss += r._count._all;
     tally.set(r.skillId, t);
   }
   const missRate = new Map([...tally].map(([id, t]) => [id, t.miss / t.n]));
@@ -73,9 +86,20 @@ async function history(userId: string, now: Date) {
 
 type Planned = Candidate & { kind: PlayKind };
 
-async function built(kind: PlayKind, c: Candidate) {
-  const variant = randomVariant();
-  return { kind, ...c, variant, ...(await cardOf(kind).build(c.ref, variant)) };
+type BuiltCard = Planned & Built & { variant: number };
+
+/** Build every card, one `build` call per kind, keeping the order. */
+async function buildAll(cards: Planned[]): Promise<BuiltCard[]> {
+  const out: BuiltCard[] = [];
+  await Promise.all(
+    [...new Set(cards.map((c) => c.kind))].map(async (kind) => {
+      const at = cards.flatMap((c, i) => (c.kind === kind ? [i] : []));
+      const items = at.map((i) => ({ ref: cards[i].ref, variant: randomVariant() }));
+      const built = await cardOf(kind).build(items);
+      at.forEach((i, j) => (out[i] = { ...cards[i], variant: items[j].variant, ...built[j] }));
+    })
+  );
+  return out;
 }
 
 // ── Free play ───────────────────────────────────────────────────────────────
@@ -96,7 +120,7 @@ export async function issuePrompt(
   }
   const { seen, missRate } = await history(userId, now);
   const pick = kind === 'ECHO' ? candidates[0] : rankCandidates(candidates, seen, missRate)[0];
-  const card = await built(kind, pick);
+  const [card] = await buildAll([{ kind, ...pick }]);
   const { id } = await prisma.playPrompt.create({
     data: {
       userId,
@@ -145,7 +169,7 @@ export async function openPrompt(userId: string, id: string): Promise<OpenedProm
     kind: p.kind,
     payload: p.payload as JsonValue,
     issuedAt: p.issuedAt!.toISOString(),
-    windowMs: p.windowMs ?? 0,
+    windowMs: p.windowMs,
     calm: p.calm,
     serverNow: new Date().toISOString(),
   };
@@ -167,16 +191,17 @@ export async function answerPrompt(
     if (!p) throw notFound('Card not found');
     const def = cardOf(p.kind);
     if (p.answeredAt) return resultOf(tx, p, def);
-    if (!p.issuedAt || p.windowMs === null) throw conflict('Open the card before answering it.');
+    if (!p.issuedAt) throw conflict('Open the card before answering it.');
 
     const response = def.response.parse(raw);
     const now = new Date();
     const { correct } = def.grade(p.answer, response);
     const late = isLate(p.issuedAt, p.windowMs, now);
 
-    // An item pays once a play day; a kind with retry XP pays one retry after a miss.
+    // An item pays once a play day under any kind (refs are unique across kinds);
+    // a kind with retry XP pays one retry after a miss.
     const earlier = await tx.playPrompt.findMany({
-      where: { userId, kind: p.kind, ref: p.ref, answeredAt: { gte: playDayStart(now) } },
+      where: { userId, ref: p.ref, answeredAt: { gte: playDayStart(now) } },
       select: { correct: true },
     });
     const xp = !correct
@@ -213,12 +238,27 @@ type PromptRow = Prisma.PlayPromptGetPayload<object>;
 async function resultOf(tx: Tx, p: PromptRow, def: CardDef): Promise<AnswerResult> {
   const now = new Date();
   const { reveal } = def.grade(p.answer, def.response.parse(p.response));
-  // A deal's cards, or the day's free-play cards.
-  const siblings = await tx.playPrompt.findMany({
-    where: { userId: p.userId, dealId: p.dealId, ...(p.dealId ? {} : { day: p.day }) },
-    orderBy: [{ answeredAt: 'asc' }, { id: 'asc' }],
-    select: { answeredAt: true, correct: true, late: true, skillId: true },
-  });
+  const select = { answeredAt: true, correct: true, late: true, skillId: true } as const;
+  // A deal's cards (at most 12), or the day's most recent free-play answers.
+  const siblings = p.dealId
+    ? await tx.playPrompt.findMany({
+        where: { dealId: p.dealId },
+        orderBy: [{ answeredAt: 'asc' }, { id: 'asc' }],
+        select,
+      })
+    : (
+        await tx.playPrompt.findMany({
+          where: {
+            userId: p.userId,
+            dealId: null,
+            day: p.day,
+            answeredAt: { not: null, lte: p.answeredAt! },
+          },
+          orderBy: [{ answeredAt: 'desc' }, { id: 'desc' }],
+          take: COMBO_LOOKBACK,
+          select,
+        })
+      ).reverse();
   const upTo = siblings.filter((s) => s.answeredAt && s.answeredAt <= p.answeredAt!);
   const result: AnswerResult = {
     correct: p.correct ?? false,
@@ -275,8 +315,9 @@ async function recapOf(
 
 /**
  * Up to 12 cards: due echoes first (at most 3, oldest due first), a Wait-for-it
- * card at position 11, the rest one kind after another, each kind ranked by
- * freshness and weakness, no ref twice. Shorter when less is available.
+ * card at position 11, the rest alternating a QUIZ card and an authored card
+ * (the authored kinds taking turns), each kind ranked by freshness and
+ * weakness, no ref twice. Shorter when less is available.
  */
 async function planDeal(userId: string, now: Date) {
   const learner = await learnerOf(userId, now);
@@ -302,20 +343,36 @@ async function planDeal(userId: string, now: Date) {
     if (kind === 'ECHO' || kind === 'WAIT_FOR_IT') continue;
     queues.push({ kind, items: rankCandidates(await def.candidates(learner), seen, missRate) });
   }
+  const next = (q: { kind: PlayKind; items: Candidate[] }) => {
+    let c = q.items.shift();
+    while (c && used.has(c.ref)) c = q.items.shift();
+    return c ? take(q.kind, c) : undefined;
+  };
+  const quiz = queues.filter((q) => q.kind === 'QUIZ');
+  const authored = queues.filter((q) => q.kind !== 'QUIZ');
+  let turn = 0;
+  const nextAuthored = () => {
+    for (let tried = 0; tried < authored.length; tried++) {
+      const c = next(authored[turn++ % authored.length]);
+      if (c) return c;
+    }
+    return undefined;
+  };
+  const nextQuiz = () => (quiz[0] ? next(quiz[0]) : undefined);
+
   const rest: Planned[] = [];
   const room = STACK_SIZE - echoes.length - (wait ? 1 : 0);
-  // Round robin across kinds, so every registered kind gets a place.
-  while (rest.length < room && queues.some((q) => q.items.length > 0)) {
-    for (const q of queues) {
-      let c = q.items.shift();
-      while (c && used.has(c.ref)) c = q.items.shift();
-      if (c && rest.length < room) rest.push(take(q.kind, c));
-    }
+  // Every other card is a QUIZ card; either side fills in when the other runs dry.
+  while (rest.length < room) {
+    const c =
+      rest.length % 2 === 0 ? (nextQuiz() ?? nextAuthored()) : (nextAuthored() ?? nextQuiz());
+    if (!c) break;
+    rest.push(c);
   }
 
   const cards: Planned[] = [...echoes, ...rest];
   if (wait) cards.splice(Math.min(WAIT_POSITION - 1, cards.length), 0, wait);
-  return Promise.all(cards.map((c) => built(c.kind, c)));
+  return buildAll(cards);
 }
 
 async function readStack(id: string): Promise<StackDTO> {
@@ -361,6 +418,8 @@ export async function getOrDealStack(userId: string): Promise<StackDTO> {
 
   // Built outside the transaction (reads only), so the lock is held briefly.
   const cards = await planDeal(userId, now);
+  // Nothing to deal is not stored, so the Stack appears as soon as there is something.
+  if (cards.length === 0) return { id: null, day: dayKey(day), cards: [] };
   const id = await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     const again = await tx.stackDeal.findUnique({ where: key, select: { id: true } });

@@ -35,7 +35,9 @@ export const dayKey = (day: Date) => day.toISOString().slice(0, 10);
 export const answerWindow = (baseMs: number, calm: boolean) =>
   calm ? baseMs * CALM_FACTOR : baseMs;
 
-export function isLate(issuedAt: Date, windowMs: number, now: Date): boolean {
+/** An untimed card (no window) is never late. */
+export function isLate(issuedAt: Date, windowMs: number | null, now: Date): boolean {
+  if (windowMs === null) return false;
   return now.getTime() > issuedAt.getTime() + windowMs + GRACE_MS;
 }
 
@@ -45,30 +47,61 @@ export const capPay = (xp: number, earned: number) =>
 
 export type Confidence = 'sure' | 'think' | 'guess';
 
+/**
+ * Whether an echo due at `dueAt` counts a lapse now: on a miss, or once it is
+ * more than 48 hours overdue, and never twice for the same due date.
+ */
+export function lapses(
+  mem: { dueAt: Date; lapseCountedFor: Date | null },
+  missed: boolean,
+  now: Date
+): boolean {
+  if (mem.lapseCountedFor?.getTime() === mem.dueAt.getTime()) return false;
+  return missed || now.getTime() - mem.dueAt.getTime() > ECHO_LAPSE_MS;
+}
+
 /** The echo schedule after one recall at `now`. */
 export function echoAfter(
-  mem: { box: number; lapses: number },
+  mem: { box: number; lapses: number; dueAt: Date; lapseCountedFor: Date | null },
   correct: boolean,
   confidence: Confidence,
   now: Date
 ): { box: number; lapses: number; dueAt: Date; lastRecalledAt?: Date } {
+  const lapseCount = mem.lapses + (lapses(mem, !correct, now) ? 1 : 0);
   if (correct) {
     const box = Math.min(mem.box + 1, ECHO_INTERVALS_DAYS.length - 1);
     return {
       box,
-      lapses: mem.lapses,
+      lapses: lapseCount,
       dueAt: new Date(now.getTime() + ECHO_INTERVALS_DAYS[box] * DAY_MS),
       lastRecalledAt: now,
     };
   }
   // A confident miss is a misconception: bring it back sooner.
   const back = confidence === 'sure' ? 12 * HOUR_MS : DAY_MS;
-  return { box: 0, lapses: mem.lapses + 1, dueAt: new Date(now.getTime() + back) };
+  return { box: 0, lapses: lapseCount, dueAt: new Date(now.getTime() + back) };
 }
 
 /** The first due date of a node passed at `completedAt`. */
 export const firstEcho = (completedAt: Date) =>
   new Date(completedAt.getTime() + ECHO_INTERVALS_DAYS[0] * DAY_MS);
+
+/** First echoes due now at most this many per day when old passes are backfilled. */
+export const BACKFILL_PER_DAY = 3;
+
+/**
+ * First due dates for new echo rows, given their passes in `completedAt` order.
+ * A due date already in the past is spread instead: three due now, the next
+ * three a day later, and so on, so a backlog never lands at once.
+ */
+export function firstEchoes(completedAts: readonly Date[], now: Date): Date[] {
+  let overdue = 0;
+  return completedAts.map((at) => {
+    const due = firstEcho(at);
+    if (due > now) return due;
+    return new Date(now.getTime() + Math.floor(overdue++ / BACKFILL_PER_DAY) * DAY_MS);
+  });
+}
 
 /** Longest run of `true` in order. */
 export function bestRun(hits: readonly boolean[]): number {

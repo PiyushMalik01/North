@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { GET as getToday } from './today/route';
 import { POST as postStack } from './stack/route';
@@ -9,9 +10,18 @@ import { POST as postStart } from '../assessments/route';
 import { PUT as putKnown } from '../skills/known/route';
 import { POST as postPlacement } from '../skills/[id]/placement/route';
 import { awardPractice } from '@/lib/play/xp';
+import { CARDS, type CardDef } from '@/lib/play/cards';
+import { playDayStart } from '@/lib/play/rules';
 import { NO_PARAMS, createSkillTree, createUser, getRequest, jsonRequest } from '@/test/db/helpers';
 import { signInAs, signOut } from '@/test/db/session';
-import type { AnswerResult, OpenedPrompt, PlayToday, StackDTO } from '@/lib/play/types';
+import type {
+  AnswerResult,
+  JsonValue,
+  OpenedPrompt,
+  PlayKind,
+  PlayToday,
+  StackDTO,
+} from '@/lib/play/types';
 import type { PlacementStart } from '@/lib/skills/types';
 
 const HOUR = 3_600_000;
@@ -74,6 +84,40 @@ async function issued(body: unknown): Promise<string> {
   return ((await res.json()) as { promptId: string }).promptId;
 }
 
+// Noon IST of today, frozen: no test can straddle the play day's midnight.
+beforeEach(() => {
+  const noon = playDayStart(new Date()).getTime() + 12 * HOUR;
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(noon);
+});
+afterEach(() => vi.useRealTimers());
+
+/** A stand-in authored kind: six items, the right pick is "yes". */
+function authored(kind: string, windowMs: number | null): CardDef<{ pick: string }> {
+  return {
+    xp: 3,
+    response: z.object({ pick: z.string() }),
+    candidates: async () =>
+      Array.from({ length: 6 }, (_, i) => ({ ref: `${kind}:${i}`, skillId: null })),
+    build: async (items) =>
+      items.map((i) => ({ payload: { item: i.ref }, answer: { right: 'yes' }, windowMs })),
+    grade: (answer, r) => ({
+      correct: r.pick === (answer as { right: string }).right,
+      reveal: answer as JsonValue,
+    }),
+  };
+}
+
+/** Register stand-in authored kinds for one test. */
+async function withKinds(kinds: Partial<Record<PlayKind, CardDef>>, run: () => Promise<void>) {
+  Object.assign(CARDS, kinds);
+  try {
+    await run();
+  } finally {
+    for (const kind of Object.keys(kinds) as PlayKind[]) delete CARDS[kind];
+  }
+}
+
 describe('play routes', () => {
   it('require a session', async () => {
     signOut();
@@ -99,9 +143,19 @@ describe('play routes', () => {
       echoesDue: 0,
     });
     const stack = (await (await deal()).json()) as StackDTO;
-    expect(stack.cards).toEqual([]);
+    expect(stack).toMatchObject({ id: null, cards: [] });
+    expect(await prisma.stackDeal.count()).toBe(0);
     expect((await issue({ kind: 'QUIZ' })).status).toBe(409);
     expect((await issue({ kind: 'ECHO' })).status).toBe(409);
+  });
+
+  it('deals the Stack as soon as there is something to deal', async () => {
+    const { first } = await learner();
+    expect(((await (await deal()).json()) as StackDTO).cards).toEqual([]);
+    await bank(first.id, 2, true);
+    const stack = (await (await deal()).json()) as StackDTO;
+    expect(stack.id).not.toBeNull();
+    expect(stack.cards).toHaveLength(2);
   });
 
   it('rate-limit free play to 30 cards in 10 minutes', async () => {
@@ -206,7 +260,7 @@ describe('a prompt', () => {
     expect(Object.keys(first1.payload as object).sort()).toEqual(['options', 'prompt', 'skill']);
     expect(JSON.stringify(first1)).not.toContain('SECRET');
     expect(first1).toMatchObject({ kind: 'QUIZ', windowMs: 30_000, calm: false });
-    await new Promise((r) => setTimeout(r, 5));
+    vi.setSystemTime(Date.now() + 5_000);
     const second = await open(id);
     expect(second.issuedAt).toBe(first1.issuedAt);
     expect(second.windowMs).toBe(30_000);
@@ -299,7 +353,93 @@ describe('practice XP', () => {
   });
 });
 
+describe('the Stack mix', () => {
+  it('alternates QUIZ with authored kinds in turn, puts Wait-for-it at 11, untimed', async () => {
+    const { user, first } = await learner();
+    await pass(user.id, first.id);
+    await bank(first.id, 15);
+    await withKinds(
+      {
+        PREDICT: authored('predict', 20_000),
+        BUG_HUNT: authored('bug', 20_000),
+        WAIT_FOR_IT: authored('wait', null),
+      },
+      async () => {
+        const stack = (await (await deal()).json()) as StackDTO;
+        const short: Record<string, string> = {
+          QUIZ: 'Q',
+          PREDICT: 'P',
+          BUG_HUNT: 'B',
+          WAIT_FOR_IT: 'W',
+        };
+        expect(stack.cards.map((c) => short[c.kind]).join('')).toBe('QPQBQPQBQPWQ');
+
+        const wait = stack.cards[10].promptId;
+        expect((await open(wait)).windowMs).toBeNull();
+        vi.setSystemTime(Date.now() + HOUR);
+        const res = (await (await answer(wait, { pick: 'yes' })).json()) as AnswerResult;
+        expect(res).toMatchObject({ correct: true, late: false, xp: 3 });
+      }
+    );
+  });
+});
+
 describe('echo', () => {
+  it('a question pays once a day across kinds: an echo, then the same question as a quiz', async () => {
+    const { user, first } = await learner();
+    await pass(user.id, first.id, new Date(Date.now() - 2 * DAY));
+    await bank(first.id, 1);
+    const echo = await issued({ kind: 'ECHO' });
+    await open(echo);
+    const r1 = (await (
+      await answer(echo, { choice: await rightChoice(echo), confidence: 'sure' })
+    ).json()) as AnswerResult;
+    expect(r1.xp).toBe(3);
+    const quiz = await issued({ kind: 'QUIZ' });
+    await open(quiz);
+    const r2 = (await (
+      await answer(quiz, { choice: await rightChoice(quiz) })
+    ).json()) as AnswerResult;
+    expect(r2).toMatchObject({ correct: true, xp: 0 });
+  });
+
+  it('backfills old passes three due now, the rest a day apart, with no lapse', async () => {
+    const { user, tree, first, second, third } = await learner();
+    const fourth = await prisma.skillNode.create({
+      data: {
+        slug: 'fourth',
+        name: 'Node fourth',
+        description: 'x',
+        estimatedHours: 1,
+        difficulty: 'BEGINNER',
+        treeId: tree.id,
+      },
+    });
+    for (const [i, node] of [first, second, third, fourth].entries()) {
+      await pass(user.id, node.id, new Date(Date.now() - (40 - i) * DAY));
+    }
+    await today();
+    const rows = await prisma.nodeMemory.findMany({ where: { userId: user.id } });
+    expect(rows.every((r) => r.lapses === 0)).toBe(true);
+    const byNode = new Map(rows.map((r) => [r.skillId, r.dueAt.getTime() - Date.now()]));
+    expect([first, second, third, fourth].map((n) => byNode.get(n.id))).toEqual([0, 0, 0, DAY]);
+  });
+
+  it('counts the lapse of an echo answered more than 48 hours late with no read in between', async () => {
+    const { user, first } = await learner();
+    await pass(user.id, first.id);
+    await bank(first.id, 2);
+    await today();
+    await prisma.nodeMemory.updateMany({ data: { box: 1, dueAt: new Date(Date.now() - HOUR) } });
+    const id = await issued({ kind: 'ECHO' });
+    await open(id);
+    // Overdue by more than 48 hours, and nothing read it since.
+    await prisma.nodeMemory.updateMany({ data: { dueAt: new Date(Date.now() - 50 * HOUR) } });
+    await answer(id, { choice: ((await rightChoice(id)) + 1) % 4, confidence: 'think' });
+    const mem = await prisma.nodeMemory.findFirstOrThrow({ where: { userId: user.id } });
+    expect(mem).toMatchObject({ box: 0, lapses: 1 });
+  });
+
   it('backfills a passed node, promotes on a recall, and cannot be issued early', async () => {
     const { user, first } = await learner();
     const passedAt = new Date(Date.now() - 2 * DAY);
@@ -308,7 +448,8 @@ describe('echo', () => {
     expect((await today()).echoesDue).toBe(1);
     const mem = await prisma.nodeMemory.findFirstOrThrow({ where: { userId: user.id } });
     expect(mem).toMatchObject({ box: 0, lapses: 0 });
-    expect(mem.dueAt.getTime()).toBe(passedAt.getTime() + DAY);
+    // The first echo of an old pass is due now, not back-dated.
+    expect(mem.dueAt.getTime()).toBe(Date.now());
 
     const id = await issued({ kind: 'ECHO' });
     await open(id);

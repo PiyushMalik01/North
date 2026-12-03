@@ -23,7 +23,8 @@ export interface Built {
   payload: Prisma.InputJsonValue;
   /** Server-only key, handed back to `grade`. */
   answer: Prisma.InputJsonValue;
-  windowMs: number;
+  /** Null for an untimed card, which is never late. */
+  windowMs: number | null;
 }
 
 /** One kind of play card. A new kind is one definition plus one line in `CARDS`. */
@@ -33,7 +34,8 @@ export interface CardDef<R = unknown> {
   retryXp?: number;
   response: z.ZodType<R>;
   candidates(learner: Learner): Promise<Candidate[]>;
-  build(ref: string, variant: number): Promise<Built>;
+  /** Build several cards in one go (one query for a whole deal), in the order given. */
+  build(items: { ref: string; variant: number }[]): Promise<Built[]>;
   grade(answer: Prisma.JsonValue, response: R): { correct: boolean; reveal: JsonValue };
 }
 
