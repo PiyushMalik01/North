@@ -12,6 +12,7 @@ import { SkillHero } from './SkillHero';
 import { LessonList } from './LessonList';
 import { PrereqRail } from './PrereqRail';
 import { ExerciseCta } from './ExerciseCta';
+import { PlacementCheck } from './PlacementCheck';
 
 interface SkillDetailProps {
   /** The skill as a signed-out visitor sees it, rendered on the server. */
@@ -75,6 +76,14 @@ export function SkillDetail({ initial }: SkillDetailProps) {
     setStarting(false);
   };
 
+  const reload = () => {
+    if (!userId) return;
+    void fetchSkillNode(node.id).then((fresh) => {
+      if (fresh) setOwn({ userId, node: fresh });
+      void useSkillStore.getState().refresh();
+    });
+  };
+
   const canTick = personal && node.state !== 'locked';
 
   return (
@@ -85,6 +94,7 @@ export function SkillDetail({ initial }: SkillDetailProps) {
 
       <div className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-[minmax(0,1fr)_240px] lg:gap-14">
         <div className="min-w-0 space-y-10">
+          {personal && <PlacementCheck key={node.id} node={node} onPlaced={reload} />}
           <section>
             <Eyebrow>Lessons</Eyebrow>
             <LessonList
