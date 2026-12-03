@@ -6,12 +6,14 @@ import { requireUser } from '@/lib/api/guard';
 import { HttpError, badRequest, notFound, readJson, route } from '@/lib/api/errors';
 import { callerKey, enforce } from '@/lib/api/rate-limit';
 import { applyActivity, ensureProfile } from '@/lib/progress/service';
-import { gradeSubmission } from '@/lib/grader';
+import { grader } from '@/lib/grader';
+import { LANGUAGE_IDS } from '@/lib/grader/languages';
 import { findChallenge } from '@/lib/grader/testbank';
+import { RunnerError, type GraderResult } from '@/lib/grader/types';
 import { fingerprint, similarity } from '@/lib/assessments/similarity';
 import { graderEnabled } from '@/lib/grader/enabled';
 
-// Grading runs untrusted code in a worker sandbox, so it must be the Node runtime.
+// Submitted code runs in the Piston runner, never here; this route only talks to it.
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +22,7 @@ const MAX_SOURCE = 20_000;
 
 const bodySchema = z.object({
   challengeId: z.string().min(1),
+  language: z.enum(LANGUAGE_IDS),
   source: z.string().max(MAX_SOURCE),
 });
 
@@ -50,21 +53,31 @@ export const POST = route(async (request: Request) => {
   await enforce(callerKey(request, user.id), 20, 60_000);
 
   const parsed = bodySchema.safeParse(await readJson(request));
-  if (!parsed.success) throw badRequest('challengeId and source are required');
+  if (!parsed.success) throw badRequest('challengeId, language and source are required');
+  const { language } = parsed.data;
 
   // The challenge hangs its results off a skill node, so that node must exist
   // before any submitted code runs.
   const challengeDef = findChallenge(parsed.data.challengeId);
   if (!challengeDef) throw notFound('Unknown challenge');
+  const starter = challengeDef.starters[language];
+  if (starter === undefined) throw badRequest('This challenge is not offered in that language');
   const node = await prisma.skillNode.findFirst({
     where: { slug: challengeDef.skill, retiredAt: null, tree: { slug: 'web-development' } },
     select: { id: true },
   });
   if (!node) throw new HttpError(503, 'This challenge is not linked to a skill yet.');
 
-  const graded = await gradeSubmission(parsed.data.challengeId, parsed.data.source);
-  if (!graded) throw notFound('Unknown challenge');
-  const { challenge, result } = graded;
+  // A runner failure is not a verdict: answer 503 and write nothing.
+  const challenge = challengeDef;
+  let result: GraderResult;
+  try {
+    result = await grader.grade(parsed.data.source, language, challenge);
+  } catch (err) {
+    if (!(err instanceof RunnerError)) throw err;
+    console.error('[grade] the code runner failed', err);
+    throw new HttpError(503, 'The code runner is unavailable right now. Try again in a moment.');
+  }
 
   // Overlap with other learners' earlier passes. A signal for a reviewer only:
   // it never touches the verdict, the XP or the response, and a failure here
@@ -76,8 +89,8 @@ export const POST = route(async (request: Request) => {
     try {
       prints = fingerprint(parsed.data.source);
       // Starter code is shared by everyone, so it is taken out of both sides.
-      const starter = new Set(fingerprint(challenge.starter));
-      const strip = (p: number[]) => p.filter((h) => !starter.has(h));
+      const boilerplate = new Set(fingerprint(starter));
+      const strip = (p: number[]) => p.filter((h) => !boilerplate.has(h));
       const mine = strip(prints);
       // shortcut: compares against the latest 200 passes in memory, move to an indexed lookup when a challenge has thousands of passes
       const others = await prisma.codeSubmission.findMany({
@@ -111,7 +124,7 @@ export const POST = route(async (request: Request) => {
         id: assessmentId,
         type: 'CODING',
         title: challenge.title,
-        description: 'Coding challenge graded by the sandbox runner.',
+        description: 'Coding challenge graded by the code runner.',
         skillId: node.id,
         difficulty: 'INTERMEDIATE',
         points: result.maxScore,
@@ -168,9 +181,7 @@ export const POST = route(async (request: Request) => {
     score: result.score,
     maxScore: result.maxScore,
     results: result.results,
-    logs: result.logs,
-    runtimeError: result.runtimeError,
-    timedOut: result.timedOut,
+    compileError: result.compileError,
     xpAwarded,
   });
 });

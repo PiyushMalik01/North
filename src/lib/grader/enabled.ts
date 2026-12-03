@@ -1,12 +1,9 @@
 /**
- * Whether the server may execute submitted code.
- *
- * Off unless `GRADER_ENABLED` is exactly "true". The current runner is built on
- * Node's `vm` module, which Node documents as not being a security mechanism,
- * so it must not run on a deployment that holds real secrets. This is an
- * environment variable rather than a database flag on purpose: turning it on
- * should need deploy access, not a click in the admin panel.
+ * Whether the server can run submitted code: true when `PISTON_URL` points at a
+ * code runner. Code never runs in this process, so there is nothing else to gate.
+ * It is an environment variable rather than a database flag on purpose: pointing
+ * the app at a runner should need deploy access, not a click in the admin panel.
  */
 export function graderEnabled(): boolean {
-  return process.env.GRADER_ENABLED === 'true';
+  return Boolean(process.env.PISTON_URL);
 }

@@ -12,6 +12,7 @@
     "format:check": "prettier --check \"src/**/*.{js,jsx,ts,tsx,json,css,md}\"",
     "db:up": "docker compose up -d --wait db",
     "db:down": "docker compose down",
+    "runner:up": "docker compose up -d --wait runner && tsx scripts/runner-install.ts",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
@@ -22,6 +23,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:db": "vitest run --config vitest.db.config.ts",
+    "test:runner": "vitest run --config vitest.runner.config.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

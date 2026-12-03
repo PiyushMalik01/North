@@ -26,7 +26,7 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
 - [x] Shared design system - `src/components/app/ui` drives every zone
 - [x] Real data flow for progress, XP, streaks, the activity log, and the
       admin panel, all server-owned
-- [x] Server-side code grading in a worker sandbox, with hidden test cases; `POST /api/grade` is off unless `GRADER_ENABLED` is `true`
+- [x] Server-side code grading in the Piston runner (JavaScript, Python, Java, C, C++), with hidden test cases; `POST /api/grade` answers 503 unless `PISTON_URL` is set
 - [x] Test suite - 407 unit tests across 29 files and 122 database tests across 16 files (both run on 2026-12-03), and 6 Playwright browser tests in 3 files, each run at desktop and phone width (`npm run test:e2e`, local database only); CI runs `Verify` and `Browser tests`
 - [ ] Line coverage was about 9% on 2026-12-01 and has not been re-measured
 - [x] Assessment engine: server-graded skill tests, a passing score completes the skill node, XP scaled by score; written answers marked by the AI or by an admin at `/admin/reviews`
@@ -195,18 +195,18 @@ A new account reads 0 rather than a flattering constant, and local-only state is
 - [x] Review queue for written answers (`/admin/reviews`)
 
 ### 4.4 - Code Execution
-- [x] Server-side execution in an isolated sandbox, and a test case runner
-- [x] Compare output vs expected, with deep equality
-- [ ] Harden the sandbox to OS-level isolation (isolated-vm, container or micro-VM)
+- [x] Server-side execution in the Piston runner (its own container), and a test case runner
+- [x] Compare standard output with the expected output, ignoring only ``, trailing spaces and trailing blank lines
+- [ ] Production runner host, behind a proxy that checks `PISTON_TOKEN`
 
 **Done when**: Users can take coding and quiz assessments, get graded, and have skills auto-complete on pass.
 **Status**: met for quiz, rapid-fire and written sections; the coding section waits for the code runner.
 A skill test has three sections (quiz 25, rapid-fire 25, reasoning 50) and `CODING` exists in the schema but the engine ignores it.
 Coding challenges are graded for real and pay XP, but passing one does not complete a skill node.
 Reviewers are admins only.
-A submission runs in a Node worker on a fresh `vm` context with no Node globals, capped memory and a hard wall-clock kill, so an infinite loop cannot hang the request.
+A submission runs in the Piston runner, a separate container, in JavaScript, Python, Java, C or C++, with a wall-clock limit, a memory cap and no network, so an infinite loop cannot hang the request.
 Hidden test cases and their expected values never leave the server, so answers cannot be hard-coded to the visible checks.
-The `Grader` interface exists so the backend can be swapped for stronger isolation without touching callers; that hardening is the remaining work here.
+The `Grader` interface keeps the runner swappable; the remaining work is a production runner host.
 
 ---
 

@@ -161,7 +161,7 @@ Handler conventions: wrap in `route()` for one error envelope, validate with Zod
 | Area | Endpoints | Notes |
 |---|---|---|
 | Auth | `auth/[...nextauth]`, `auth/register` | Register is limited to 5 per hour per IP. |
-| Learner | `progress`, `activity`, `profile`, `onboarding`, `content` (GET), `grade` | `content` GET is public. `grade` answers 503 unless `GRADER_ENABLED` is `true`. |
+| Learner | `progress`, `activity`, `profile`, `onboarding`, `content` (GET), `grade` | `content` GET is public. `grade` answers 503 unless `PISTON_URL` is set. |
 | Assessments | `assessments` (GET summary for a skill, POST start), `assessments/attempts/[id]` (GET), `assessments/attempts/[id]/sections` (POST open or submit) | All need a session. Starting an attempt is limited to 10 per hour. |
 | Quests | `quests` (GET), `quests/[key]/claim` (POST) | Need a session. A claim carries no body. |
 | Skills | `skills/trees`, `skills/[id]` (id or slug), `skills/[id]/start`, `skills/[id]/lessons` | All need a session. `lessons` sets one lesson done or not done. |
@@ -210,12 +210,13 @@ State is never stored and never accepted from a client.
 
 ### Code grader
 
-`src/lib/grader` holds three JavaScript challenges (`sum-array`, `reverse-string`, `count-vowels`), each with two visible and three hidden tests.
-A submission runs in a fresh worker thread inside a Node `vm` context with a 2 second per-test timeout and a memory cap.
+`src/lib/grader` holds three challenges (`sum-array`, `reverse-string`, `count-vowels`), each with two visible and three hidden tests and a starter program in JavaScript, Python, Java, C and C++ (`languages.ts` is the one language table).
+Every test is standard input in, standard output out; the server compares the output, and the runner never sees the expected value.
+A submission runs in Piston (`piston.ts`) with a 3 second per-test limit and a 256 MB memory cap.
 Hidden tests and their expected values never reach the browser.
-`POST /api/grade` stays switched off unless `GRADER_ENABLED` is exactly `true` (`src/lib/grader/enabled.ts`).
+`POST /api/grade` answers 503 unless `PISTON_URL` points at a Piston runner (`src/lib/grader/enabled.ts`). Submitted code runs in that separate container, never in the Next.js process. `npm run runner:up` starts one locally.
 Each challenge names its skill; the route refuses with 503 if that skill is missing from the database.
-See section 11 for a serious weakness in this sandbox.
+If the runner is down the route answers 503 and writes nothing.
 
 A passing submission also gets a token fingerprint, compared with the latest 200 earlier passes for the same challenge (`src/lib/assessments/similarity.ts`).
 The overlap score is stored in `CodeSubmission`.
@@ -407,10 +408,8 @@ Items 13 to 17, 19, 25 to 27 and 29 to 31 were not re-checked on 2026-12-03.
 
 ### Security
 
-1. **The code grader sandbox is not a real security boundary (verified by running it).**
-   It runs submissions with Node's `vm` module, which Node itself documents as not a security mechanism.
-   Treat `POST /api/grade` as unsafe on any deployment that holds real secrets until submissions run in real isolation (isolated-vm, a container or a hosted runner), which `GOALS.md` already lists as open work.
-   The reproduction details are kept out of this public document; ask the maintainers.
+1. (Fixed) Submitted code no longer runs in the Next.js process; it runs in the Piston runner.
+   The production runner host, and the proxy that checks `PISTON_TOKEN`, are still to be set up.
 2. **Login timing leaks which emails exist (verified in code).**
    The dummy hash used for unknown emails is 66 characters, and bcryptjs rejects any hash that is not 60 instantly.
    Registration also answers 409 for an existing email.
@@ -518,7 +517,7 @@ Teacher, college and recruiter features (Milestones 9 and 10) have not started b
 
 Suggested order of work:
 
-1. Replace the grader sandbox with real isolation, and keep `/api/grade` off until then; then add a coding section to skill tests.
+1. Stand up the production code runner, then add a coding section to skill tests.
 2. Make the exercise runner grade the work, now that it no longer claims XP.
 3. Wire perch to `/api/leaderboard`.
 4. Connect course completion and coding challenges to skill nodes.
