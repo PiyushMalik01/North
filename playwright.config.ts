@@ -25,10 +25,13 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    // Signs in once per account; the other projects reuse those sessions.
+    { name: 'setup', testMatch: /auth\.setup\.ts/ },
+    { name: 'desktop', dependencies: ['setup'], use: { ...devices['Desktop Chrome'] } },
     // The narrowest width the app supports.
     {
       name: 'phone',
+      dependencies: ['setup'],
       use: { ...devices['Desktop Chrome'], viewport: { width: 400, height: 860 } },
     },
   ],

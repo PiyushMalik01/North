@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { STUDENT_EMAIL, expectNoSidewaysScroll, signIn, watchErrors } from './helpers';
+import { STUDENT_SESSION, expectNoSidewaysScroll, watchErrors } from './helpers';
 
 /** The root of the seeded tree, and one of the skills it gates. */
 const ROOT = { slug: 'web-platform', name: 'How the Web Actually Works' };
@@ -21,64 +21,71 @@ async function setAllLessons(page: Page, done: boolean): Promise<void> {
 
 const mapLinkTo = (page: Page, slug: string) => page.locator(`ol a[href="/skills/${slug}"]`);
 
-test('a signed-out visitor can read a skill but cannot tick its lessons', async ({ page }) => {
-  const errors = watchErrors(page);
-  await page.goto(`/skills/${ROOT.slug}`);
+test.describe('signed out', () => {
+  test('a signed-out visitor can read a skill but cannot tick its lessons', async ({ page }) => {
+    const errors = watchErrors(page);
+    await page.goto(`/skills/${ROOT.slug}`);
 
-  await expect(page.getByRole('heading', { level: 1, name: ROOT.name })).toBeVisible();
-  await expect(page.getByText('High-performance browser networking')).toBeVisible();
-  await expect(ticks(page)).toHaveCount(0);
-  await expectNoSidewaysScroll(page);
+    await expect(page.getByRole('heading', { level: 1, name: ROOT.name })).toBeVisible();
+    await expect(page.getByText('High-performance browser networking')).toBeVisible();
+    await expect(ticks(page)).toHaveCount(0);
+    await expectNoSidewaysScroll(page);
 
-  const missing = await page.goto('/skills/no-such-skill');
-  expect(missing?.status()).toBe(404);
-  expect(errors.filter((e) => !e.includes('404'))).toEqual([]);
+    const missing = await page.goto('/skills/no-such-skill');
+    expect(missing?.status()).toBe(404);
+    expect(errors.filter((e) => !e.includes('404'))).toEqual([]);
+  });
 });
 
-test('finishing the lessons of a skill opens the skills after it', async ({ page }) => {
-  const errors = watchErrors(page);
-  await signIn(page, STUDENT_EMAIL);
+test.describe('signed in as a student', () => {
+  test.use({ storageState: STUDENT_SESSION });
 
-  // Start from a known state, whatever an earlier run left behind.
-  await page.goto(`/skills/${ROOT.slug}`);
-  await setAllLessons(page, false);
+  test('finishing the lessons of a skill opens the skills after it', async ({ page }) => {
+    const errors = watchErrors(page);
 
-  await page.goto('/trace/map');
-  await expect(mapLinkTo(page, ROOT.slug)).toBeVisible();
-  await expect(mapLinkTo(page, NEXT_SLUG)).toHaveCount(0);
-  await expect(page.getByText(`Needs ${ROOT.name}`).first()).toBeVisible();
-  await expectNoSidewaysScroll(page);
+    // Start from a known state, whatever an earlier run left behind.
+    await page.goto(`/skills/${ROOT.slug}`);
+    await setAllLessons(page, false);
 
-  await page.goto(`/skills/${ROOT.slug}`);
-  await setAllLessons(page, true);
-  await expect(page.getByText('Lessons finished')).toBeVisible();
-  await expectNoSidewaysScroll(page);
+    await page.goto('/trace/map');
+    await expect(mapLinkTo(page, ROOT.slug)).toBeVisible();
+    await expect(mapLinkTo(page, NEXT_SLUG)).toHaveCount(0);
+    await expect(page.getByText(`Needs ${ROOT.name}`).first()).toBeVisible();
+    await expectNoSidewaysScroll(page);
 
-  // The state came from the server, so it survives a full reload.
-  await page.reload();
-  await expect(ticks(page).first()).toHaveAttribute('aria-checked', 'true');
+    await page.goto(`/skills/${ROOT.slug}`);
+    await setAllLessons(page, true);
+    await expect(page.getByText('Lessons finished')).toBeVisible();
+    await expectNoSidewaysScroll(page);
 
-  await page.goto('/trace/map');
-  await expect(mapLinkTo(page, NEXT_SLUG)).toBeVisible();
+    // The state came from the server, so it survives a full reload.
+    await page.reload();
+    await expect(ticks(page).first()).toHaveAttribute('aria-checked', 'true');
 
-  // A locked skill further down still offers nothing to tick.
-  await page.goto('/skills/typescript');
-  await expect(page.getByText('Locked', { exact: true })).toBeVisible();
-  await expect(ticks(page)).toHaveCount(0);
+    await page.goto('/trace/map');
+    await expect(mapLinkTo(page, NEXT_SLUG)).toBeVisible();
 
-  // Put it back, and confirm that closes the next skill again.
-  await page.goto(`/skills/${ROOT.slug}`);
-  await setAllLessons(page, false);
-  await page.goto('/trace/map');
-  await expect(mapLinkTo(page, NEXT_SLUG)).toHaveCount(0);
+    // A locked skill further down still offers nothing to tick.
+    await page.goto('/skills/typescript');
+    await expect(page.getByText('Locked', { exact: true })).toBeVisible();
+    await expect(ticks(page)).toHaveCount(0);
 
-  expect(errors).toEqual([]);
-});
+    // Put it back, and confirm that closes the next skill again.
+    await page.goto(`/skills/${ROOT.slug}`);
+    await setAllLessons(page, false);
+    await page.goto('/trace/map');
+    await expect(mapLinkTo(page, NEXT_SLUG)).toHaveCount(0);
 
-test('the dashboard counts the same tree as the map', async ({ page }) => {
-  await signIn(page, STUDENT_EMAIL);
-  await page.goto('/dashboard');
-  // Worded differently for a newcomer and a returning learner; both name the 25.
-  await expect(page.getByText(/25 skills/).first()).toBeVisible();
-  await expectNoSidewaysScroll(page);
+    expect(errors).toEqual([]);
+  });
+
+  test('the dashboard counts the same tree as the map', async ({ page }) => {
+    await page.goto('/dashboard');
+    // The greeting is worded differently for a newcomer and a returning
+    // learner. Both name the 25 skills of the seeded tree.
+    await expect(
+      page.getByText(/of 25 skills proven|your path has 25 skills/).first()
+    ).toBeVisible();
+    await expectNoSidewaysScroll(page);
+  });
 });

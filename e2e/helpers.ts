@@ -4,6 +4,10 @@ import { expect, type Page } from '@playwright/test';
 export const STUDENT_EMAIL = 'rohan@north.dev';
 export const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? 'admin@north.dev';
 
+/** Saved sessions, written by `auth.setup.ts` and never committed. */
+export const STUDENT_SESSION = 'e2e/.auth/student.json';
+export const ADMIN_SESSION = 'e2e/.auth/admin.json';
+
 function password(): string {
   const value = process.env.SEED_PASSWORD;
   if (!value)
