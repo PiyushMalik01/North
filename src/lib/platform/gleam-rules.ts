@@ -43,7 +43,7 @@ function measure(def: GleamDef, snap: Snapshot): [number, number, string] {
     case 'proves':
       return [snap.proves.passed, rule.count, 'assessments'];
     case 'quests':
-      return [snap.questsReady, rule.count, 'quests'];
+      return [snap.questsClaimed, rule.count, 'quests'];
     case 'minutes':
       return [snap.materials.minutesDone, rule.amount, 'minutes'];
     case 'branch': {

@@ -115,6 +115,8 @@ export interface Snapshot {
 
   proves: { passed: number; total: number };
   questsReady: number;
+  /** Quests claimed in their current period, for the quests badge. */
+  questsClaimed: number;
   questXpAvailable: number;
 
   nextStep: NextStep;
@@ -367,6 +369,7 @@ export function buildSnapshot(input: {
   });
 
   const questsReady = quests.filter((q) => q.state === 'claimable').length;
+  const questsClaimed = quests.filter((q) => q.state === 'claimed').length;
   const questXpAvailable = quests
     .filter((q) => q.state !== 'claimed')
     .reduce((sum, q) => sum + q.reward, 0);
@@ -416,6 +419,7 @@ export function buildSnapshot(input: {
     // A skill is proven when its test is passed, and the server marks the node done.
     proves: { passed: treeNodes.filter((n) => n.state === 'done').length, total: treeNodes.length },
     questsReady,
+    questsClaimed,
     questXpAvailable,
     nextStep: pickNextStep({
       isNewcomer,
