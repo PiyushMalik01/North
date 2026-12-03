@@ -59,7 +59,7 @@ interface ErrorBody {
 }
 
 /** Pull the server's message out of the shared error envelope. */
-async function messageFrom(res: Response, fallback: string): Promise<string> {
+export async function messageFrom(res: Response, fallback: string): Promise<string> {
   try {
     const body = (await res.json()) as ErrorBody;
     const field = body.fields && Object.values(body.fields)[0]?.[0];
