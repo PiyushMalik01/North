@@ -60,6 +60,15 @@ describe('assessment scoring', () => {
       expect(scorePercent(sections)).toBe(53);
     });
 
+    it('never lets a section count for more than its weight', () => {
+      expect(
+        scorePercent([
+          { weight: 50, score: 9, maxScore: 4 },
+          { weight: 50, score: -3, maxScore: 4 },
+        ])
+      ).toBe(50);
+    });
+
     it('rounds down at the pass boundary', () => {
       const sections = [
         { weight: 15, score: 3, maxScore: 4 },

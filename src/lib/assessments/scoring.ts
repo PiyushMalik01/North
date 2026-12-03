@@ -28,7 +28,9 @@ export function scorePercent(sections: readonly WeightedScore[]): number {
   const total = sections.reduce((sum, s) => sum + s.weight, 0);
   if (total === 0) return 0;
   const earned = sections.reduce(
-    (sum, s) => sum + (s.maxScore > 0 ? (s.weight * (s.score ?? 0)) / s.maxScore : 0),
+    (sum, s) =>
+      // Clamped so a section can never count for more than its weight.
+      sum + (s.maxScore > 0 ? s.weight * Math.min(1, Math.max(0, (s.score ?? 0) / s.maxScore)) : 0),
     0
   );
   // The epsilon keeps an exact whole number from flooring to the one below.

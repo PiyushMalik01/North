@@ -122,7 +122,9 @@ async function seed(options: { slug?: string; coding?: boolean } = {}) {
     { kind: 'QUIZ', weight: 15, questionCount: 4 },
     { kind: 'RAPID_FIRE', weight: 15, questionCount: 4, timeLimitSec: 60 },
     { kind: 'REASONING', weight: 30, questionCount: 1 },
-    ...(options.coding === false ? [] : [{ kind: 'CODING' as const, weight: 40, questionCount: 1 }]),
+    ...(options.coding === false
+      ? []
+      : [{ kind: 'CODING' as const, weight: 40, questionCount: 1 }]),
   ];
   await prisma.assessmentSection.createMany({
     data: rows.map((r, sortOrder) => ({ ...r, sortOrder, assessmentId })),
@@ -392,6 +394,57 @@ describe('assessment coding section', () => {
       statuses.push((await section(attempt.id, code('run', 'GOOD'))).status);
     expect(statuses.slice(0, 20).every((s) => s === 200)).toBe(true);
     expect(statuses[20]).toBe(429);
+  });
+
+  it('stores score and total from one run and caps the result when the bank changed', async () => {
+    const skill = await seed();
+    const user = await createUser();
+    signInAs(user);
+    const attempt = await begin(skill.id);
+    await sitQuestions(attempt.id);
+    await openCoding(attempt.id);
+    // Dealt with maxScore 4; the runner now reports 2 of 2.
+    grade.mockResolvedValue({
+      ...(await stubGrade('GOOD', 'python', CHALLENGE)),
+      passedCount: 2,
+      total: 2,
+    });
+    await section(attempt.id, code('submit', 'GOOD'));
+    expect(await codingRow(attempt.id)).toMatchObject({ score: 2, maxScore: 2 });
+    await review(attempt.id);
+    const done = await prisma.assessmentAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
+    expect(done.scorePercent).toBe(100);
+    expect(done.xpAwarded).toBeLessThanOrEqual(150);
+  });
+
+  it('keeps a score above its total from overpaying', async () => {
+    const skill = await seed();
+    signInAs(await createUser());
+    const attempt = await begin(skill.id);
+    await sitQuestions(attempt.id);
+    await openCoding(attempt.id);
+    await section(attempt.id, code('submit', 'HALF'));
+    // Corrupt the row the way a disagreeing score and total would.
+    await prisma.attemptSection.updateMany({
+      where: { attemptId: attempt.id, kind: 'CODING' },
+      data: { score: 40, maxScore: 4 },
+    });
+    await review(attempt.id);
+    const done = await prisma.assessmentAttempt.findUniqueOrThrow({ where: { id: attempt.id } });
+    expect(done.scorePercent).toBeLessThanOrEqual(100);
+    expect(done.xpAwarded).toBeLessThanOrEqual(150);
+  });
+
+  it('rate limits submits', async () => {
+    const skill = await seed();
+    signInAs(await createUser());
+    const attempt = await begin(skill.id);
+    await openCoding(attempt.id);
+    grade.mockRejectedValue(new RunnerError('down'));
+    const statuses: number[] = [];
+    for (let i = 0; i < 6; i++)
+      statuses.push((await section(attempt.id, code('submit', 'GOOD'))).status);
+    expect(statuses).toEqual([503, 503, 503, 503, 503, 429]);
   });
 
   it('weights four sections into the score and pays XP for it', async () => {

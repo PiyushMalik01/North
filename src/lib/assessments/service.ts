@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { badRequest, conflict, notFound } from '@/lib/api/errors';
+import { enforce } from '@/lib/api/rate-limit';
 import { lockUser } from '@/lib/progress/service';
 import { assertUnlocked } from '@/lib/skills/service';
 import { DEFAULT_SECTIONS } from '@/lib/assessments/defaults';
@@ -195,6 +196,8 @@ async function gradeSubmission(
   if (!section.startedAt) throw conflict('Open the section before submitting it.');
   const challenge = dealtChallenge(section);
   const starter = starterFor(challenge, body.language);
+  // Submit is final, so the budget is small; checked after the cheap state checks.
+  await enforce(`assessment-submit:${userId}`, 5, 60_000);
   const result = await gradeCode(body.source, body.language, challenge);
   const signal: SimilaritySignal | null = result.passed
     ? await similaritySignal(userId, challenge.id, body.source, starter)
@@ -227,7 +230,9 @@ export async function submitSection(
         source: body.source,
         ...verdictOf(coded.result),
       } as unknown as Prisma.InputJsonObject;
+      // Score and total come from the same run, so a changed test bank cannot make them disagree.
       data.score = coded.result.passedCount;
+      data.maxScore = coded.result.total;
       if (coded.signal) {
         await tx.codeSubmission.create({
           data: { userId, challengeId: coded.challengeId, source: body.source, ...coded.signal },
