@@ -6,18 +6,13 @@ describe('graderEnabled', () => {
     vi.unstubAllEnvs();
   });
 
-  it('is off when the variable is not set', () => {
-    vi.stubEnv('GRADER_ENABLED', '');
+  it('is off when PISTON_URL is not set', () => {
+    vi.stubEnv('PISTON_URL', '');
     expect(graderEnabled()).toBe(false);
   });
 
-  it('is on only for the exact string "true"', () => {
-    vi.stubEnv('GRADER_ENABLED', 'true');
+  it('is on when PISTON_URL is set', () => {
+    vi.stubEnv('PISTON_URL', 'http://127.0.0.1:2000');
     expect(graderEnabled()).toBe(true);
-  });
-
-  it.each(['1', 'TRUE', 'yes', ' true'])('stays off for %j', (value) => {
-    vi.stubEnv('GRADER_ENABLED', value);
-    expect(graderEnabled()).toBe(false);
   });
 });

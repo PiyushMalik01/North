@@ -1,22 +1,24 @@
 /**
  * Types for the server-side code grader.
  *
- * The grader runs a student's submitted source against a set of test cases in an
- * isolated sandbox and returns an authoritative verdict. Everything here is
+ * Submitted code runs in the Piston runner, never in this process. Every
+ * language shares one contract: standard input in, standard output out. The
+ * runner never sees `expected`; the server compares. Everything here is
  * server-only: hidden test cases and expected outputs must never reach the client.
  */
+import type { Language } from './languages';
 
 export interface TestCase {
   /** Human-readable label, e.g. "empty array". */
   name: string;
-  /** Positional arguments passed to the entry function. */
-  args: unknown[];
-  /** The value the entry function is expected to return. */
-  expected: unknown;
+  /** Text written to the program's standard input. */
+  stdin: string;
+  /** The exact standard output a correct program prints. */
+  expected: string;
   /**
-   * When true, this case (and its expected value) may be shown to the student.
-   * Hidden cases are graded but never revealed, so a student cannot hard-code
-   * answers to the exact checks.
+   * When true, this case (input, expected output and the learner's output) may be
+   * shown to the student. Hidden cases are graded but never revealed, so a
+   * student cannot hard-code answers to the exact checks.
    */
   sample?: boolean;
 }
@@ -24,11 +26,14 @@ export interface TestCase {
 export interface CodingChallenge {
   id: string;
   title: string;
+  /** Language-neutral, and states the input and output format. */
   prompt: string;
-  /** The function name the student must define, e.g. "sumArray". */
-  entry: string;
-  /** Starter code shown in the editor. */
-  starter: string;
+  /**
+   * A complete program per language: its `main` reads the input, calls the one
+   * function the learner fills in, and prints the result. A challenge is offered
+   * in exactly the languages listed here.
+   */
+  starters: Partial<Record<Language, string>>;
   /** All test cases (sample + hidden). Server-only. */
   tests: TestCase[];
   /** Per-run wall-clock limit in milliseconds. */
@@ -39,15 +44,18 @@ export interface CodingChallenge {
   xp?: number;
 }
 
+/** Why a test did not pass. Hidden tests report only this. */
+export type Failure = 'wrong-answer' | 'time-limit' | 'runtime-error';
+
 export interface TestResult {
   name: string;
   pass: boolean;
   /** Whether this case is a sample (safe to reveal) or hidden. */
   sample: boolean;
+  /** Set when `pass` is false. */
+  failure?: Failure;
   /** Present only for sample cases, so the student can debug. */
-  detail?: { args: unknown[]; expected: unknown; received: unknown };
-  /** Runtime error message for this case, if any. */
-  error?: string;
+  detail?: { stdin: string; expected: string; received: string; stderr: string };
 }
 
 export interface GraderResult {
@@ -57,19 +65,23 @@ export interface GraderResult {
   score: number;
   maxScore: number;
   results: TestResult[];
-  /** console.log output captured during the run (sample-safe). */
-  logs: string[];
-  /** A compile/parse or top-level runtime error, if the submission never ran. */
-  runtimeError?: string;
-  /** True if the run was killed for exceeding the time limit. */
-  timedOut?: boolean;
+  /** The compiler's message when the submission did not compile. */
+  compileError?: string;
+}
+
+/** The runner could not give a verdict: unreachable, timed out, or answered an error. */
+export class RunnerError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'RunnerError';
+  }
 }
 
 /**
  * The grader contract. The rest of the platform depends only on this interface,
- * so the sandbox backend (worker+vm today; isolated-vm, a container, or a managed
- * runner tomorrow) can be swapped without any change to callers.
+ * so the runner behind it can be swapped without any change to callers.
+ * Throws `RunnerError` when the runner itself fails, which is not a verdict.
  */
 export interface Grader {
-  grade(source: string, challenge: CodingChallenge): Promise<GraderResult>;
+  grade(source: string, language: Language, challenge: CodingChallenge): Promise<GraderResult>;
 }
