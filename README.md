@@ -37,13 +37,14 @@ See the knowledge document for the exact list.
 
 ## Getting started
 
-Requires Node.js 20 or newer and a PostgreSQL database.
+Requires Node.js 20 or newer and Docker (for the local database).
 
 ```bash
 git clone https://github.com/PiyushMalik01/North.git
 cd North
 npm install
 cp .env.example .env    # then fill in the values
+npm run db:up           # local Postgres in Docker, on port 5433
 npm run db:deploy       # apply migrations
 npm run db:seed         # demo accounts and the course catalog
 npm run dev
@@ -53,6 +54,8 @@ Open [http://localhost:3000](http://localhost:3000).
 
 `.env.example` documents every variable.
 The minimum to run is `DATABASE_URL`, `DIRECT_URL` and `AUTH_SECRET`.
+For local work set both database variables to `postgresql://north:north@localhost:5433/north_dev`.
+Develop against this local database, not the shared one: migrations you are still writing must never reach it.
 The demo walkthrough, including the seeded accounts, is in [`docs/demo/demo-script.md`](docs/demo/demo-script.md).
 
 ### Scripts
@@ -64,6 +67,7 @@ The demo walkthrough, including the seeded accounts, is in [`docs/demo/demo-scri
 | `npm run build:no-migrate` | Build without touching the database |
 | `npm run lint` | Run ESLint |
 | `npm test` | Run the Vitest suite |
+| `npm run db:up` / `db:down` | Start or stop the local Postgres container |
 | `npm run db:migrate` | Create and apply a migration in development |
 | `npm run db:deploy` | Apply pending migrations |
 | `npm run db:seed` | Seed users, catalog, skills, communities and flags |
