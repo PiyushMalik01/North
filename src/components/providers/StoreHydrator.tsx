@@ -49,7 +49,6 @@ export function StoreHydrator() {
       clearPlayStored();
       // A draft left by the account that signed out must not greet the next one.
       useOnboardingStore.getState().reset();
-
       clearSittings();
     }
   }, [status, userId, queryClient]);
