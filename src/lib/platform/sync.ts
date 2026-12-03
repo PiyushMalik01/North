@@ -22,9 +22,11 @@ import type { QuestDTO } from '@/lib/quests/rules';
 import type {
   AssessmentSummary,
   AttemptDTO,
+  CodeVerdict,
   OpenedSection,
   SectionKind,
 } from '@/lib/assessments/types';
+import type { Language } from '@/lib/grader/languages';
 
 // ─── Response shapes ──────────────────────────────────────────────────────────
 
@@ -256,7 +258,10 @@ export async function claimQuestReward(key: string): Promise<ProgressResponse | 
  */
 export type FailKind = 'expired' | 'conflict' | 'locked' | 'notfound' | 'unauthorized' | 'error';
 
-export type Outcome<T> = { ok: true; value: T } | { ok: false; kind: FailKind; message: string };
+/** `status` is the HTTP status, or 0 when the request never got an answer. */
+export type Outcome<T> =
+  | { ok: true; value: T }
+  | { ok: false; kind: FailKind; message: string; status: number };
 
 async function assessmentCall<T>(url: string, init?: RequestInit): Promise<Outcome<T>> {
   try {
@@ -273,9 +278,9 @@ async function assessmentCall<T>(url: string, init?: RequestInit): Promise<Outco
           ? 'locked'
           : 'conflict';
     }
-    return { ok: false, kind, message };
+    return { ok: false, kind, message, status: res.status };
   } catch {
-    return { ok: false, kind: 'error', message: 'You may be offline.' };
+    return { ok: false, kind: 'error', message: 'You may be offline.', status: 0 };
   }
 }
 
@@ -388,3 +393,35 @@ export function submitPlacementCheck(
     placementTexts
   );
 }
+
+/** Run the sample tests on some code. Nothing is stored. Failures are left to the screen: no toast. */
+export async function runAssessmentCode(
+  attemptId: string,
+  language: Language,
+  source: string
+): Promise<Outcome<CodeVerdict>> {
+  const out = await assessmentCall<{ run: CodeVerdict }>(
+    `/attempts/${encodeURIComponent(attemptId)}/sections`,
+    codeRequest('run', language, source)
+  );
+  return out.ok ? { ok: true, value: out.value.run } : out;
+}
+
+/** Hand in the code for good. Failures are left to the screen: no toast. */
+export async function submitAssessmentCode(
+  attemptId: string,
+  language: Language,
+  source: string
+): Promise<Outcome<AttemptDTO>> {
+  const out = await assessmentCall<{ attempt: AttemptDTO }>(
+    `/attempts/${encodeURIComponent(attemptId)}/sections`,
+    codeRequest('submit', language, source)
+  );
+  return out.ok ? { ok: true, value: out.value.attempt } : out;
+}
+
+const codeRequest = (action: 'run' | 'submit', language: Language, source: string): RequestInit => ({
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ kind: 'CODING', action, language, source }),
+});

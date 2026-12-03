@@ -4,9 +4,8 @@ import type { PublicChallenge } from '@/lib/grader';
 import type { Language } from '@/lib/grader/languages';
 import type { TestResult } from '@/lib/grader/types';
 
-export type SectionKind = 'QUIZ' | 'RAPID_FIRE' | 'REASONING';
-/** Every kind a section can have. CODING is served only when the runner is on and the skill has a challenge; DTOs keep the narrower SectionKind until the screen handles it. */
-export type AnySectionKind = SectionKind | 'CODING';
+/** CODING is served only when the runner is on and the skill has a challenge. */
+export type SectionKind = 'QUIZ' | 'RAPID_FIRE' | 'REASONING' | 'CODING';
 export type AttemptStatus = 'IN_PROGRESS' | 'PENDING_REVIEW' | 'GRADED';
 
 interface SectionSpec {

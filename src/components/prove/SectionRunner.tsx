@@ -15,6 +15,7 @@ import type {
 import { Panel, PanelTitle } from '@/components/app/ui/Panel';
 import { PrimaryButton } from './PrimaryButton';
 import { QuestionSection } from './QuestionSection';
+import { CodingSection } from './CodingSection';
 import { ReasoningSection } from './ReasoningSection';
 import { clockOffsetMs } from './deadline';
 import { SECTION_LABEL } from './TestIntro';
@@ -121,6 +122,16 @@ export function SectionRunner({ attempt, spec, onSettle, onRestart, onRecover }:
     );
   }
 
+  if (spec.kind === 'CODING') {
+    return (
+      <CodingSection
+        attemptId={attempt.id}
+        section={load.section}
+        onSettle={onSettle}
+        onRecover={onRecover}
+      />
+    );
+  }
   return spec.kind === 'REASONING' ? (
     <ReasoningSection attemptId={attempt.id} section={load.section} onSubmit={submit} />
   ) : (

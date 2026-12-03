@@ -13,7 +13,7 @@ import { answersKey, useStoredState } from './useStoredState';
 const MIN = 200;
 const MAX = 4000;
 
-const OWN_WORDS = 'Please type this in your own words. Pasting and dropping text are turned off here.';
+export const OWN_WORDS = 'Please type this in your own words. Pasting and dropping text are turned off here.';
 
 interface ReasoningSectionProps {
   attemptId: string;

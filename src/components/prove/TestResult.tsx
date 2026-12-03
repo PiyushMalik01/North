@@ -8,6 +8,7 @@ import { Panel, PanelTitle } from '@/components/app/ui/Panel';
 import { Stat } from '@/components/app/ui/Stat';
 import { Meter } from '@/components/app/ui/Meter';
 import { PrimaryButton } from './PrimaryButton';
+import { CodingReview } from './CodingReview';
 import { ReviewList } from './ReviewList';
 import { SECTION_LABEL } from './TestIntro';
 
@@ -90,6 +91,8 @@ export function TestResult({ attempt, passPercent, onRetake }: TestResultProps) 
           </p>
         </Panel>
       )}
+
+      {graded && <CodingReview sections={attempt.sections} />}
 
       {graded && <ReviewList sections={attempt.sections} />}
 
