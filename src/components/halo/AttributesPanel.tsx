@@ -54,7 +54,7 @@ export function AttributesPanel({ status }: { status: LoadStatus }) {
           ? 'Your attributes could not be loaded. Reload the page to try again.'
           : empty
             ? 'Nothing to measure yet. Each one fills in as you prove skills, practise and take part.'
-            : 'Each one moves only on evidence you have earned, out of 100.'}
+            : 'Each one starts from your onboarding answers and then moves only on evidence you earn, out of 100.'}
       </p>
 
       <ul className="mt-4 flex flex-col gap-4">

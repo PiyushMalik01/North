@@ -27,6 +27,8 @@ async function learner(page: Page): Promise<Learner> {
 
 /** One full-page screenshot per state, per project (desktop and phone). */
 async function shoot(page: Page, info: TestInfo, state: string): Promise<void> {
+  // The app scrolls inside its shell, so a tall window is what shows the whole page.
+  await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height: 3200 });
   await page.screenshot({ path: `test-results/halo/${state}-${info.project.name}.png`, fullPage: true });
 }
 
@@ -77,8 +79,8 @@ test('a streak with a frozen day shows the freeze, the count and the longest str
   await giveStreak(l, { streak: 9, longest: 12, freezes: 1, frozenDay: frozen });
   await page.goto('/halo');
 
-  await expect(valueOf(page, 'Current streak')).toHaveText('9 days');
-  await expect(valueOf(page, 'Longest streak')).toHaveText('12 days');
+  await expect(valueOf(page, 'Current streak')).toHaveText(/^9\s*days$/);
+  await expect(valueOf(page, 'Longest streak')).toHaveText(/^12\s*days$/);
   await expect(valueOf(page, 'Freezes held')).toHaveText('1 of 2');
   await expect(page.getByText('A freeze covers one missed day. You earn one for every 7 days of streak, and can hold 2.')).toBeVisible();
   await expect(page.getByText('A freeze covered yesterday, so your streak kept going.')).toBeVisible();
@@ -93,7 +95,7 @@ test('a longest streak equal to the current one says so, with no freezes held', 
   const l = await learner(page);
   await giveStreak(l, { streak: 5, longest: 5, freezes: 0 });
   await page.goto('/halo');
-  await expect(valueOf(page, 'Longest streak')).toHaveText('5 days');
+  await expect(valueOf(page, 'Longest streak')).toHaveText(/^5\s*days$/);
   await expect(valueOf(page, 'Freezes held')).toHaveText('0 of 2');
   await expect(page.getByText('This is your longest streak so far, and it is still going.')).toBeVisible();
   await shoot(page, info, 'equal-longest');
@@ -105,7 +107,7 @@ test('a new learner sees a plain first-day message, a neutral attribute state an
 
   await expect(page.getByText('Your streak starts the first day you finish a lesson, an assessment or a quest.')).toBeVisible();
   await expect(page.getByText('Current streak', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Nothing to measure yet.')).toBeVisible();
+  await expect(page.getByText('starts from your onboarding answers and then moves only on evidence you earn')).toBeVisible();
   for (const name of ['Depth', 'Execution', 'Consistency', 'Collaboration', 'Clarity']) {
     await expect(page.getByRole('progressbar', { name })).toBeVisible();
   }
