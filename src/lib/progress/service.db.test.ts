@@ -85,6 +85,83 @@ describe('applyActivity', () => {
     expect(attempted.dayStreak).toBe(6);
   });
 
+  describe('streak freezes', () => {
+    const DAY = 86_400_000;
+    // The same time of day N days ago, so it is exactly N IST days back.
+    const daysAgo = (n: number) => new Date(Date.now() - n * DAY);
+    const seed = async (
+      data: { dayStreak: number; streakFreezes?: number; longestStreak?: number; lastActiveDate: Date }
+    ) => {
+      const user = await createUser();
+      await apply(user.id, 10);
+      await prisma.userProfile.update({ where: { userId: user.id }, data });
+      return user;
+    };
+    const profileOf = (id: string) => prisma.userProfile.findUniqueOrThrow({ where: { userId: id } });
+    const freezeRows = (id: string) =>
+      prisma.activityLog.findMany({ where: { userId: id, action: 'streak.freeze' } });
+
+    it('earns a freeze when the streak reaches seven', async () => {
+      const user = await seed({ dayStreak: 6, lastActiveDate: daysAgo(1) });
+      await apply(user.id, 10);
+      const p = await profileOf(user.id);
+      expect(p).toMatchObject({ dayStreak: 7, streakFreezes: 1, longestStreak: 7 });
+    });
+
+    it('spends a freeze on a missed day and logs it', async () => {
+      const user = await seed({ dayStreak: 4, streakFreezes: 1, lastActiveDate: daysAgo(2) });
+      await apply(user.id, 10);
+      const p = await profileOf(user.id);
+      expect(p).toMatchObject({ dayStreak: 5, streakFreezes: 0 });
+
+      const rows = await freezeRows(user.id);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].xpEarned).toBe(0);
+      expect(rows[0].details).toEqual({ day: new Date(daysAgo(1).getTime() + 19_800_000).toISOString().slice(0, 10) });
+    });
+
+    it('restarts without spending a freeze when the freezes do not cover the gap, keeping longest', async () => {
+      const user = await seed({
+        dayStreak: 9,
+        streakFreezes: 1,
+        longestStreak: 9,
+        lastActiveDate: daysAgo(3),
+      });
+      await apply(user.id, 10);
+      expect(await profileOf(user.id)).toMatchObject({
+        dayStreak: 1,
+        streakFreezes: 1,
+        longestStreak: 9,
+      });
+      expect(await freezeRows(user.id)).toHaveLength(0);
+    });
+
+    it('leaves the streak, freezes and longest alone on an un-tick', async () => {
+      const user = await seed({ dayStreak: 4, streakFreezes: 1, lastActiveDate: daysAgo(2) });
+      await apply(user.id, -10);
+      expect(await profileOf(user.id)).toMatchObject({ dayStreak: 4, streakFreezes: 1 });
+      expect(await freezeRows(user.id)).toHaveLength(0);
+    });
+
+    it('spends the freeze once when two activities arrive together', async () => {
+      const user = await seed({ dayStreak: 4, streakFreezes: 2, lastActiveDate: daysAgo(2) });
+      await Promise.all([apply(user.id, 10), apply(user.id, 10)]);
+      expect(await profileOf(user.id)).toMatchObject({ dayStreak: 5, streakFreezes: 1 });
+      expect(await freezeRows(user.id)).toHaveLength(1);
+    });
+
+    it('reports the display streak, longest and freezes in the snapshot', async () => {
+      const lapsed = await seed({ dayStreak: 8, longestStreak: 12, lastActiveDate: daysAgo(30) });
+      expect(await readProgress(lapsed.id)).toMatchObject({
+        streakDays: 0,
+        longestStreak: 12,
+        streakFreezes: 0,
+      });
+      const held = await seed({ dayStreak: 8, streakFreezes: 1, lastActiveDate: daysAgo(2) });
+      expect((await readProgress(held.id)).streakDays).toBe(8);
+    });
+  });
+
   it('is what readProgress reports', async () => {
     const user = await createUser();
     await apply(user.id, 1200);
