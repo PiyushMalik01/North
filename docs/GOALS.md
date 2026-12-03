@@ -7,7 +7,7 @@
 Every box below was checked by reading the code, not from memory.
 A box is ticked only when the feature actually runs; partial work is left unticked with a note saying what exists and what is missing.
 
-Audit and remaining work: `docs/audit/2026-08-22-audit-and-fix-plan.md`.
+Audit and remaining work: `docs/audit/2026-08-22-audit-and-fix-plan.md` (this file lives in `docs/` too).
 
 ---
 
@@ -26,7 +26,7 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
 - [x] Real data flow for progress, XP, streaks, the activity log, and the
       admin panel, all server-owned
 - [x] Server-side code grading in an isolated sandbox, with hidden test cases
-- [x] Test suite - 198 tests across 16 files, lint clean, production build green
+- [x] Test suite - 218 tests across 19 files (2026-12-01), lint clean, production build green; line coverage is about 9%
 - [ ] Assessments, quests, the drift feed, events, notifications and the job
       market still read from static modules in `src/data/platform/`
 - [ ] One skill-tree dataset (three incompatible ones exist today)
@@ -57,7 +57,7 @@ from static modules rather than the database. See Milestone 9 and 10.
 - [x] Session management (JWT strategy)
 - [x] Connect auth store to real session data
 - [x] Logout functionality
-- [x] Update Navbar to show auth state (logged in / logged out)
+- [ ] Update Navbar to show auth state - the landing `Navbar` does not read the session; the app shell does
 
 **Done when**: A user can sign up, log in, see their session, and log out. Protected pages redirect to login.
 **Status**: met.
@@ -198,7 +198,7 @@ The `Grader` interface exists so the backend can be swapped for stronger isolati
 - [x] The provider's official module curriculum on the course page
 - [x] Mark as read/completed tracking, with the server recording the time
 - [ ] Markdown rendering for notes
-- [ ] Video embed support
+- [x] Video embed support (`trace/VideoEmbed.tsx`, click-to-play YouTube)
 
 **Status**: largely met.
 A failed content fetch keeps what is already on screen rather than blanking the library.
@@ -216,13 +216,13 @@ A failed content fetch keeps what is already on screen rather than blanking the 
 - [ ] System prompt carrying full student context
 
 ### 6.2 - Chat UI
-- [ ] Chat panel component - the only caller today is `NorStep.tsx` in onboarding
+- [x] Chat panel component - `NorDock` and `NorPanel` on every signed-in page, plus `NorStep.tsx` in onboarding
 - [ ] Message bubbles with markdown rendering
 - [x] Streaming response display
 - [ ] Context indicator
 - [ ] Two modes: Assist and Assessment
 
-**Status**: the pipe works end to end, but it is only wired into onboarding.
+**Status**: Nor is available on every signed-in page and in onboarding; turns are not persisted and there is no markdown rendering.
 
 ---
 
