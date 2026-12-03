@@ -63,7 +63,8 @@ test.describe('Nor panel', () => {
     await fakeNor(page, { history: STORED });
     const panel = await openNor(page);
     await expect(panel.getByText('How do I loop?')).toBeVisible();
-    await expect(panel.getByRole('listitem').filter({ hasText: 'a for loop' })).toBeVisible();
+    // Message rows are list items too, so look for the Markdown bullet inside a row.
+    await expect(panel.locator('li li').filter({ hasText: 'a for loop' })).toBeVisible();
     await expect(panel.getByRole('link', { name: 'guide' })).toHaveAttribute('href', /example\.com/);
     await expect(panel.locator('pre')).toContainText('aVeryLongIdentifierName');
     await expectNoSidewaysScroll(page);
