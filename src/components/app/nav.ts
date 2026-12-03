@@ -167,16 +167,3 @@ export const NAV_SECTIONS: NavSection[] = [
 
 /** Flat list of every nav item (for lookups / active detection). */
 export const NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((s) => s.items);
-
-/** The nav item whose zone owns the current path. */
-export function activeNavItem(pathname: string): NavItem | undefined {
-  return NAV_ITEMS.find((z) => pathname === z.href || pathname.startsWith(z.href + '/'));
-}
-
-export function metaFor(id: string): ZoneMeta | undefined {
-  return ZONE_META[id];
-}
-
-export function hueFor(id: string): PastelKey {
-  return ZONE_META[id]?.hue ?? 'gold';
-}

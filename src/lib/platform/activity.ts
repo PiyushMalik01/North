@@ -37,17 +37,6 @@ export interface ActivityEvent {
   at: number;
 }
 
-/** Newest first, capped so the log cannot grow without bound. */
-export const MAX_EVENTS = 60;
-
-export function pushEvent(
-  events: ActivityEvent[],
-  event: Omit<ActivityEvent, 'id' | 'at'> & { at?: number },
-): ActivityEvent[] {
-  const at = event.at ?? Date.now();
-  return [{ ...event, at, id: `${at}-${events.length}` }, ...events].slice(0, MAX_EVENTS);
-}
-
 /** "just now" / "3h ago" / "2d ago". Coarse on purpose — precision helps nobody here. */
 export function relativeTime(at: number, now = Date.now()): string {
   const secs = Math.max(0, Math.round((now - at) / 1000));

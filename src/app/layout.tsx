@@ -3,7 +3,6 @@ import type { Metadata } from 'next';
 import { Roboto_Condensed, Oswald, Geist, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/components/shared/ThemeProvider';
-import { ThemeTransition } from '@/components/shared/ThemeTransition';
 import { Providers } from '@/components/providers/Providers';
 import { cn } from '@/lib/utils';
 
@@ -72,7 +71,6 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         <ThemeProvider>
-          <ThemeTransition />
           <Providers>{children}</Providers>
         </ThemeProvider>
       </body>
