@@ -40,12 +40,27 @@ describe('readNode for a signed-out visitor', () => {
   });
 });
 
+describe('a college-owned tree', () => {
+  it('is served to a signed-in learner but never to a visitor', async () => {
+    const user = await createUser();
+    const { tree, first } = await createSkillTree();
+    await prisma.skillTree.update({ where: { id: tree.id }, data: { ownerType: 'COLLEGE' } });
+
+    expect((await readNode(user.id, first.id)).slug).toBe('first');
+    await expect(readNode(null, first.id)).rejects.toMatchObject({ status: 404 });
+    await expect(readNode(null, first.slug)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
 describe('listPublicSlugs', () => {
   it('lists published platform skills only, and says which have an exercise', async () => {
     const shown = await createSkillTree();
     await createSkillTree({ published: false });
-    const subject = await createSkillTree();
-    await prisma.skillTree.update({ where: { id: subject.tree.id }, data: { kind: 'SUBJECT' } });
+    const college = await createSkillTree();
+    await prisma.skillTree.update({
+      where: { id: college.tree.id },
+      data: { ownerType: 'COLLEGE' },
+    });
     await prisma.skillNode.update({
       where: { id: shown.second.id },
       data: { exercise: { title: 'Build it', brief: 'A brief', bullets: ['One'] } },

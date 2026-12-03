@@ -149,5 +149,5 @@ export const skipChallenges: Record<string, SkipChallenge> = {
 };
 
 export function hasSkipChallenge(slug: string): boolean {
-  return Object.hasOwn(skipChallenges, slug);
+  return Object.prototype.hasOwnProperty.call(skipChallenges, slug);
 }

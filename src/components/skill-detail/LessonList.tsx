@@ -131,14 +131,17 @@ function TickButton({
       type="button"
       role="checkbox"
       aria-checked={lesson.completed}
-      aria-label={`${lesson.completed ? 'Mark as not done' : 'Mark as done'}: ${lesson.title}`}
-      disabled={disabled}
-      onClick={() => onToggle(lesson)}
+      aria-label={`Done: ${lesson.title}`}
+      aria-busy={busy}
+      // Not the `disabled` attribute: that would drop keyboard focus from the
+      // button being pressed while its own write is in flight.
+      aria-disabled={disabled}
+      onClick={() => !disabled && onToggle(lesson)}
       className={cn(
         'flex w-12 shrink-0 items-center justify-center rounded-r-lg border-l border-[var(--border-color)]',
         'transition-colors duration-150 hover:bg-[var(--surface-1)]',
         'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]',
-        'disabled:cursor-not-allowed',
+        disabled && 'cursor-not-allowed',
         busy && 'opacity-50'
       )}
     >

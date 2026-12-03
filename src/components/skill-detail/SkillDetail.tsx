@@ -50,7 +50,10 @@ export function SkillDetail({ initial }: SkillDetailProps) {
   const accept = (result: Awaited<ReturnType<typeof setSkillLesson>>) => {
     if (!result || !userId) return;
     setOwn({ userId, node: result.node });
-    if (result.progress) useProgressStore.getState().absorb(result.progress);
+    // The reply may land after a sign-out or an account switch. XP belongs to
+    // whoever made the request, so it is only kept if they are still here.
+    const progress = useProgressStore.getState();
+    if (result.progress && progress.ownerId === userId) progress.absorb(result.progress);
     // The map and dashboard read the tree, and this write may have moved it.
     void useSkillStore.getState().refresh();
   };
