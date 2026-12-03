@@ -1,14 +1,16 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import type { ExplainResultDTO } from '@/lib/lessons/practice';
 import { postExplain } from '@/lib/lessons/client';
 import { useAbsorbXp } from './useAbsorbXp';
+import { EXPLAIN_BUTTON, LessonExplainResult } from './LessonExplainResult';
 
 const MAX = 200;
-const BUTTON =
-  'rounded-md border border-[var(--border-hover)] px-3 py-2 text-sm text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-1)] aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
+// Neutral copy on purpose: a lesson without AI is slow for other reasons too.
+const SLOW_MS = 1500;
+const SLOW_COPY = 'Still working. This can take a few seconds.';
 
 /**
  * "Say it straight": explain the lesson in your own words, then compare with
@@ -25,6 +27,24 @@ export function LessonExplain({ lessonId, prompt }: { lessonId: string; prompt: 
   const [error, setError] = useState<string | null>(null);
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!busy) return;
+    const t = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => {
+      clearTimeout(t);
+      setSlow(false);
+    };
+  }, [busy]);
 
   if (status !== 'authenticated') return null;
 
@@ -35,20 +55,24 @@ export function LessonExplain({ lessonId, prompt }: { lessonId: string; prompt: 
     setError(null);
     const res = await postExplain(lessonId, text.trim(), gotIt);
     sending.current = false;
+    // The learner may have left this lesson while we waited; XP is still real, local state is not.
+    if (res.ok) absorb(res.data.progress);
+    if (!mounted.current) return;
     setBusy(false);
     if (!res.ok) return setError(res.message);
+    // The server keeps the marked sentence; show that one beside its mark.
+    setText(res.data.text);
     setModelAnswer(res.data.modelAnswer);
     if (res.data.ai) setAi(res.data.ai);
     // A pass has nothing left to earn. Otherwise the first call only reveals and the buttons give the verdict.
     if (res.data.ai?.passed) setVerdict({ gotIt: true, xp: res.data.xp });
     else if (modelAnswer !== null) setVerdict({ gotIt, xp: res.data.xp });
-    absorb(res.data.progress);
   };
 
   const block = (e: React.SyntheticEvent) => e.preventDefault();
 
   return (
-    <section aria-labelledby="lesson-explain" className="mt-6 rounded-lg border border-[var(--border-color)] p-4">
+    <section aria-labelledby="lesson-explain" aria-busy={busy} className="mt-6 rounded-lg border border-[var(--border-color)] p-4">
       <h2 id="lesson-explain" className="text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
         Say it straight
       </h2>
@@ -62,7 +86,7 @@ export function LessonExplain({ lessonId, prompt }: { lessonId: string; prompt: 
         value={text}
         maxLength={MAX}
         rows={4}
-        readOnly={modelAnswer !== null}
+        readOnly={modelAnswer !== null || busy}
         onChange={(e) => setText(e.target.value)}
         onPaste={block}
         onDrop={block}
@@ -77,46 +101,23 @@ export function LessonExplain({ lessonId, prompt }: { lessonId: string; prompt: 
       </div>
 
       {modelAnswer === null ? (
-        <button
-          type="button"
-          aria-disabled={busy || !text.trim()}
-          onClick={() => void send(false)}
-          className={`${BUTTON} mt-3`}
-        >
-          {busy ? 'Checking' : 'Show the model answer'}
-        </button>
+        <>
+          <button
+            type="button"
+            aria-disabled={busy || !text.trim()}
+            onClick={() => void send(false)}
+            className={`${EXPLAIN_BUTTON} mt-3`}
+          >
+            {busy ? 'Checking' : 'Show the model answer'}
+          </button>
+          {slow && <p className="mt-3 text-sm text-[var(--text-secondary)]">{SLOW_COPY}</p>}
+        </>
       ) : (
-        <div role="status" className="mt-4 space-y-3">
-          <div>
-            <p className="text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">Model answer</p>
-            <p className="mt-1 text-sm text-[var(--text-primary)]">{modelAnswer}</p>
-          </div>
-          {ai && (
-            <div>
-              <p className="text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
-                North&apos;s mark: {ai.score}/100
-              </p>
-              <p className="mt-1 text-sm text-[var(--text-secondary)]">{ai.feedback}</p>
-            </div>
-          )}
-          {verdict ? (
-            <p className="text-sm text-[var(--text-secondary)]">
-              {verdict.gotIt ? 'Nice.' : 'Read it once more, then try again later.'}
-              {verdict.xp > 0 && <span className="ml-2 text-xs text-[var(--accent)]">+{verdict.xp} XP</span>}
-            </p>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-sm text-[var(--text-secondary)]">Did you get it?</span>
-              <button type="button" aria-disabled={busy} onClick={() => void send(true)} className={BUTTON}>
-                I got it
-              </button>
-              <button type="button" aria-disabled={busy} onClick={() => void send(false)} className={BUTTON}>
-                Not yet
-              </button>
-            </div>
-          )}
-        </div>
+        <LessonExplainResult modelAnswer={modelAnswer} ai={ai} verdict={verdict} busy={busy} onSelfCheck={(g) => void send(g)} />
       )}
+      <p role="status" className="sr-only">
+        {slow ? SLOW_COPY : ai ? `North's mark: ${ai.score} out of 100` : ''}
+      </p>
       {error && (
         <p role="alert" className="mt-3 text-xs text-[var(--text-secondary)]">
           {error}

@@ -32,6 +32,8 @@ const AI_PASS_CONFIDENCE = 0.7;
 
 export interface ExplainResultDTO {
   modelAnswer: string;
+  /** The sentence the server kept; after a mark it is the marked one. */
+  text: string;
   xp: number;
   /** The AI's mark of the first sentence, present once one exists. */
   ai?: { score: number; passed: boolean; feedback: string };
@@ -163,7 +165,7 @@ export async function submitExplanation(
   const xp = selfXp + aiXp;
   const mark = await prisma.lessonExplanation.findUnique({
     where: { userId_contentId: { userId, contentId } },
-    select: { aiScore: true, aiPassed: true, aiFeedback: true },
+    select: { text: true, aiScore: true, aiPassed: true, aiFeedback: true },
   });
   const ai =
     mark?.aiScore != null && mark.aiFeedback
@@ -172,6 +174,7 @@ export async function submitExplanation(
 
   return {
     modelAnswer: lesson.modelAnswer,
+    text: mark?.text ?? text,
     xp,
     ...(ai ? { ai } : {}),
     ...(xp > 0 ? { progress: await readProgress(userId) } : {}),
