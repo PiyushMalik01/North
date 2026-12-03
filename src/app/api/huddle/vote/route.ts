@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/huddle/session';
 import { voteSchema } from '@/lib/huddle/schemas';
 import { route, readJson, notFound } from '@/lib/api/errors';
+import { lockUser } from '@/lib/progress/service';
 import { enforce } from '@/lib/api/rate-limit';
 
 /**
@@ -27,6 +28,8 @@ export const POST = route(async (req: Request) => {
     if (!post) throw notFound('Post not found');
 
     const score = await prisma.$transaction(async (tx) => {
+      // One voter's votes queue here, so parallel first votes cannot all read "no vote".
+      await lockUser(tx, me.id);
       const existing = await tx.postVote.findUnique({
         where: { userId_postId: { userId: me.id, postId } },
         select: { value: true },
@@ -75,6 +78,7 @@ export const POST = route(async (req: Request) => {
   if (!comment) throw notFound('Comment not found');
 
   const score = await prisma.$transaction(async (tx) => {
+    await lockUser(tx, me.id);
     const existing = await tx.commentVote.findUnique({
       where: { userId_commentId: { userId: me.id, commentId: target } },
       select: { value: true },

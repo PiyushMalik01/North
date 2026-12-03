@@ -126,3 +126,26 @@ describe('POST /api/huddle/award', () => {
     expect(mine).toMatchObject({ points: 10, awardsLeftToday: 3 });
   });
 });
+
+describe('parallel votes', () => {
+  it('count once per voter on a post and a comment', async () => {
+    const { author, other, post } = await setup();
+    const c = await prisma.comment.create({ data: { postId: post.id, authorId: author.id, body: 'x' } });
+    signInAs(other);
+    const ten = (target: object) => Promise.all(Array.from({ length: 10 }, () => vote({ ...target, value: 1 })));
+    await ten({ postId: post.id });
+    await ten({ commentId: c.id });
+    expect((await prisma.post.findUniqueOrThrow({ where: { id: post.id } })).score).toBe(1);
+    expect((await prisma.comment.findUniqueOrThrow({ where: { id: c.id } })).score).toBe(1);
+    expect(await points(author.id)).toBe(2);
+  });
+
+  it('end where the stored vote says after a simultaneous up and down', async () => {
+    const { author, other, post } = await setup();
+    signInAs(other);
+    await Promise.all([vote({ postId: post.id, value: 1 }), vote({ postId: post.id, value: -1 })]);
+    const row = await prisma.postVote.findFirstOrThrow({ where: { postId: post.id } });
+    expect((await prisma.post.findUniqueOrThrow({ where: { id: post.id } })).score).toBe(row.value);
+    expect(await points(author.id)).toBe(row.value);
+  });
+});
