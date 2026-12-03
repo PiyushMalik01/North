@@ -479,7 +479,7 @@ export async function giveProof(learner: Learner): Promise<void> {
  */
 export async function dimPassedSkill(
   learner: Learner,
-  opts: { run?: number; due?: boolean } = {}
+  opts: { run?: number; due?: boolean; recalled?: boolean } = {}
 ): Promise<{ name: string; slug: string }> {
   return withDb(async (db) => {
     const { rows } = await db.query<{ id: string; name: string; slug: string }>(
@@ -488,8 +488,8 @@ export async function dimPassedSkill(
     const node = rows[0];
     await db.query(
       `INSERT INTO "NodeMemory" (id, "userId", "skillId", box, "dueAt", lapses, "lastRecalledAt", "dimmedAt", "rightInARow", "updatedAt")
-       VALUES ($1, $2, $3, 0, now() + ($4 || ' hours')::interval, 2, now() - interval '9 days', now() - interval '1 day', $5, now())`,
-      [`e2e-dim-${learner.id}`, learner.id, node.id, opts.due ? '-1' : '120', opts.run ?? 0]
+       VALUES ($1, $2, $3, 0, now() + ($4 || ' hours')::interval, 2, CASE WHEN $6::boolean THEN now() - interval '9 days' END, now() - interval '1 day', $5, now())`,
+      [`e2e-dim-${learner.id}`, learner.id, node.id, opts.due ? '-1' : '120', opts.run ?? 0, opts.recalled ?? true]
     );
     return { name: node.name, slug: node.slug };
   });

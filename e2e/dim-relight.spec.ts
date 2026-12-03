@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
   answerCard,
+  newestPrompt,
   createLearners,
   dimPassedSkill,
   expectNoSidewaysScroll,
@@ -12,6 +13,8 @@ import {
   type Learner,
 } from './helpers';
 
+// The real Sunday path (issueRelight and its answer) is covered by the database tests in
+// src/app/api/play/dim.db.test.ts: the server decides the day, so a browser cannot reach it except on a real Sunday.
 const tag = () => Math.random().toString(36).slice(2, 8);
 
 let learners: Learner[] = [];
@@ -22,7 +25,7 @@ test.afterEach(async () => {
 });
 
 /** A learner with one proven skill, dim, and signed in. */
-async function dimLearner(page: Page, opts: { run?: number; due?: boolean } = {}) {
+async function dimLearner(page: Page, opts: { run?: number; due?: boolean; recalled?: boolean } = {}) {
   const [l] = (learners = await createLearners(tag(), ['Dusk']));
   await seedPractice(l, 3);
   const node = await dimPassedSkill(l, opts);
@@ -49,14 +52,35 @@ test('a dim node is drawn dim but still proven, on the map and on its page', asy
   await page.goto('/trace/map');
   const node = page.getByRole('link', { name: `${name}, proven, needs a recall` });
   await expect(node).toBeVisible();
-  await expect(node).toContainText('dim, needs a recall');
+  const caption = node.getByText('dim, needs a recall');
+  await expect(caption).toBeVisible();
+  // The caption stays readable: its colour against the first solid background behind it is at least 4.5 to 1.
+  const ratio = await caption.evaluate((el) => {
+    const rgba = (c: string) => (c.match(/[\d.]+/g) ?? []).map(Number);
+    const lum = ([r, g, b]: number[]) =>
+      [r, g, b].reduce((s, v, i) => s + [0.2126, 0.7152, 0.0722][i] * (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4), 0);
+    let bg = [255, 255, 255];
+    for (let n: Element | null = el; n; n = n.parentElement) {
+      const c = rgba(getComputedStyle(n).backgroundColor);
+      if (c.length === 3 || (c.length === 4 && c[3] === 1)) {
+        bg = c;
+        break;
+      }
+    }
+    const fg = rgba(getComputedStyle(el).color);
+    const a = fg.length === 4 ? fg[3] : 1;
+    const mixed = fg.slice(0, 3).map((v, i) => v * a + bg[i] * (1 - a));
+    const [hi, lo] = [lum(mixed), lum(bg)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  });
+  expect(ratio).toBeGreaterThanOrEqual(4.5);
   await expectNoSidewaysScroll(page);
   await shot(page, 'map', info.project.name);
 
   await page.goto(`/skills/${slug}`);
   const notice = page.getByRole('region', { name: 'This skill is dim' });
-  await expect(notice).toContainText('Two recalls in a row were missed, so it is dimmed until you recall it again.');
-  await expect(notice).toContainText('Nothing you proved is lost');
+  await expect(notice).toContainText(/Two recalls in a row were missed or late, so it is dimmed until you recall it right 3 times in a row\./);
+  await expect(notice).toContainText('While it is dim it counts half toward your Aura.');
   await expect(notice).toContainText(/Last recalled on \d+ \w+ \d{4}\./);
   await expect(notice).toContainText('relight round opens on Sunday');
   await expect(notice.getByRole('link', { name: 'Relight' })).toHaveCount(0);
@@ -84,11 +108,9 @@ test('the relight page lists the dim node, read-only when it is not Sunday', asy
   await expectNoSidewaysScroll(page);
   await shot(page, 'relight-not-sunday', info.project.name);
 
-  // The one line on the spark index and on the dashboard links here.
-  await page.goto('/spark');
-  await expect(page.getByRole('link', { name: /1 proven skill is dim/ })).toHaveAttribute('href', '/spark/relight');
+  // The one line on the dashboard links here.
   await page.goto('/dashboard');
-  await expect(page.getByRole('link', { name: /1 proven skill is dim/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: /1 proven skill is dim/ })).toHaveAttribute('href', '/spark/relight');
   await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
@@ -112,10 +134,11 @@ test('on Sunday a 409 from the server is shown as its message', async ({ page },
   expect(errors.filter((e) => !/409/.test(e))).toEqual([]);
 });
 
-test('a card is played against the real server and the progress is shown', async ({ page }, info) => {
+test('a due dim node gets its scheduled echo and can be answered', async ({ page }, info) => {
   const errors = watchErrors(page);
-  // The node is due, so the real server hands back its scheduled echo: the issue call is the only thing edited.
-  const { name } = await dimLearner(page, { due: true });
+  // The node is due, so the server hands back its scheduled echo. The issue call is edited (relight removed),
+  // so issueRelight does not run here: open, answer, verdict and the progress read are the real server.
+  const { l, name } = await dimLearner(page, { due: true });
   await sunday(page, true);
   await page.route('**/api/play/prompts', async (route) => {
     const body = route.request().postDataJSON() as { relight?: boolean };
@@ -129,18 +152,30 @@ test('a card is played against the real server and the progress is shown', async
   const card = page.getByRole('group', { name: 'Current card', exact: true });
   await expect(card).toBeVisible();
   await expectNoSidewaysScroll(page);
-  await answerCard(page);
+  await answerCard(page); // option 1
+  await card.getByRole('group', { name: 'How sure are you?' }).waitFor();
+  await page.keyboard.press('s');
+  // The stored key says whether option 1 was right: the verdict must agree.
+  const key = (await newestPrompt(l, 'ECHO')).answer as { index: number };
   const verdict = page.getByRole('status').filter({ hasText: /^(Right|Not quite)/ });
-  await card.getByRole('group', { name: 'How sure are you?' }).or(verdict).first().waitFor();
-  if ((await verdict.count()) === 0) await page.keyboard.press('s');
-  await expect(verdict).toBeVisible();
-  await expect(page.getByText(/^\d of 3 right in a row to relight it\.$|^Relit/)).toBeVisible();
+  await expect(verdict).toHaveText(key.index === 0 ? /^Right/ : /^Not quite/);
+  await expect(page.getByText(/^\d of 3 right in a row to relight it\.$/)).toBeVisible();
   await shot(page, 'relight-verdict', info.project.name);
-  await page.getByRole('button', { name: 'Next card' }).or(page.getByRole('button', { name: 'Back to the list' })).first().waitFor();
+  await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible();
   expect(errors).toEqual([]);
 });
 
-test('the real server answers the relight call: a card on Sunday, its reason on other days', async ({ page }) => {
+test('a dim node never recalled shows no last-recalled line', async ({ page }) => {
+  const { slug } = await dimLearner(page, { recalled: false });
+  await sunday(page, false);
+  await page.goto(`/skills/${slug}`);
+  const notice = page.getByRole('region', { name: 'This skill is dim' });
+  await expect(notice).toContainText('The skill stays proven');
+  await expect(notice).not.toContainText('Last recalled');
+  await expect(notice).not.toContainText('No recall');
+});
+
+test('the real relight call gives a card on a real Sunday and its reason on any other day', async ({ page }) => {
   const { name } = await dimLearner(page);
   await sunday(page, true);
   await page.goto('/spark/relight');
@@ -160,7 +195,7 @@ test('a learner with nothing dim gets an empty state, not a list', async ({ page
   await expect(page.getByRole('link', { name: /proven skills? (is|are) dim/ })).toHaveCount(0);
   await expectNoSidewaysScroll(page);
   await shot(page, 'relight-empty', info.project.name);
-  await page.goto('/spark');
+  await page.goto('/dashboard');
   await expect(page.getByRole('link', { name: /dim/ })).toHaveCount(0);
   expect(errors).toEqual([]);
 });

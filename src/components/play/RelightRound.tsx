@@ -1,13 +1,15 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Panel } from '@/components/app/ui/Panel';
+import { ROUTES } from '@/constants';
 import { RELIGHT_RUN } from '@/lib/play/rules';
 import type { DimNode, IssuedPrompt, PlayToday } from '@/lib/play/types';
-import { BUTTON, PromptBody } from './PromptBody';
-import { SECONDARY } from './cards/parts';
-import { PlayError, describeError, playRequest } from './api';
-import { usePromptSlot } from './usePromptSlot';
+import { BUTTON, PromptBody } from '@/components/play/PromptBody';
+import { SECONDARY } from '@/components/play/cards/parts';
+import { PlayError, describeError, playRequest } from '@/components/play/api';
+import { usePromptSlot } from '@/components/play/usePromptSlot';
 
 // A relight card has no PARSONS retry: the control never shows.
 const NO_RETRY = { state: { status: 'idle' as const }, start: () => undefined };
@@ -66,12 +68,16 @@ export function RelightRound({ node, onBack, onChanged }: { node: DimNode; onBac
   const play = usePromptSlot(cardId ?? undefined, true, (_result, id) => {
     playRequest<PlayToday>('/api/play/today')
       .then((t) => {
+        // The list, the Today panel and the map hear of it even if the learner has left this round.
+        changed.current();
         if (current.current !== id) return;
         const left = t.dim.find((d) => d.skillId === node.skillId);
         setCheck({ id, run: left ? left.rightInARow : null });
-        changed.current();
       })
-      .catch(() => current.current === id && setCheck({ id, failed: true }));
+      .catch(() => {
+        changed.current();
+        if (current.current === id) setCheck({ id, failed: true });
+      });
   });
 
   const result = play.slot?.result;
@@ -91,12 +97,14 @@ export function RelightRound({ node, onBack, onChanged }: { node: DimNode; onBac
       {fault && (
         <div role="alert" className="text-[13.5px] font-semibold text-[var(--ink)]">
           <p>{fault.text}</p>
+          {error?.status === 401 && (
+            <Link href={ROUTES.LOGIN} className={`${BUTTON} inline-flex items-center`}>Sign in</Link>
+          )}
           {fault.retry && <button type="button" onClick={() => void start()} className={BUTTON}>Try again</button>}
         </div>
       )}
       {cardId && (
-        <PromptBody play={play} retry={NO_RETRY} onNext={next}>
-          {result && !seen && <p role="status" className="mt-3 text-[13px] text-[var(--ink-2)]">Checking your progress...</p>}
+        <PromptBody play={play} retry={NO_RETRY} onNext={next} pending={result && !seen ? 'Checking your progress...' : undefined}>
           {seen && 'failed' in seen && (
             <p role="status" className="mt-3 text-[13px] font-semibold text-[var(--ink-2)]">Could not check your progress.</p>
           )}
@@ -106,9 +114,6 @@ export function RelightRound({ node, onBack, onChanged }: { node: DimNode; onBac
                 ? 'Relit: this skill is no longer dim.'
                 : `${seen.run} of ${RELIGHT_RUN} right in a row to relight it.`}
             </p>
-          )}
-          {seen && !relit && (
-            <button type="button" onClick={next} className={BUTTON}>Next card</button>
           )}
         </PromptBody>
       )}

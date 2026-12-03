@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useSession } from 'next-auth/react';
 import { Moon } from 'lucide-react';
 import { EmptyState } from '@/components/app/ui/EmptyState';
 import { Meter } from '@/components/app/ui/Meter';
@@ -11,18 +12,20 @@ import { Panel } from '@/components/app/ui/Panel';
 import { RELIGHT_RUN } from '@/lib/play/rules';
 import type { DimNode } from '@/lib/play/types';
 import { useSkillStore } from '@/store/skillStore';
-import { BUTTON } from './PromptBody';
-import { RelightRound } from './RelightRound';
-import { useToday } from './useToday';
+import { BUTTON } from '@/components/play/PromptBody';
+import { RelightRound } from '@/components/play/RelightRound';
+import { useToday } from '@/components/play/useToday';
 
 /** The learner's dim nodes: read-only on most days, a relight round on Sunday (the server decides). */
 export function RelightPlayer() {
+  const userId = useSession().data?.user?.id;
   const { today, failed, retry } = useToday();
   const [playing, setPlaying] = useState<DimNode | null>(null);
 
   const changed = () => {
     retry(); // the list and the Today panel read the new run
-    void useSkillStore.getState().refresh(); // and the map stops drawing a relit node dim
+    // `load` also works on a cold load, where `refresh` has no owner yet: the map stops drawing a relit node dim.
+    if (userId) void useSkillStore.getState().load(userId);
   };
 
   return (
@@ -30,7 +33,7 @@ export function RelightPlayer() {
       <PageHeader
         zone="spark"
         title="Relight"
-        lead={`A skill you proved dims when two recalls in a row are missed. It stays proven and keeps its XP. Recall it right ${RELIGHT_RUN} times in a row to light it again.`}
+        lead={`A skill you proved dims when two recalls in a row are missed or late. It stays proven and keeps its XP, and counts half toward your Aura while it is dim. Recall it right ${RELIGHT_RUN} times in a row to light it again.`}
       />
       {playing ? (
         <RelightRound key={playing.skillId} node={playing} onBack={() => setPlaying(null)} onChanged={changed} />

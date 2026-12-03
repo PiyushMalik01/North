@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { Moon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/constants';
-import { useToday } from './useToday';
 
 /** One line when proven skills are dim. Nothing when none are, and nothing before the count is known. */
 export function DimLink({ count, className }: { count: number; className?: string }) {
@@ -23,10 +22,4 @@ export function DimLink({ count, className }: { count: number; className?: strin
       </span>
     </Link>
   );
-}
-
-/** The same line for a screen that has no Today read of its own. */
-export function DimLinkToday({ className }: { className?: string }) {
-  const { today } = useToday();
-  return <DimLink count={today?.dim.length ?? 0} className={className} />;
 }

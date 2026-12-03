@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Moon } from 'lucide-react';
 import { ROUTES } from '@/constants';
 import { useToday } from '@/components/play/useToday';
+import { RELIGHT_RUN } from '@/lib/play/rules';
 
 const BUTTON =
   'mt-3 inline-flex min-h-11 items-center rounded-full bg-[var(--active)] px-5 text-[13px] font-bold text-[var(--active-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--active)]';
@@ -24,12 +25,14 @@ export function DimNotice({ lastRecalledAt }: { lastRecalledAt: string | null })
       <div className="min-w-0 text-[13.5px] leading-[1.5]">
         <h2 className="font-bold">Dim: this skill needs a recall</h2>
         <p className="mt-1">
-          You proved this skill. Two recalls in a row were missed, so it is dimmed until you recall it again.
-          Nothing you proved is lost: your XP and everything this skill opened stay.
+          You proved this skill. Two recalls in a row were missed or late, so it is dimmed until you recall it right{' '}
+          {RELIGHT_RUN} times in a row.
         </p>
-        <p className="mt-1 text-[var(--ink-2)]">
-          {lastRecalledAt ? `Last recalled on ${day(lastRecalledAt)}.` : 'No recall of it is recorded yet.'}
+        <p className="mt-1">
+          The skill stays proven, and your XP and everything it unlocked stay. While it is dim it counts half toward
+          your Aura.
         </p>
+        {lastRecalledAt && <p className="mt-1 text-[var(--ink-2)]">Last recalled on {day(lastRecalledAt)}.</p>}
         {today?.relightOpen && (
           <Link href={ROUTES.SPARK_RELIGHT} className={BUTTON}>
             Relight
