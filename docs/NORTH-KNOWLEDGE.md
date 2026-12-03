@@ -445,10 +445,10 @@ Coding challenges now name their skill, but a coding challenge does not complete
 The coverage and per-area figures below were measured on 2026-12-01 and have not been re-measured.
 Test counts were measured again on 2026-12-03, after section 3.
 
-- Unit tests: 40 files, 496 tests, all passing (`npm test`).
+- Unit tests: 42 files, 502 tests, all passing (`npm test`).
 - Database tests (`npm run test:db`): 31 files, 239 tests, all passing, run against a throwaway database.
   Several runs at once deadlock on the shared test database, so give each run its own `TEST_DATABASE_URL`.
-- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 14 tests in 7 spec files, each run at a desktop width and at 400 px, so 28 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more.
+- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 15 tests in 8 spec files, each run at a desktop width and at 400 px, so 30 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more.
   They only run against a local database.
   The Section 4 file is `e2e/profile-recommender.spec.ts` (details and avatar, a claimed skill, the recommender and the plan); the onboarding gate has `e2e/onboarding-gate.spec.ts`.
 - Runner tests (`npm run test:runner`): 22 tests in `src/lib/grader/piston.runner.test.ts`, against a real Piston: each of the 3 challenges solved in all 5 languages, and 7 more (wrong answer, infinite loop, compile error, Java compile error, runtime error, no network, huge output).

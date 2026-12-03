@@ -29,7 +29,7 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
       admin panel, all server-owned
 - [x] Server-side code grading in the Piston runner, a separate container (JavaScript, Python, Java, C, C++), with hidden test cases; `POST /api/grade` answers 503 unless `PISTON_URL` is set.
   Production has no runner configured yet
-- [x] Test suite - 496 unit tests across 40 files, 239 database tests across 31 files, 22 runner tests and 14 Playwright browser tests in 7 files, each run at desktop and phone width (all counted on 2026-12-03; the browser tests are `npm run test:e2e`, local database only); CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Piston, started in the job)
+- [x] Test suite - 502 unit tests across 42 files, 239 database tests across 31 files, 22 runner tests and 15 Playwright browser tests in 8 files, each run at desktop and phone width (all counted on 2026-12-03; the browser tests are `npm run test:e2e`, local database only); CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Piston, started in the job)
 - [ ] Line coverage was about 9% on 2026-12-01 and has not been re-measured
 - [x] Assessment engine: server-graded skill tests, a passing score completes the skill node, XP scaled by score; written answers marked by the AI or by an admin at `/admin/reviews`
 - [x] Quests counted and paid on the server (`src/lib/quests/`, `/api/quests`)
