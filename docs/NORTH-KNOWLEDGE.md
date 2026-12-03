@@ -342,7 +342,7 @@ This is the most important table in the document.
 | Drift feed, flare events, field jobs, chart, ping broadcasts | Static | Flare events are dated June. Chart shows every student the same grades. |
 | Dive playground | Real, browser only | Runs code on the page with no timeout; nothing is saved. |
 | Skill exercises (`/skills/[slug]/exercise`) | Mock submit | Submit always succeeds after 850 ms and claims "+120 XP"; nothing is sent. |
-| `/codespaces` | Fake | A hardcoded "Two Sum" with canned "all tests passed" output. |
+| `/codespaces` | Redirect | Sends the old address to the real practice list at `/prove/code`. |
 | `/diagnostic` | Redirect | Redirects to `/prove`, where each skill has a real server-graded test. The old skip checks are deleted. |
 | Teacher, college and recruiter features, public profiles, resume, crest | Not built | |
 
@@ -419,7 +419,7 @@ Items 13 to 17, 19, 25 to 27 and 29 to 31 were not re-checked on 2026-12-03.
 5. **`npm run build` applies migrations**, and CI runs it on every pull request with the real `DIRECT_URL`.
    A pull request that contains a migration changes the shared database before it is merged.
 6. **`/api/leaderboard` needs no session** and returns names, or email prefixes when a name is missing.
-7. **Maintenance mode and zone flags do not cover the API** or pages outside the zone layout (`/settings`, `/codespaces`, `/onboarding`).
+7. **Maintenance mode and zone flags do not cover the API** or pages outside the zone layout (`/settings`, `/onboarding`).
 8. **The proxy skips any path ending in a file extension**; whether that can be abused depends on the layouts' own checks (not audited).
 
 ### Misleading to users
@@ -497,7 +497,7 @@ Lint, type-check, tests and the production build all pass afterwards.
 
 - `/api/leaderboard`: unused but working, and it is what perch should be wired to.
 - `src/constants/index.ts`: unread, but `CLAUDE.md` tells contributors to maintain it.
-- `/codespaces`, the exercise runner, and `OnboardingTestNav`: fake or debug, but they are visible product surfaces, so removing them is a product decision.
+- The exercise runner and `OnboardingTestNav`: fake or debug, but they are visible product surfaces, so removing them is a product decision.
 - `.claude/skills/moodforge`: a design-workflow skill with content from another project (a fintech example); not North code, but part of the team's tooling.
 - Unused shadcn sub-exports and the seeded-but-unused database tables.
 
