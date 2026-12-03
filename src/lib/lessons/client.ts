@@ -47,7 +47,7 @@ export async function putLessonFeedback(
 }
 
 export type Posted<T> = { ok: true; data: T } | { ok: false; status: number; message: string };
-export type StoredCheckpoint = CheckpointResultDTO & { chosenIndex: number };
+export type StoredCheckpoint = CheckpointResultDTO;
 
 function practiceMessage(status: number): string {
   if (status === 401) return 'Sign in again to answer.';

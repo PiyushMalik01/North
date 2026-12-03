@@ -50,7 +50,7 @@ export function LessonCheckpoint({ lessonId, prompt, options }: LessonCheckpoint
     sending.current = false;
     setBusy(false);
     if (!res.ok) return setError(res.message);
-    setResult({ ...res.data, chosenIndex: choice });
+    setResult(res.data);
     absorb(res.data.progress);
   };
 

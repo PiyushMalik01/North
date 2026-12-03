@@ -75,7 +75,8 @@ describe('POST /api/lessons/[id]/checkpoint', () => {
     const res = await answer(id, 2);
     expect(await res.json()).toMatchObject({ correct: true, answerIndex: 2, explanation: 'Because c.', xp: 2 });
     expect((await (await answer(id, 2)).json()).xp).toBe(0);
-    expect((await (await answer(id, 0)).json()).correct).toBe(false);
+    // A later pick returns what was stored, not a grade of the new choice.
+    expect(await (await answer(id, 0)).json()).toMatchObject({ chosenIndex: 2, correct: true, xp: 0 });
     expect(await xpOf(user.id)).toBe(2);
     const stored = await prisma.checkpointAnswer.findMany({ where: { userId: user.id } });
     expect(stored).toHaveLength(1);
@@ -85,7 +86,7 @@ describe('POST /api/lessons/[id]/checkpoint', () => {
   it('pays nothing for a wrong first answer, and a later correct one still pays nothing', async () => {
     const { user, id } = await setup();
     expect((await (await answer(id, 0)).json()).xp).toBe(0);
-    expect(await (await answer(id, 2)).json()).toMatchObject({ correct: true, xp: 0 });
+    expect(await (await answer(id, 2)).json()).toMatchObject({ chosenIndex: 0, correct: false, xp: 0 });
     expect(await xpOf(user.id)).toBe(0);
   });
 
@@ -149,8 +150,10 @@ describe('POST /api/lessons/[id]/explain', () => {
 
   it('reveals the model answer and pays 2 XP once, even when posted twice', async () => {
     const { user, id } = await setup();
-    const first = await explain(id, { text: '  my words ', gotIt: true });
-    expect(await first.json()).toMatchObject({ modelAnswer: 'The model answer', xp: 2 });
+    const reveal = await explain(id, { text: '  my words ', gotIt: false });
+    expect(await reveal.json()).toMatchObject({ modelAnswer: 'The model answer', xp: 0 });
+    const first = await explain(id, { text: 'my words', gotIt: true });
+    expect(await first.json()).toMatchObject({ xp: 2 });
     expect((await (await explain(id, { text: 'again', gotIt: true })).json()).xp).toBe(0);
     expect(await xpOf(user.id)).toBe(2);
     const saved = await prisma.lessonExplanation.findFirstOrThrow({ where: { userId: user.id } });
@@ -159,8 +162,16 @@ describe('POST /api/lessons/[id]/explain', () => {
 
   it('pays once for parallel posts', async () => {
     const { user, id } = await setup();
+    await explain(id, { text: 'x', gotIt: false });
     await Promise.all([1, 2, 3].map(() => explain(id, { text: 'x', gotIt: true })));
     expect(await xpOf(user.id)).toBe(2);
+  });
+
+  it('pays nothing when the very first post already says "got it"', async () => {
+    const { user, id } = await setup();
+    expect(await (await explain(id, { text: 'x', gotIt: true })).json()).toMatchObject({ xp: 0 });
+    expect(await xpOf(user.id)).toBe(0);
+    expect((await (await explain(id, { text: 'x', gotIt: true })).json()).xp).toBe(2);
   });
 
   it('pays nothing for "not yet", then 2 for a later "I got it"', async () => {
