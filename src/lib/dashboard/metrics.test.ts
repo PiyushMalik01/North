@@ -42,6 +42,8 @@ function tree(states: Record<string, NodeState> = {}): SkillTreeDTO {
       lessonsTotal: 3,
       placed: false,
       claimedLevel: null,
+      dimmed: false,
+      lastRecalledAt: null,
     };
   };
   const nodes = [

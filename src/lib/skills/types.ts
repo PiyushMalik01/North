@@ -41,10 +41,10 @@ export interface SkillNodeSummary {
   claimedLevel: SkillDifficulty | null;
   /**
    * The signed-in learner's recall state. A dim node is still done and still clears
-   * its dependants. Always set by the server; optional only so older fixtures compile.
+   * its dependants.
    */
-  dimmed?: boolean;
-  lastRecalledAt?: string | null;
+  dimmed: boolean;
+  lastRecalledAt: string | null;
 }
 
 export interface KnownClaim {
