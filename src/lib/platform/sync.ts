@@ -433,6 +433,8 @@ export interface CodeSubmissionRow {
   passed: boolean;
   passedCount: number | null;
   total: number | null;
+  /** Null for rows written before the practice screen kept time. */
+  elapsedMs: number | null;
   createdAt: string;
 }
 

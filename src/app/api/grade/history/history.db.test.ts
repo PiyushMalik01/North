@@ -63,8 +63,17 @@ describe('code history', () => {
     const { submissions } = await res.json();
     expect(submissions.map((s: { id: string }) => s.id)).toEqual([newer.id, older.id]);
     expect(Object.keys(submissions[0]).sort()).toEqual(
-      ['createdAt', 'id', 'language', 'passed', 'passedCount', 'total'].sort()
+      ['createdAt', 'elapsedMs', 'id', 'language', 'passed', 'passedCount', 'total'].sort()
     );
+  });
+
+  it('returns elapsedMs as stored, null for a row without one', async () => {
+    const me = await createUser();
+    await row(me.id, { elapsedMs: 4200, createdAt: new Date('2026-02-01') });
+    await row(me.id, { createdAt: new Date('2026-01-01') });
+    signInAs(me);
+    const { submissions } = await (await listFor('sum-array')).json();
+    expect(submissions.map((s: { elapsedMs: number | null }) => s.elapsedMs)).toEqual([4200, null]);
   });
 
   it('returns a null language as stored for a row from before history was kept', async () => {

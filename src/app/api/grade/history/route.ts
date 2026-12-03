@@ -26,7 +26,7 @@ export const GET = route(async (req: Request) => {
     where: { userId: user.id, challengeId },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: HISTORY_LIMIT,
-    select: { id: true, language: true, passed: true, passedCount: true, total: true, createdAt: true },
+    select: { id: true, language: true, passed: true, passedCount: true, total: true, elapsedMs: true, createdAt: true },
   });
   // language is null for rows written before history was kept; it was not recorded then.
   return NextResponse.json({ submissions });
