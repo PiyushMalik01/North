@@ -1,11 +1,14 @@
 'use client';
 
+import Link from 'next/link';
 import { motion } from 'framer-motion';
-import { ArrowUpRight, BookOpen, Check, FileText, Notebook, PlayCircle } from 'lucide-react';
+import { ChevronRight, BookOpen, Check, FileText, Notebook, PlayCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { LessonType, SkillLessonDTO } from '@/lib/skills/types';
 
 interface LessonListProps {
+  /** Slug of the skill, for the lesson links. */
+  skillSlug: string;
   lessons: SkillLessonDTO[];
   /** Present when the viewer may tick lessons. Absent for visitors and locked skills. */
   onToggle?: (lesson: SkillLessonDTO) => void;
@@ -27,7 +30,7 @@ const typeLabel: Record<LessonType, string> = {
   note: 'Note',
 };
 
-export function LessonList({ lessons, onToggle, pendingId }: LessonListProps) {
+export function LessonList({ skillSlug, lessons, onToggle, pendingId }: LessonListProps) {
   if (lessons.length === 0) {
     return <p className="text-sm text-[var(--text-muted)]">Lessons coming soon for this skill.</p>;
   }
@@ -47,7 +50,7 @@ export function LessonList({ lessons, onToggle, pendingId }: LessonListProps) {
               : 'border-[var(--border-color)]'
           )}
         >
-          <LessonBody lesson={lesson} index={i} />
+          <LessonBody skillSlug={skillSlug} lesson={lesson} index={i} />
           {onToggle && (
             <TickButton
               lesson={lesson}
@@ -62,15 +65,21 @@ export function LessonList({ lessons, onToggle, pendingId }: LessonListProps) {
   );
 }
 
-function LessonBody({ lesson, index }: { lesson: SkillLessonDTO; index: number }) {
+function LessonBody({
+  skillSlug,
+  lesson,
+  index,
+}: {
+  skillSlug: string;
+  lesson: SkillLessonDTO;
+  index: number;
+}) {
   const Icon = typeIcon[lesson.type];
-  const className = cn(
-    'group flex min-w-0 flex-1 items-start gap-4 rounded-lg px-4 py-3.5',
-    lesson.url && 'transition-colors duration-150 hover:bg-[var(--surface-1)]'
-  );
-
-  const content = (
-    <>
+  return (
+    <Link
+      href={`/skills/${encodeURIComponent(skillSlug)}/lessons/${encodeURIComponent(lesson.key)}`}
+      className="group flex min-w-0 flex-1 items-start gap-4 rounded-lg px-4 py-3.5 transition-colors duration-150 hover:bg-[var(--surface-1)] focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)]"
+    >
       <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[var(--surface-2)] font-mono text-[11px] tabular-nums text-[var(--text-muted)]">
         {String(index + 1).padStart(2, '0')}
       </div>
@@ -79,17 +88,12 @@ function LessonBody({ lesson, index }: { lesson: SkillLessonDTO; index: number }
           <p className="text-sm font-medium leading-snug text-[var(--text-primary)]">
             {lesson.title}
           </p>
-          {lesson.url && (
-            <ArrowUpRight
-              size={14}
-              strokeWidth={2}
-              className="mt-0.5 shrink-0 text-[var(--text-muted)] transition-all duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 group-hover:text-[var(--text-primary)]"
-            />
-          )}
+          <ChevronRight
+            size={14}
+            strokeWidth={2}
+            className="mt-0.5 shrink-0 text-[var(--text-muted)] transition-all duration-200 group-hover:translate-x-0.5 group-hover:text-[var(--text-primary)]"
+          />
         </div>
-        {lesson.body && (
-          <p className="mt-1 text-sm leading-relaxed text-[var(--text-secondary)]">{lesson.body}</p>
-        )}
         <div className="mt-1.5 flex items-center gap-2 text-[11px] text-[var(--text-muted)]">
           <Icon size={11} strokeWidth={2} />
           <span>{typeLabel[lesson.type]}</span>
@@ -103,15 +107,7 @@ function LessonBody({ lesson, index }: { lesson: SkillLessonDTO; index: number }
           )}
         </div>
       </div>
-    </>
-  );
-
-  return lesson.url ? (
-    <a href={lesson.url} target="_blank" rel="noreferrer noopener" className={className}>
-      {content}
-    </a>
-  ) : (
-    <div className={className}>{content}</div>
+    </Link>
   );
 }
 
