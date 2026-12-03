@@ -56,7 +56,7 @@ export function CalmModePanel({ initial }: { initial: boolean }) {
         >
           <span
             className={cn(
-              'absolute top-1 h-4 w-4 rounded-full bg-[var(--active-fg)] transition-transform',
+              'absolute left-0 top-1 h-4 w-4 rounded-full bg-[var(--active-fg)] transition-transform',
               calm ? 'translate-x-6' : 'translate-x-1'
             )}
           />

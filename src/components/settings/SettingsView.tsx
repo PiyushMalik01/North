@@ -14,6 +14,7 @@ import { PersonalDetailsPanel } from '@/components/settings/PersonalDetailsPanel
 import { AvatarPanel } from '@/components/settings/AvatarPanel';
 import { KnownSkillsPanel } from '@/components/settings/KnownSkillsPanel';
 import { CalmModePanel } from '@/components/settings/CalmModePanel';
+import { PublicProfilePanel } from '@/components/settings/PublicProfilePanel';
 import { PersonalityLine } from '@/components/settings/PersonalityLine';
 import type { UserProfileView } from '@/lib/profile/service';
 
@@ -236,13 +237,15 @@ export function SettingsView({ profile }: { profile: UserProfileView }) {
           >
             <span
               className={cn(
-                'absolute top-1 h-4 w-4 rounded-full bg-white transition-transform',
+                'absolute left-0 top-1 h-4 w-4 rounded-full bg-white transition-transform',
                 saved.leaderboardOptIn ? 'translate-x-6' : 'translate-x-1'
               )}
             />
           </button>
         </div>
       </Panel>
+
+      <PublicProfilePanel />
 
       <CalmModePanel initial={saved.calmMode} />
 
