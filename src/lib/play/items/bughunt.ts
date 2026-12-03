@@ -79,16 +79,16 @@ export const BUG_HUNT_ITEMS: BugHuntItem[] = [
     lines: [
       'function doubleAll(prices) {',
       '  const out = prices;',
-      '  for (let i = 0; i < out.length; i++) {',
-      '    out[i] = out[i] * 2;',
+      '  for (let i = 0; i < prices.length; i++) {',
+      '    out[i] = prices[i] * 2;',
       '  }',
       '  return out;',
       '}',
     ],
     bugLine: 1,
-    fixedLine: '  const out = [...prices];',
+    fixedLine: '  const out = [];',
     explanation:
-      'const out = prices only gives the same array a second name, so the loop changes the array the caller passed in. Spreading it makes a real copy.',
+      'const out = prices only gives the same array a second name, so writing into out changes the array the caller passed in. The result must start as a new, empty array.',
   },
   {
     key: 'bug:missing-await',
