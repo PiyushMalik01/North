@@ -12,7 +12,7 @@ export async function playRequest<T>(url: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, {
-      method: body === undefined && url.endsWith('/today') ? 'GET' : 'POST',
+      method: body === undefined && /\/(today|oneshot)$/.test(url) ? 'GET' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       // A call that hangs is shown as a network failure, so it ends in a retry and never a spinner.
