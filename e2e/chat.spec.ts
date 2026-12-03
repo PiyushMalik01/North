@@ -130,6 +130,8 @@ test('A starts a group with B and C, then leaves it: gone for A, still there for
   await page.goto('/huddle/chat');
   await startChat(page, b, c);
   await expect(page.getByRole('button', { name: 'Chat options' })).toBeVisible();
+  // The group must be on screen before leaving, or "gone afterwards" proves nothing.
+  await expect(page.getByText('Study crew').locator('visible=true').first()).toBeVisible();
 
   await page.getByRole('button', { name: 'Chat options' }).click();
   await page.getByRole('menuitem', { name: 'Leave chat' }).click();

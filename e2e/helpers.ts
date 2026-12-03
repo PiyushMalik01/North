@@ -157,9 +157,10 @@ export async function forgetLearners(learners: Learner[]): Promise<void> {
   await withDb(async (db) => {
     // A community or group outlives its owner (the owner is set to null), so delete them first.
     await db.query('DELETE FROM "Community" WHERE "ownerId" = ANY($1)', [ids]);
+    // Only threads whose every participant is one of these learners: never a chat shared with anyone else.
     await db.query(
-      `DELETE FROM "Thread" WHERE "ownerId" = ANY($1)
-         OR id IN (SELECT "threadId" FROM "ThreadParticipant" WHERE "userId" = ANY($1))`,
+      `DELETE FROM "Thread" t WHERE EXISTS (SELECT 1 FROM "ThreadParticipant" p WHERE p."threadId" = t.id)
+         AND NOT EXISTS (SELECT 1 FROM "ThreadParticipant" p WHERE p."threadId" = t.id AND p."userId" <> ALL($1))`,
       [ids]
     );
     await db.query('DELETE FROM "User" WHERE id = ANY($1)', [ids]);

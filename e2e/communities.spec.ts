@@ -11,6 +11,9 @@ test.afterEach(async () => {
 });
 
 /** Below md the rail is folded behind a "Communities" toggle. */
+// Several tests sign in two browser sessions.
+test.describe.configure({ timeout: 90_000 });
+
 async function openRail(page: Page): Promise<void> {
   const toggle = page.getByRole('button', { name: /^Communities/ });
   if ((await toggle.count()) && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
