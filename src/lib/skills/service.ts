@@ -91,15 +91,21 @@ const toGraph = (node: NodeRow): GraphNode => ({
   lessonIds: node.content.map((c) => c.id),
 });
 
+/** Per-node extras beside `LearnerFacts`: the date claimed, and the echo state (dim, last recall). */
+interface Extras {
+  claimed: ReadonlyMap<string, SkillDifficulty>;
+  recall: ReadonlyMap<string, { dimmed: boolean; lastRecalledAt: string | null }>;
+}
+
 /** What the database has recorded about one learner, for these nodes. */
 async function readFacts(
   db: Db,
   userId: string | null,
   nodeIds: string[]
-): Promise<LearnerFacts & { claimed: ReadonlyMap<string, SkillDifficulty> }> {
+): Promise<LearnerFacts & Extras> {
   // A signed-out visitor has no facts: the tree reads as untouched.
-  if (!userId) return { ...NO_FACTS, claimed: new Map() };
-  const [lessons, progress] = await Promise.all([
+  if (!userId) return { ...NO_FACTS, claimed: new Map(), recall: new Map() };
+  const [lessons, progress, memories] = await Promise.all([
     db.userContentProgress.findMany({
       where: { userId, content: { skillId: { in: nodeIds } } },
       select: { contentId: true },
@@ -107,6 +113,11 @@ async function readFacts(
     db.userSkillProgress.findMany({
       where: { userId, skillId: { in: nodeIds } },
       select: { skillId: true, startedAt: true, completedAt: true, placedAt: true, claimedLevel: true },
+    }),
+    // One read for the whole tree; a dim node is shown as dim, its status is not touched.
+    db.nodeMemory.findMany({
+      where: { userId, skillId: { in: nodeIds } },
+      select: { skillId: true, dimmedAt: true, lastRecalledAt: true },
     }),
   ]);
   return {
@@ -117,6 +128,12 @@ async function readFacts(
     claimed: new Map(
       progress.flatMap((p) => (p.claimedLevel ? [[p.skillId, DIFFICULTY[p.claimedLevel]] as const] : []))
     ),
+    recall: new Map(
+      memories.map((m) => [
+        m.skillId,
+        { dimmed: m.dimmedAt !== null, lastRecalledAt: m.lastRecalledAt?.toISOString() ?? null },
+      ])
+    ),
   };
 }
 
@@ -125,7 +142,7 @@ function summarise(
   standing: NodeStanding,
   tier: number,
   active: ReadonlySet<string>,
-  facts: LearnerFacts & { claimed: ReadonlyMap<string, SkillDifficulty> }
+  facts: LearnerFacts & Extras
 ): SkillNodeSummary {
   return {
     id: node.id,
@@ -144,6 +161,8 @@ function summarise(
     lessonsTotal: standing.lessonsTotal,
     placed: facts.placedNodeIds?.has(node.id) ?? false,
     claimedLevel: facts.claimed.get(node.id) ?? null,
+    dimmed: facts.recall.get(node.id)?.dimmed ?? false,
+    lastRecalledAt: facts.recall.get(node.id)?.lastRecalledAt ?? null,
   };
 }
 
