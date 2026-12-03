@@ -534,16 +534,16 @@ Coding challenges now name their skill, but a coding challenge does not complete
 ## 10. Tests and coverage
 
 The coverage and per-area figures below were measured on 2026-12-01 and have not been re-measured.
-Test counts were measured again on 2026-12-03, after section 3.
+Test counts were measured again on 2026-12-04, after section 14 wave 1.
 
-- Unit tests: 42 files, 503 tests, all passing (`npm test`).
-- Database tests (`npm run test:db`): 33 files, 262 tests (counted with `vitest list`, not run for this update), run against a throwaway database.
+- Unit tests: 49 files, 753 tests, all passing (`npm test`).
+- Database tests (`npm run test:db`): 39 files, 352 tests, all passing, run against a throwaway database.
   Several runs at once deadlock on the shared test database, so give each run its own `TEST_DATABASE_URL`.
-- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 28 tests in 13 spec files, each run at a desktop width and at 400 px, so 56 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more (58 listed in 14 files).
+- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 64 tests in 17 spec files, each run at a desktop width and at 400 px, so 128 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more (130 listed in 18 files).
   They only run against a local database.
   The Section 8 files are `e2e/communities.spec.ts` (create and find a community, join and leave it, a duplicate name) and `e2e/chat.spec.ts` (a direct chat between two learners, reopening it, blocking, a group and leaving it), `e2e/awards.spec.ts` (replies, awards and social points), `e2e/hubs.spec.ts` (the shared progress board and removing a member) and `e2e/moderation.spec.ts` (an automatic report in the admin queue).
   The Section 4 file is `e2e/profile-recommender.spec.ts` (details and avatar, a claimed skill, the recommender and the plan); the onboarding gate has `e2e/onboarding-gate.spec.ts`.
-- Runner tests (`npm run test:runner`): 22 tests in `src/lib/grader/piston.runner.test.ts`, against a real Piston: each of the 3 challenges solved in all 5 languages, and 7 more (wrong answer, infinite loop, compile error, Java compile error, runtime error, no network, huge output).
+- Runner tests (`npm run test:runner`): 28 tests against a real Piston, 6 in `src/lib/play/items/items.runner.test.ts` (every stored output of the play items is run again) and 22 in `src/lib/grader/piston.runner.test.ts`: each of the 3 challenges solved in all 5 languages, and 7 more (wrong answer, infinite loop, compile error, Java compile error, runtime error, no network, huge output).
   They are skipped when `PISTON_URL` is not set.
 - CI has three jobs, `Verify`, `Browser tests` and `Runner tests`.
   The browser job has no runner, so nothing there exercises the coding section of a skill test.
@@ -967,7 +967,7 @@ The arcade lists the eight authored kinds (Predict, Bug hunt, Put in order, Wait
 A ninth entry, Echoes, appears only while some recall is due.
 The dashboard has a "Today's practice" panel (the Stack, echoes due, practice XP so far, the One-Shot), and Settings has a Practice panel with the calm mode switch.
 A learner in onboarding is offered one short Swipe sort round before the form, called the first win.
-On a coding challenge's practice screen a ghost strip replays the learner's best earlier sitting.
+On a coding challenge's practice screen a ghost strip shows the marks of the learner's best earlier sitting.
 The play pages sit in the spark zone, so the `spark` feature flag and the onboarding gate apply to them.
 The `/api/play` routes only need a session.
 
@@ -1030,7 +1030,7 @@ A deal is up to 12 cards (`planDeal` in `src/lib/play/service.ts`):
 Within a kind, items not dealt in the last 7 days come first, then a weighted random draw in which a skill missed more in the last 30 days weighs more.
 An authored card is offered only for a skill node that is open, in progress or done for the learner.
 When nothing can be dealt, nothing is stored, so the Stack appears as soon as there is something.
-`GET /api/play/today` only reads: it never deals.
+`GET /api/play/today` never deals a Stack, but it writes: it creates missing echo rows, counts lapses and creates today's One-Shot row.
 
 **The practice pool.**
 `Question.practice` marks 150 extra multiple-choice questions, 6 for each of the 25 skills (`prisma/seeds/data/questions/practice/`, loaded by `prisma/seeds/questions.ts`).
@@ -1066,7 +1066,7 @@ Reading the puzzle never writes an attempt.
 **First win.**
 `POST /api/play/prompts` with `{ kind: "SWIPE_SORT", firstWin: true }` makes a 3-line Swipe sort round for a learner who has not finished onboarding.
 The round is offered once, before the form, and never blocks onboarding: Skip is always there and any failure is one line and a way on.
-The browser remembers that it was offered, per account, in the onboarding store.
+The browser remembers, per account, that the first win was used (played, skipped, or none left) in the onboarding store.
 The server refuses with a 409 once onboarding is finished or the round was played.
 It pays like any Swipe sort card (3 XP, subject to the pay-once and cap rules).
 The component is `src/components/onboarding/FirstWin.tsx`, started from `OnboardingWizard.tsx`.
@@ -1076,7 +1076,7 @@ On a coding challenge's practice screen (`CodeChallenge.tsx`), `CodeGhost.tsx` s
 A sitting is one learner opening one challenge in one browser tab (`src/lib/grader/sitting.ts`, kept in session storage, restarted after 6 hours).
 `POST /api/grade` accepts an optional `elapsedMs` (0 to 6 hours), stored on the `CodeSubmission` row.
 `GET /api/grade/history` returns it with the server's `now`, so the browser places its own sitting on the server clock.
-`ghostOf` (`src/lib/grader/ghost.ts`) groups rows into sittings by their derived start time (2 minutes apart is one sitting) and picks the sitting that passed the most tests, then the fastest.
+`ghostOf` (`src/lib/grader/ghost.ts`) groups rows into sittings by their derived start time (starts up to 2 minutes apart are one sitting) and picks the sitting that passed the most tests, then the one that reached that count soonest.
 Nothing shows until a ghost exists.
 It is private, never ranked, and never feeds XP, a score or a rank.
 
@@ -1140,7 +1140,7 @@ Without them a learner who has passed nothing gets no `QUIZ` card.
 - The ghost's times are measured in the browser and sent as `elapsedMs`, and are not verified.
   They are only used for the learner's own replay.
 - `GET /api/play/today` writes: it creates recall rows for every passed node that lacks one, counts overdue lapses, and creates today's `DailyPuzzle` row if it is not there yet.
-- The first win is remembered on the server only once it was answered; before that the browser's own record (per account, in the onboarding store) decides whether it is offered again.
+- The server keeps the first-win round from the moment it is issued: asking again returns the same unanswered round, and a played round is refused; a skipped round is remembered only in the browser, so a learner who skips and changes device is offered it again.
 - The One-Shot rotation depends on the sorted pool of `oneShot` Predict items.
   Adding or removing one changes which item the days not yet created get, and the item for a given number can differ from what the earlier order would have given.
   Days already created keep their stored item.

@@ -541,7 +541,7 @@ export async function getOrDealStack(userId: string): Promise<StackDTO> {
   return readStack(id);
 }
 
-/** The play home: read only, never deals a Stack. */
+/** The play home: never deals a Stack, but it creates missing echo rows and today's One-Shot row. */
 export async function readToday(userId: string): Promise<PlayToday> {
   const now = new Date();
   const day = playDay(now);

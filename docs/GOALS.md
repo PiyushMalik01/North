@@ -29,7 +29,7 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
       admin panel, all server-owned
 - [x] Server-side code grading in the Piston runner, a separate container (JavaScript, Python, Java, C, C++), with hidden test cases; `POST /api/grade` answers 503 unless `PISTON_URL` is set.
   Production has no runner configured yet
-- [x] Test suite - 503 unit tests across 42 files, 262 database tests across 33 files, 22 runner tests and 28 Playwright browser tests in 13 files, each run at desktop and phone width (counted on 2026-12-03, the database tests listed but not run).
+- [x] Test suite - 753 unit tests across 49 files, 352 database tests across 39 files, 28 runner tests and 64 Playwright browser tests in 17 files, each run at desktop and phone width (counted on 2026-12-04).
 The browser tests are `npm run test:e2e`, local database only).
 CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Piston, started in the job)
 - [ ] Line coverage was about 9% on 2026-12-01 and has not been re-measured
