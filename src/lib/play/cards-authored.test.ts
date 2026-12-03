@@ -1,3 +1,4 @@
+import { todaysBugRef } from '@/lib/play/bugday';
 import { describe, expect, it } from 'vitest';
 import type { Learner } from '@/lib/play/cards';
 import { bugHuntCard, parsonsCard, predictCard, waitForItCard } from '@/lib/play/cards-code';
@@ -40,7 +41,9 @@ describe('candidates', () => {
       [regexCard, REGEX_ITEMS],
     ] as const) {
       const open = await def.candidates(learner(['js-modern']));
-      expect(open.map((c) => c.ref).sort()).toEqual(items.map((i) => i.key).sort());
+      // Today's Daily Bug is only dealt as the daily card.
+      const dealt = items.filter((i) => def !== bugHuntCard || i.key !== todaysBugRef(new Date()));
+      expect(open.map((c) => c.ref).sort()).toEqual(dealt.map((i) => i.key).sort());
       expect(open.every((c) => c.skillId === 'node-js-modern')).toBe(true);
       expect(await def.candidates(learner(['react-19']))).toEqual([]);
     }

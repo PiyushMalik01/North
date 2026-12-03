@@ -3,6 +3,7 @@ import { shuffle } from '@/lib/assessments/scoring';
 import type { CardDef } from '@/lib/play/cards';
 import { finder, openCandidates } from '@/lib/play/authored';
 import { BUG_HUNT_ITEMS, PARSONS_ITEMS, PREDICT_ITEMS, WAIT_FOR_IT_ITEMS } from '@/lib/play/items';
+import { todaysBugRef } from '@/lib/play/bugday';
 import { seeded } from '@/lib/play/rules';
 import type {
   BugHuntResponse,
@@ -69,7 +70,13 @@ const bugItem = finder(BUG_HUNT_ITEMS);
 export const bugHuntCard: CardDef<BugHuntResponse> = {
   xp: 4,
   response: z.object({ line: index }),
-  candidates: (learner) => openCandidates(BUG_HUNT_ITEMS, learner),
+  // Not today's Daily Bug: its answer is shown on the answer, so it is only dealt as the daily card.
+  // A card of it issued on an earlier day and answered today is accepted as is (the bug is the same for everyone).
+  candidates: (learner) =>
+    openCandidates(
+      BUG_HUNT_ITEMS.filter((i) => i.key !== todaysBugRef(learner.now)),
+      learner
+    ),
   async build(items) {
     return items.map(({ ref }) => {
       const item = bugItem(ref);

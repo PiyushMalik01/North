@@ -341,7 +341,8 @@ The engine is in `src/lib/assessments/`; the routes are under `src/app/api/asses
 ### Quests
 
 Progress is counted on the server from real activity, in `src/lib/quests/`; `rules.ts` is the registry keyed by `Quest.key`.
-There are seven quests: `daily-lessons`, `daily-test`, `weekly-lessons`, `weekly-active-days`, `weekly-pass-test`, `prove-first-skill` and `prove-five-skills`.
+There are ten quests: `daily-lessons`, `daily-test`, `weekly-lessons`, `weekly-active-days`, `weekly-pass-test`, `weekly-runs`, `weekly-echoes`, `weekly-one-shots`, `prove-first-skill` and `prove-five-skills`.
+The three play quests count the IST days of the week on which three of the four run steps were done (`runDays`), echoes answered right (not Sunday relight cards) and solved Daily One-Shots.
 Days and weeks follow the streak's UTC day, and weeks start on Monday.
 `GET /api/quests` lists them with progress; `POST /api/quests/[key]/claim` pays the quest's own reward through the normal XP path.
 The lessons metric counts ticks still standing in the period, so un-ticking an old lesson cannot cancel a new one.

@@ -1,9 +1,10 @@
-import type { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { conflict, notFound } from '@/lib/api/errors';
 import { lockUser } from '@/lib/progress/service';
 import { readOpenNodes } from '@/lib/skills/service';
 import { readOneShotSummary } from '@/lib/play/oneshot';
+import { DAILY_BUG_XP, dailyBugPuzzle, finishDailyBug } from '@/lib/play/dailybug';
 import { SWIPE_FIRST_WIN, SWIPE_REF } from '@/lib/play/cards-sort';
 import {
   CARDS,
@@ -15,6 +16,8 @@ import {
 } from '@/lib/play/cards';
 import { leastRecent, recordEcho } from '@/lib/play/choice';
 import { readDimAndAura } from '@/lib/play/state';
+import { afterRankedAnswer } from '@/lib/play/ranked';
+import { rankedOf } from '@/lib/play/ranked-rules';
 import {
   bestRun,
   CALM_FACTOR,
@@ -74,7 +77,13 @@ async function learnerOf(userId: string, now: Date, skillId?: string): Promise<L
   };
 }
 
-/** Refs dealt in the last 7 days, and each node's miss rate over the last 30, counted in SQL. */
+/** Rows of a Ranked Set carry a `ranked` marker in `answer`; this keeps them out of a query. */
+const notRanked = { answer: { path: ['ranked'], equals: Prisma.AnyNull } } satisfies Prisma.PlayPromptWhereInput;
+
+/**
+ * Refs dealt in the last 7 days, and each node's miss rate over the last 30, counted in SQL.
+ * Ranked prompts count here on purpose: a ranked question rests from free play for 7 days and its miss feeds the weighting.
+ */
 async function history(userId: string, now: Date) {
   const [recent, answers] = await Promise.all([
     prisma.playPrompt.groupBy({
@@ -333,6 +342,9 @@ export async function answerPrompt(
 
     const response = def.response.parse(raw);
     const now = new Date();
+    // The Daily Bug: a stored marker, so a card from yesterday is refused and today's pays 5.
+    const dailyId = (p.answer as { daily?: unknown }).daily;
+    const daily = typeof dailyId === 'string' ? await dailyBugPuzzle(tx, dailyId, now) : null;
     const { correct } = def.grade(p.answer, response);
     const late = isLate(p.issuedAt, p.windowMs, now);
 
@@ -342,8 +354,9 @@ export async function answerPrompt(
     const retryOf = (p.answer as { retryOf?: unknown }).retryOf;
     const relight = (p.answer as { relight?: boolean }).relight === true;
     let xp = 0;
-    // A relight round is not due, so it pays nothing.
-    if (relight) xp = 0;
+    // A relight round is not due, and a ranked answer is rank, not XP: neither pays.
+    const ranked = rankedOf(p.answer);
+    if (relight || ranked) xp = 0;
     else if (correct && typeof retryOf === 'string') {
       const original = await tx.playPrompt.findFirst({
         where: { id: retryOf, userId, correct: false },
@@ -352,15 +365,20 @@ export async function answerPrompt(
       xp = original ? (def.retryXp ?? 0) : 0;
     } else if (correct) {
       const earlier = await tx.playPrompt.count({
-        where: { userId, ref: p.ref, answeredAt: { gte: playDayStart(now) } },
+        where: { userId, ref: p.ref, answeredAt: { gte: playDayStart(now) }, ...notRanked },
       });
-      xp = earlier === 0 ? def.xp : 0;
+      xp = earlier === 0 ? (daily ? DAILY_BUG_XP : def.xp) : 0;
     }
-    const { paid } = await awardPractice(tx, userId, {
-      action: `play.${p.kind.toLowerCase()}`,
-      xp,
-      details: { promptId: p.id },
-    });
+    // A ranked answer writes no activity row either: no cap use, no streak.
+    const paid = ranked
+      ? 0
+      : (
+          await awardPractice(tx, userId, {
+            action: daily ? 'play.dailybug' : `play.${p.kind.toLowerCase()}`,
+            xp,
+            details: { promptId: p.id },
+          })
+        ).paid;
     const saved = await tx.playPrompt.update({
       where: { id },
       data: {
@@ -371,8 +389,10 @@ export async function answerPrompt(
         xpAwarded: paid,
       },
     });
+    if (daily) await finishDailyBug(tx, daily, userId, correct, paid, now);
     if (p.kind === 'ECHO' && p.skillId)
       await recordEcho(tx, userId, p.skillId, response, correct, now, relight);
+    if (ranked) await afterRankedAnswer(tx, userId, ranked, now);
     return resultOf(tx, saved, def);
   });
 }
@@ -397,6 +417,7 @@ async function resultOf(tx: Tx, p: PromptRow, def: CardDef): Promise<AnswerResul
             userId: p.userId,
             dealId: null,
             day: p.day,
+            ...notRanked, // a ranked answer neither extends nor breaks a combo, nor shrinks the window
             answeredAt: { not: null, lte: p.answeredAt! },
           },
           orderBy: [{ answeredAt: 'desc' }, { id: 'desc' }],

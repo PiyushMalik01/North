@@ -31,6 +31,24 @@ export const quests = [
     reward: 200,
   },
   {
+    key: 'weekly-runs',
+    title: 'Do a run on 3 days',
+    description: 'Finish three of the four run steps on three different days this week.',
+    reward: 200,
+  },
+  {
+    key: 'weekly-echoes',
+    title: 'Answer 10 echoes right',
+    description: 'Answer ten echoes right this week.',
+    reward: 150,
+  },
+  {
+    key: 'weekly-one-shots',
+    title: 'Solve the One-Shot 3 times',
+    description: 'Solve the Daily One-Shot on three days this week.',
+    reward: 150,
+  },
+  {
     key: 'prove-first-skill',
     title: 'Prove your first skill',
     description: 'Pass a skill test to prove a skill.',
