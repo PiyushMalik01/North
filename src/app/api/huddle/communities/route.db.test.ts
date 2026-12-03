@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { GET, POST } from './route';
+import { GET as getMe } from '../me/route';
 import { DELETE as leave, POST as join } from './[slug]/membership/route';
 import { NO_PARAMS, createUser, getRequest, jsonRequest } from '@/test/db/helpers';
 import { signInAs, signOut } from '@/test/db/session';
@@ -95,9 +96,49 @@ describe('communities', () => {
 
     const me = await createUser();
     signInAs(me);
-    expect((await (await member('open-room', 'POST')).json()).find((c: { slug: string }) => c.slug === 'open-room').joined).toBe(true);
+    const joinedNow = async () => (await list()).find((c) => c.slug === 'open-room')?.joined;
+    expect((await member('open-room', 'POST')).status).toBe(204);
+    expect(await joinedNow()).toBe(true);
     expect((await list()).find((c) => c.slug === 'open-room')?.owned).toBe(false);
-    expect((await (await member('open-room', 'DELETE')).json()).find((c: { slug: string }) => c.slug === 'open-room').joined).toBe(false);
+    expect((await member('open-room', 'DELETE')).status).toBe(204);
+    expect(await joinedNow()).toBe(false);
     expect((await member('nope', 'POST')).status).toBe(404);
+  });
+
+  it('answers two simultaneous creates of one name with one 201 and one 409', async () => {
+    signInAs(await createUser());
+    const results = await Promise.all([
+      create({ name: 'Race Room', description: 'a' }),
+      create({ name: 'race  room', description: 'b' }),
+    ]);
+    expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
+    expect(await prisma.community.count({ where: { name: { in: ['Race Room', 'race  room'] } } })).toBe(1);
+  });
+
+  it('treats % and _ in a search as plain characters', async () => {
+    signInAs(await createUser());
+    await prisma.community.createMany({
+      data: [
+        { slug: 'w-pct', name: 'Wild 100% Club', description: 'x' },
+        { slug: 'w-plain', name: 'Wild 100 Club', description: 'x' },
+        { slug: 'w-und', name: 'Snake_case Club', description: 'x' },
+        { slug: 'w-space', name: 'Snake case Club', description: 'x' },
+      ],
+    });
+    expect((await list('?q=100%25')).map((c) => c.slug)).toEqual(['w-pct']);
+    expect((await list('?q=Snake_case')).map((c) => c.slug)).toEqual(['w-und']);
+  });
+
+  it('needs a session to leave a community', async () => {
+    signOut();
+    expect((await member('any', 'DELETE')).status).toBe(401);
+  });
+
+  it('returns the caller college from /api/huddle/me', async () => {
+    const me = await createUser();
+    signInAs(me);
+    expect((await (await getMe(getRequest('/api/huddle/me'), NO_PARAMS)).json()).college).toBeNull();
+    await prisma.user.update({ where: { id: me.id }, data: { college: ' IIT Delhi ' } });
+    expect((await (await getMe(getRequest('/api/huddle/me'), NO_PARAMS)).json()).college).toBe('IIT Delhi');
   });
 });
