@@ -53,7 +53,7 @@ export function PlanPanel() {
                   <ul className="mt-2 space-y-1.5">
                     {b.nodes.map((n) => (
                       <li key={n.nodeId} className="flex items-baseline gap-2">
-                        <Link href={`/skills/${n.slug}`} className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--ink)]">
+                        <Link href={`/skills/${n.slug}`} title={n.name} className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--ink)]">
                           {n.name}
                         </Link>
                         <span className="shrink-0 text-[12px] tabular-nums text-[var(--ink-2)]">{hours(n.hoursLeft)}</span>

@@ -30,6 +30,7 @@ export function usePlan() {
   const saveHours = useCallback(
     async (weeklyHours: number) => {
       setSaving(true);
+      let saved = false;
       try {
         const res = await fetch('/api/profile', {
           method: 'PATCH',
@@ -37,10 +38,12 @@ export function usePlan() {
           body: JSON.stringify({ weeklyHours }),
         });
         if (!res.ok) return toast.error(await messageFrom(res, 'Could not save your hours'));
+        saved = true;
         const next = await read();
-        if (next) setPlan(next);
+        if (!next) return toast.error('Saved, but could not refresh your plan');
+        setPlan(next);
       } catch {
-        toast.error('Could not reach the server');
+        toast.error(saved ? 'Saved, but could not refresh your plan' : 'Could not reach the server');
       } finally {
         setSaving(false);
       }

@@ -16,7 +16,7 @@ export function PlanHours({ weeklyHours, saving, onSave }: PlanHoursProps) {
 
   return (
     <form
-      className="flex items-center gap-2"
+      className="flex flex-wrap items-center gap-2"
       onSubmit={(e) => {
         e.preventDefault();
         if (valid && hours !== weeklyHours) onSave(hours);
@@ -31,6 +31,8 @@ export function PlanHours({ weeklyHours, saving, onSave }: PlanHoursProps) {
         inputMode="numeric"
         min={1}
         max={80}
+        aria-invalid={!valid}
+        aria-describedby={valid ? undefined : 'plan-hours-hint'}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
         className="h-8 w-16 rounded-full bg-[var(--panel-2)] px-3 text-[13px] font-bold tabular-nums text-[var(--ink)]"
@@ -44,6 +46,11 @@ export function PlanHours({ weeklyHours, saving, onSave }: PlanHoursProps) {
       >
         {saving ? 'Saving' : 'Update'}
       </button>
+      {!valid && (
+        <span id="plan-hours-hint" role="alert" className="text-[12px] text-[var(--ink-2)]">
+          Whole number, 1 to 80
+        </span>
+      )}
     </form>
   );
 }
