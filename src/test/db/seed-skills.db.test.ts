@@ -76,7 +76,11 @@ describe('skill tree seed', () => {
   });
 
   it('renames the earlier tree in place and retires what it no longer has', async () => {
-    const base = { description: 'Earlier node', estimatedHours: 1, difficulty: 'BEGINNER' } as const;
+    const base = {
+      description: 'Earlier node',
+      estimatedHours: 1,
+      difficulty: 'BEGINNER',
+    } as const;
     const tree = await prisma.skillTree.create({
       data: { slug: TREE_SLUG, name: 'Web Development', description: 'Earlier', category: 'Web' },
     });

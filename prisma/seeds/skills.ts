@@ -74,12 +74,48 @@ export function branchSlug(name: string): string {
     .replace(/[^a-z0-9]+/g, '-');
 }
 
-const QUESTS: { key: string; type: QuestType; title: string; description: string; reward: number }[] = [
-  { key: 'finish-responsive', type: 'SKILL', title: 'Complete Responsive Design', description: 'Finish all topics in Responsive Design', reward: 150 },
-  { key: 'build-landing-page', type: 'CHALLENGE', title: 'Build a Landing Page', description: 'Apply HTML, CSS and responsive skills to build a real landing page', reward: 300 },
-  { key: 'flexbox-recall', type: 'RECALL', title: 'CSS Flexbox Recall', description: 'Quick quiz on flexbox concepts', reward: 50 },
-  { key: 'master-async', type: 'SKILL', title: 'Master Async JavaScript', description: 'Complete all async JS topics including Promises and Fetch', reward: 200 },
-  { key: 'api-integration', type: 'CHALLENGE', title: 'API Integration Challenge', description: 'Build a weather app using a public API', reward: 350 },
+const QUESTS: {
+  key: string;
+  type: QuestType;
+  title: string;
+  description: string;
+  reward: number;
+}[] = [
+  {
+    key: 'finish-responsive',
+    type: 'SKILL',
+    title: 'Complete Responsive Design',
+    description: 'Finish all topics in Responsive Design',
+    reward: 150,
+  },
+  {
+    key: 'build-landing-page',
+    type: 'CHALLENGE',
+    title: 'Build a Landing Page',
+    description: 'Apply HTML, CSS and responsive skills to build a real landing page',
+    reward: 300,
+  },
+  {
+    key: 'flexbox-recall',
+    type: 'RECALL',
+    title: 'CSS Flexbox Recall',
+    description: 'Quick quiz on flexbox concepts',
+    reward: 50,
+  },
+  {
+    key: 'master-async',
+    type: 'SKILL',
+    title: 'Master Async JavaScript',
+    description: 'Complete all async JS topics including Promises and Fetch',
+    reward: 200,
+  },
+  {
+    key: 'api-integration',
+    type: 'CHALLENGE',
+    title: 'API Integration Challenge',
+    description: 'Build a weather app using a public API',
+    reward: 350,
+  },
 ];
 
 export async function seedSkills(prisma: PrismaClient): Promise<void> {
