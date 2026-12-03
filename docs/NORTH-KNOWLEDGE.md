@@ -218,7 +218,7 @@ State is never stored and never accepted from a client.
 All in `src/lib/recommend/` (pure, no database or clock) and `src/lib/skills/known.ts`; the handlers only load the facts.
 
 - **Order of a recommendation** (`rank.ts`): only open or in-progress nodes are candidates; then nodes on the learner's saved track, in track order; then in-progress before open; then a score; then fewer estimated hours; then the id.
-  The score is interest match (weight 3), plus how many skills this one leads to, directly or further down (weight 1, capped at 6), minus a penalty for a skill the learner says they know at a higher level, minus a penalty for a skill harder than their progress warrants.
+  The score is interest match (weight 3), plus how many skills this one leads to, directly or further down (weight 1, capped at 6), minus 4 for each level the learner says they already know the skill at (intermediate 4, advanced 8), minus a penalty for a skill harder than their progress warrants.
   Each result carries a plain reason: "On your track", "You started this", "Matches your interest in ...", "Leads to N more skills" or "Ready for you now".
 - **Interest matching** reads `UserProfile.interests` (the onboarding domains) through a small hand-written map in `interests.ts`: a skill matches by its branch or by a word at the start of a word in its name, slug or description.
 - **Saved track**: `PUT /api/recommendations/track` replaces the list.
@@ -508,7 +508,7 @@ Items 13 to 17, 19, 25 to 27 and 29 to 31 were not re-checked on 2026-12-03.
 42. Interest matching uses a small hand-written map (`src/lib/recommend/interests.ts`), so a new domain needs a new row.
 43. Recommendations and the plan mix every published tree.
     That is harmless with one tree and will matter once subject trees exist (Section 11 of the work plan).
-44. Placement limits use a rate-limit window, not a stored attempt, so there is no history of placement checks and a cleared window resets the allowance.
+44. Placement limits use a rate-limit window, not a stored attempt, so there is no per-attempt history of placement checks.
 45. Other learners' avatars are not shown in the community; the avatar appears only in settings and the app rail.
 46. The quiz bank has 6 questions per skill and a placement check draws 5 of them, so a second check at the same skill repeats nearly everything.
 

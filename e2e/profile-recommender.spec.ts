@@ -127,7 +127,7 @@ test.describe('profile, known skills and recommendations', () => {
 
     await page.goto('/dashboard');
     await expect(page.getByText('Your next move')).toBeVisible();
-    await expect(page.getByText(new RegExp(`(Start|Continue) ${name}`))).toBeVisible();
+    await expect(page.getByText(`Start ${name}`).or(page.getByText(`Continue ${name}`))).toBeVisible();
     await expect(page.getByText('On your track')).toBeVisible();
 
     await page.goto('/trace');
@@ -139,6 +139,8 @@ test.describe('profile, known skills and recommendations', () => {
     for (const label of ['1 month', '3 months', '6 months']) {
       await expect(plan.getByRole('heading', { name: label, exact: true })).toBeVisible();
     }
+    // Headings alone would pass with empty columns: the seeded learner has skills left.
+    await expect(plan.getByRole('link').first()).toBeVisible();
     await expect(plan.getByText(/^At 6 hours a week/)).toBeVisible();
     await plan.getByLabel('Hours a week').fill('12');
     await plan.getByRole('button', { name: 'Update' }).click();
