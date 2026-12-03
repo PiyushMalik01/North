@@ -66,7 +66,8 @@ The demo walkthrough, including the seeded accounts, is in [`docs/demo/demo-scri
 | `npm run build` | Generate the Prisma client, apply migrations, build |
 | `npm run build:no-migrate` | Build without touching the database |
 | `npm run lint` | Run ESLint |
-| `npm test` | Run the Vitest suite |
+| `npm test` | Run the unit tests |
+| `npm run test:db` | Run the tests that need a database (handlers, guards, XP); uses the local Docker Postgres |
 | `npm run db:up` / `db:down` | Start or stop the local Postgres container |
 | `npm run db:migrate` | Create and apply a migration in development |
 | `npm run db:deploy` | Apply pending migrations |
@@ -119,7 +120,7 @@ North/
 2. Read `docs/CONVENTIONS.md` for coding standards.
 3. Read `AGENTS.md` for coordination guidelines.
 4. Work in a feature branch.
-5. `npm run lint`, `npx tsc --noEmit` and `npm test` must pass before you push.
+5. `npm run lint`, `npx tsc --noEmit`, `npm test` and `npm run test:db` must pass before you push.
 
 ## License
 
