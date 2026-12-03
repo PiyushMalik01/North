@@ -110,7 +110,7 @@ export function CodeChallenge({
               layoutId="code-language"
               ariaLabel="Language"
               value={language}
-              onChange={pick}
+              onChange={running ? undefined : pick}
               options={offered.map((l) => ({ value: l, label: LANGUAGES[l].label }))}
             />
             <div className="flex items-center gap-3">

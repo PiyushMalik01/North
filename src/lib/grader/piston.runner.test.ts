@@ -51,6 +51,9 @@ const single = (expected: string, timeoutMs = 3000): CodingChallenge => ({
   tests: [{ name: 'only', stdin: '', expected, sample: true }],
 });
 
+// In CI a missing runner must fail the job, not skip every test.
+if (process.env.CI && !process.env.PISTON_URL) throw new Error('PISTON_URL is not set');
+
 describe.skipIf(!process.env.PISTON_URL)('the Piston runner', () => {
   for (const challenge of CHALLENGES) {
     for (const language of LANGUAGE_IDS) {
