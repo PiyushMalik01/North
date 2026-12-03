@@ -1,3 +1,4 @@
+import { badRequest } from '@/lib/api/errors';
 import { prisma } from '@/lib/prisma';
 import { decrypt, encrypt, isEncryptionConfigured } from '@/lib/crypto/secrets';
 
@@ -72,7 +73,7 @@ type WritablePatch = Partial<{
 
 /**
  * A key supplied by the environment. `.env.example` has always documented
- * `OPENAI_API_KEY`, but nothing read it — the only way to configure AI was
+ * `OPENAI_API_KEY`, but nothing read it - the only way to configure AI was
  * through the admin UI, which is unavailable during a fresh deploy. The
  * database always wins when both are present.
  */
@@ -122,7 +123,7 @@ async function writeConfig(patch: WritablePatch): Promise<void> {
   });
 }
 
-/** Server-only. Returns decrypted credentials — never send this to a client. */
+/** Server-only. Returns decrypted credentials - never send this to a client. */
 export async function getAIConfig(): Promise<Readonly<AIConnectionConfig>> {
   return readConfig();
 }
@@ -177,12 +178,12 @@ export async function setGenerationSettings(patch: {
 }): Promise<void> {
   const update: WritablePatch = {};
   if (patch.model !== undefined) {
-    if (!isAllowedModel(patch.model)) throw new Error(`Unsupported model: ${patch.model}`);
+    if (!isAllowedModel(patch.model)) throw badRequest(`Unsupported model: ${patch.model}`);
     update.model = patch.model;
   }
   if (patch.temperature !== undefined) {
     if (!Number.isFinite(patch.temperature) || patch.temperature < 0 || patch.temperature > 2) {
-      throw new Error('temperature must be between 0 and 2');
+      throw badRequest('temperature must be between 0 and 2');
     }
     update.temperature = patch.temperature;
   }
@@ -191,7 +192,7 @@ export async function setGenerationSettings(patch: {
 
 export interface ConnectionStatus {
   oauth: { connected: boolean; accountId: string | null; expiresAt: string | null };
-  /** `hint` is the last four characters only — enough to tell two keys apart,
+  /** `hint` is the last four characters only - enough to tell two keys apart,
    *  not enough to be useful on its own. Admin-only, like the rest of this. */
   apiKey: { connected: boolean; hint: string | null; source: KeySource };
   model: string;
@@ -220,9 +221,15 @@ export async function getConnectionStatus(): Promise<ConnectionStatus> {
   };
 }
 
-export async function getActiveProvider(): Promise<'openai' | 'chatgpt' | null> {
-  const cfg = await readConfig();
+/** Which provider a config row selects: an API key wins over a ChatGPT login. */
+export function providerFor(
+  cfg: Pick<AIConnectionConfig, 'openaiApiKey' | 'chatgptAccessToken'>
+): 'openai' | 'chatgpt' | null {
   if (cfg.openaiApiKey) return 'openai';
   if (cfg.chatgptAccessToken) return 'chatgpt';
   return null;
+}
+
+export async function getActiveProvider(): Promise<'openai' | 'chatgpt' | null> {
+  return providerFor(await readConfig());
 }

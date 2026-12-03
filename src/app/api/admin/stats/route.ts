@@ -80,7 +80,7 @@ export const GET = route(async () => {
   const activeByDay = new Map(activityRows.map((r) => [r.day, r.count]));
 
   const delta = (current: number, prior: number): number | null => {
-    if (prior === 0) return null; // no baseline — say so instead of "+100%"
+    if (prior === 0) return null; // no baseline - say so instead of "+100%"
     return Math.round(((current - prior) / prior) * 1000) / 10;
   };
 

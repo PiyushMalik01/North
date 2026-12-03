@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 
 import { prisma } from '@/lib/prisma';
@@ -28,7 +29,6 @@ export const POST = route(async (request: Request) => {
   });
   if (existing) throw conflict('An account with this email already exists');
 
-  const { default: bcrypt } = await import('bcryptjs');
   const hashedPassword = await bcrypt.hash(password, 12);
 
   try {

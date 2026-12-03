@@ -1,5 +1,5 @@
 /**
- * The learner's activity log — the small piece of state that lets the app stop
+ * The learner's activity log - the small piece of state that lets the app stop
  * inventing numbers.
  *
  * The dashboard used to show a hardcoded "7-day streak" and a bar chart of made
@@ -37,7 +37,7 @@ export interface ActivityEvent {
   at: number;
 }
 
-/** "just now" / "3h ago" / "2d ago". Coarse on purpose — precision helps nobody here. */
+/** "just now" / "3h ago" / "2d ago". Coarse on purpose - precision helps nobody here. */
 export function relativeTime(at: number, now = Date.now()): string {
   const secs = Math.max(0, Math.round((now - at) / 1000));
   if (secs < 60) return 'just now';
@@ -53,7 +53,7 @@ export function relativeTime(at: number, now = Date.now()): string {
 
 export const EMPTY_DAY: DayActivity = { xp: 0, materials: 0, proves: 0, quests: 0, minutes: 0 };
 
-/** `YYYY-MM-DD` in the learner's own timezone — a "day" is their local day. */
+/** `YYYY-MM-DD` in the learner's own timezone - a "day" is their local day. */
 export function dayKey(date: Date = new Date()): string {
   const y = date.getFullYear();
   const m = `${date.getMonth() + 1}`.padStart(2, '0');

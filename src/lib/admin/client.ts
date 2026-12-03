@@ -34,7 +34,7 @@ export async function adminWrite<T>(
     }
     return (await res.json()) as T;
   } catch {
-    toast.error('That change could not be saved — you may be offline.');
+    toast.error('That change could not be saved - you may be offline.');
     return null;
   }
 }
