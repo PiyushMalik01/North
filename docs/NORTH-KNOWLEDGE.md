@@ -1305,3 +1305,28 @@ The public profile, both resumes and recruiter search all read from it, so they 
 
 The switches are in Settings under "Public profile".
 Known gap: a recruiter who signs in still lands on `/dashboard`, which sends them to onboarding; they open `/recruit` directly for now.
+
+## 22. Section 13: theme customisation (lane B, 2026-12-04)
+
+The signed-in app now has a dark theme and six accents, chosen in Settings under "Appearance" and stored on the profile (migration `20261212000400_app_theme`), so the choice follows the learner to another device.
+Light and `ink` are the defaults, which is the cream look the app always had.
+
+**How it applies.**
+Two attributes on `<html>`, `data-app-theme` and `data-accent`, switch the `.napp` tokens in `globals.css`.
+They sit on `<html>` rather than the shell so dialogs and menus in portals (which carry their own `.napp` class) follow too.
+`AppAppearance` in the app shell reads `GET /api/profile/appearance` and sets them; it also caches the choice in `localStorage` (`north-app-appearance`), which the root layout's inline script reads before paint, so a reload never flashes the wrong theme.
+`PUT /api/profile/appearance` takes `{ theme?: 'light' | 'dark', accent? }`, strict, 30 a minute.
+
+**Tokens.**
+The dark values override the surface, ink and line tokens inside `@media screen`, so a printed resume always uses the light tokens.
+Each accent is a pair of tokens per theme, `--pick-<name>` and `--pick-<name>-fg`, and `[data-accent]` points `--active` and `--active-fg` at them.
+The legacy bridge tokens (`--accent`, `--primary`, `--ring`) now follow `--active`.
+`src/lib/theme/contrast.test.ts` reads `globals.css` and checks, for both themes, that body ink is at least 4.5:1 on the canvas and panels, that every accent's label colour is at least 4.5:1 on the accent, and that every accent is at least 3:1 against the canvas and panels.
+
+**Pastel blocks.**
+The `PASTEL` fills and washes keep their hues and dark ink in both themes.
+Text that sits on a pastel block and reads `var(--ink)` gets the `on-pastel` class, which resets the ink tokens (and, in dark, the active token) inside it.
+It is applied in the halo gleams, the perch row for you, the skill map's open nodes, the chart timetable cells and the dive error output.
+Any new screen that puts themed text on a pastel block needs the same class.
+
+The public pages and the Monaco editors keep their own dark and light switch, saved on the device; it sits under the app theme in the same panel.
