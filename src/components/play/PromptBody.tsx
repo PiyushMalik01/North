@@ -20,11 +20,13 @@ interface Props {
   onSkip?: () => void;
   /** While set, the continue control is disabled and shows this text. */
   pending?: string;
+  /** Label for the continue control of a card that pays nothing (Ranked). */
+  plain?: string;
   children?: ReactNode;
 }
 
 /** The card on screen and everything around it: clock, verdict, errors, the PARSONS retry. */
-export function PromptBody({ play, retry, onNext, onSkip, pending, children }: Props) {
+export function PromptBody({ play, retry, onNext, onSkip, pending, plain, children }: Props) {
   const { slot } = play;
   const opened = slot?.opened;
   const Card = opened ? CARDS[opened.kind] : undefined;
@@ -52,7 +54,9 @@ export function PromptBody({ play, retry, onNext, onSkip, pending, children }: P
           />
         </div>
       )}
-      {result && <Verdict result={result} onNext={onNext} busy={retrying || !!pending} busyText={pending} />}
+      {result && (
+        <Verdict result={result} onNext={onNext} busy={retrying || !!pending} busyText={pending} plain={plain} />
+      )}
       {missed && <RetryControl {...retry} />}
       {fault && (
         <div role="alert" className="mt-4 text-[13.5px] font-semibold text-[var(--ink)]">

@@ -12,7 +12,7 @@ export async function playRequest<T>(url: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, {
-      method: body === undefined && /\/(today|oneshot|dailybug|speedboard)$/.test(url) ? 'GET' : 'POST',
+      method: body === undefined && /\/(today|oneshot|dailybug|speedboard|ranked|run)$/.test(url) ? 'GET' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       // A call that hangs is shown as a network failure, so it ends in a retry and never a spinner.
@@ -29,13 +29,16 @@ export async function playRequest<T>(url: string, body?: unknown): Promise<T> {
   return (await res.json()) as T;
 }
 
-export type PlayCall = 'load' | 'open' | 'answer' | 'issue';
+export type PlayCall = 'load' | 'open' | 'answer' | 'issue' | 'ranked' | 'rankedStart' | 'run';
 
 const WHAT: Record<PlayCall, string> = {
   load: 'load your Stack',
   open: 'open this card',
   answer: 'send your answer',
   issue: 'start this card',
+  ranked: 'load your Ranked Set',
+  rankedStart: 'start your Ranked Set',
+  run: 'load the run for today',
 };
 
 /** What to tell the learner for each status and call, and whether trying again can help. */

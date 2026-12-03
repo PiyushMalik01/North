@@ -19,11 +19,14 @@ export function Verdict({
   onNext,
   busy = false,
   busyText = 'Getting your retry...',
+  plain,
 }: {
   result: AnswerResult;
   onNext: () => void;
   busy?: boolean;
   busyText?: string;
+  /** A card that pays nothing: no XP or combo lines, and this label on the control. */
+  plain?: string;
 }) {
   const { practiceXp, combo } = result;
   const go = useRef<HTMLButtonElement>(null);
@@ -34,22 +37,24 @@ export function Verdict({
         {result.correct ? 'Right' : 'Not quite'}
         {result.late && ' (late)'}
       </p>
-      <p className="mt-1 text-[13px] font-semibold text-[var(--ink-2)]">
-        {xpLine(result)}
-        {' '}Practice today: {practiceXp.earned} of {practiceXp.cap} XP.
-        {combo > 0 && ` Combo ${combo}.`}
-      </p>
+      {!plain && (
+        <p className="mt-1 text-[13px] font-semibold text-[var(--ink-2)]">
+          {xpLine(result)}
+          {' '}Practice today: {practiceXp.earned} of {practiceXp.cap} XP.
+          {combo > 0 && ` Combo ${combo}.`}
+        </p>
+      )}
       <button
         type="button"
         ref={go}
         onKeyDown={(e) => e.repeat && e.preventDefault()}
         aria-disabled={busy}
         onClick={() => !busy && onNext()}
-        aria-label="Continue"
+        aria-label={plain ?? 'Continue'}
         className="mt-3 flex min-h-11 w-full flex-col items-center justify-center rounded-[14px] bg-[var(--panel-2)] text-[12px] font-semibold text-[var(--ink-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--active)]"
       >
         <ChevronDown size={18} aria-hidden />
-        {busy ? busyText : 'Tap here or press Enter'}
+        {busy ? busyText : (plain ?? 'Tap here or press Enter')}
       </button>
     </div>
   );
