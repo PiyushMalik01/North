@@ -87,7 +87,45 @@ describe('pistonGrader', () => {
     expect(r.results).toEqual([]);
   });
 
-  it('cuts a long compile error', async () => {
+  it('reports a compile stage that hit its time limit once', async () => {
+    const fn = stubRunner(() => reply({}, { code: null, status: 'TO' }));
+    const r = await pistonGrader.grade('src', 'c', challenge);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(r.compileError).toBe('Compilation timed out.');
+  });
+
+  it('only reads the Java marker for Java', async () => {
+    const marker = 'error: compilation failed\n';
+    stubRunner((stdin) => reply({ stdout: `${Number(stdin) * 2}\n`, stderr: marker }));
+    const py = await pistonGrader.grade('src', 'python', challenge);
+    expect(py.passed).toBe(true);
+    const java = await pistonGrader.grade('src', 'java', challenge);
+    expect(java.compileError).toBeUndefined();
+    expect(java.passed).toBe(true);
+  });
+
+  it('shows run output as a compile error only for a sample test', async () => {
+    stubRunner(() => reply({ code: 1, status: 'RE', stderr: 'SECRET\nerror: compilation failed\n' }));
+    const hiddenFirst = { ...challenge, tests: [{ ...challenge.tests[1] }] };
+    const r = await pistonGrader.grade('src', 'java', hiddenFirst);
+    expect(r.compileError).toBe('Compilation failed.');
+  });
+
+  it.each([
+    ['run', { run: { stdout: '' } }],
+    ['compile', { run: stage(), compile: { stderr: '' } }],
+  ])('throws RunnerError on a malformed %s stage', async (_name, answer) => {
+    stubRunner(() => new Response(JSON.stringify(answer)));
+    await expect(pistonGrader.grade('src', 'c', challenge)).rejects.toBeInstanceOf(RunnerError);
+  });
+
+  it('numbers hidden tests instead of naming them', async () => {
+    stubRunner(double);
+    const r = await pistonGrader.grade('src', 'python', challenge);
+    expect(r.results.map((t) => t.name)).toEqual(['two', 'Hidden test 1', 'Hidden test 2']);
+  });
+
+  it('cuts a long compile error',async () => {
     stubRunner(() => reply({}, { code: 1, stderr: 'e'.repeat(50_000) }));
     const r = await pistonGrader.grade('src', 'c', challenge);
     expect(r.compileError!.length).toBeLessThan(2_100);
@@ -161,6 +199,10 @@ describe('the language table and the test bank', () => {
       expect(c.tests).toHaveLength(5);
       expect(c.tests.filter((t) => t.sample)).toHaveLength(2);
     }
+  });
+
+  it('makes the first test of every challenge a sample', () => {
+    for (const c of CHALLENGES) expect(c.tests[0].sample).toBe(true);
   });
 
   it('puts the Java entry point in a class called Main', () => {

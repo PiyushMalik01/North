@@ -26,6 +26,7 @@ const VOWELS_PROMPT =
   'Input: one line of text, which may be empty.\n' +
   'Output: the count, on one line.';
 
+// Keep the first test of every challenge a sample: it is the one whose compile output is shown.
 export const CHALLENGES: CodingChallenge[] = [
   {
     id: 'sum-array',

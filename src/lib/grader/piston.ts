@@ -25,6 +25,8 @@ const RUN_MEMORY_BYTES = 256 * 1024 * 1024;
 const HTTP_SLACK_MS = 10_000;
 /** Longest piece of learner-visible output, compiler message or stderr we return. */
 const MAX_TEXT = 2_000;
+/** Bounds the compiler like the program, so a submission cannot make it eat the runner's memory. */
+const COMPILE_MEMORY_BYTES = 512 * 1024 * 1024;
 const MAX_SCORE = 100;
 /** Java runs in source-launcher mode, so Piston reports its compile errors as a failed run, not a compile stage. */
 const JAVA_COMPILE_FAILED = 'error: compilation failed';
@@ -76,6 +78,7 @@ async function execute(
         files: [{ name: lang.file, content: source }],
         stdin,
         compile_timeout: COMPILE_TIMEOUT_MS,
+        compile_memory_limit: COMPILE_MEMORY_BYTES,
         run_timeout: runTimeoutMs,
         run_memory_limit: RUN_MEMORY_BYTES,
       }),
@@ -91,7 +94,11 @@ async function execute(
   } catch (err) {
     throw new RunnerError('The runner sent an unreadable answer', { cause: err });
   }
-  if (typeof body?.run?.stdout !== 'string') throw new RunnerError('The runner sent an odd answer');
+  const wellFormed = (s: Stage | undefined) =>
+    typeof s?.stdout === 'string' && typeof s.stderr === 'string';
+  if (!wellFormed(body?.run) || (body.compile !== undefined && !wellFormed(body.compile))) {
+    throw new RunnerError('The runner sent an odd answer');
+  }
   return body;
 }
 
@@ -110,11 +117,20 @@ async function runTest(
   const sample = Boolean(test.sample);
   const base = { name: test.name, sample };
 
-  const failedCompile = compile?.code ? compile : !compile && run.stderr.includes(JAVA_COMPILE_FAILED) ? run : null;
-  if (failedCompile) {
+  // A compile stage fails on a non-zero exit or an abnormal end (such as its time limit).
+  const compileFailed = Boolean(compile && (compile.code !== 0 || compile.status));
+  const javaLaunchFailed =
+    !compile && language === 'java' && run.code !== 0 && run.stderr.includes(JAVA_COMPILE_FAILED);
+  if (compileFailed || javaLaunchFailed) {
+    // Run output is only shown for sample tests; a real compile stage's text is always safe.
+    const text = compile
+      ? compile.stderr || compile.stdout || (compile.status ? 'Compilation timed out.' : '')
+      : sample
+        ? run.stderr
+        : '';
     return {
       result: { ...base, pass: false, failure: 'runtime-error' },
-      compileError: cut(failedCompile.stderr || failedCompile.stdout || 'Compilation failed.'),
+      compileError: cut(text || 'Compilation failed.'),
     };
   }
 
@@ -151,7 +167,11 @@ export const pistonGrader: Grader = {
       };
     }
     const tail = await Promise.all(rest.map((t) => runTest(source, language, t, timeoutMs)));
-    const results = [head, ...tail].map((r) => r.result);
+    // A hidden test's name is never sent to the client; number them instead.
+    let hidden = 0;
+    const results = [head, ...tail].map(({ result }) =>
+      result.sample ? result : { ...result, name: `Hidden test ${++hidden}` }
+    );
     const passedCount = results.filter((r) => r.pass).length;
     return {
       passed: passedCount === total,
