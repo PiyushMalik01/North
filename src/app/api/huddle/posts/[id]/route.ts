@@ -30,7 +30,7 @@ export const GET = route(async (_req: Request, ctx: { params: Promise<{ id: stri
       where: { userId: me.id, puzzleId: id.slice(DAILY_BUG_POST_PREFIX.length), finishedAt: { not: null } },
       select: { id: true },
     });
-    if (!tried) throw forbidden('Try today’s bug first');
+    if (!tried) throw forbidden("Try today's bug first");
   }
 
   const comments = await prisma.comment.findMany({

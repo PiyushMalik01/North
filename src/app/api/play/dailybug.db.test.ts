@@ -190,7 +190,7 @@ async function bugLearner() {
   return user;
 }
 
-describe('the day’s bug stays out of the arcade and the Stack', () => {
+describe("the day's bug stays out of the arcade and the Stack", () => {
   it('is never issued as an arcade card or dealt in the Stack on its own day', async () => {
     const user = await bugLearner();
     const ref = todaysBugRef(new Date());
