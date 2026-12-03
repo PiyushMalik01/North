@@ -15,7 +15,7 @@ export const BTN_QUIET = cn(BTN, 'border border-[var(--line-2)] bg-[var(--panel)
 
 export function Who({ person, size = 36, note }: { person: Person; size?: number; note?: string }) {
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-3">
+    <div className="flex min-w-[9rem] flex-1 items-center gap-3">
       <BuiltAvatar value={person.avatar} size={size} label="" />
       <div className="min-w-0">
         <p className="truncate text-[14px] font-semibold text-[var(--ink)]">{person.name}</p>
