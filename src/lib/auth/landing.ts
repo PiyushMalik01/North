@@ -21,7 +21,7 @@ export function safeInternalPath(value: string | null | undefined): string | nul
   if (!value.startsWith('/')) return null;
   if (value.startsWith('//')) return null;
   // Control characters, whitespace and backslashes are stripped or rewritten by URL parsers.
-  if (/[\u0000- \u007f\\]/.test(value)) return null;
+  if (/[\x00-\x20\x7f\\]/.test(value)) return null;
   // Never bounce back into the resolver: that is how you build a redirect loop.
   if (value === '/after-login' || value.startsWith('/after-login?')) return null;
   return value;
