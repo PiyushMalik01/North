@@ -15,18 +15,49 @@ const KEYWORDS = new Set(
   ).split(' ')
 );
 
-const TOKEN =
-  /\/\/[^\n]*|\/\*[\s\S]*?\*\/|("(?:[^"\\n]|\.)*"|'(?:[^'\\n]|\.)*'|`(?:[^`\]|\[\s\S])*`)|(\d[\w.]*)|([A-Za-z_$][\w$]*)|(=>|===|!==|==|!=|<=|>=|&&|\|\||\?\?|\+\+|--|\.\.\.|\S)/g;
-
 const GRAM = 5;
 
+const isDigit = (c: string) => c >= '0' && c <= '9';
+const isWord = (c: string) =>
+  (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || isDigit(c) || c === '_' || c === '$';
+
+/**
+ * One pass over the characters, no backtracking. Regex literals are not
+ * recognised: they come out as punctuation and identifiers, which is fine for
+ * a similarity signal.
+ */
 function tokenize(source: string): string[] {
   const tokens: string[] = [];
-  for (const m of source.matchAll(TOKEN)) {
-    if (m[1] !== undefined) tokens.push('"');
-    else if (m[2] !== undefined) tokens.push('0');
-    else if (m[3] !== undefined) tokens.push(KEYWORDS.has(m[3]) ? m[3] : '_');
-    else if (m[4] !== undefined) tokens.push(m[4]);
+  const n = source.length;
+  let i = 0;
+  while (i < n) {
+    const c = source[i];
+    const next = source[i + 1];
+    if (c === '/' && next === '/') {
+      while (i < n && source[i] !== '\n') i++;
+    } else if (c === '/' && next === '*') {
+      const end = source.indexOf('*/', i + 2);
+      i = end < 0 ? n : end + 2;
+    } else if (c === '"' || c === "'" || c === '`') {
+      i++;
+      while (i < n && source[i] !== c && (c === '`' || source[i] !== '\n')) {
+        i += source[i] === '\\' ? 2 : 1;
+      }
+      // A closing quote is consumed; an unterminated string stops at the newline.
+      if (source[i] === c) i++;
+      tokens.push('"');
+    } else if (isDigit(c)) {
+      while (i < n && (isWord(source[i]) || source[i] === '.')) i++;
+      tokens.push('0');
+    } else if (isWord(c)) {
+      const start = i;
+      while (i < n && isWord(source[i])) i++;
+      const word = source.slice(start, i);
+      tokens.push(KEYWORDS.has(word) ? word : '_');
+    } else {
+      if (!/\s/.test(c)) tokens.push(c);
+      i++;
+    }
   }
   return tokens;
 }
