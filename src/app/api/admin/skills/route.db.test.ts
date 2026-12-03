@@ -296,6 +296,32 @@ describe('admin skills: lessons', () => {
     expect(await stored()).toBeNull();
   });
 
+  it('drops stored checkpoint answers when the question changes, but not for an explanation edit', async () => {
+    await asAdmin();
+    const { third } = await createSkillTree();
+    const cp = { prompt: 'Q?', options: ['a', 'b', 'c', 'd'], answerIndex: 1, explanation: null };
+    const res = await post({ op: 'lesson.create', data: { nodeId: third.id, ...LESSON, checkpoint: cp } });
+    const id = (await res.json()).id as string;
+    const checkpoint = await prisma.lessonCheckpoint.findUniqueOrThrow({ where: { contentId: id } });
+    const learner = await createUser();
+    await prisma.checkpointAnswer.create({
+      data: { userId: learner.id, checkpointId: checkpoint.id, chosenIndex: 1, correct: true },
+    });
+    const count = () => prisma.checkpointAnswer.count({ where: { checkpointId: checkpoint.id } });
+    const update = (c: unknown) => post({ op: 'lesson.update', id, data: { checkpoint: c } });
+
+    await update({ ...cp, explanation: 'Now explained.' });
+    expect(await count()).toBe(1);
+    await update({ ...cp, answerIndex: 2 });
+    expect(await count()).toBe(0);
+
+    await prisma.checkpointAnswer.create({
+      data: { userId: learner.id, checkpointId: checkpoint.id, chosenIndex: 2, correct: true },
+    });
+    await update(null);
+    expect(await count()).toBe(0);
+  });
+
   it('refuses to draft a lesson that learners have finished', async () => {
     const admin = await createUser('ADMIN');
     signInAs(admin);
