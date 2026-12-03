@@ -131,10 +131,10 @@ export function PersonalDetailsPanel({ profile }: { profile: UserProfileView }) 
           >
             <input
               id="weeklyHours"
-              type="number"
+              // Text, not number: a number input reports "" for "1e", which would save as a clear.
+              type="text"
               inputMode="numeric"
-              min={1}
-              max={80}
+              aria-describedby="weeklyHours-hint"
               value={form.weeklyHours}
               onChange={set('weeklyHours')}
               className={inputClass}

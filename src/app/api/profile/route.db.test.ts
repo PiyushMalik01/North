@@ -35,6 +35,13 @@ describe('profile personal details', () => {
       weeklyHours: 12,
     });
 
+    // A field left out of the request keeps its value.
+    expect(await (await patch({ branch: 'Physics' })).json()).toMatchObject({
+      location: 'Pune',
+      branch: 'Physics',
+      weeklyHours: 12,
+    });
+
     const cleared = await patch({
       location: '',
       gender: null,
