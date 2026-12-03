@@ -35,7 +35,7 @@ export async function requireGroup(threadId: string): Promise<void> {
  * `lessons` = lesson and material ticks still standing since the start,
  * `testsPassed` = `assessment.passed` log rows. XP is the net `xpEarned` of the
  * week's log rows (an un-tick takes its XP back); the streak is the profile's,
- * shown as 0 once a whole day was missed.
+ * as stored.
  */
 export async function hubBoard(threadId: string, now = new Date()): Promise<HubBoardDTO> {
   const rows = await prisma.threadParticipant.findMany({
@@ -86,7 +86,8 @@ export async function hubBoard(threadId: string, now = new Date()): Promise<HubB
       ...base,
       shares: true,
       xp: Math.max(0, xp.find((x) => x.userId === r.userId)?._sum.xpEarned ?? 0),
-      streak: gap <= 1 ? (p?.dayStreak ?? 0) : 0,
+      // The stored streak, as the dashboard shows it; display decay belongs in the shared streak code (Section 7).
+      streak: p?.dayStreak ?? 0,
       lessons: sum(lessons, r.userId) + sum(materials, r.userId),
       testsPassed: sum(passed, r.userId),
       activeToday: gap === 0,
