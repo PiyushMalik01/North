@@ -89,6 +89,8 @@ model User {
   notifications         Notification[]
   announcementsAuthored Announcement[]     @relation("announcementAuthor")
   announcementReads     AnnouncementRead[]
+  studySessions         StudySession[]
+  lifeCheckpoints       LifeCheckpoint[]
 
   @@index([role])
   @@index([createdAt])
@@ -202,20 +204,22 @@ model UserProfile {
   leaderboardOptIn Boolean @default(false)
 
   /// Personal details, all optional and set from Settings.
-  location    String?
+  location     String?
   /// One of woman, man, non_binary, self_described, prefer_not_to_say.
-  gender      String?
-  pronouns    String?
+  gender       String?
+  pronouns     String?
   /// Field of study.
-  branch      String?
+  branch       String?
   /// Avatar choices (a later pull request fills this).
-  avatar      Json?
+  avatar       Json?
   /// Hours the student can give per week, 1 to 80 (CHECK in the migration).
-  weeklyHours Int?
+  weeklyHours  Int?
   /// Ordered skill node ids of a saved custom track (a later pull request).
-  track       String[] @default([])
+  track        String[] @default([])
   /// Triples every play answer window. Snapshotted onto a prompt when it opens.
-  calmMode    Boolean  @default(false)
+  calmMode     Boolean  @default(false)
+  /// Minutes the learner can study on each weekday, Monday first (7 values, 0 to 600). Empty means not set.
+  studyMinutes Int[]    @default([])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -313,12 +317,13 @@ model SkillNode {
   prerequisites SkillPrerequisite[] @relation("skill")
   dependents    SkillPrerequisite[] @relation("prerequisite")
 
-  progress    UserSkillProgress[]
-  assessments Assessment[]
-  questions   Question[]
-  content     LearningContent[]
-  courses     SkillNodeCourse[]
-  memories    NodeMemory[]
+  progress      UserSkillProgress[]
+  assessments   Assessment[]
+  questions     Question[]
+  content       LearningContent[]
+  courses       SkillNodeCourse[]
+  memories      NodeMemory[]
+  studySessions StudySession[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1435,4 +1440,59 @@ model AnnouncementRead {
 
   @@id([userId, announcementId])
   @@index([announcementId])
+}
+
+// ─── Section 9: timetable and life planner ───────────────
+
+enum StudySessionStatus {
+  PLANNED
+  DONE
+  MISSED
+}
+
+/// One block of study on one IST day for one skill, generated from the learner's plan.
+/// PLANNED rows from today on are rebuilt on read; DONE and MISSED rows are history.
+model StudySession {
+  id        String             @id @default(cuid())
+  userId    String
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The IST day (see `playDay`).
+  day       DateTime           @db.Date
+  nodeId    String
+  node      SkillNode          @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  minutes   Int
+  status    StudySessionStatus @default(PLANNED)
+  /// Position within the day.
+  order     Int                @default(0)
+  /// The day was a lighter day after a miss.
+  lighter   Boolean            @default(false)
+  updatedAt DateTime           @updatedAt
+  createdAt DateTime           @default(now())
+
+  @@unique([userId, day, nodeId])
+  @@index([userId, day])
+}
+
+enum CheckpointHorizon {
+  WEEK
+  MONTH
+  HALF_YEAR
+  YEAR
+}
+
+/// A checkpoint the learner wrote into their life planner. Checkpoints derived from
+/// the plan are computed on read and never stored.
+model LifeCheckpoint {
+  id          String            @id @default(cuid())
+  userId      String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  horizon     CheckpointHorizon
+  /// First day of the period the checkpoint belongs to.
+  periodStart DateTime          @db.Date
+  title       String
+  done        Boolean           @default(false)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([userId, periodStart])
 }
