@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { NO_PARAMS, createUser, getRequest, jsonRequest } from '@/test/db/helpers';
 import { signInAs, signOut } from '@/test/db/session';
@@ -8,6 +8,9 @@ import { POST as postAward } from './award/route';
 import { GET as getFeed } from './posts/route';
 import { GET as getPost } from './posts/[id]/route';
 import { GET as getMe } from './me/route';
+
+// `after()` needs a request scope; the moderation first pass has its own tests.
+vi.mock('next/server', async (orig) => ({ ...(await orig<typeof import('next/server')>()), after: () => {} }));
 
 async function setup() {
   const [author, other] = [await createUser(), await createUser()];
