@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { deriveProfile } from '@/lib/onboarding/derive';
 import { playDayStart } from '@/lib/play/rules';
-import type { AttributeKey, Attributes } from '@/lib/progress/shared';
+import { displayStreak, type AttributeKey, type Attributes } from '@/lib/progress/shared';
 
 /**
  * Product defaults for the five profile attributes, in one block so they are easy to retune.
@@ -217,6 +217,8 @@ export async function refreshAttributes(
         onboardingCompleted: true,
         attributesAt: true,
         dayStreak: true,
+        streakFreezes: true,
+        lastActiveDate: true,
         theoryVsHandsOn: true,
         sprintVsMarathon: true,
       },
@@ -226,7 +228,14 @@ export async function refreshAttributes(
 
     const values = blendAttributes(
       onboardingBase(profile),
-      signalsFromRow(await readSignals(userId, now), profile.dayStreak)
+      signalsFromRow(
+        await readSignals(userId, now),
+        // The streak a screen shows, so a lapsed streak adds no bonus.
+        displayStreak(
+          { streak: profile.dayStreak, freezes: profile.streakFreezes, lastActive: profile.lastActiveDate },
+          now
+        )
+      )
     );
     await prisma.userProfile.updateMany({
       where: {
