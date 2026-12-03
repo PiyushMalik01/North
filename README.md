@@ -68,6 +68,7 @@ The demo walkthrough, including the seeded accounts, is in [`docs/demo/demo-scri
 | `npm run lint` | Run ESLint |
 | `npm test` | Run the unit tests |
 | `npm run test:db` | Run the tests that need a database (handlers, guards, XP); uses the local Docker Postgres |
+| `npm run test:e2e` | Run the browser tests (Playwright) against a production build and the seeded database. Run `npm run build:no-migrate` and `npm run db:seed` first, and `npx playwright install chromium` once |
 | `npm run db:up` / `db:down` | Start or stop the local Postgres container |
 | `npm run db:migrate` | Create and apply a migration in development |
 | `npm run db:deploy` | Apply pending migrations |
