@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { Download, Flame, Info } from 'lucide-react';
 import { useIdentity } from '@/lib/app/identity';
+import { BuiltAvatar } from '@/components/avatar/BuiltAvatar';
+import { useMyAvatar } from '@/lib/avatar/useMyAvatar';
 import { useSnapshot, formatMinutes } from '@/lib/dashboard/metrics';
 import { earnedGleams } from '@/lib/platform/gleam-rules';
 import { activeCount, lastDays } from '@/lib/platform/activity';
@@ -29,7 +31,8 @@ import { useActivityLog } from '@/lib/activity/useActivity';
 export function HaloView() {
   const snap = useSnapshot();
   const { events, activity } = useActivityLog();
-  const { name, initial } = useIdentity();
+  const { name, initial, signedIn } = useIdentity();
+  const avatar = useMyAvatar(signedIn);
 
   const gleamStates = earnedGleams(snap);
   const earned = gleamStates.filter((g) => g.earned).length;
@@ -49,12 +52,16 @@ export function HaloView() {
         className="flex flex-col gap-5 rounded-[24px] p-5 sm:flex-row sm:items-center"
         style={{ background: PASTEL.purple.fill, color: INK }}
       >
-        <span
-          className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full bg-white text-[27px] font-extrabold"
-          style={{ color: INK }}
-        >
-          {initial}
-        </span>
+        {avatar ? (
+          <BuiltAvatar value={avatar} size={72} />
+        ) : (
+          <span
+            className="flex h-[72px] w-[72px] shrink-0 items-center justify-center rounded-full bg-white text-[27px] font-extrabold"
+            style={{ color: INK }}
+          >
+            {initial}
+          </span>
+        )}
 
         <div className="min-w-0 flex-1">
           <h2 className="text-[24px] font-extrabold leading-tight tracking-[-0.01em]">

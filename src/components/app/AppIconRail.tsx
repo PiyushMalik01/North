@@ -9,6 +9,8 @@ import { Settings } from 'lucide-react';
 import { NAV_SECTIONS, PASTEL, type NavItem } from './nav';
 import { springIndicator } from './motion';
 import { INK } from './ui/palette';
+import { BuiltAvatar } from '@/components/avatar/BuiltAvatar';
+import { useMyAvatar } from '@/lib/avatar/useMyAvatar';
 
 const COLLAPSED = 64;
 const OPEN = 244;
@@ -30,6 +32,7 @@ export function AppIconRail() {
 
   const name = session?.user?.name ?? session?.user?.email?.split('@')[0] ?? 'Guest';
   const initial = (name[0] ?? '?').toUpperCase();
+  const avatar = useMyAvatar(!!session?.user);
 
   return (
     <div
@@ -108,12 +111,16 @@ export function AppIconRail() {
             <Settings size={18} strokeWidth={1.8} />
           </FootLink>
           <FootLink href="/halo" open={open} label={name} sub="Your profile">
-            <span
-              className="flex h-[26px] w-[26px] items-center justify-center rounded-full text-[12px] font-bold"
-              style={{ background: PASTEL.purple.fill, color: INK }}
-            >
-              {initial}
-            </span>
+            {avatar ? (
+              <BuiltAvatar value={avatar} size={26} />
+            ) : (
+              <span
+                className="flex h-[26px] w-[26px] items-center justify-center rounded-full text-[12px] font-bold"
+                style={{ background: PASTEL.purple.fill, color: INK }}
+              >
+                {initial}
+              </span>
+            )}
           </FootLink>
         </div>
       </motion.aside>

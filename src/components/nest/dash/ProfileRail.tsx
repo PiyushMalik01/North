@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, Bell, Settings, Trophy, Users, Zap } from 'lucide-react';
 import { useIdentity } from '@/lib/app/identity';
+import { BuiltAvatar } from '@/components/avatar/BuiltAvatar';
+import { useMyAvatar } from '@/lib/avatar/useMyAvatar';
 import { Meter } from '@/components/app/ui/Meter';
 import { Explain } from '@/components/app/ui/Explain';
 import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
@@ -18,6 +20,7 @@ import type { Snapshot } from '@/lib/dashboard/metrics';
  */
 export function ProfileRail({ snap }: { snap: Snapshot }) {
   const { name, initial, signedIn } = useIdentity();
+  const avatar = useMyAvatar(signedIn);
   const reduce = useReducedMotion();
 
   return (
@@ -48,12 +51,18 @@ export function ProfileRail({ snap }: { snap: Snapshot }) {
       </div>
 
       {/* identity */}
-      <div
-        className="mx-auto mt-1 flex h-[72px] w-[72px] items-center justify-center rounded-full text-[25px] font-extrabold"
-        style={{ background: PASTEL.purple.fill, color: INK }}
-      >
-        {initial}
-      </div>
+      {avatar ? (
+        <div className="mx-auto mt-1 w-[72px]">
+          <BuiltAvatar value={avatar} size={72} />
+        </div>
+      ) : (
+        <div
+          className="mx-auto mt-1 flex h-[72px] w-[72px] items-center justify-center rounded-full text-[25px] font-extrabold"
+          style={{ background: PASTEL.purple.fill, color: INK }}
+        >
+          {initial}
+        </div>
+      )}
       <p className="mt-3 text-center text-[18px] font-bold text-[var(--ink)]">
         {name || 'Your profile'}
       </p>

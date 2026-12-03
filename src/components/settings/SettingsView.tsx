@@ -11,6 +11,7 @@ import { PageHeader } from '@/components/app/ui/PageHeader';
 import { Panel, PanelTitle } from '@/components/app/ui/Panel';
 import { Field, inputClass } from '@/components/settings/fields';
 import { PersonalDetailsPanel } from '@/components/settings/PersonalDetailsPanel';
+import { AvatarPanel } from '@/components/settings/AvatarPanel';
 import type { UserProfileView } from '@/lib/profile/service';
 
 const YEARS = [
@@ -202,6 +203,7 @@ export function SettingsView({ profile }: { profile: UserProfileView }) {
         </Panel>
       </form>
 
+      <AvatarPanel profile={saved} />
       <PersonalDetailsPanel profile={saved} />
 
       <Panel className="mt-6 space-y-4">
