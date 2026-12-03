@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/app/ui/EmptyState';
 import { CourseTile, topicHue } from './CourseTile';
 import { SkillMap } from './SkillMap';
 import { TraceRail } from './TraceRail';
+import { PlanPanel } from './PlanPanel';
 import { RecommendedPanel } from './RecommendedPanel';
 import type { Roadmap } from '@/data/platform/content';
 
@@ -50,6 +51,7 @@ export function TraceView() {
       <ZoneTabs />
 
       {tab !== 'courses' && <RecommendedPanel />}
+      {tab !== 'courses' && <PlanPanel />}
       {tab === 'roadmaps' && (
         <ContentGate>
           <Roadmaps />

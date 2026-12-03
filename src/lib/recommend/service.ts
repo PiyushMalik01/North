@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { readTrees } from '@/lib/skills/service';
 import type { SkillDifficulty } from '@/lib/skills/types';
+import { buildPlan, type Plan } from './plan';
 import { rankRecommendations, type Recommendation } from './rank';
 
 export interface TrackEntry {
@@ -21,11 +22,14 @@ const LEVEL: Record<string, SkillDifficulty> = {
   ADVANCED: 'advanced',
 };
 
-/** Reads the learner's trees and profile, then ranks. No rules live here. */
-export async function loadRecommendations(userId: string, limit = 5): Promise<RecommendationsPayload> {
+/** The learner's trees and profile: the one read both the ranking and the plan start from. */
+async function readInputs(userId: string) {
   const [trees, profile, levels] = await Promise.all([
     readTrees(userId),
-    prisma.userProfile.findUnique({ where: { userId }, select: { interests: true, track: true } }),
+    prisma.userProfile.findUnique({
+      where: { userId },
+      select: { interests: true, track: true, weeklyHours: true },
+    }),
     prisma.userSkillProgress.findMany({
       where: { userId, claimedLevel: { not: null } },
       select: { skillId: true, claimedLevel: true },
@@ -43,14 +47,26 @@ export async function loadRecommendations(userId: string, limit = 5): Promise<Re
   });
 
   return {
-    recommendations: rankRecommendations({
+    track,
+    weeklyHours: profile?.weeklyHours ?? null,
+    rank: {
       nodes,
       branches: trees.flatMap((t) => t.branches),
       interests: profile?.interests ?? [],
       track: track.map((t) => t.nodeId),
       claimed,
-      limit,
-    }),
-    track,
+    },
   };
+}
+
+/** Reads the learner's trees and profile, then ranks. No rules live here. */
+export async function loadRecommendations(userId: string, limit = 5): Promise<RecommendationsPayload> {
+  const { track, rank } = await readInputs(userId);
+  return { recommendations: rankRecommendations({ ...rank, limit }), track };
+}
+
+/** The learner's 1, 3 and 6 month roadmap. */
+export async function loadPlan(userId: string): Promise<Plan> {
+  const { rank, weeklyHours } = await readInputs(userId);
+  return buildPlan({ ...rank, weeklyHours });
 }
