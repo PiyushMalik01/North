@@ -28,8 +28,6 @@ export const GET = route(async (req: Request) => {
     take: HISTORY_LIMIT,
     select: { id: true, language: true, passed: true, passedCount: true, total: true, createdAt: true },
   });
-  // Rows from before history was kept have no language and are JavaScript.
-  return NextResponse.json({
-    submissions: submissions.map((s) => ({ ...s, language: s.language ?? 'javascript' })),
-  });
+  // language is null for rows written before history was kept; it was not recorded then.
+  return NextResponse.json({ submissions });
 });

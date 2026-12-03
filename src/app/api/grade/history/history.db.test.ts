@@ -67,12 +67,12 @@ describe('code history', () => {
     );
   });
 
-  it('treats a row from before history was kept as JavaScript', async () => {
+  it('returns a null language as stored for a row from before history was kept', async () => {
     const me = await createUser();
     const old = await row(me.id, { language: null, passed: true, passedCount: null, total: null });
     signInAs(me);
-    expect((await (await listFor('sum-array')).json()).submissions[0].language).toBe('javascript');
-    expect((await (await detailOf(old.id)).json()).language).toBe('javascript');
+    expect((await (await listFor('sum-array')).json()).submissions[0].language).toBeNull();
+    expect((await (await detailOf(old.id)).json()).language).toBeNull();
   });
 
   it('answers an empty list for an unknown challenge', async () => {

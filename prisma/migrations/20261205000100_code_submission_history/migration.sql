@@ -1,7 +1,7 @@
 -- History of code submissions: every graded attempt is kept, not only passes.
 --
--- Columns and an index only. Rows written before this are all passes in
--- JavaScript, so the defaults and the null language describe them correctly.
+-- Columns and an index only. Rows written before this are all passes, which
+-- the default describes; their language was not recorded, so it stays null.
 -- Guarded throughout, so the file is a no-op when it has already been applied.
 
 ALTER TABLE "CodeSubmission"

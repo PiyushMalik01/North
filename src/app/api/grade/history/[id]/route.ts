@@ -24,5 +24,5 @@ export const GET = route(async (_req: Request, ctx: { params: Promise<{ id: stri
     },
   });
   if (!row) throw notFound('Submission not found');
-  return NextResponse.json({ ...row, language: row.language ?? 'javascript' });
+  return NextResponse.json(row);
 });
