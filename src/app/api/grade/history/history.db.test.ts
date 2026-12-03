@@ -87,7 +87,7 @@ describe('code history', () => {
 
   it('answers an empty list for an unknown challenge', async () => {
     signInAs(await createUser());
-    expect(await (await listFor('nope')).json()).toEqual({ submissions: [] });
+    expect(await (await listFor('nope')).json()).toEqual({ submissions: [], now: expect.any(Number) });
   });
 
   it('returns the source and the exact fields for the caller own row', async () => {
