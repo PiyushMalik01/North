@@ -66,3 +66,7 @@ video-grid*.png
 *.tsbuildinfo
 next-env.d.ts
 
+
+# Knowledge graph (generated locally by graphify)
+graphify-out/
+.graphify_*

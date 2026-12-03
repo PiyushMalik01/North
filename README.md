@@ -1,102 +1,121 @@
 # North
 
-**AI-Driven Skill Intelligence & Learning Platform**
+**AI-driven skill intelligence and learning platform for college students.**
 
-North replaces random learning with structured skill mastery. Built for college students who want clarity, direction, and real skill development — from first semester to first job.
+North replaces syllabus-driven learning with structured skill paths, real assessments, gamified progress and an AI guide called Nor.
+It is one Next.js application: the pages, the API and the database access all live in this repository.
 
-## What It Does
+For the full picture of what is built, what is mocked and what is next, read [`docs/NORTH-KNOWLEDGE.md`](docs/NORTH-KNOWLEDGE.md).
 
-- **Skill Trees**: Structured learning paths modeled as directed acyclic graphs with prerequisites, parallel branches, and progress tracking
-- **AI-Assisted Learning**: Personalized roadmaps, contextual chatbot, code hints, and learning guidance
-- **Real Assessments**: Coding challenges, reasoning evaluations, and rapid-fire quizzes that prove actual skill
-- **Gamification**: Five core attributes (depth, execution, consistency, collaboration, clarity) tied to objective signals, not vanity metrics
-- **Dynamic Skill Profiles**: Auto-generated skill graphs and resumes that companies can verify
-- **Communities**: College-based groups, topic discussions, peer collaboration, and reputation systems
-- **CodeSpaces IDE**: Built-in multi-language code editor with live preview and assessment mode
+## What works today
 
-## Tech Stack
+- **Accounts**: email/password and Google sign-in, roles (student, teacher, admin, recruiter), suspension.
+- **Course catalog and roadmaps** (the `trace` zone): 10 real external courses stored in Postgres, with per-lesson progress.
+- **Progress**: XP, levels, ranks and streaks, all computed on the server.
+- **Coding challenges** (`/prove/code`): submissions are run against hidden tests on the server.
+- **Community** (the `huddle` zone): rooms, posts, comments, votes, reports, direct and group chat.
+- **Nor**: a streaming AI assistant available on every signed-in page, plus an AI-led onboarding step.
+- **Admin panel** (`/admin`): users, content, moderation, feature flags, maintenance mode, AI provider settings, health.
+
+Several zones (`spark`, `drift`, `flare`, `field`, `chart`, `ping`, the `prove` quizzes and the `perch` leaderboard) still render authored static content and keep their state in the browser only.
+See the knowledge document for the exact list.
+
+## Tech stack
 
 | Layer | Technology |
 |-------|-----------|
-| Framework | Next.js 16+ (App Router) |
-| Language | TypeScript (strict mode) |
-| Styling | Tailwind CSS 4 |
-| State | Zustand 5 |
-| HTTP | Axios |
-| Code Editor | Monaco Editor |
-| Animations | Framer Motion |
-| Icons | react-icons |
+| Framework | Next.js 16 (App Router), React 19 |
+| Language | TypeScript (strict) |
+| Database | PostgreSQL (Supabase) through Prisma 7 |
+| Auth | Auth.js (NextAuth v5), JWT sessions |
+| Styling | Tailwind CSS 4, shadcn (admin only) |
+| Client state | Zustand 5, TanStack Query 5 |
+| AI | OpenAI SDK |
+| Code editor | Monaco |
+| Motion | Framer Motion, GSAP |
+| Tests | Vitest |
 
-**Planned backend**: Node.js + NestJS, PostgreSQL, Redis, LLM APIs
+## Getting started
 
-## Getting Started
-
-### Prerequisites
-
-- Node.js 18+
-- npm
-
-### Setup
+Requires Node.js 20 or newer and a PostgreSQL database.
 
 ```bash
-git clone <repo-url>
+git clone https://github.com/PiyushMalik01/North.git
 cd North
 npm install
+cp .env.example .env    # then fill in the values
+npm run db:deploy       # apply migrations
+npm run db:seed         # demo accounts and the course catalog
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
 
+`.env.example` documents every variable.
+The minimum to run is `DATABASE_URL`, `DIRECT_URL` and `AUTH_SECRET`.
+The demo walkthrough, including the seeded accounts, is in [`docs/demo/demo-script.md`](docs/demo/demo-script.md).
+
 ### Scripts
 
 | Command | Description |
 |---------|-------------|
-| `npm run dev` | Start development server |
-| `npm run build` | Production build |
-| `npm run start` | Start production server |
+| `npm run dev` | Start the development server |
+| `npm run build` | Generate the Prisma client, apply migrations, build |
+| `npm run build:no-migrate` | Build without touching the database |
 | `npm run lint` | Run ESLint |
-| `npm run format` | Format code with Prettier |
-| `npm run format:check` | Check code formatting |
+| `npm test` | Run the Vitest suite |
+| `npm run db:migrate` | Create and apply a migration in development |
+| `npm run db:deploy` | Apply pending migrations |
+| `npm run db:seed` | Seed users, catalog, skills, communities and flags |
+| `npm run db:studio` | Open Prisma Studio |
 
-## Project Structure
+`npm run build` applies migrations to whatever database `DIRECT_URL` points at.
+Use `build:no-migrate` when you only want to check that the code compiles.
+
+## Project structure
 
 ```
 North/
+├── prisma/               # schema, migrations, seed scripts
 ├── src/
-│   ├── app/              # Pages and layouts (App Router)
+│   ├── app/              # pages, layouts and API route handlers
+│   │   ├── (auth)/       # login, signup
+│   │   ├── (platform)/   # the signed-in app; (zones)/ holds each zone
+│   │   ├── admin/        # admin panel
+│   │   └── api/          # backend route handlers
 │   ├── components/       # React components by feature
-│   │   ├── shared/       # Navbar, Footer, Theme components
-│   │   ├── landing/      # Landing page sections
-│   │   └── codespaces/   # Code editor components
-│   ├── store/            # Zustand state management
-│   ├── lib/              # API client and utilities
-│   ├── hooks/            # Custom React hooks
-│   ├── types/            # TypeScript definitions
-│   ├── constants/        # Routes, enums, config
-│   ├── data/             # Static data (menus)
-│   └── config/           # Theme and animation config
-├── public/               # Static assets
-├── CLAUDE.md             # AI assistant context and rules
-├── AGENTS.md             # Multi-agent coordination
-├── PROJECT-OVERVIEW.md   # Full feature spec and timeline
-└── CONVENTIONS.md        # Coding standards
+│   │   ├── app/          # app shell and the shared design kit (app/ui)
+│   │   └── ui/           # shadcn components (admin)
+│   ├── lib/              # server logic: auth, api helpers, progress, grader, ai, huddle
+│   ├── store/            # Zustand stores
+│   ├── data/             # authored static content and the catalog seed
+│   └── proxy.ts          # deny-by-default route gate
+├── docs/                 # all project documentation
+├── CLAUDE.md             # context and rules for AI assistants
+└── AGENTS.md             # multi-agent coordination rules
 ```
 
-## Design
+## Documentation
 
-- **Theme**: Dark (default) and light mode with CSS variable system
-- **Aesthetic**: Brutalist-modern — thick borders, offset shadows, bold typography
-- **Fonts**: Roboto Condensed (body), Oswald (headings/logo)
-- **Brand**: Blue (#08398C) + Purple (#9A6DE3) gradient system
-- **Responsive**: Mobile-first with 6 breakpoints (400px to 1536px+)
+| Document | What it covers |
+|----------|----------------|
+| [`docs/NORTH-KNOWLEDGE.md`](docs/NORTH-KNOWLEDGE.md) | Complete map of the project: architecture, features, real vs mock, known issues |
+| [`docs/GOALS.md`](docs/GOALS.md) | Roadmap and milestone checklist |
+| [`docs/CONVENTIONS.md`](docs/CONVENTIONS.md) | Coding standards |
+| [`docs/PROJECT-OVERVIEW.md`](docs/PROJECT-OVERVIEW.md) | Original vision and the 30-feature list |
+| [`docs/STRATEGIC-ANALYSIS.md`](docs/STRATEGIC-ANALYSIS.md) | Market and execution review |
+| [`docs/audit/`](docs/audit) | The August 2026 full-stack audit and fix plan |
+| [`docs/demo/demo-script.md`](docs/demo/demo-script.md) | Demo walkthrough |
+| [`docs/brand/lexicon.md`](docs/brand/lexicon.md) | Zone names and product vocabulary |
+| [`docs/superpowers/specs/`](docs/superpowers/specs) | Design specs for onboarding, dashboard, curriculum and nest |
 
 ## Contributing
 
-1. Read `CLAUDE.md` for project context and rules
-2. Read `CONVENTIONS.md` for coding standards
-3. Read `AGENTS.md` for coordination guidelines
-4. Work in feature-isolated branches
-5. Test both themes and all breakpoints before submitting
+1. Read `CLAUDE.md` for project context and rules.
+2. Read `docs/CONVENTIONS.md` for coding standards.
+3. Read `AGENTS.md` for coordination guidelines.
+4. Work in a feature branch.
+5. `npm run lint`, `npx tsc --noEmit` and `npm test` must pass before you push.
 
 ## License
 
