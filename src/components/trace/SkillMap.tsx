@@ -108,10 +108,10 @@ export function SkillMap() {
                     node={node}
                     hue={hue}
                     last={i === nodes.length - 1}
-                    blockedBy={node.prerequisiteIds
-                      .map((id) => byId.get(id))
-                      .filter((dep) => dep && !dep.cleared)
-                      .map((dep) => dep!.name)}
+                    blockedBy={node.prerequisiteIds.flatMap((id) => {
+                      const dep = byId.get(id);
+                      return dep && !dep.cleared ? [dep.name] : [];
+                    })}
                   />
                 ))}
               </ol>
