@@ -509,7 +509,8 @@ This is the most important table in the document.
 | Echoes (spaced recall of passed nodes), calm mode, the first win | Real | Echoes come due 1, 3, 7, 21 and 60 days apart; calm mode triples the windows; the first win is one short round in onboarding. |
 | Ghost runs on coding practice | Real, private | The learner's own best earlier sitting, from stored submissions; the times are measured in the browser. |
 | Perch leaderboard | Mock | Shows hardcoded people (`adminUsers`). The real `/api/leaderboard` and the opt-in setting are not connected to it. |
-| Drift feed, flare events, field jobs, chart, ping broadcasts | Static | Flare events are dated June. Chart shows every student the same grades. |
+| Ping inbox (`/ping`) | Real | Stored notifications sent by `notify()`, admin announcements from `/admin/announcements`, and the learner's own activity log. Read state is stored on the server. |
+| Drift feed, flare events, field jobs, chart | Static | Flare events are dated June. Chart shows every student the same grades. |
 | Dive playground | Real, browser only | Runs code on the page with no timeout; nothing is saved. |
 | Skill exercises (`/skills/[slug]/exercise`) | Practice only | A practice space: editor tabs, paste allowed, and a live preview in a sandboxed frame for HTML, CSS, JavaScript and TypeScript files, rebuilt when the learner presses Run (Ctrl+Enter). Nothing is graded, awarded or sent to the server; a draft is kept in the browser tab. It links to the skill test and, when the skill has one, a graded challenge. |
 | `/codespaces` | Redirect | Sends the old address to the real practice list at `/prove/code`. |
@@ -612,7 +613,7 @@ Items 13 to 17, 19, 25 to 27, 30 and 31 were not re-checked on 2026-12-03.
 14. The Google button always shows even when Google sign-in is not configured; the GitHub and "Forgot?" buttons do nothing.
 15. The landing navbar always shows "Log in / Sign up", even when signed in.
 16. `/intro` (the story) is not linked from anywhere.
-17. Flare, drift, ping and chart present stale or generic static content as live.
+17. Flare, drift and chart present stale or generic static content as live (ping is real since Section 9).
 
 ### Bugs
 
@@ -725,7 +726,7 @@ The play layer's first wave (short practice cards, spaced recall and a daily puz
 The core promise, "prove a skill and it counts", is delivered for quiz, rapid-fire and written answers, and for code on the one skill that has a challenge, wherever a runner is configured.
 Production has no runner yet.
 Courses and standalone coding challenges still do not update skill nodes.
-Several zones are still static showcases (drift, flare, field, chart, ping broadcasts, perch).
+Several zones are still static showcases (drift, flare, field, chart, perch).
 Teacher, college and recruiter features (Milestones 9 and 10) have not started beyond roles in the schema.
 
 Suggested order of work:
@@ -1148,3 +1149,47 @@ Without them a learner who has passed nothing gets no `QUIZ` card.
 - A practice question is not tied to a node being open: a learner can meet one for a skill they have not reached.
 - The Parsons retry is the only retry.
 - Not built: team or hub mechanics (challenges, shared streak rules and rewards for a hub), the wave 2 kinds, authored items in languages other than JavaScript, and any ranking or board of play results.
+
+## 20. Section 9: planner, reminders, newsletter (lane B, 2026-12-04)
+
+Lane B builds Sections 9, 12 and 13 on the branch `feat/lane-b`.
+This chapter grows with each layer.
+
+### Inbox (layer a)
+
+**Tables** (migration `20261212000000_notifications`).
+
+- `Notification`: one message for one learner, with a `NotificationKind` (`SYSTEM`, `SOCIAL`, `STREAK`, `ACHIEVEMENT`, `EVENT`, `REMINDER`), title, body, an optional in-app `link`, an optional dedupe `key` and `readAt`.
+  Unique on (`userId`, `key`), so a second message with the same key is a no-op; a null key never collides.
+- `Announcement`: a message to every learner, stored once, with a `publishedAt` that may be in the future.
+- `AnnouncementRead`: per-learner read state for announcements, created when a learner marks one read.
+
+**The contract for other features.**
+`notify(userId, { kind, title, body, link?, key? })` in `src/lib/notifications/service.ts` is the only way to put a message in an inbox.
+It returns the new row, or null when the key was already used for that learner.
+It refuses an empty title and any link that is not an in-app path (`isInternalLink` in `types.ts`: one leading slash, no scheme, no `//host`).
+It never pays XP.
+Each learner keeps at most 200 notifications; older ones are pruned now and then on write.
+
+**Endpoints.**
+
+| Route | Who | What |
+|---|---|---|
+| `GET /api/notifications` | learner | The newest 50 notifications and 50 published announcements, merged newest first, and the unread count across both. 120 a minute. |
+| `POST /api/notifications/read` | learner | `{ ids: ["n:<id>" or "a:<id>"] }` (1 to 100) or `{ all: true }`; returns the new inbox. Only the caller's own rows change. 60 a minute. |
+| `GET/POST /api/admin/announcements` | admin | List with read counts; publish (`kind`, `title`, `body`, `link`, optional `publishAt`). 20 posts a minute. |
+| `DELETE /api/admin/announcements/[id]` | admin | Withdraw from every inbox. |
+
+**Screens.**
+`/ping` reads the server inbox through React Query (`src/lib/notifications/useInbox.ts`) and merges it with the activity log (`src/lib/platform/notifications.ts`).
+Activity rows are tagged "you" and are always read; announcements are tagged "everyone".
+Opening a stored message marks it read, and a message with a link goes there.
+"Mark all read" marks every stored message read on the server.
+The fixed list of broadcasts that used to live in `src/data/platform/ping.ts` is deleted.
+Admins publish and withdraw announcements at `/admin/announcements`.
+
+**Known limits.**
+
+- Announcements go to every learner; there is no audience by college or role yet (Section 10's college broadcasts will call `notify()` per member instead).
+- An unread dot in the sidebar is not built; the count shows on the ping page only.
+- No email is sent for a notification yet (layer c).
