@@ -36,6 +36,8 @@ test('an exercise is a practice space: no fake submit, a sandboxed preview that 
   );
 
   // An edit marks the preview out of date until Run is pressed again.
+  await page.getByRole('textbox', { name: 'Code: index.ts' }).focus();
+  await page.keyboard.press('Control+End');
   await page.keyboard.type(';throw new Error("boom")');
   await expect(page.getByText('(out of date)')).toBeVisible();
   await page.getByRole('button', { name: 'Run' }).click();
