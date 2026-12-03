@@ -168,6 +168,25 @@ describe('assessment routes', () => {
     expect(stale.status).toBe(409);
   });
 
+  it('leave an expired unfinished attempt out of latest', async () => {
+    const { first } = await seed();
+    signInAs(await createUser());
+    const a = (await (await start(first.id)).json()) as { attempt: AttemptDTO };
+    const summaryOf = async () => {
+      const res = await getSummary(getRequest(`/api/assessments?skill=${first.id}`), NO_PARAMS);
+      return ((await res.json()) as { summary: AssessmentSummary }).summary;
+    };
+    expect((await summaryOf()).latest?.id).toBe(a.attempt.id);
+
+    await prisma.assessmentAttempt.update({
+      where: { id: a.attempt.id },
+      data: { startedAt: new Date(Date.now() - 3 * 60 * 60 * 1000) },
+    });
+    const summary = await summaryOf();
+    expect(summary.latest).toBeNull();
+    expect(summary.attempt).toBeNull();
+  });
+
   it('never show answers before grading, and show the review after', async () => {
     const { first } = await seed();
     signInAs(await createUser());

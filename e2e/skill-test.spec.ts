@@ -66,16 +66,26 @@ test('a student sits a skill test and is told their explanation is with a review
   await expect(answer).toHaveValue(/^A page is a conversation\./);
   await send.click();
 
-  await expect(page.getByText('Your explanation is with a reviewer').first()).toBeVisible();
-  // Nothing about a score is shown before it is graded.
-  await expect(page.getByText(/\d+%/).filter({ hasText: /^\d+%$/ })).toHaveCount(0);
+  // With an AI key the written answer may be graded at once; without one it waits for a reviewer.
+  const waiting = page.getByText('Your explanation is with a reviewer').first();
+  const graded = page.getByText(/^(Passed|Not passed this time)$/i).first();
+  await expect(waiting.or(graded)).toBeVisible();
+  const isWaiting = await waiting.isVisible();
+  if (isWaiting) {
+    // Nothing about a score is shown before it is graded.
+    await expect(page.getByText(/^\d+%$/)).toHaveCount(0);
+  }
   await expectNoSidewaysScroll(page);
 
   // The list now says the same thing.
   await page.goto('/prove');
-  await expect(
-    page.getByRole('article').filter({ hasText: SKILL.name }).getByText('Waiting for review')
-  ).toBeVisible();
+  const listed = page.getByRole('article').filter({ hasText: SKILL.name });
+  if (isWaiting) {
+    await expect(listed.getByText('Waiting for review')).toBeVisible();
+  } else {
+    await expect(listed.getByText(/Passed with|Best score/)).toBeVisible();
+    await expect(listed.getByRole('link', { name: /Last result/ })).toBeVisible();
+  }
 
   expect(errors).toEqual([]);
 });
