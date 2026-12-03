@@ -42,3 +42,25 @@ describe('progress store in-flight guard', () => {
     expect(mutate).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('progress store same-account reload', () => {
+  it('keeps the reply of a tick that was in flight when hydrate started', async () => {
+    pending.length = 0;
+    const first = useProgressStore.getState().hydrate('z');
+    pending[0](snap(10));
+    await first;
+
+    const { progressMutate } = await import('@/lib/platform/sync');
+    let reply: (r: ProgressResponse | null) => void = () => {};
+    vi.mocked(progressMutate).mockReturnValue(new Promise((resolve) => (reply = resolve)));
+    const tick = useProgressStore.getState().toggleMaterial('m9');
+
+    const reload = useProgressStore.getState().hydrate('z');
+    pending[1](snap(10));
+    await reload;
+
+    reply(snap(75));
+    await tick;
+    expect(useProgressStore.getState().xp).toBe(75);
+  });
+});

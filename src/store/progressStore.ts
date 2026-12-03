@@ -137,7 +137,9 @@ export const useProgressStore = create<ProgressState>()(
         hydrate: async (userId) => {
           const { ownerId, loading } = get();
           if (loading && ownerId === userId) return;
-          const mine = ++epoch;
+          // Only another account makes in-flight replies stale; a same-account reload must not.
+          if (ownerId !== userId) epoch++;
+          const mine = epoch;
 
           set({
             loading: true,
