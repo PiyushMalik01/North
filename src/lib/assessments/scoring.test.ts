@@ -38,4 +38,39 @@ describe('assessment scoring', () => {
   it('shuffles without losing items', () => {
     expect(shuffle([1, 2, 3, 4]).sort()).toEqual([1, 2, 3, 4]);
   });
+
+  describe('with a coding section', () => {
+    const three = (w: [number, number, number]) => [
+      { weight: w[0], score: 3, maxScore: 4 },
+      { weight: w[1], score: 1, maxScore: 4 },
+      { weight: w[2], score: 60, maxScore: 100 },
+    ];
+
+    it('keeps the number the three sections gave before', () => {
+      expect(scorePercent(three([25, 25, 50]))).toBe(55);
+    });
+
+    it('gives the same number when a four-section test loses its coding section', () => {
+      expect(scorePercent(three([15, 15, 30]))).toBe(scorePercent(three([25, 25, 50])));
+    });
+
+    it('weights the coding section by tests passed', () => {
+      const sections = [...three([15, 15, 30]), { weight: 40, score: 2, maxScore: 4 }];
+      // 11.25 + 3.75 + 18 + 20
+      expect(scorePercent(sections)).toBe(53);
+    });
+
+    it('rounds down at the pass boundary', () => {
+      const sections = [
+        { weight: 15, score: 3, maxScore: 4 },
+        { weight: 15, score: 4, maxScore: 4 },
+        { weight: 30, score: 90, maxScore: 100 },
+        { weight: 40, score: 33, maxScore: 80 },
+      ];
+      // 11.25 + 15 + 27 + 16.5 = 69.75: not a pass at 70
+      expect(scorePercent(sections)).toBe(69);
+      sections[3].score = 34; // 70.25
+      expect(scorePercent(sections)).toBe(70);
+    });
+  });
 });
