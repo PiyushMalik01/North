@@ -30,7 +30,7 @@ type Tx = Prisma.TransactionClient | PrismaClient;
 export const MATERIAL_XP = 10;
 
 export async function ensureProfile(tx: Tx, userId: string): Promise<void> {
-  await tx.userProfile.upsert({ where: { userId }, update: {}, create: { userId } });
+  await tx.userProfile.createMany({ data: [{ userId }], skipDuplicates: true });
 }
 
 /**
