@@ -70,10 +70,11 @@ export const POST = route(async (request: Request) => {
   // it never touches the verdict, the XP or the response, and a failure here
   // leaves the grade intact. Looked up before the transaction so a failed query
   // cannot abort it.
-  const prints = fingerprint(parsed.data.source);
+  let prints: number[] = [];
   let match: { similarity: number; similarToId: string } | null = null;
   if (result.passed) {
     try {
+      prints = fingerprint(parsed.data.source);
       // Starter code is shared by everyone, so it is taken out of both sides.
       const starter = new Set(fingerprint(challenge.starter));
       const strip = (p: number[]) => p.filter((h) => !starter.has(h));

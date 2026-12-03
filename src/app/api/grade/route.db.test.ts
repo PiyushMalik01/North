@@ -1,9 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { POST } from './route';
+import { fingerprint } from '@/lib/assessments/similarity';
 import { gradeSubmission } from '@/lib/grader';
 import { prisma } from '@/lib/prisma';
 import { NO_PARAMS, createUser, jsonRequest } from '@/test/db/helpers';
 import { signInAs } from '@/test/db/session';
+
+vi.mock('@/lib/assessments/similarity', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/assessments/similarity')>();
+  return { ...actual, fingerprint: vi.fn(actual.fingerprint) };
+});
 
 vi.mock('@/lib/grader', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/grader')>();
@@ -137,6 +143,22 @@ describe('POST /api/grade', () => {
       const rows = await prisma.codeSubmission.findMany();
       expect(rows).toHaveLength(2);
       expect(rows.every((r) => r.similarToId === null && r.similarity === 0)).toBe(true);
+    });
+
+    it('still grades when the signal itself fails', async () => {
+      await setup();
+      signInAs(await createUser());
+      vi.mocked(fingerprint).mockImplementationOnce(() => {
+        throw new Error('boom');
+      });
+      const res = await submitSource(reduceSolution);
+      const body = await res.json();
+      expect(res.status).toBe(200);
+      expect(body.passed).toBe(true);
+      expect(body.xpAwarded).toBeGreaterThan(0);
+      expect(body).not.toHaveProperty('similarity');
+      const [row] = await prisma.codeSubmission.findMany();
+      expect(row.fingerprint).toEqual([]);
     });
 
     it('stores nothing for a failing submission', async () => {
