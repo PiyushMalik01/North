@@ -70,6 +70,7 @@ export function UsersTable() {
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -107,7 +108,8 @@ export function UsersTable() {
   }, [debounced, load]);
 
   async function loadMore() {
-    if (!cursor) return;
+    if (!cursor || loadingMore) return;
+    setLoadingMore(true);
     const mine = requestRef.current;
     const params = new URLSearchParams({ cursor });
     if (debounced) params.set('q', debounced);
@@ -118,6 +120,8 @@ export function UsersTable() {
       setCursor(data.nextCursor);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not load more.');
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -269,7 +273,7 @@ export function UsersTable() {
 
       {cursor && (
         <div className="mt-4 flex justify-center">
-          <Button variant="outline" size="sm" onClick={() => void loadMore()}>
+          <Button variant="outline" size="sm" disabled={loadingMore} onClick={() => void loadMore()}>
             Load more
           </Button>
         </div>
