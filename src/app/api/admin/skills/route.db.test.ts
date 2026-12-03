@@ -229,6 +229,55 @@ describe('admin skills: lessons', () => {
     expect(await prisma.learningContent.findUnique({ where: { id } })).toBeNull();
   });
 
+  it('stores origin, status and the explain prompt, and checks their lengths', async () => {
+    await asAdmin();
+    const { third } = await createSkillTree();
+    const extra = {
+      origin: 'NORTH',
+      status: 'DRAFT',
+      explainPrompt: 'Say it simply',
+      modelAnswer: 'A queue is FIFO',
+    };
+
+    const res = await post({ op: 'lesson.create', data: { nodeId: third.id, ...LESSON, ...extra } });
+    expect(res.status).toBe(200);
+    const id = (await res.json()).id as string;
+    expect(await prisma.learningContent.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      origin: 'NORTH',
+      status: 'DRAFT',
+      explainPrompt: 'Say it simply',
+    });
+
+    for (const bad of [
+      { explainPrompt: 'x'.repeat(301) },
+      { modelAnswer: 'x'.repeat(301) },
+      { origin: 'HUMAN' },
+      { body: 'x'.repeat(20001) },
+    ]) {
+      expect((await post({ op: 'lesson.update', id, data: bad })).status).toBe(400);
+    }
+    const ok = await post({
+      op: 'lesson.update',
+      id,
+      data: { body: 'x'.repeat(20000), status: 'PUBLISHED' },
+    });
+    expect(ok.status).toBe(200);
+  });
+
+  it('refuses to draft a lesson that learners have finished', async () => {
+    const admin = await createUser('ADMIN');
+    signInAs(admin);
+    const { first } = await createSkillTree();
+    const lessonId = first.content[0].id;
+    await prisma.userContentProgress.create({ data: { userId: admin.id, contentId: lessonId } });
+
+    const res = await post({ op: 'lesson.update', id: lessonId, data: { status: 'DRAFT' } });
+    expect(res.status).toBe(409);
+    expect((await prisma.learningContent.findUniqueOrThrow({ where: { id: lessonId } })).status).toBe(
+      'PUBLISHED'
+    );
+  });
+
   it('refuses a lesson link that is not a web address', async () => {
     await asAdmin();
     const { third } = await createSkillTree();

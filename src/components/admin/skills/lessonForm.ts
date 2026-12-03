@@ -1,0 +1,44 @@
+import type { AdminLesson } from '@/lib/skills/admin';
+import type { LessonOrigin, LessonType } from '@/lib/skills/types';
+
+export const EMPTY_LESSON = {
+  title: '',
+  type: 'article' as LessonType,
+  url: '',
+  body: '',
+  source: '',
+  minutes: 10,
+  origin: 'CURATED' as LessonOrigin,
+  status: 'PUBLISHED' as AdminLesson['status'],
+  explainPrompt: '',
+  modelAnswer: '',
+};
+
+export type LessonForm = typeof EMPTY_LESSON;
+
+export const lessonToForm = (l: AdminLesson): LessonForm => ({
+  title: l.title,
+  type: l.type,
+  url: l.url ?? '',
+  body: l.body ?? '',
+  source: l.source ?? '',
+  minutes: l.minutes,
+  origin: l.origin,
+  status: l.status,
+  explainPrompt: l.explainPrompt ?? '',
+  modelAnswer: l.modelAnswer ?? '',
+});
+
+/** Empty text fields go to the server as null, so a cleared box clears the value. */
+export const formToData = (f: LessonForm) => ({
+  title: f.title,
+  type: f.type,
+  url: f.url.trim() || null,
+  body: f.body.trim() || null,
+  source: f.source.trim() || null,
+  minutes: f.minutes,
+  origin: f.origin,
+  status: f.status,
+  explainPrompt: f.explainPrompt.trim() || null,
+  modelAnswer: f.modelAnswer.trim() || null,
+});

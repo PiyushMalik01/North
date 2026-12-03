@@ -15,6 +15,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field, NativeSelect, TextArea } from './fields';
 import { LessonRows } from './LessonRows';
+import { LessonExtraFields } from './LessonExtraFields';
+import { EMPTY_LESSON as EMPTY, formToData, lessonToForm, type LessonForm } from './lessonForm';
 import type { MutateSkills } from './useAdminSkills';
 
 interface SkillLessonsDialogProps {
@@ -24,15 +26,6 @@ interface SkillLessonsDialogProps {
   node: AdminNode | undefined;
   mutate: MutateSkills;
 }
-
-const EMPTY = {
-  title: '',
-  type: 'article' as LessonType,
-  url: '',
-  body: '',
-  source: '',
-  minutes: 10,
-};
 
 export function SkillLessonsDialog({ open, onOpenChange, node, mutate }: SkillLessonsDialogProps) {
   const [form, setForm] = useState(EMPTY);
@@ -50,33 +43,20 @@ export function SkillLessonsDialog({ open, onOpenChange, node, mutate }: SkillLe
 
   if (!node) return null;
 
-  const set = <K extends keyof typeof EMPTY>(key: K, value: (typeof EMPTY)[K]) =>
+  const set = <K extends keyof LessonForm>(key: K, value: LessonForm[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }));
 
   function edit(lesson: AdminLesson) {
     setEditingId(lesson.id);
-    setForm({
-      title: lesson.title,
-      type: lesson.type,
-      url: lesson.url ?? '',
-      body: lesson.body ?? '',
-      source: lesson.source ?? '',
-      minutes: lesson.minutes,
-    });
+    setForm(lessonToForm(lesson));
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!node) return;
+    // A second submit while one is in flight would create the lesson twice.
+    if (!node || saving) return;
     setSaving(true);
-    const data = {
-      title: form.title,
-      type: form.type,
-      url: form.url.trim() || null,
-      body: form.body.trim() || null,
-      source: form.source.trim() || null,
-      minutes: form.minutes,
-    };
+    const data = formToData(form);
     const id = editingId
       ? await mutate({ op: 'lesson.update', id: editingId, data })
       : await mutate({ op: 'lesson.create', data: { nodeId: node.id, ...data } });
@@ -166,9 +146,10 @@ export function SkillLessonsDialog({ open, onOpenChange, node, mutate }: SkillLe
               />
             </Field>
           </div>
-          <Field id="l-body" label="Text" hint="Optional. Shown under the title.">
-            <TextArea id="l-body" value={form.body} onChange={(e) => set('body', e.target.value)} />
+          <Field id="l-body" label="Text" hint="Optional. Markdown, up to 20000 characters.">
+            <TextArea id="l-body" maxLength={20000} value={form.body} onChange={(e) => set('body', e.target.value)} />
           </Field>
+          <LessonExtraFields form={form} set={set} />
           <div className="flex justify-end gap-2">
             {editingId && (
               <Button

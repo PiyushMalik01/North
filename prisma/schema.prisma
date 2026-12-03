@@ -69,9 +69,12 @@ model User {
   reportsResolved Report[] @relation("resolver")
 
   // content progress (CMS-driven learning)
-  materialProgress UserMaterialProgress[]
-  contentProgress  UserContentProgress[]
-  courseProgress   UserCourseProgress[]
+  materialProgress   UserMaterialProgress[]
+  contentProgress    UserContentProgress[]
+  checkpointAnswers  CheckpointAnswer[]
+  lessonFeedback     LessonFeedback[]
+  lessonExplanations LessonExplanation[]
+  courseProgress     UserCourseProgress[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -623,13 +626,102 @@ model LearningContent {
   minutes   Int     @default(10)
   sortOrder Int     @default(0)
 
-  progress UserContentProgress[]
+  /// Who wrote it. Shown to students as a label.
+  origin        ContentOrigin @default(CURATED)
+  /// A DRAFT is invisible to students and never counts toward a node.
+  status        ContentStatus @default(PUBLISHED)
+  /// The "say it in your own words" prompt, and the answer it is judged against.
+  explainPrompt String?       @db.Text
+  modelAnswer   String?       @db.Text
+  reviewedAt    DateTime?
+
+  progress     UserContentProgress[]
+  checkpoint   LessonCheckpoint?
+  feedback     LessonFeedback[]
+  explanations LessonExplanation[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([skillId, key])
   @@index([skillId, sortOrder])
+  @@index([skillId, status])
+}
+
+enum ContentOrigin {
+  CURATED
+  NORTH
+  AI
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// One multiple-choice check at the end of a lesson.
+model LessonCheckpoint {
+  id          String          @id @default(cuid())
+  contentId   String          @unique
+  content     LearningContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  prompt      String          @db.Text
+  options     String[]
+  answerIndex Int
+  explanation String?         @db.Text
+
+  answers CheckpointAnswer[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Only a learner's first answer is stored; it decides XP.
+model CheckpointAnswer {
+  id           String           @id @default(cuid())
+  userId       String
+  checkpointId String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checkpoint   LessonCheckpoint @relation(fields: [checkpointId], references: [id], onDelete: Cascade)
+  chosenIndex  Int
+  correct      Boolean
+  createdAt    DateTime         @default(now())
+
+  @@unique([userId, checkpointId])
+  @@index([checkpointId])
+}
+
+model LessonFeedback {
+  id        String          @id @default(cuid())
+  userId    String
+  contentId String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   LearningContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  helpful   Boolean
+  reason    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, contentId])
+  @@index([contentId])
+}
+
+/// A learner's own-words explanation. The latest attempt overwrites the last.
+model LessonExplanation {
+  id        String          @id @default(cuid())
+  userId    String
+  contentId String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   LearningContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  text      String          @db.Text
+  gotIt     Boolean
+  xpAwarded Boolean         @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, contentId])
+  @@index([contentId])
 }
 
 /// One row per lesson a learner has finished. Finishing every lesson of a node

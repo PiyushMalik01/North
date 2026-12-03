@@ -66,6 +66,8 @@ function parseExercise(value: Prisma.JsonValue | null): SkillExercise | null {
 type Db = Prisma.TransactionClient | typeof prisma;
 
 const ACTIVE = { retiredAt: null } as const;
+/** Students never see a draft lesson, and it never counts toward a node. */
+const PUBLISHED = { status: 'PUBLISHED' } as const;
 
 const nodeSelect = {
   id: true,
@@ -78,7 +80,7 @@ const nodeSelect = {
   xp: true,
   sortOrder: true,
   prerequisites: { select: { prerequisiteId: true } },
-  content: { select: { id: true } },
+  content: { where: PUBLISHED, select: { id: true } },
 } satisfies Prisma.SkillNodeSelect;
 
 type NodeRow = Prisma.SkillNodeGetPayload<{ select: typeof nodeSelect }>;
@@ -272,11 +274,13 @@ export async function readNode(
         tree: { select: { id: true, slug: true, name: true } },
         branch: { select: { id: true, slug: true, name: true, description: true } },
         content: {
+          where: PUBLISHED,
           orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
           select: {
             id: true,
             title: true,
             type: true,
+            origin: true,
             url: true,
             body: true,
             source: true,
@@ -324,6 +328,7 @@ export async function readNode(
       type: LESSON_TYPE[c.type],
       url: c.url,
       body: c.body,
+      origin: c.origin,
       source: c.source,
       minutes: c.minutes,
       completed: completed.has(c.id),
@@ -407,7 +412,7 @@ export async function setLesson(
 ): Promise<string> {
   const node = await requireNode(ref, treeSlug);
   const lesson = await prisma.learningContent.findFirst({
-    where: { id: contentId, skillId: node.id },
+    where: { id: contentId, skillId: node.id, ...PUBLISHED },
     select: { id: true },
   });
   if (!lesson) throw notFound('Lesson not found');

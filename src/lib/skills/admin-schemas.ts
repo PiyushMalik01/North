@@ -36,9 +36,14 @@ const lessonFields = {
   type: z.enum(['article', 'video', 'resource', 'note']),
   // A lesson links somewhere real, or carries its own text. Never a placeholder.
   url: webUrl.nullable(),
-  body: z.string().trim().max(4000).nullable(),
+  // Notes are Markdown, so they run longer than a link's blurb.
+  body: z.string().trim().max(20000).nullable(),
   source: z.string().trim().max(80).nullable(),
   minutes: z.number().int().min(1).max(600),
+  origin: z.enum(['CURATED', 'NORTH', 'AI']).optional(),
+  status: z.enum(['DRAFT', 'PUBLISHED']).optional(),
+  explainPrompt: z.string().trim().min(1).max(300).nullable().optional(),
+  modelAnswer: z.string().trim().min(1).max(300).nullable().optional(),
 };
 
 export const adminSkillMutation = z.discriminatedUnion('op', [

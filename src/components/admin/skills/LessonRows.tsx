@@ -27,6 +27,7 @@ export function LessonRows({ lessons, onEdit, onRemove }: LessonRowsProps) {
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium">{lesson.title}</span>
                 <span className="block truncate text-xs text-muted-foreground">
+                  {lesson.status === 'DRAFT' ? 'Draft · ' : ''}
                   {lesson.type} · {lesson.minutes} min{lesson.source ? ` · ${lesson.source}` : ''}
                 </span>
               </span>
