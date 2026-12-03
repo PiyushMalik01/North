@@ -1,19 +1,43 @@
+export interface SSEFrame {
+  content?: string;
+  error?: string;
+}
+
+function frameOf(line: string): SSEFrame | null {
+  if (!line.startsWith('data: ')) return null;
+  const payload = line.slice(6).trim();
+  if (payload === '[DONE]') return null;
+  try {
+    return JSON.parse(payload) as SSEFrame;
+  } catch {
+    // A malformed frame is not worth killing the stream over.
+    return null;
+  }
+}
+
 /**
- * Parse raw SSE text into accumulated content string.
- * Handles the `data: {"content": "..."}` format from the AI chat endpoint.
+ * Read an AI chat response body (`data: {"content": "..."}` lines) and hand
+ * each parsed frame to `onFrame`. A line split across reads is held until it
+ * is whole; `[DONE]` and lines that are not JSON are skipped.
  */
-export function parseSSEStream(raw: string): string {
-  let text = '';
-  const lines = raw.split('\n');
-  for (const line of lines) {
-    if (line.startsWith('data: ') && line !== 'data: [DONE]') {
-      try {
-        const parsed = JSON.parse(line.slice(6));
-        if (parsed.content) text += parsed.content;
-      } catch {
-        // skip unparseable chunks
-      }
+export async function readSSE(
+  body: ReadableStream<Uint8Array>,
+  onFrame: (frame: SSEFrame) => void
+): Promise<void> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      const frame = frameOf(line);
+      if (frame) onFrame(frame);
     }
   }
-  return text;
+  const last = frameOf(buffer + decoder.decode());
+  if (last) onFrame(last);
 }

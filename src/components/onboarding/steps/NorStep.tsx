@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { computeProfile } from '@/lib/onboarding/profile';
 import { parseNorMessage } from '@/lib/onboarding/norPrompt';
-import { parseSSEStream } from '@/lib/utils/parseSSE';
+import { readSSE } from '@/lib/utils/parseSSE';
 import type { OnboardingProfile } from '@/types';
 
 interface Msg {
@@ -72,29 +72,25 @@ export function NorStep() {
       });
       if (!res.ok || !res.body) throw new Error('unreachable');
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
       let raw = '';
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        raw += decoder.decode(value, { stream: true });
-        const partial = parseNorMessage(parseSSEStream(raw)).text;
+      await readSSE(res.body, ({ content }) => {
+        if (!content) return;
+        raw += content;
+        const partial = parseNorMessage(raw).text;
         setMessages((m) => {
           const u = [...m];
           u[u.length - 1] = { ...u[u.length - 1], text: partial };
           return u;
         });
-      }
+      });
 
-      const fullRaw = parseSSEStream(raw);
-      const parsed = parseNorMessage(fullRaw);
+      const parsed = parseNorMessage(raw);
       setMessages((m) => {
         const u = [...m];
         u[u.length - 1] = { ...u[u.length - 1], text: parsed.text };
         return u;
       });
-      apiMsgs.current.push({ role: 'assistant', content: fullRaw });
+      apiMsgs.current.push({ role: 'assistant', content: raw });
       if (parsed.done || userTurns.current >= MAX_USER_TURNS) setEnded(true);
       else setChips(parsed.options);
     } catch {
