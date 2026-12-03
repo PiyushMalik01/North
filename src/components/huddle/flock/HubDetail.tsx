@@ -6,7 +6,7 @@ import { ArrowLeft, MessageSquare } from 'lucide-react';
 import { toast } from 'sonner';
 import { useLeaveThread, useMe } from '@/lib/huddle/hooks';
 import type { ThreadDTO } from '@/lib/huddle/types';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -30,14 +30,10 @@ export function HubDetail({ thread, onBack }: { thread: ThreadDTO; onBack: () =>
         <Button type="button" variant="ghost" size="sm" onClick={onBack} aria-label="Back to your hubs">
           <ArrowLeft size={16} />
         </Button>
-        <h2 className="min-w-0 flex-1 truncate text-[18px] font-extrabold text-[var(--ink)]">{thread.title}</h2>
-        <Button
-          nativeButton={false}
-          size="sm"
-          render={<Link href={`/huddle/chat?thread=${thread.id}`} />}
-        >
+        <h2 className="min-w-0 flex-1 basis-40 truncate text-[18px] font-extrabold text-[var(--ink)]">{thread.title}</h2>
+        <Link href={`/huddle/chat?thread=${thread.id}`} className={buttonVariants({ size: 'sm' })}>
           <MessageSquare size={14} /> Open chat
-        </Button>
+        </Link>
       </div>
 
       <HubBoard threadId={thread.id} />
