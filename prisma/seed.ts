@@ -3,6 +3,7 @@ import { createContext } from './seeds/context';
 import { seedUsers } from './seeds/users';
 import { seedCatalog } from './catalog-seeder';
 import { seedSkills } from './seeds/skills';
+import { seedQuestions } from './seeds/questions';
 import { seedCommunities } from './seeds/community';
 import { seedFlags } from './seeds/flags';
 import { seedDemoProgress } from './seeds/demo-progress';
@@ -28,6 +29,7 @@ async function main(): Promise<void> {
     const users = await seedUsers(ctx.prisma);
     await seedCatalog(ctx.prisma);
     await seedSkills(ctx.prisma);
+    await seedQuestions(ctx.prisma);
     await seedCommunities(ctx.prisma, users, ctx.demo);
     await seedFlags(ctx.prisma);
     await seedDemoProgress(ctx.prisma, ctx.demo);

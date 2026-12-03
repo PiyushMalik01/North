@@ -37,11 +37,14 @@ model User {
   accounts Account[]
   sessions Session[]
 
-  profile       UserProfile?
-  skillProgress UserSkillProgress[]
-  assessments   AssessmentResult[]
-  quests        UserQuest[]
-  activityLog   ActivityLog[]
+  profile          UserProfile?
+  skillProgress    UserSkillProgress[]
+  assessments      AssessmentResult[]
+  attempts         AssessmentAttempt[]
+  reviewedSections AttemptSection[]    @relation("sectionReviewer")
+  codeSubmissions  CodeSubmission[]
+  quests           UserQuest[]
+  activityLog      ActivityLog[]
 
   // huddle
   memberships  Membership[]
@@ -273,6 +276,7 @@ model SkillNode {
 
   progress    UserSkillProgress[]
   assessments Assessment[]
+  questions   Question[]
   content     LearningContent[]
   courses     SkillNodeCourse[]
 
@@ -344,6 +348,21 @@ enum AssessmentType {
   CODING
   REASONING
   QUIZ
+  /// The mixed-section test that proves a skill node
+  SKILL
+}
+
+enum AssessmentSectionKind {
+  QUIZ
+  RAPID_FIRE
+  REASONING
+  CODING
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  PENDING_REVIEW
+  GRADED
 }
 
 model Assessment {
@@ -358,7 +377,9 @@ model Assessment {
   timeLimit  Int?
   points     Int        @default(100)
 
-  results AssessmentResult[]
+  results  AssessmentResult[]
+  sections AssessmentSection[]
+  attempts AssessmentAttempt[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -382,6 +403,112 @@ model AssessmentResult {
 
   @@unique([userId, assessmentId])
   @@index([assessmentId])
+}
+
+/// One item in a skill's question bank. QUIZ and RAPID_FIRE are multiple choice;
+/// REASONING is an open prompt scored against `rubric`. The answer and rubric never leave the server before grading.
+model Question {
+  id          String                @id @default(cuid())
+  /// Stable authoring key, so the seed can re-run
+  key         String                @unique
+  skillId     String
+  skill       SkillNode             @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  kind        AssessmentSectionKind
+  prompt      String                @db.Text
+  /// Empty for REASONING
+  options     String[]
+  /// Null for REASONING
+  answerIndex Int?
+  explanation String?               @db.Text
+  /// Empty for multiple choice
+  rubric      String[]
+  retiredAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([skillId, kind])
+}
+
+/// How one part of an assessment is composed and how much it counts.
+model AssessmentSection {
+  id            String                @id @default(cuid())
+  assessmentId  String
+  assessment    Assessment            @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  kind          AssessmentSectionKind
+  sortOrder     Int                   @default(0)
+  /// Percent of the total; a test's sections add up to 100
+  weight        Int
+  questionCount Int
+  timeLimitSec  Int?
+
+  @@unique([assessmentId, kind])
+}
+
+/// One sitting. Questions are drawn when it starts and fixed for the attempt.
+model AssessmentAttempt {
+  id           String        @id @default(cuid())
+  userId       String
+  assessmentId String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assessment   Assessment    @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  status       AttemptStatus @default(IN_PROGRESS)
+  startedAt    DateTime      @default(now())
+  submittedAt  DateTime?
+  gradedAt     DateTime?
+  scorePercent Int?
+  passed       Boolean?
+  xpAwarded    Int           @default(0)
+
+  sections AttemptSection[]
+
+  @@index([userId, assessmentId])
+  @@index([status])
+}
+
+model AttemptSection {
+  id           String                @id @default(cuid())
+  attemptId    String
+  attempt      AssessmentAttempt     @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  kind         AssessmentSectionKind
+  /// The questions served, in order
+  questionIds  String[]
+  /// Chosen option indexes, or the reasoning text
+  answers      Json?
+  /// Set when the learner opens the section. A timed section counts from here.
+  startedAt    DateTime?
+  submittedAt  DateTime?
+  score        Int?
+  maxScore     Int
+  feedback     String?               @db.Text
+  /// The AI grader's confidence, 0 to 1
+  confidence   Float?
+  needsReview  Boolean               @default(false)
+  reviewedById String?
+  reviewedBy   User?                 @relation("sectionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+
+  @@unique([attemptId, kind])
+  @@index([needsReview])
+}
+
+/// A passing code submission, kept to compare later submissions against (first plagiarism signal).
+model CodeSubmission {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challengeId String
+  source      String   @db.Text
+  /// Hashed token shingles
+  fingerprint Int[]
+  /// Highest overlap with an earlier pass by someone else, 0 to 1
+  similarity  Float?
+  /// That earlier submission's id (plain column, no relation)
+  similarToId String?
+  createdAt   DateTime @default(now())
+
+  @@index([challengeId])
+  @@index([userId])
 }
 
 // ─── Quests / Gamification ────────────────────────────────
