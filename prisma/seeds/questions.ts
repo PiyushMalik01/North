@@ -1,6 +1,6 @@
 import type { PrismaClient } from '@prisma/client';
 import { DEFAULT_SECTIONS } from '../../src/lib/assessments/defaults';
-import { questionBank } from './data/questions';
+import { practiceBank, questionBank, type SeedReasoningQuestion } from './data/questions';
 import { TREE_SLUG } from './skills';
 import { log } from './context';
 
@@ -9,7 +9,8 @@ import { log } from './context';
  *
  * Questions upsert by `key`, so a re-run updates their content and never
  * duplicates. Bank keys are owned by this seed: an admin's edit to one is
- * overwritten on the next run. Questions added under other keys are left alone. Tests
+ * overwritten on the next run. The practice pool shares the loop with `practice: true`, and the
+ * bank writes `practice: false`, so a key that moves between the two is corrected. Questions added under other keys are left alone. Tests
  * and their sections are created once with an empty `update`, so an admin's
  * edits survive a re-seed.
  */
@@ -21,10 +22,15 @@ export async function seedQuestions(prisma: PrismaClient): Promise<void> {
   const skillIds = new Map(nodes.map((n) => [n.slug, n.id]));
 
   let questionCount = 0;
-  for (const set of questionBank) {
+  const sets = [
+    ...questionBank.map((set) => ({ set, practice: false })),
+    ...practiceBank.map((set) => ({ set, practice: true })),
+  ];
+  for (const { set, practice } of sets) {
     const skillId = skillIds.get(set.skill);
-    if (!skillId) throw new Error(`Question bank skill "${set.skill}" is not in the ${TREE_SLUG} tree`);
+    if (!skillId) throw new Error(`Question skill "${set.skill}" is not in the ${TREE_SLUG} tree`);
 
+    const reasoning: SeedReasoningQuestion[] = 'reasoning' in set ? set.reasoning : [];
     const items = [
       ...set.choice.map((q) => ({
         key: q.key,
@@ -35,7 +41,7 @@ export async function seedQuestions(prisma: PrismaClient): Promise<void> {
         explanation: q.explanation,
         rubric: [],
       })),
-      ...set.reasoning.map((q) => ({
+      ...reasoning.map((q) => ({
         key: q.key,
         kind: 'REASONING' as const,
         prompt: q.prompt,
@@ -45,7 +51,8 @@ export async function seedQuestions(prisma: PrismaClient): Promise<void> {
         rubric: q.rubric,
       })),
     ];
-    for (const item of items) {
+    for (const base of items) {
+      const item = { ...base, practice };
       await prisma.question.upsert({
         where: { key: item.key },
         update: item,
@@ -84,5 +91,5 @@ export async function seedQuestions(prisma: PrismaClient): Promise<void> {
     }
   }
 
-  log(`✓ questions: ${questionCount} in the bank, ${live.length} skill tests`);
+  log(`✓ questions: ${questionCount} questions, ${live.length} skill tests`);
 }
