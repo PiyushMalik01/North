@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { readSSE } from '@/lib/utils/parseSSE';
 
 interface NorMessage {
@@ -10,7 +10,7 @@ interface NorMessage {
 }
 
 /** Why the assistant is unavailable, so the panel can say something true. */
-export type NorFault = 'offline' | 'signed-out' | 'rate-limited' | 'failed' | null;
+export type NorFault = 'offline' | 'signed-out' | 'rate-limited' | 'too-long' | 'failed' | null;
 
 let counter = 0;
 const nextId = () => `m${++counter}`;
@@ -20,8 +20,8 @@ const nextId = () => `m${++counter}`;
  *
  * The transport is the same SSE endpoint onboarding uses, but with the
  * `nor-assistant` prompt, whose entire knowledge is assembled server-side from
- * the caller's own rows. Nothing about the learner is sent from here, because
- * anything sent from here could be edited before it was sent.
+ * the caller's own rows. The server also keeps the history: this hook sends the
+ * new message and the page path (a hint) and loads what is stored on first open.
  */
 export function useNorChat() {
   const [messages, setMessages] = useState<NorMessage[]>([]);
@@ -35,10 +35,35 @@ export function useNorChat() {
     setStreaming(false);
   }, []);
 
+  /** Load the stored history once, on first open. A failure just leaves the panel empty. */
+  const loaded = useRef(false);
+  const load = useCallback(async () => {
+    if (loaded.current) return;
+    loaded.current = true;
+    try {
+      const res = await fetch('/api/ai/chat');
+      if (!res.ok) {
+        loaded.current = false;
+        return;
+      }
+      const data = (await res.json()) as { messages?: NorMessage[] };
+      // Do not overwrite a conversation the learner already started.
+      setMessages((prev) => (prev.length ? prev : (data.messages ?? [])));
+    } catch {
+      loaded.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
   const reset = useCallback(() => {
     stop();
     setMessages([]);
     setFault(null);
+    // The server clears its copy; a failure here only means the old history returns on reload.
+    void fetch('/api/ai/chat', { method: 'DELETE' }).catch(() => undefined);
   }, [stop]);
 
   const send = useCallback(
@@ -50,13 +75,6 @@ export function useNorChat() {
       const outgoing: NorMessage = { id: nextId(), role: 'user', content: trimmed };
       const replyId = nextId();
 
-      // Snapshot the history we are actually sending, so the request cannot
-      // race a later state update.
-      const history = [...messages, outgoing].map((m) => ({
-        role: m.role,
-        content: m.content,
-      }));
-
       setMessages((prev) => [...prev, outgoing, { id: replyId, role: 'assistant', content: '' }]);
       setStreaming(true);
 
@@ -67,7 +85,11 @@ export function useNorChat() {
         const res = await fetch('/api/ai/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ messages: history, prompt: { id: 'nor-assistant' } }),
+          body: JSON.stringify({
+            prompt: { id: 'nor-assistant' },
+            message: trimmed,
+            context: { path: window.location.pathname },
+          }),
           signal: controller.signal,
         });
 
@@ -76,6 +98,7 @@ export function useNorChat() {
           if (res.status === 503) setFault('offline');
           else if (res.status === 401) setFault('signed-out');
           else if (res.status === 429) setFault('rate-limited');
+          else if (res.status === 413) setFault('too-long');
           else setFault('failed');
           return;
         }
@@ -113,7 +136,7 @@ export function useNorChat() {
         }
       }
     },
-    [messages, streaming]
+    [streaming]
   );
 
   return { messages, streaming, fault, send, stop, reset };

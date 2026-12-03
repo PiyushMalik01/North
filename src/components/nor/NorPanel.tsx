@@ -32,6 +32,8 @@ function faultMessage(fault: NorFault): string | null {
       return 'Your session ended. Sign in again to keep chatting.';
     case 'rate-limited':
       return 'That is a lot of questions at once. Give it a minute and try again.';
+    case 'too-long':
+      return 'That message is too long. Shorten it and try again.';
     case 'failed':
       return 'That did not go through. Try again in a moment.';
     default:
