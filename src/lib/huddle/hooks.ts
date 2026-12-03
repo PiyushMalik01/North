@@ -14,6 +14,7 @@ import type {
   CommentDTO,
   CommunityDTO,
   HuddleUser,
+  MeDTO,
   MessageDTO,
   Page,
   PostDTO,
@@ -28,7 +29,7 @@ type VoteInput = { postId?: string; commentId?: string; value: number };
 // ─── Queries ──────────────────────────────────────────────
 
 export function useMe() {
-  return useQuery({ queryKey: qk.me, queryFn: () => apiGet<HuddleUser>('/api/huddle/me'), staleTime: Infinity });
+  return useQuery({ queryKey: qk.me, queryFn: () => apiGet<MeDTO>('/api/huddle/me'), staleTime: Infinity });
 }
 
 export function useCommunities(q = '') {
@@ -59,6 +60,16 @@ export function useMembership() {
       // Leaving hides that community's posts from the caller's feed.
       qc.invalidateQueries({ queryKey: ['huddle', 'feed'] });
     },
+  });
+}
+
+/** Create a community; the caller then selects it from the returned DTO. */
+export function useCreateCommunity() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (vars: { name: string; description: string; forCollege: boolean }) =>
+      apiPost<CommunityDTO>('/api/huddle/communities', vars),
+    onSuccess: () => qc.invalidateQueries({ queryKey: qk.communities }),
   });
 }
 

@@ -9,7 +9,7 @@ import { NewPost } from './NewPost';
 import { Feed } from './Feed';
 
 /**
- * huddle — rooms.
+ * huddle - rooms.
  *
  * Sits on the shared page frame like everything else. It used to keep 7rem of
  * bottom padding for a floating nav pill that no longer exists, which left a
@@ -28,7 +28,7 @@ export function RoomsView() {
       <ZoneTabs />
 
       <div className="grid gap-5 md:grid-cols-[190px_1fr]">
-        <aside className="hidden md:block">
+        <aside className="max-h-72 overflow-y-auto md:max-h-none md:overflow-visible">
           <CommunityRail active={community} onSelect={setCommunity} />
         </aside>
         <div className="min-w-0">

@@ -46,7 +46,7 @@ export function apiPost<T>(url: string, body: unknown): Promise<T> {
   return apiSend<T>(url, 'POST', body);
 }
 
-/** Query-key factory — structured keys keep cache invalidation predictable. */
+/** Query-key factory - structured keys keep cache invalidation predictable. */
 export const qk = {
   me: ['huddle', 'me'] as QueryKey,
   communities: ['huddle', 'communities'] as QueryKey,
