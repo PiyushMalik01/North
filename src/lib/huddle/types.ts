@@ -3,11 +3,15 @@
 export interface HuddleUser {
   id: string;
   name: string;
+  /** Social points; set on post and comment authors and on the signed-in user. */
+  points?: number;
 }
 
 /** The caller: the public user plus the college they set on their profile. */
 export interface MeDTO extends HuddleUser {
   college: string | null;
+  points: number;
+  awardsLeftToday: number;
 }
 
 export interface CommunityDTO {
@@ -22,6 +26,16 @@ export interface CommunityDTO {
   joined: boolean;
 }
 
+export type AwardKind = 'HELPFUL' | 'CLEAR' | 'KIND';
+export interface AwardCount {
+  kind: AwardKind;
+  count: number;
+}
+export interface AwardInfo {
+  awards: AwardCount[];
+  myAward: AwardKind | null;
+}
+
 export interface PostDTO {
   id: string;
   title: string;
@@ -32,6 +46,8 @@ export interface PostDTO {
   author: HuddleUser;
   community: { slug: string; name: string };
   commentCount: number;
+  awards: AwardCount[];
+  myAward: AwardKind | null;
 }
 
 export interface CommentDTO {
@@ -43,6 +59,8 @@ export interface CommentDTO {
   author: HuddleUser;
   parentId: string | null;
   replies: CommentDTO[];
+  awards: AwardCount[];
+  myAward: AwardKind | null;
 }
 
 export interface ThreadDTO {

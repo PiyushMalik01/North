@@ -68,6 +68,16 @@ export const reportSchema = z
     message: 'Provide exactly one of postId or commentId',
   });
 
+export const awardSchema = z
+  .object({
+    postId: id.optional(),
+    commentId: id.optional(),
+    kind: z.enum(['HELPFUL', 'CLEAR', 'KIND']),
+  })
+  .refine((v) => !!v.postId !== !!v.commentId, {
+    message: 'Provide exactly one of postId or commentId',
+  });
+
 /**
  * Keyset cursor: `<iso timestamp>_<id>`.
  * `createdAt` alone is not unique, so rows sharing a timestamp were silently

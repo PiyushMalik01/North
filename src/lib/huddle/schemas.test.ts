@@ -14,6 +14,7 @@ import {
   startThreadSchema,
   blockSchema,
   sendMessageSchema,
+  awardSchema,
 } from './schemas';
 
 describe('keyset cursor', () => {
@@ -165,5 +166,15 @@ describe('chat schemas', () => {
   it('needs a user id to block', () => {
     expect(blockSchema.safeParse({}).success).toBe(false);
     expect(blockSchema.safeParse({ userId: 'u1' }).success).toBe(true);
+  });
+});
+
+describe('awardSchema', () => {
+  it('needs exactly one target and a known kind', () => {
+    expect(awardSchema.safeParse({ postId: 'p', kind: 'KIND' }).success).toBe(true);
+    expect(awardSchema.safeParse({ commentId: 'c', kind: 'CLEAR' }).success).toBe(true);
+    expect(awardSchema.safeParse({ kind: 'KIND' }).success).toBe(false);
+    expect(awardSchema.safeParse({ postId: 'p', commentId: 'c', kind: 'KIND' }).success).toBe(false);
+    expect(awardSchema.safeParse({ postId: 'p', kind: 'BEST' }).success).toBe(false);
   });
 });
