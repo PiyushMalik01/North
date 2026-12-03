@@ -9,6 +9,8 @@ import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { Page } from '@/components/app/ui/Page';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { Panel, PanelTitle } from '@/components/app/ui/Panel';
+import { Field, inputClass } from '@/components/settings/fields';
+import { PersonalDetailsPanel } from '@/components/settings/PersonalDetailsPanel';
 import type { UserProfileView } from '@/lib/profile/service';
 
 const YEARS = [
@@ -18,34 +20,6 @@ const YEARS = [
   { value: 4, label: '4th year' },
   { value: 5, label: 'Graduate' },
 ];
-
-const inputClass = cn(
-  'w-full rounded-lg border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2 text-sm',
-  'text-[var(--ink)] placeholder:text-[var(--ink-3)]',
-  'outline-none transition-colors focus:border-[var(--active)]/60'
-);
-
-function Field({
-  label,
-  hint,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  htmlFor: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <label htmlFor={htmlFor} className="text-xs font-medium text-[var(--ink-2)]">
-        {label}
-      </label>
-      {children}
-      {hint && <p className="text-[11px] text-[var(--ink-3)]">{hint}</p>}
-    </div>
-  );
-}
 
 /**
  * Account settings.
@@ -227,6 +201,8 @@ export function SettingsView({ profile }: { profile: UserProfileView }) {
           </button>
         </Panel>
       </form>
+
+      <PersonalDetailsPanel profile={saved} />
 
       <Panel className="mt-6 space-y-4">
         <PanelTitle>Privacy</PanelTitle>
