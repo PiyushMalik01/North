@@ -15,6 +15,13 @@ function stackLine(stack: PlayToday['stack']): string {
   return `${stack.answered} of ${stack.total}`;
 }
 
+function oneShotLine({ state, tries }: PlayToday['oneShot']): string {
+  if (state === 'new') return 'not played';
+  if (state === 'solved') return `solved in ${tries}`;
+  if (state === 'failed') return 'missed';
+  return `${tries} ${tries === 1 ? 'guess' : 'guesses'} used`;
+}
+
 /** Today's practice at a glance. A dash, never a zero, until the numbers have loaded. */
 export function TodayPanel() {
   const { today, failed, retry } = useToday();
@@ -38,6 +45,10 @@ export function TodayPanel() {
           </Link>
         ))}
       </div>
+      <Link href={ROUTES.SPARK_DAILY} className={`${LINK} mt-2.5`}>
+        <span className="block text-[11.5px] font-semibold text-[var(--ink-2)]">Today&apos;s One-Shot:</span>{' '}
+        <span className="block text-[17px] font-extrabold text-[var(--ink)]">{today ? oneShotLine(today.oneShot) : '-'}</span>
+      </Link>
       {failed && (
         <div role="alert" className="mt-3 flex flex-wrap items-center gap-3">
           <p className="text-[13px] font-semibold text-[var(--ink)]">Could not load today&apos;s practice.</p>
