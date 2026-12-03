@@ -15,7 +15,8 @@ export const GET = route(async (req: Request) => {
     where: {
       status: 'ACTIVE',
       id: { not: me.id },
-      name: { contains: q, mode: 'insensitive' },
+      // LIKE treats % and _ as wildcards; escape them so the term is literal.
+      name: { contains: q.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' },
       blocking: { none: { blockedId: me.id } },
     },
     select: { id: true, name: true, college: true },

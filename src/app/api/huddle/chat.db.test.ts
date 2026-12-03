@@ -186,6 +186,19 @@ describe('people search', () => {
   });
 });
 
+describe('people search wildcards', () => {
+  it('treats % and _ as plain characters', async () => {
+    const a = await createUser();
+    const b = await createUser();
+    await prisma.user.update({ where: { id: b.id }, data: { name: 'Snake_case Person' } });
+    signInAs(a);
+    expect(await (await search('%25%25%25')).json()).toEqual([]);
+    expect(await (await search('___')).json()).toEqual([]);
+    const hit = await (await search('Snake_case')).json();
+    expect(hit.map((u: User) => u.id)).toEqual([b.id]);
+  });
+});
+
 describe('message dedupe', () => {
   it('stores a repeated clientId once and returns the same message', async () => {
     const { thread } = await pair();
