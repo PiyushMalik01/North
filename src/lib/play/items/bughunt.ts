@@ -492,4 +492,137 @@ export const BUG_HUNT_ITEMS: BugHuntItem[] = [
     explanation:
       'slice(-3) takes three characters from the end, not four. The number after the minus sign is how many characters are kept.',
   },
+  {
+    key: 'bug:map-bracket',
+    skill: SKILL,
+    title: 'The tally that cannot be read',
+    lines: [
+      'function countVotes(votes) {',
+      '  const tally = new Map();',
+      '  for (const v of votes) {',
+      '    tally[v] = (tally[v] || 0) + 1;',
+      '  }',
+      "  return tally.get('A') ?? 0;",
+      '}',
+    ],
+    bugLine: 3,
+    fixedLine: '    tally.set(v, (tally.get(v) || 0) + 1);',
+    explanation:
+      'tally[v] sets a normal property on the Map object and not an entry inside the Map. Use set and get so that tally.get finds the counts.',
+  },
+  {
+    key: 'bug:recursion-base',
+    skill: SKILL,
+    title: 'Every product is zero',
+    lines: [
+      'function product(nums, i = 0) {',
+      '  if (i === nums.length) {',
+      '    return 0;',
+      '  }',
+      '  return nums[i] * product(nums, i + 1);',
+      '}',
+    ],
+    bugLine: 2,
+    fixedLine: '    return 1;',
+    explanation:
+      'The recursion ends with the base case, and every earlier step multiplies by it. A product must end with 1, because multiplying by 0 makes everything 0.',
+  },
+  {
+    key: 'bug:regex-anchors',
+    skill: SKILL,
+    title: 'A roll number hidden inside text',
+    lines: [
+      'function isValidRoll(text) {',
+      '  const pattern = /[0-9]{6}/;',
+      '  const ok = pattern.test(text);',
+      '  return ok;',
+      '}',
+    ],
+    bugLine: 1,
+    fixedLine: '  const pattern = /^[0-9]{6}$/;',
+    explanation:
+      'Without ^ and $, the pattern matches six digits anywhere in the text, even inside other letters. The anchors make the whole text match.',
+  },
+  {
+    key: 'bug:regex-global-test',
+    skill: SKILL,
+    title: 'The second code is always rejected',
+    lines: [
+      'function allValid(codes) {',
+      '  const pattern = /^[A-Z]{2}\\d{2}$/g;',
+      '  const result = codes.every((c) => pattern.test(c));',
+      '  return result;',
+      '}',
+    ],
+    bugLine: 1,
+    fixedLine: '  const pattern = /^[A-Z]{2}\\d{2}$/;',
+    explanation:
+      'A regular expression with the g flag remembers where the last match ended and starts the next test from there. Without g, every test starts at the beginning of the text.',
+  },
+  {
+    key: 'bug:json-map',
+    skill: SKILL,
+    title: 'The tally that vanished on the way',
+    lines: [
+      'function roundTrip(tally) {',
+      '  const text = JSON.stringify(tally);',
+      '  const back = JSON.parse(text);',
+      '  return back.A;',
+      '}',
+    ],
+    bugLine: 1,
+    fixedLine: '  const text = JSON.stringify(Object.fromEntries(tally));',
+    explanation:
+      'JSON.stringify turns a Map into an empty object, because the entries are not normal properties. Object.fromEntries first changes the Map into a plain object.',
+  },
+  {
+    key: 'bug:array-compare',
+    skill: SKILL,
+    title: 'Two routes with the same stops',
+    lines: [
+      'function sameRoute(routeA, routeB) {',
+      '  if (routeA.length !== routeB.length) {',
+      '    return false;',
+      '  }',
+      '  return routeA === routeB;',
+      '}',
+    ],
+    bugLine: 4,
+    fixedLine: '  return routeA.every((stop, i) => stop === routeB[i]);',
+    explanation:
+      '=== on two arrays asks if they are the very same array in memory, not if they hold the same items. Compare the stops one by one.',
+  },
+  {
+    key: 'bug:this-callback',
+    skill: SKILL,
+    title: 'The bonus nobody can find',
+    lines: [
+      'const scorer = {',
+      '  bonus: 5,',
+      '  scoreAll(marks) {',
+      '    return marks.map(function (m) { return m + this.bonus; });',
+      '  },',
+      '};',
+    ],
+    bugLine: 3,
+    fixedLine: '    return marks.map((m) => m + this.bonus);',
+    explanation:
+      'A normal function has its own this, which is not the scorer object, so this.bonus is undefined. An arrow function uses the this of the method around it.',
+  },
+  {
+    key: 'bug:default-sort',
+    skill: SKILL,
+    title: 'The highest mark is 9',
+    lines: [
+      'function highestMark(marks) {',
+      '  const sorted = [...marks].sort();',
+      '  const last = sorted.length - 1;',
+      '  return sorted[last];',
+      '}',
+    ],
+    bugLine: 1,
+    fixedLine: '  const sorted = [...marks].sort((a, b) => a - b);',
+    explanation:
+      'Without a compare function, sort changes the numbers to text and orders them like words, so "100" comes before "9". A compare function makes it sort by value.',
+  },
 ];

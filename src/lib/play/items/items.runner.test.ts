@@ -131,6 +131,14 @@ Promise.resolve().then(() => ${call}).then((v) => console.log(String(v)), (e) =>
     'bug:foreach-return': ['findBeds([{ number: 101, beds: 2 }, { number: 102, beds: 3 }], 102)', 'null', '3'],
     'bug:switch-fallthrough': ["busFare('suburb')", '35', '20'],
     'bug:slice-last-digits': ["lastFour('1234 5678 9012')", '****012', '****9012'],
+    'bug:map-bracket': ["countVotes(['A', 'B', 'A'])", '0', '2'],
+    'bug:recursion-base': ['product([2, 3, 4])', '0', '24'],
+    'bug:regex-anchors': ["isValidRoll('ab123456xy')", 'true', 'false'],
+    'bug:regex-global-test': ["allValid(['AB12', 'CD34'])", 'false', 'true'],
+    'bug:json-map': ["roundTrip(new Map([['A', 2]]))", 'undefined', '2'],
+    'bug:array-compare': ["sameRoute(['A', 'B'], ['A', 'B'])", 'false', 'true'],
+    'bug:this-callback': ["scorer.scoreAll([1, 2]).join(',')", 'NaN,NaN', '6,7'],
+    'bug:default-sort': ['highestMark([9, 80, 100])', '9', '100'],
   };
 
   it('bug hunt functions go wrong with the bug and right with the fix', async () => {
