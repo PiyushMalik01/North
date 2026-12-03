@@ -31,6 +31,7 @@ export function LessonActions({ skillId, skillSlug, lessonId }: LessonActionsPro
   const pathname = usePathname();
   const [own, setOwn] = useState<{ userId: string; node: SkillNodeDetail } | null>(null);
   const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     if (!userId) return;
@@ -66,9 +67,13 @@ export function LessonActions({ skillId, skillSlug, lessonId }: LessonActionsPro
   const toggle = async () => {
     if (pending || locked) return;
     setPending(true);
+    setFailed(false);
     const result = await setSkillLesson(node.id, lessonId, !done);
     setPending(false);
-    if (!result) return;
+    if (!result) {
+      setFailed(true);
+      return;
+    }
     setOwn({ userId, node: result.node });
     // XP belongs to whoever asked, so it is only kept if they are still here.
     const progress = useProgressStore.getState();
@@ -100,6 +105,11 @@ export function LessonActions({ skillId, skillSlug, lessonId }: LessonActionsPro
           <Check size={14} strokeWidth={3} className={done ? '' : 'opacity-40'} />
           {done ? 'Completed' : 'Mark complete'}
         </button>
+        {failed && (
+          <p role="alert" className="text-xs text-[var(--text-secondary)]">
+            Could not save your progress. Try again.
+          </p>
+        )}
         {locked && (
           <p className="text-xs text-[var(--text-muted)]">
             You can read ahead. Lessons count once the skills before{' '}
