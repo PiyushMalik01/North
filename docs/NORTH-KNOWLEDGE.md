@@ -167,7 +167,7 @@ Handler conventions: wrap in `route()` for one error envelope, validate with Zod
 | Skills | `skills/trees`, `skills/[id]` (id or slug), `skills/[id]/start`, `skills/[id]/lessons` | All need a session. `lessons` sets one lesson done or not done. |
 | Community | `huddle/me`, `communities`, `posts`, `posts/[id]`, `comments`, `vote`, `report`, `threads`, `threads/[id]/messages`, `threads/[id]/read` | All need a session. |
 | AI | `ai/chat` (any user), `ai/status`, `ai/connect`, `ai/poll`, `ai/disconnect` (admin) | Chat streams server-sent events. |
-| Admin | `admin/stats`, `health`, `users`, `moderation`, `flags`, `skills` (GET, POST), `content` (POST), and `assessments/reviews` (GET, POST) | All need `ADMIN`. |
+| Admin | `admin/stats`, `health`, `users`, `moderation`, `flags`, `skills` (GET, POST) and `assessments/reviews` (GET, POST) | All need `ADMIN`. Catalog writes go through `POST /api/content`, which checks for an admin itself. |
 | Unused | `leaderboard` | Built and working, but no page calls it. |
 
 There are 41 route handler files under `src/app/api`.
@@ -364,7 +364,7 @@ Coding challenges now name their skill, but a coding challenge does not complete
 The coverage and per-area figures below were measured on 2026-12-01 and have not been re-measured.
 Test counts were updated on 2026-12-03.
 
-- Unit tests: 28 files, 409 tests, all passing (checked by running `npm test` on 2026-12-03, after section 2).
+- Unit tests: 29 files, 407 tests, all passing (checked by running `npm test` on 2026-12-03, after section 2).
 - Database tests (`npm run test:db`): 16 test files; the test count was not re-run for this update.
   Several runs at once deadlock on the shared test database, so give each run its own `TEST_DATABASE_URL`.
 - Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 10 tests: 5 tests, each run at a desktop width and at 400 px. They only run against a local database.
@@ -426,7 +426,7 @@ Items 13 to 17, 19, 25 to 27 and 29 to 31 were not re-checked on 2026-12-03.
 ### Misleading to users
 
 9. (Fixed) The toast container is mounted in the app shell and on `/skills/*`, so toasts show in the student app.
-10. The exercise runner still tells the student XP was added when none was. (Fixed) Quiz passes and quest claims no longer do: the old practice quizzes are gone and a quest claim pays real XP.
+10. (Fixed) No screen claims XP it did not award: the exercise runner says nothing is graded or added yet, the old practice quizzes are gone and a quest claim pays real XP.
 11. The leaderboard page is hardcoded and the opt-in switch has no visible effect.
 12. (Fixed) The debug "Test nav" bar on the onboarding screen is gone (no reference to it remains in `src`).
 13. Onboarding is not enforced: a new user can go straight to `/dashboard`.
@@ -460,7 +460,7 @@ Items 13 to 17, 19, 25 to 27 and 29 to 31 were not re-checked on 2026-12-03.
 34. Skill test reviewers are admins only; teachers are not wired in.
 35. No screen shows the code similarity signal; it is stored in `CodeSubmission` only.
 36. Skill tests have no coding section until the code runner exists.
-37. The bank has 6 questions per kind and 4 are drawn, so a retake repeats questions.
+37. The bank has 6 quiz and 6 rapid-fire questions per skill with 4 of each drawn, and 2 written prompts with 1 drawn, so a retake repeats questions.
     A learner can see the correct answers after the attempt is graded.
 38. The admin area has no navigation below the `md` breakpoint.
 
@@ -519,7 +519,7 @@ Teacher, college and recruiter features (Milestones 9 and 10) have not started b
 Suggested order of work:
 
 1. Replace the grader sandbox with real isolation, and keep `/api/grade` off until then; then add a coding section to skill tests.
-2. Remove the false "XP added" message from the exercise runner.
+2. Make the exercise runner grade the work, now that it no longer claims XP.
 3. Wire perch to `/api/leaderboard`.
 4. Connect course completion and coding challenges to skill nodes.
 5. Add handler-level tests for the gate, the guards and the other untested handlers.
@@ -601,4 +601,4 @@ Spoken answers to the written question were not built; answers are typed.
 Question bank facts about caching and rendering in Next 16 and about Vercel deployment were checked from knowledge, not against installed docs.
 
 **Not covered here.**
-The ChatGPT device sign-in, the `ROUTES` constant that nothing reads, and the legacy plaintext branch in `src/lib/crypto/secrets.ts` were left alone.
+The ChatGPT device sign-in and the legacy plaintext branch in `src/lib/crypto/secrets.ts` were left alone.

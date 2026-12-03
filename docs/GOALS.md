@@ -27,7 +27,8 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
 - [x] Real data flow for progress, XP, streaks, the activity log, and the
       admin panel, all server-owned
 - [x] Server-side code grading in a worker sandbox, with hidden test cases; `POST /api/grade` is off unless `GRADER_ENABLED` is `true`
-- [x] Test suite - 409 unit tests across 28 files (run on 2026-12-03), 16 database test files (`npm run test:db`; count not re-run) and 10 Playwright browser tests (`npm run test:e2e`, local database only); CI runs `Verify` and `Browser tests`. Line coverage was about 9% on 2026-12-01 and has not been re-measured
+- [x] Test suite - 407 unit tests across 29 files and 122 database tests across 16 files (both run on 2026-12-03), and 6 Playwright browser tests in 3 files, each run at desktop and phone width (`npm run test:e2e`, local database only); CI runs `Verify` and `Browser tests`
+- [ ] Line coverage was about 9% on 2026-12-01 and has not been re-measured
 - [x] Assessment engine: server-graded skill tests, a passing score completes the skill node, XP scaled by score; written answers marked by the AI or by an admin at `/admin/reviews`
 - [x] Quests counted and paid on the server (`src/lib/quests/`, `/api/quests`)
 - [x] Self-hosted fonts (`src/app/fonts`)
