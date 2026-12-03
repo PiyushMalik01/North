@@ -225,7 +225,7 @@ const PUBLIC_TREE = { published: true, ownerType: 'PLATFORM' } as const;
  * can be narrowed with the tree's slug; without one, the first tree wins.
  * With `publicOnly` the search is limited to what a visitor may read.
  */
-async function findNode(ref: string, treeSlug?: string, publicOnly = false) {
+export async function findNode(ref: string, treeSlug?: string, publicOnly = false) {
   const tree = publicOnly ? PUBLIC_TREE : { published: true };
   const byId = await prisma.skillNode.findFirst({
     where: { id: ref, ...ACTIVE, tree },
@@ -332,7 +332,7 @@ async function requireNode(ref: string, treeSlug?: string) {
 }
 
 /** A 409 while the node's prerequisites are still in the way. */
-async function assertUnlocked(
+export async function assertUnlocked(
   tx: Prisma.TransactionClient,
   userId: string,
   node: { id: string; treeId: string }
