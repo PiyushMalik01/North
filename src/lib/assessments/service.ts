@@ -291,7 +291,9 @@ export async function submitSection(
   // After the commit: the model call must not hold a transaction open.
   if (written.id) await aiFirstPass(written.id, written.questionId, written.answer).catch((err: unknown) => {
       // A failed AI mark leaves the answer for a human reviewer; log it, never return it.
-      console.error('[assessments:ai-first-pass]', err);
+      // Name and message only: a database error can carry stored text.
+      const why = err instanceof Error ? `${err.name}: ${err.message}` : 'unknown error';
+      console.error('[assessments:ai-first-pass]', why);
     });
   return readAttempt(userId, attemptId);
 }
