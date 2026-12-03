@@ -42,4 +42,33 @@ describe('onboarding', () => {
     profile = await prisma.userProfile.findUniqueOrThrow({ where: { userId: user.id } });
     expect(profile.personalityType).toBe('Builder');
   });
+
+  it('keeps what an earlier run stored when a retake answers less', async () => {
+    const user = await createUser();
+    signInAs(user);
+    const read = () => prisma.userProfile.findUniqueOrThrow({ where: { userId: user.id } });
+
+    await POST(
+      jsonRequest('/api/onboarding', {
+        name: 'Asha',
+        loves: ['love-web'],
+        choices: { '2am': 'red', future: 'blue' },
+      }),
+      NO_PARAMS
+    );
+    const first = await read();
+    expect(first.personalityType).toBe('Builder');
+    expect(first.interests.length).toBeGreaterThan(0);
+
+    await POST(
+      jsonRequest('/api/onboarding', { name: 'Asha', norAnswers: { level: 'beginner' } }),
+      NO_PARAMS
+    );
+    const retake = await read();
+    expect(retake.personalityType).toBe(first.personalityType);
+    expect(retake.personalitySummary).toBe(first.personalitySummary);
+    expect(retake.theoryVsHandsOn).toBe(first.theoryVsHandsOn);
+    expect(retake.interests).toEqual(first.interests);
+    expect(retake.goal).toBe(first.goal);
+  });
 });

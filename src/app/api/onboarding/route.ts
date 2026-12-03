@@ -82,11 +82,11 @@ export const POST = route(async (req: Request) => {
 
     await tx.userProfile.update({
       where: { userId: user.id },
-      // Without personality answers the personality columns are left alone, so
-      // a skipped retake cannot wipe an earlier read.
+      // Write each part only if it was answered, so a retake from an empty
+      // browser or with skipped steps cannot wipe what an earlier run stored.
       data: {
-        interests: derived.interests,
-        goal: derived.goal,
+        ...(derived.interests.length ? { interests: derived.interests } : {}),
+        ...(derived.goal ? { goal: derived.goal } : {}),
         ...(derived.personalityType ? derived : {}),
         onboardingCompleted: true,
       },

@@ -21,7 +21,7 @@ export default async function OnboardingPage({
   const user = session?.user?.id
     ? await prisma.user.findUnique({
         where: { id: session.user.id },
-        select: { name: true, college: true, year: true },
+        select: { name: true, college: true, year: true, profile: { select: { onboardingCompleted: true } } },
       })
     : null;
 
@@ -32,7 +32,8 @@ export default async function OnboardingPage({
           ? { name: user.name ?? '', college: user.college ?? '', year: YEAR_VALUES[user.year ?? 0] ?? null }
           : undefined
       }
-      startAt={step}
+      // A retake may jump to a step; a new learner may not skip name and college.
+      startAt={user?.profile?.onboardingCompleted ? step : undefined}
     />
   );
 }

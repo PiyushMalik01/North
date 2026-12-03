@@ -22,8 +22,10 @@ describe('deriveProfile', () => {
     expect(p.personalitySummary).toBeNull();
   });
 
-  it('still reads a Nor-only answer as a personality', () => {
-    expect(deriveProfile(blank, 'x', { timeline: 'june' }).personalityType).toBe('Newcomer');
+  it('does not read a personality from Nor answers alone', () => {
+    const p = deriveProfile(blank, 'x', { level: 'beginner', timeline: 'june' });
+    expect(p.personalityType).toBeNull();
+    expect(p.personalitySummary).toBeNull();
   });
 
   it('maps a shipper towards hands-on and execution', () => {

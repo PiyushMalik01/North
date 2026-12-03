@@ -9,6 +9,7 @@ import { computeProfile } from '@/lib/onboarding/profile';
 import { parseNorMessage } from '@/lib/onboarding/norPrompt';
 import { readSSE } from '@/lib/utils/parseSSE';
 import type { OnboardingProfile } from '@/types';
+import { NorHeader, NorSkip } from './NorSkip';
 
 interface Msg {
   id: number;
@@ -202,22 +203,7 @@ export function NorStep() {
         >
           tap to continue
         </motion.span>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            void enter();
-          }}
-          disabled={saving}
-          className="mt-4 px-4 py-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
-        >
-          {saving ? 'saving…' : 'Skip for now'}
-        </button>
-        {saveError && (
-          <p className="mt-2 text-[13px] text-red-500" role="alert">
-            {saveError}
-          </p>
-        )}
+        <NorSkip onSkip={() => void enter()} saving={saving} error={saveError} className="mt-4 items-center" />
       </div>
     );
   }
@@ -225,27 +211,9 @@ export function NorStep() {
   // ─── Chat ───
   return (
     <div className="relative w-full max-w-md mx-auto h-full flex flex-col overflow-hidden rounded-3xl bg-[var(--background)] border border-[var(--border-color)]">
-      <div className="flex items-baseline gap-2.5 px-5 py-4 border-b border-[var(--border-color)]/70">
-        <span className="font-[family-name:var(--font-oswald)] text-xl font-semibold text-[var(--text-primary)] tracking-wide">
-          nor
-        </span>
-        <span className="text-[11px] text-[var(--text-muted)]">your guide · knows you already</span>
-        {!ended && (
-          <button
-            type="button"
-            onClick={() => void enter()}
-            disabled={saving}
-            className="ml-auto text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
-          >
-            {saving ? 'saving…' : 'Skip for now'}
-          </button>
-        )}
-      </div>
-      {!ended && saveError && (
-        <p className="px-5 pt-2 text-[13px] text-red-500" role="alert">
-          {saveError}
-        </p>
-      )}
+      <NorHeader
+        skip={!ended && <NorSkip onSkip={() => void enter()} saving={saving} error={saveError} className="ml-auto" />}
+      />
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-5 flex flex-col gap-3">
         {messages.map((m) => (

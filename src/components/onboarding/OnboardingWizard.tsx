@@ -50,7 +50,8 @@ export function OnboardingWizard({ known, startAt }: WizardProps) {
       updateData({
         name: data.name || known.name,
         college: data.college || known.college,
-        ...(known.year ? { year: known.year } : {}),
+        // The year has a default, so an untouched draft is the only safe time to fill it.
+        ...(known.year && !data.college ? { year: known.year } : {}),
       });
     }
     const at = steps.findIndex((s) => s.key === startAt);

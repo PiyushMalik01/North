@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { AppShell } from '@/components/app/AppShell';
 import { MaintenanceNotice } from '@/components/platform/MaintenanceNotice';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { isOnboarded } from '@/lib/onboarding/gate';
 import { getFlags, zoneForPath } from '@/lib/platform/flags';
 import { MAINTENANCE_FLAG } from '@/lib/platform/flag-definitions';
 
@@ -25,7 +25,12 @@ import { MAINTENANCE_FLAG } from '@/lib/platform/flag-definitions';
 export const dynamic = 'force-dynamic';
 
 export default async function ZonesLayout({ children }: { children: React.ReactNode }) {
-  const [session, flags, headerList] = await Promise.all([auth(), getFlags(), headers()]);
+  const session = await auth();
+  const [flags, headerList, onboarded] = await Promise.all([
+    getFlags(),
+    headers(),
+    isOnboarded(session),
+  ]);
 
   const isAdmin = (session?.user as { role?: string } | undefined)?.role === 'ADMIN';
   const pathname = headerList.get('x-pathname') ?? '';
@@ -35,16 +40,8 @@ export default async function ZonesLayout({ children }: { children: React.ReactN
   const zone = zoneForPath(pathname);
   if (zone && flags[zone] === false && !isAdmin) redirect('/dashboard');
 
-  // Read from the database, not the session token, so it is current the moment
-  // onboarding finishes. /onboarding sits outside this layout, so no loop.
-  const userId = session?.user?.id;
-  if (userId && !isAdmin) {
-    const profile = await prisma.userProfile.findUnique({
-      where: { userId },
-      select: { onboardingCompleted: true },
-    });
-    if (!profile?.onboardingCompleted) redirect('/onboarding');
-  }
+  // /onboarding sits outside this layout, so there is no redirect loop.
+  if (!onboarded) redirect('/onboarding');
 
   return <AppShell>{children}</AppShell>;
 }

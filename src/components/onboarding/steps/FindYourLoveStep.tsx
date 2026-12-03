@@ -164,7 +164,7 @@ export function FindYourLoveStep({ onNext }: FindYourLoveStepProps) {
       <button
         type="button"
         onClick={onNext}
-        className="relative z-10 mb-5 px-4 py-2 text-xs text-[#caa3b6] hover:text-[#ffdbe7] cursor-pointer"
+        className="relative z-10 mb-5 px-4 py-2 text-xs text-white/70 hover:text-white cursor-pointer"
       >
         Skip for now
       </button>

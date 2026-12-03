@@ -81,9 +81,8 @@ export function deriveProfile(
   const sprintVsMarathon =
     profile.pace === 'intense' ? 80 : profile.pace === 'measured' ? 30 : NO_SIGNAL;
 
-  const answered =
-    !!(profile.buildStyle || profile.learnStyle || profile.goalLean || profile.pace) ||
-    !!(answers.interestFocus?.trim() || answers.level?.trim() || answers.timeline?.trim());
+  // Only the dilemmas drive the personality; Nor's answers shape the goal.
+  const answered = !!(profile.buildStyle || profile.learnStyle || profile.goalLean || profile.pace);
 
   return {
     interests: profile.interests,
