@@ -109,7 +109,7 @@ export const questions: SkillQuestionSet = {
         'Hosting databases',
         'Managing DNS records',
         'Compressing images',
-        'Capturing and grouping errors with stack traces',
+        'Error tracking with stack traces',
       ],
       answer: 3,
       explanation: 'Sentry collects exceptions, groups them, and shows stack traces and context.',
