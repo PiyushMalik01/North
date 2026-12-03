@@ -24,19 +24,19 @@ export const DILEMMAS: Dilemma[] = [
   },
   {
     id: 'doors',
-    prompt: 'two doors. you take the one that says-',
+    prompt: 'two doors. you take the one that says...',
     blue: "'here's the exact path'",
     red: "'figure it out'",
   },
   {
     id: 'future',
-    prompt: 'your future self texts you one line. it reads-',
+    prompt: 'your future self texts you one line. it reads...',
     blue: "'we got the offer'",
     red: "'we built something people love'",
   },
   {
     id: 'evening',
-    prompt: 'a free evening opens up. for real-',
+    prompt: 'a free evening opens up. for real...',
     blue: 'all in, every night',
     red: "one solid session, i've got a life too",
   },
