@@ -159,7 +159,7 @@ export async function startRanked(userId: string, predicted: number): Promise<Ra
           skillId: q.skillId,
           day: playDay(now),
           payload: built[i].payload,
-          answer: { ...built[i].answer, ranked: entry.id },
+          answer: { ...(built[i].answer as object), ranked: entry.id },
           windowMs: null, // speed never changes a score
         },
         select: { id: true },

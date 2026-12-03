@@ -20,9 +20,9 @@ describe('rating', () => {
     // 1000 vs beginner (900): expected 0.640; ten right adds round(16 * 3.601) = 58.
     expect(ratingAfter(1000, ten('BEGINNER'), ten(true))).toBe(1058);
     expect(ratingAfter(1000, ten('BEGINNER'), ten(false))).toBe(1000 - 102);
-    // Equal rating: all right is +80, all wrong -80.
-    expect(ratingAfter(1000, ten('INTERMEDIATE'), ten(true))).toBe(1080);
-    expect(ratingAfter(1000, ten('INTERMEDIATE'), ten(false))).toBe(920);
+    // Equal rating and difficulty: all right is +80, all wrong -80.
+    expect(ratingAfter(1100, ten('INTERMEDIATE'), ten(true))).toBe(1180);
+    expect(ratingAfter(1100, ten('INTERMEDIATE'), ten(false))).toBe(1020);
   });
 
   it('mixes difficulties', () => {
@@ -32,7 +32,7 @@ describe('rating', () => {
   });
 
   it('never goes below 0', () => {
-    expect(ratingAfter(10, ten('BEGINNER'), ten(false))).toBe(0);
+    expect(ratingAfter(0, ten('BEGINNER'), ten(false))).toBe(0);
   });
 });
 
