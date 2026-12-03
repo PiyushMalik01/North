@@ -229,7 +229,8 @@ export function useAward(affected: QueryKey[]) {
   return useMutation({
     mutationFn: (v: { postId?: string; commentId?: string; kind: AwardKind }) =>
       apiPost<{ kind: AwardKind; awardsLeftToday: number }>('/api/huddle/award', v),
-    onSuccess: () => {
+    // On any outcome: a 429 means awards left is stale too.
+    onSettled: () => {
       [...affected, qk.me].forEach((key) => qc.invalidateQueries({ queryKey: key }));
     },
   });
