@@ -236,7 +236,7 @@ export const BUG_HUNT_ITEMS: BugHuntItem[] = [
   {
     key: 'bug:map-for-filter',
     skill: SKILL,
-    title: 'Yes or no, instead of the marks',
+    title: 'The passed list has the wrong values',
     lines: [
       'function passedMarks(marks) {',
       '  // keep only the marks that are 40 or more',
@@ -281,7 +281,7 @@ export const BUG_HUNT_ITEMS: BugHuntItem[] = [
     bugLine: 1,
     fixedLine: "  if (value === '') {",
     explanation:
-      'With ==, JavaScript changes the types before it compares, and the number 0 becomes the empty string. === keeps the types, so only a real empty string matches.',
+      "With ==, JavaScript turns the empty text into the number 0 before it compares, so 0 matches ''. === does not change the types, so only an empty text matches.",
   },
   {
     key: 'bug:typeof-null',
@@ -321,7 +321,7 @@ export const BUG_HUNT_ITEMS: BugHuntItem[] = [
   {
     key: 'bug:float-money',
     skill: SKILL,
-    title: 'Rupees that do not add up exactly',
+    title: 'A full payment that is not accepted',
     lines: [
       'function isPaidInFull(prices, paid) {',
       '  let total = 0;',
@@ -334,7 +334,7 @@ export const BUG_HUNT_ITEMS: BugHuntItem[] = [
     bugLine: 5,
     fixedLine: '  return Math.abs(paid - total) < 0.005;',
     explanation:
-      'Decimal amounts like 0.1 and 0.2 cannot be stored exactly, so their sum is 0.30000000000000004 and not 0.3. Compare money with a small allowed difference, or count in paise.',
+      'Decimal amounts like 0.1 and 0.2 cannot be stored exactly, so their sum is 0.30000000000000004 and not 0.3. Compare money with a small allowed difference.',
   },
   {
     key: 'bug:parseint-map',
@@ -355,7 +355,7 @@ export const BUG_HUNT_ITEMS: BugHuntItem[] = [
   {
     key: 'bug:string-concat-amount',
     skill: SKILL,
-    title: 'Fees that stick together',
+    title: 'Fees that become one long number',
     lines: [
       'function addFees(formRows) {',
       '  // each amount is text from a form, like "500"',
@@ -374,18 +374,19 @@ export const BUG_HUNT_ITEMS: BugHuntItem[] = [
   {
     key: 'bug:shallow-copy',
     skill: SKILL,
-    title: 'The copy that still shares marks',
+    title: 'The original student changes too',
     lines: [
-      'function withExtraMark(student) {',
-      '  const copy = { ...student };',
-      '  copy.marks.push(10);',
-      '  return copy;',
+      'function addMark(student, mark) {',
+      '  const updated = { ...student };',
+      '  updated.marks.push(mark);',
+      "  updated.history.push('added ' + mark);",
+      '  return updated;',
       '}',
     ],
     bugLine: 1,
-    fixedLine: '  const copy = { ...student, marks: [...student.marks] };',
+    fixedLine: '  const updated = { ...student, marks: [...student.marks], history: [...student.history] };',
     explanation:
-      'The spread copies only the top level, so copy.marks is the same array as student.marks. A new array for marks stops push from changing the original student.',
+      'The spread copies only the top level, so updated.marks and updated.history are the same arrays as in student. The copy needs its own new arrays for both.',
   },
   {
     key: 'bug:in-operator',
@@ -421,20 +422,20 @@ export const BUG_HUNT_ITEMS: BugHuntItem[] = [
       '|| uses the right side for every falsy value, and 0 is falsy, so a score of 0 is lost. ?? uses the right side only when the value is null or undefined.',
   },
   {
-    key: 'bug:promise-all-no-await',
+    key: 'bug:fill-shared-array',
     skill: SKILL,
-    title: 'Fees that are not here yet',
+    title: 'Every day got the same lesson',
     lines: [
-      'async function feeList(ids, fetchFee) {',
-      '  const pending = ids.map((id) => fetchFee(id));',
-      '  const fees = Promise.all(pending);',
-      '  return `Fees: ${fees}`;',
+      'function makeTimetable(days) {',
+      '  const table = Array(days).fill([]);',
+      "  table[0].push('Maths');",
+      "  return table.map((d) => d.length).join(',');",
       '}',
     ],
-    bugLine: 2,
-    fixedLine: '  const fees = await Promise.all(pending);',
+    bugLine: 1,
+    fixedLine: '  const table = Array.from({ length: days }, () => []);',
     explanation:
-      'Promise.all gives back a new promise, not the list of fees. Without await, the text shows the promise and not the values.',
+      'fill puts the same array into every position, so all the days share one list. Array.from with a function makes a new empty list for each day.',
   },
   {
     key: 'bug:foreach-return',
@@ -459,7 +460,7 @@ export const BUG_HUNT_ITEMS: BugHuntItem[] = [
   {
     key: 'bug:switch-fallthrough',
     skill: SKILL,
-    title: 'A fare that adds up too much',
+    title: 'The suburb fare that is too high',
     lines: [
       'function busFare(zone) {',
       '  let fare = 0;',
@@ -497,12 +498,12 @@ export const BUG_HUNT_ITEMS: BugHuntItem[] = [
     skill: SKILL,
     title: 'The tally that cannot be read',
     lines: [
-      'function countVotes(votes) {',
+      'function countVotes(votes, choice) {',
       '  const tally = new Map();',
       '  for (const v of votes) {',
       '    tally[v] = (tally[v] || 0) + 1;',
       '  }',
-      "  return tally.get('A') ?? 0;",
+      '  return tally.get(choice) ?? 0;',
       '}',
     ],
     bugLine: 3,
@@ -530,7 +531,7 @@ export const BUG_HUNT_ITEMS: BugHuntItem[] = [
   {
     key: 'bug:regex-anchors',
     skill: SKILL,
-    title: 'A roll number hidden inside text',
+    title: 'A bad roll number is accepted',
     lines: [
       'function isValidRoll(text) {',
       '  const pattern = /[0-9]{6}/;',
@@ -546,16 +547,16 @@ export const BUG_HUNT_ITEMS: BugHuntItem[] = [
   {
     key: 'bug:regex-global-test',
     skill: SKILL,
-    title: 'The second code is always rejected',
+    title: 'Every second code is rejected',
     lines: [
-      'function allValid(codes) {',
-      '  const pattern = /^[A-Z]{2}\\d{2}$/g;',
-      '  const result = codes.every((c) => pattern.test(c));',
-      '  return result;',
+      'const CODE = /^[A-Z]{2}\\d{2}$/g;',
+      'function validCodes(codes) {',
+      '  const valid = codes.filter((c) => CODE.test(c));',
+      '  return valid;',
       '}',
     ],
-    bugLine: 1,
-    fixedLine: '  const pattern = /^[A-Z]{2}\\d{2}$/;',
+    bugLine: 0,
+    fixedLine: 'const CODE = /^[A-Z]{2}\\d{2}$/;',
     explanation:
       'A regular expression with the g flag remembers where the last match ended and starts the next test from there. Without g, every test starts at the beginning of the text.',
   },
@@ -593,36 +594,35 @@ export const BUG_HUNT_ITEMS: BugHuntItem[] = [
       '=== on two arrays asks if they are the very same array in memory, not if they hold the same items. Compare the stops one by one.',
   },
   {
-    key: 'bug:this-callback',
+    key: 'bug:destructure-null-default',
     skill: SKILL,
-    title: 'The bonus nobody can find',
+    title: 'A hostel room that prints null',
     lines: [
-      'const scorer = {',
-      '  bonus: 5,',
-      '  scoreAll(marks) {',
-      '    return marks.map(function (m) { return m + this.bonus; });',
-      '  },',
-      '};',
-    ],
-    bugLine: 3,
-    fixedLine: '    return marks.map((m) => m + this.bonus);',
-    explanation:
-      'A normal function has its own this, which is not the scorer object, so this.bonus is undefined. An arrow function uses the this of the method around it.',
-  },
-  {
-    key: 'bug:default-sort',
-    skill: SKILL,
-    title: 'The highest mark is 9',
-    lines: [
-      'function highestMark(marks) {',
-      '  const sorted = [...marks].sort();',
-      '  const last = sorted.length - 1;',
-      '  return sorted[last];',
+      'function roomLabel(student) {',
+      "  const { room = 'not assigned' } = student;",
+      "  const label = 'Room: ' + room;",
+      '  return label;',
       '}',
     ],
     bugLine: 1,
-    fixedLine: '  const sorted = [...marks].sort((a, b) => a - b);',
+    fixedLine: "  const room = student.room ?? 'not assigned';",
     explanation:
-      'Without a compare function, sort changes the numbers to text and orders them like words, so "100" comes before "9". A compare function makes it sort by value.',
+      'A default in destructuring is used only when the value is undefined, and null stays as null. ?? uses the default for both null and undefined.',
+  },
+  {
+    key: 'bug:replace-first-only',
+    skill: SKILL,
+    title: 'A phone number that stays invalid',
+    lines: [
+      'function cleanPhone(text) {',
+      "  const digits = text.replace('-', '');",
+      '  const length = digits.length;',
+      "  return length === 10 ? digits : 'invalid';",
+      '}',
+    ],
+    bugLine: 1,
+    fixedLine: "  const digits = text.replaceAll('-', '');",
+    explanation:
+      'replace with a text pattern changes only the first match, so the other dashes stay in the number. replaceAll changes every match.',
   },
 ];
