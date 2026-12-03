@@ -229,7 +229,9 @@ describe('AI-marked Say it straight', () => {
       mark.mockResolvedValue(v);
       const first = await (await explain(id, { text: 'x', gotIt: false })).json();
       expect(first).toMatchObject({ xp: 0, modelAnswer: 'The model answer', ai: { passed: false } });
-      expect((await (await explain(id, { text: 'x', gotIt: true })).json()).xp).toBe(2);
+      const second = await (await explain(id, { text: 'changed', gotIt: true })).json();
+      expect(second.xp).toBe(2);
+      expect(second.text).toBe('x');
       expect(await xpOf(user.id)).toBe(2);
     }
   });

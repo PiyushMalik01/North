@@ -23,7 +23,7 @@ export function NorSkip({ onSkip, saving, error, className }: NorSkipProps) {
         {saving ? 'saving…' : 'Skip for now'}
       </button>
       {error && (
-        <p className="mt-1 max-w-[14rem] text-right text-[13px] text-red-500" role="alert">
+        <p className="mt-1 max-w-[14rem] text-right text-[13px] text-destructive" role="alert">
           {error}
         </p>
       )}
