@@ -8,6 +8,7 @@ import { useContentStore } from '@/store/contentStore';
 import { useProgressStore } from '@/store/progressStore';
 import { useSkillStore, primaryTree } from '@/store/skillStore';
 import { buildIndex, search, SCOPES, type SearchScope } from '@/lib/app/search';
+import { useCareers } from '@/lib/careers/useCareers';
 import { INK, PASTEL } from './ui/palette';
 
 /**
@@ -34,9 +35,11 @@ export function AppTopbar() {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const tree = useSkillStore((s) => primaryTree(s.trees));
+  // Roles and companies load only once the learner starts searching.
+  const { data: careers } = useCareers(focused || query !== '');
   const index = useMemo(
-    () => buildIndex(courses, roadmaps, tree?.nodes),
-    [courses, roadmaps, tree]
+    () => buildIndex(courses, roadmaps, tree?.nodes, careers ?? null),
+    [courses, roadmaps, tree, careers]
   );
   const matches = useMemo(() => search(index, query, scope), [index, query, scope]);
   // Clamp rather than resetting from an effect: the result list can shrink under
@@ -157,8 +160,8 @@ export function AppTopbar() {
           >
             {matches.length === 0 ? (
               <p className="px-3.5 py-4 text-[12.5px] text-[var(--ink-2)]">
-                Nothing matches “{query.trim()}”
-                {scope !== 'all' && ' in this filter'}. Try a broader word, or search everything.
+                Nothing matches “{query.trim()}”{scope !== 'all' && ' in this filter'}. Try a
+                broader word, or search everything.
               </p>
             ) : (
               matches.map((hit, i) => (

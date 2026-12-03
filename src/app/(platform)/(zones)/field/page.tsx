@@ -1,7 +1,8 @@
-import { FieldView } from '@/components/field/FieldView';
+import type { Metadata } from 'next';
+import RolesView from '@/components/field/RolesView';
 
-export const metadata = { title: 'field - North' };
+export const metadata: Metadata = { title: 'roles - field - North' };
 
-export default function FieldPage() {
-  return <FieldView />;
+export default function Page() {
+  return <RolesView />;
 }

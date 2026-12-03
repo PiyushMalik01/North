@@ -110,7 +110,7 @@ export const ZONES: NavZone[] = [
     group: 'main',
     hint: 'career & market - where the field is heading.',
     subs: [
-      { label: 'open roles', href: '/field' },
+      { label: 'roles', href: '/field' },
       { label: 'companies', href: '/field/firms' },
       { label: 'skill demand', href: '/field/market' },
     ],
