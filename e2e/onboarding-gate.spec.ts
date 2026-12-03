@@ -47,6 +47,9 @@ test.describe('onboarding is enforced', () => {
     await page.getByPlaceholder('your college').fill('North College');
     await page.getByRole('button', { name: 'Continue' }).click();
 
+    await expect(page.getByRole('heading', { name: /already know/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Nothing yet - skip' }).click();
+
     await expect(page.getByRole('heading', { name: /find your love/ })).toBeVisible();
     await page.getByRole('button', { name: 'Skip for now' }).click();
 
