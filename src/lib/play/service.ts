@@ -149,7 +149,8 @@ async function storeFree(
 /**
  * The same Parsons item once more, untimed, after a miss. Only for the learner's
  * own card, answered wrong in today's play day, that is not itself a retry and
- * has none yet. Anything else is a 409, so a stranger's id says nothing.
+ * has none yet, or whose retry is still unanswered (the same retry is returned).
+ * Anything else is a 409, so a stranger's id says nothing.
  */
 export async function issueRetry(userId: string, promptId: string): Promise<IssuedPrompt> {
   const now = new Date();
@@ -161,10 +162,15 @@ export async function issueRetry(userId: string, promptId: string): Promise<Issu
     });
     if (!p || !p.answeredAt || p.answeredAt < playDayStart(now)) throw none();
     if ((p.answer as { retry?: boolean }).retry) throw none();
-    const again = await tx.playPrompt.count({
+    const again = await tx.playPrompt.findFirst({
       where: { userId, kind: 'PARSONS', answer: { path: ['retryOf'], equals: p.id } },
+      select: { id: true, answeredAt: true },
     });
-    if (again > 0) throw none();
+    // Asking again for a retry that is still unanswered hands back the same one, so a lost id can be found.
+    if (again) {
+      if (again.answeredAt) throw none();
+      return { promptId: again.id };
+    }
     const variant = randomVariant();
     const [card] = await cardOf('PARSONS').build([{ ref: p.ref, variant, retry: { of: p.id } }]);
     return storeFree(userId, 'PARSONS', { ...card, ref: p.ref, variant, skillId: p.skillId }, now, tx);

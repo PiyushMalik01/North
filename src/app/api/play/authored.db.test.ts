@@ -207,7 +207,20 @@ describe('the Parsons retry', () => {
       issue({ kind: 'PARSONS', retryOf: id }),
       issue({ kind: 'PARSONS', retryOf: id }),
     ]);
-    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    // Both taps got the one retry.
+    expect((await a.json()).promptId).toBe((await b.json()).promptId);
+    expect(await prisma.playPrompt.count({ where: { answer: { path: ['retryOf'], equals: id } } })).toBe(1);
+  });
+
+  it('hands back the same retry while it is unanswered, so a lost id can be found, and refuses after', async () => {
+    await learner();
+    const id = await missed();
+    const first = await issued({ kind: 'PARSONS', retryOf: id });
+    expect(await issued({ kind: 'PARSONS', retryOf: id })).toBe(first);
+    await act(first, { action: 'open' });
+    await answer(first, { order: [] });
+    expect((await issue({ kind: 'PARSONS', retryOf: id })).status).toBe(409);
   });
 
   it('only fits a Parsons card', async () => {
