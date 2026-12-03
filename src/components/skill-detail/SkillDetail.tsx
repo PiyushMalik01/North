@@ -27,7 +27,7 @@ interface SkillDetailProps {
  * page shows what the server sends back, so nothing here decides state or XP.
  */
 export function SkillDetail({ initial }: SkillDetailProps) {
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const userId = session?.user?.id ?? null;
 
   const [own, setOwn] = useState<{ userId: string; node: SkillNodeDetail } | null>(null);
@@ -81,7 +81,7 @@ export function SkillDetail({ initial }: SkillDetailProps) {
     <div className="mx-auto w-full max-w-6xl px-5 py-8 lg:px-10 lg:py-12">
       {/* This page sits outside the app shell, so it needs its own toast container. */}
       <Toaster position="top-right" />
-      <SkillHero node={node} personal={personal} starting={starting} onStart={start} />
+      <SkillHero node={node} personal={personal} signedOut={status === 'unauthenticated'} starting={starting} onStart={start} />
 
       <div className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-[minmax(0,1fr)_240px] lg:gap-14">
         <div className="min-w-0 space-y-10">
