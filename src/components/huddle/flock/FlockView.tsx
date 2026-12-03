@@ -63,10 +63,10 @@ export function FlockView() {
                   className="block w-full rounded-[22px] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
                 >
                   <Panel interactive radius={24}>
-                    <p className="truncate text-[14px] font-bold text-[var(--ink)]">{h.title}</p>
-                    <p className="mt-1 text-[11.5px] font-semibold text-[var(--ink-3)]">
+                    <span className="block truncate text-[14px] font-bold text-[var(--ink)]">{h.title}</span>
+                    <span className="mt-1 block text-[11.5px] font-semibold text-[var(--ink-3)]">
                       {h.participants.length + 1} members · active {timeAgo(h.lastMessageAt)}
-                    </p>
+                    </span>
                   </Panel>
                 </button>
               </li>
