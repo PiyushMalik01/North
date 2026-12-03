@@ -162,8 +162,9 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
                 >
                   {/* Name — signup only */}
                   {!isLogin && (
-                    <FieldBlock label="Full name">
+                    <FieldBlock label="Full name" htmlFor="auth-name">
                       <input
+                        id="auth-name"
                         type="text"
                         placeholder="What should we call you?"
                         value={signupFields.name}
@@ -175,8 +176,9 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
                   )}
 
                   {/* Email */}
-                  <FieldBlock label="Email">
+                  <FieldBlock label="Email" htmlFor="auth-email">
                     <input
+                      id="auth-email"
                       type="email"
                       placeholder="you@university.edu"
                       value={email}
@@ -189,6 +191,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
                   {/* Password */}
                   <FieldBlock
                     label="Password"
+                    htmlFor="auth-password"
                     trailing={isLogin ? (
                       <button type="button" className="text-xs text-[var(--accent-text)] hover:text-[var(--accent)] transition-colors">
                         Forgot?
@@ -197,6 +200,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
                   >
                     <div className="relative">
                       <input
+                        id="auth-password"
                         type={showPassword ? 'text' : 'password'}
                         placeholder={isLogin ? '••••••••' : 'Min. 8 characters'}
                         value={password}
@@ -360,11 +364,11 @@ const inputClass = cn(
   'transition-colors duration-150'
 );
 
-function FieldBlock({ label, trailing, children }: { label: string; trailing?: React.ReactNode; children: React.ReactNode }) {
+function FieldBlock({ label, htmlFor, trailing, children }: { label: string; htmlFor: string; trailing?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
-        <label className="text-xs font-medium text-[var(--text-secondary)] tracking-[0.02em]">{label}</label>
+        <label htmlFor={htmlFor} className="text-xs font-medium text-[var(--text-secondary)] tracking-[0.02em]">{label}</label>
         {trailing}
       </div>
       {children}
