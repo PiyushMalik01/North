@@ -77,4 +77,28 @@ describe('buildPlan', () => {
     expect(p).toMatchObject({ totalHours: 0, weeks: 0 });
     expect(flat(p)).toEqual([]);
   });
+
+  it('keeps nodes behind a prerequisite cycle in the later bucket', () => {
+    const p = plan([
+      node('a'),
+      node('x', { state: 'locked', prerequisiteIds: ['y'] }),
+      node('y', { state: 'locked', prerequisiteIds: ['x'] }),
+      node('z', { state: 'locked', prerequisiteIds: ['x'] }),
+    ]);
+    expect(p.buckets[3].nodes.map((n) => n.nodeId)).toEqual(['x', 'y', 'z']);
+    expect(flat(p)).toHaveLength(4);
+    expect(p.totalHours).toBe(24);
+    expect(p.buckets.reduce((sum, b) => sum + b.hours, 0)).toBe(24);
+  });
+
+  it('puts a placed node in a bucket with one hour', () => {
+    const p = plan([node('a', { placed: true, estimatedHours: 20 })]);
+    expect(p.buckets[0].nodes).toMatchObject([{ nodeId: 'a', hoursLeft: 1 }]);
+    expect(p.buckets[0].hours).toBe(1);
+  });
+
+  it('falls back to 6 hours for an unusable weekly value', () => {
+    expect(plan([node('a')], { weeklyHours: 0 })).toMatchObject({ weeklyHours: 6, assumedHours: true });
+    expect(plan([node('a')], { weeklyHours: NaN })).toMatchObject({ weeklyHours: 6, assumedHours: true });
+  });
 });

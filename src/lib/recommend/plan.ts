@@ -66,6 +66,7 @@ function simulateOrder(input: PlanInput): SkillNodeSummary[] {
       return !pre || pre.state === 'done' || pre.cleared || scheduled.has(p);
     });
 
+  // shortcut: the ranker recomputes unlock counts every round, so this is quadratic times n; fine for tens of nodes, slow beyond a few hundred. Upgrade: compute unlock counts once and pass them in.
   for (;;) {
     const view = input.nodes.map((n): SkillNodeSummary => {
       if (n.state === 'done' || scheduled.has(n.id)) return { ...n, state: 'done' };
@@ -80,27 +81,27 @@ function simulateOrder(input: PlanInput): SkillNodeSummary[] {
 }
 
 export function buildPlan(input: PlanInput): Plan {
-  const weeklyHours = input.weeklyHours ?? DEFAULT_WEEKLY_HOURS;
+  const given = input.weeklyHours;
+  const assumedHours = given === null || !Number.isFinite(given) || given < 1;
+  const weeklyHours = assumedHours ? DEFAULT_WEEKLY_HOURS : given;
   const buckets: PlanBucket[] = BUCKETS.map(({ id, label }) => ({ id, label, hours: 0, nodes: [] }));
+  const bucketTenths = buckets.map(() => 0);
+  const weekOf = (tenths: number) => Math.ceil(tenths / (weeklyHours * 10));
+
+  const order = simulateOrder(input);
+  const placedIds = new Set(order.map((n) => n.id));
+  // Nodes that never opened (behind a prerequisite cycle) still count, in the last bucket.
+  const stuck = input.nodes.filter((n) => n.state !== 'done' && !placedIds.has(n.id));
+
   let cumulative = 0;
-  for (const n of simulateOrder(input)) {
+  for (const n of [...order, ...stuck]) {
     const tenths = tenthsLeft(n);
     cumulative += tenths;
-    const at = BUCKETS.findIndex((b) => cumulative <= b.weeks * weeklyHours * 10);
-    buckets[at].hours += tenths / 10;
-    buckets[at].nodes.push({
-      nodeId: n.id,
-      slug: n.slug,
-      name: n.name,
-      hoursLeft: tenths / 10,
-      finishWeek: Math.ceil(cumulative / (weeklyHours * 10)),
-    });
+    const fits = BUCKETS.findIndex((b) => cumulative <= b.weeks * weeklyHours * 10);
+    const at = placedIds.has(n.id) ? fits : BUCKETS.length - 1;
+    bucketTenths[at] += tenths;
+    buckets[at].nodes.push({ nodeId: n.id, slug: n.slug, name: n.name, hoursLeft: tenths / 10, finishWeek: weekOf(cumulative) });
   }
-  return {
-    buckets,
-    totalHours: cumulative / 10,
-    weeks: Math.ceil(cumulative / (weeklyHours * 10)),
-    weeklyHours,
-    assumedHours: input.weeklyHours === null,
-  };
+  buckets.forEach((b, i) => (b.hours = bucketTenths[i] / 10));
+  return { buckets, totalHours: cumulative / 10, weeks: weekOf(cumulative), weeklyHours, assumedHours };
 }
