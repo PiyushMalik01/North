@@ -31,12 +31,12 @@ export async function apiGet<T>(url: string): Promise<T> {
 export async function apiSend<T>(
   url: string,
   method: 'POST' | 'PATCH' | 'DELETE',
-  body: unknown
+  body?: unknown
 ): Promise<T> {
   const res = await fetch(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) throw await toError(res, `Request failed (${res.status})`);
   return res.json() as Promise<T>;

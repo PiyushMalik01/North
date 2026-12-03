@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  keepPreviousData,
   useQuery,
   useInfiniteQuery,
   useMutation,
@@ -30,8 +31,12 @@ export function useMe() {
   return useQuery({ queryKey: qk.me, queryFn: () => apiGet<HuddleUser>('/api/huddle/me'), staleTime: Infinity });
 }
 
-export function useCommunities() {
-  return useQuery({ queryKey: qk.communities, queryFn: () => apiGet<CommunityDTO[]>('/api/huddle/communities') });
+export function useCommunities(q = '') {
+  return useQuery({
+    queryKey: [...qk.communities, q],
+    queryFn: () => apiGet<CommunityDTO[]>(`/api/huddle/communities${q ? `?q=${encodeURIComponent(q)}` : ''}`),
+    placeholderData: keepPreviousData,
+  });
 }
 
 /**
@@ -45,11 +50,12 @@ export function useMembership() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ communitySlug, join }: { communitySlug: string; join: boolean }) =>
-      apiSend<CommunityDTO[]>('/api/huddle/communities', join ? 'POST' : 'DELETE', {
-        communitySlug,
-      }),
-    onSuccess: (communities) => {
-      qc.setQueryData(qk.communities, communities);
+      apiSend<CommunityDTO[]>(
+        `/api/huddle/communities/${encodeURIComponent(communitySlug)}/membership`,
+        join ? 'POST' : 'DELETE'
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: qk.communities });
       // Leaving hides that community's posts from the caller's feed.
       qc.invalidateQueries({ queryKey: ['huddle', 'feed'] });
     },

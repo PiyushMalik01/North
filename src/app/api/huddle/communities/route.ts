@@ -4,27 +4,7 @@ import { getCurrentUser } from '@/lib/huddle/session';
 import { membershipSchema } from '@/lib/huddle/schemas';
 import { route, readJson, notFound } from '@/lib/api/errors';
 import { enforce } from '@/lib/api/rate-limit';
-import type { CommunityDTO } from '@/lib/huddle/types';
-
-async function listCommunities(userId: string): Promise<CommunityDTO[]> {
-  const rows = await prisma.community.findMany({
-    orderBy: { createdAt: 'asc' },
-    include: {
-      _count: { select: { members: true, posts: { where: { removedAt: null } } } },
-      members: { where: { userId }, select: { id: true } },
-    },
-  });
-
-  return rows.map((c) => ({
-    id: c.id,
-    slug: c.slug,
-    name: c.name,
-    description: c.description,
-    memberCount: c._count.members,
-    postCount: c._count.posts,
-    joined: c.members.length > 0,
-  }));
-}
+import { listCommunities } from '@/lib/huddle/communities';
 
 export const GET = route(async () => {
   const me = await getCurrentUser();

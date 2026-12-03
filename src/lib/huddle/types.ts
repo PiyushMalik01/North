@@ -10,6 +10,8 @@ export interface CommunityDTO {
   slug: string;
   name: string;
   description: string;
+  college: string | null;
+  owned: boolean;
   memberCount: number;
   postCount: number;
   joined: boolean;
