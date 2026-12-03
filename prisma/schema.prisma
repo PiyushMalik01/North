@@ -76,6 +76,12 @@ model User {
   lessonExplanations LessonExplanation[]
   courseProgress     UserCourseProgress[]
 
+  // play layer
+  playPrompts         PlayPrompt[]
+  stackDeals          StackDeal[]
+  dailyPuzzleAttempts DailyPuzzleAttempt[]
+  nodeMemories        NodeMemory[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -203,6 +209,8 @@ model UserProfile {
   weeklyHours Int?
   /// Ordered skill node ids of a saved custom track (a later pull request).
   track       String[] @default([])
+  /// Triples every play answer window. Snapshotted onto a prompt when it opens.
+  calmMode    Boolean  @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -305,6 +313,7 @@ model SkillNode {
   questions   Question[]
   content     LearningContent[]
   courses     SkillNodeCourse[]
+  memories    NodeMemory[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -455,6 +464,8 @@ model Question {
   /// Empty for multiple choice
   rubric      String[]
   retiredAt   DateTime?
+  /// Practice-only: served in play before the node is passed, never in a test or placement.
+  practice    Boolean               @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -543,6 +554,8 @@ model CodeSubmission {
   passed      Boolean  @default(true)
   passedCount Int?
   total       Int?
+  /// Time from opening to submitting, measured on the server (a later pull request writes it).
+  elapsedMs   Int?
   createdAt   DateTime @default(now())
 
   @@index([challengeId])
@@ -1249,4 +1262,114 @@ model UserBlock {
 
   @@unique([blockerId, blockedId])
   @@index([blockedId])
+}
+
+// ─── Play layer ─────────────────────────────────────────────
+
+enum PlayKind {
+  QUIZ
+  ECHO
+  PREDICT
+  BUG_HUNT
+  PARSONS
+  WAIT_FOR_IT
+  SWIPE_SORT
+  EVENT_LOOP
+  BIG_O
+  REGEX
+}
+
+/// One card shown to one learner. The answer key is stored before anything is shown.
+model PlayPrompt {
+  id         String     @id @default(cuid())
+  userId     String
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       PlayKind
+  /// A Question.id for QUIZ and ECHO, an authored item key for the rest.
+  ref        String
+  variant    Int
+  /// Plain column: the node a card practises, for weighting and the recap.
+  skillId    String?
+  dealId     String?
+  deal       StackDeal? @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  position   Int?
+  /// The IST play day.
+  day        DateTime   @db.Date
+  /// What the client may see.
+  payload    Json
+  /// Server-only key.
+  answer     Json
+  issuedAt   DateTime?
+  windowMs   Int?
+  calm       Boolean    @default(false)
+  answeredAt DateTime?
+  response   Json?
+  correct    Boolean?
+  late       Boolean?
+  xpAwarded  Int        @default(0)
+  createdAt  DateTime   @default(now())
+
+  @@index([userId, day])
+  @@index([dealId, position])
+}
+
+/// The day's Stack: one per learner per play day.
+model StackDeal {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day        DateTime     @db.Date
+  finishedAt DateTime?
+  createdAt  DateTime     @default(now())
+  prompts    PlayPrompt[]
+
+  @@unique([userId, day])
+}
+
+model DailyPuzzle {
+  id       String               @id @default(cuid())
+  kind     PlayKind
+  day      DateTime             @db.Date
+  number   Int
+  ref      String
+  attempts DailyPuzzleAttempt[]
+
+  @@unique([kind, day])
+}
+
+model DailyPuzzleAttempt {
+  id         String      @id @default(cuid())
+  puzzleId   String
+  puzzle     DailyPuzzle @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  variant    Int
+  guesses    Json
+  tries      Int         @default(0)
+  solved     Boolean     @default(false)
+  finishedAt DateTime?
+  xpAwarded  Int         @default(0)
+  createdAt  DateTime    @default(now())
+
+  @@unique([puzzleId, userId])
+}
+
+/// Spaced recall for a passed node (Echo).
+model NodeMemory {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillId         String
+  skill           SkillNode @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  box             Int       @default(0)
+  dueAt           DateTime
+  lapses          Int       @default(0)
+  lastRecalledAt  DateTime?
+  /// The dueAt a 48 hour lapse was already counted for.
+  lapseCountedFor DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([userId, skillId])
+  @@index([userId, dueAt])
 }
