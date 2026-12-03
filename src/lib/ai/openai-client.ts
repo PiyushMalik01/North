@@ -28,8 +28,13 @@ function sanitizeToAscii(text: string): string {
 }
 
 /** Incrementally parse the Codex SSE stream, yielding text deltas. */
-async function* parseCodexSSE(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+async function* parseCodexSSE(
+  body: ReadableStream<Uint8Array>,
+  signal?: AbortSignal
+): AsyncGenerator<string> {
   const reader = body.getReader();
+  const stop = () => void reader.cancel().catch(() => undefined);
+  signal?.addEventListener('abort', stop, { once: true });
   const decoder = new TextDecoder();
   let buffer = '';
 
@@ -57,6 +62,7 @@ async function* parseCodexSSE(body: ReadableStream<Uint8Array>): AsyncGenerator<
       }
     }
   } finally {
+    signal?.removeEventListener('abort', stop);
     // Release the socket if the consumer abandons the iterator mid-stream.
     reader.releaseLock();
   }
@@ -74,7 +80,8 @@ async function* parseCodexSSE(body: ReadableStream<Uint8Array>): AsyncGenerator<
  */
 export async function createChatStream(
   messages: ChatTurn[],
-  systemPrompt: string
+  systemPrompt: string,
+  signal?: AbortSignal
 ): Promise<AsyncIterable<string>> {
   const cfg = await getAIConfig();
   const provider = providerFor(cfg);
@@ -105,6 +112,7 @@ export async function createChatStream(
         Authorization: `Bearer ${cfg.chatgptAccessToken}`,
         ...(cfg.chatgptAccountId ? { 'chatgpt-account-id': cfg.chatgptAccountId } : {}),
       },
+      signal,
       body: JSON.stringify({
         model: cfg.model,
         instructions: sanitizeToAscii(systemPrompt),
@@ -120,7 +128,7 @@ export async function createChatStream(
       throw new Error(`Codex API failed (${res.status}): ${detail.slice(0, 300)}`);
     }
 
-    return parseCodexSSE(res.body);
+    return parseCodexSSE(res.body, signal);
   }
 
   throw new Error('No AI provider connected.');
@@ -156,7 +164,7 @@ export async function createJsonCompletion(
     return res.choices[0]?.message?.content ?? '';
   }
   let text = '';
-  for await (const delta of await createChatStream([{ role: 'user', content: user }], system)) {
+  for await (const delta of await createChatStream([{ role: 'user', content: user }], system, signal)) {
     if (signal?.aborted) throw new Error('aborted');
     text += delta;
   }
