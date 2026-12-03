@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { friendIds, person, personSelect, type FriendPerson } from '@/lib/friends/service';
+import { friendIds, MAX_FRIENDS, person, personSelect, type FriendPerson } from '@/lib/friends/service';
 import { periodBounds } from '@/lib/quests/rules';
 import { playDay } from '@/lib/play/rules';
 
@@ -34,9 +34,9 @@ const beats = (a: Entry, b: Entry) =>
 export const rankOf = (entries: readonly Entry[]): number[] =>
   entries.map((e) => 1 + entries.filter((o) => beats(o, e)).length);
 
-/** Three queries: friends, the people, and the week's solved attempts. At most 201 learners. */
+/** Three queries: friends, the people, and the week's solved attempts. At most 201 learners (the friend list can hold one more than the cap). */
 export async function readSpeedBoard(userId: string, now = new Date()): Promise<SpeedRow[]> {
-  const ids = [userId, ...(await friendIds(userId))];
+  const ids = [userId, ...(await friendIds(userId)).slice(0, MAX_FRIENDS)];
   const { start, end } = periodBounds('weekly', now);
   const [users, attempts] = await Promise.all([
     prisma.user.findMany({
