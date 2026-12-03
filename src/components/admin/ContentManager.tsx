@@ -8,11 +8,13 @@ import { toast } from 'sonner';
 import { useContentStore } from '@/store/contentStore';
 import { CoursesManager } from './CoursesManager';
 import { RoadmapsManager } from './RoadmapsManager';
+import { SkillTreeManager } from './skills/SkillTreeManager';
 
 /**
- * The content studio — the CMS admins use to maintain the learning library.
- * Two surfaces over the shared contentStore: courses (topics → courses →
- * materials) and roadmaps. Everything here is read live by trace + course pages.
+ * The content studio: the CMS admins use to maintain the learning library.
+ * Courses (topics, courses, materials) and roadmaps sit over the shared
+ * contentStore; the skill tree has its own editor and endpoint. Everything
+ * here is read live by the learner-facing pages.
  */
 export function ContentManager() {
   const refresh = useContentStore((s) => s.refresh);
@@ -24,7 +26,7 @@ export function ContentManager() {
     <div>
       <AdminHeader
         title="Content studio"
-        description="Create and maintain topics, courses, materials, and roadmaps. Changes are live across the platform."
+        description="Create and maintain topics, courses, materials, roadmaps, and the skill tree. Changes are live across the platform."
       >
         {/* This used to be "Reset to seed", which only reset local state and
             toasted success while the database was untouched. Re-reading the
@@ -54,6 +56,7 @@ export function ContentManager() {
             Roadmaps
             <span className="ml-1.5 text-xs text-muted-foreground">{roadmaps.length}</span>
           </TabsTrigger>
+          <TabsTrigger value="skills">Skill tree</TabsTrigger>
         </TabsList>
 
         <TabsContent value="courses" className="mt-5">
@@ -61,6 +64,9 @@ export function ContentManager() {
         </TabsContent>
         <TabsContent value="roadmaps" className="mt-5">
           <RoadmapsManager />
+        </TabsContent>
+        <TabsContent value="skills" className="mt-5">
+          <SkillTreeManager />
         </TabsContent>
       </Tabs>
     </div>

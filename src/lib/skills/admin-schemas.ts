@@ -1,0 +1,88 @@
+import { z } from 'zod';
+
+/**
+ * What an admin may send to change the skill tree. One discriminated union,
+ * so an unknown operation or a stray field is refused before any query runs.
+ */
+
+const id = z.string().min(1).max(64);
+const slug = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase words separated by hyphens');
+const text = (max: number) => z.string().trim().min(1).max(max);
+/** A web link. Other schemes are refused: the value is rendered as an href. */
+const webUrl = z
+  .url()
+  .max(2000)
+  .regex(/^https?:\/\//i, 'Use a link that starts with http:// or https://');
+
+const nodeFields = {
+  name: text(160),
+  description: text(600),
+  whyNow: z.string().trim().max(600).nullable(),
+  branchId: id.nullable(),
+  difficulty: z.enum(['beginner', 'intermediate', 'advanced']),
+  estimatedHours: z.number().min(0.5).max(500),
+  xp: z.number().int().min(0).max(10_000),
+  passPercent: z.number().int().min(1).max(100),
+  topics: z.array(text(80)).max(20),
+};
+
+const lessonFields = {
+  title: text(200),
+  type: z.enum(['article', 'video', 'resource', 'note']),
+  // A lesson links somewhere real, or carries its own text. Never a placeholder.
+  url: webUrl.nullable(),
+  body: z.string().trim().max(4000).nullable(),
+  source: z.string().trim().max(80).nullable(),
+  minutes: z.number().int().min(1).max(600),
+};
+
+export const adminSkillMutation = z.discriminatedUnion('op', [
+  z.strictObject({
+    op: z.literal('tree.update'),
+    id,
+    data: z
+      .strictObject({ name: text(120), description: text(600), published: z.boolean() })
+      .partial(),
+  }),
+  z.strictObject({
+    op: z.literal('branch.create'),
+    data: z.strictObject({ treeId: id, slug, name: text(80), description: text(300) }),
+  }),
+  z.strictObject({
+    op: z.literal('branch.update'),
+    id,
+    data: z.strictObject({ name: text(80), description: text(300) }).partial(),
+  }),
+  z.strictObject({
+    op: z.literal('node.create'),
+    data: z.strictObject({ treeId: id, slug, ...nodeFields }),
+  }),
+  z.strictObject({
+    op: z.literal('node.update'),
+    id,
+    data: z.strictObject(nodeFields).partial(),
+  }),
+  z.strictObject({ op: z.literal('node.retire'), id, retired: z.boolean() }),
+  z.strictObject({
+    op: z.literal('node.setPrerequisites'),
+    id,
+    prerequisiteIds: z.array(id).max(50),
+  }),
+  z.strictObject({
+    op: z.literal('lesson.create'),
+    data: z.strictObject({ nodeId: id, ...lessonFields }),
+  }),
+  z.strictObject({
+    op: z.literal('lesson.update'),
+    id,
+    data: z.strictObject(lessonFields).partial(),
+  }),
+  z.strictObject({ op: z.literal('lesson.delete'), id }),
+]);
+
+export type AdminSkillMutation = z.infer<typeof adminSkillMutation>;
