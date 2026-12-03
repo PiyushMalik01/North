@@ -1,16 +1,13 @@
 import type { AwardKind, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { playDayStart } from '@/lib/play/rules';
 import { AWARDS_PER_DAY } from '@/lib/huddle/points';
 import type { AwardInfo } from '@/lib/huddle/types';
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-export function utcDayStart(now = new Date()): Date {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-}
-
 export function awardsGivenToday(db: Db, giverId: string): Promise<number> {
-  return db.award.count({ where: { giverId, createdAt: { gte: utcDayStart() } } });
+  return db.award.count({ where: { giverId, createdAt: { gte: playDayStart(new Date()) } } });
 }
 
 export async function awardsLeftToday(giverId: string): Promise<number> {
@@ -29,7 +26,11 @@ export async function loadAwards(
   const mine = new Map<string, AwardKind>();
   if (or.length) {
     const [groups, own] = await Promise.all([
-      prisma.award.groupBy({ by: ['postId', 'commentId', 'kind'], where: { OR: or }, _count: { _all: true } }),
+      prisma.award.groupBy({
+        by: ['postId', 'commentId', 'kind'],
+        where: { OR: or },
+        _count: { _all: true },
+      }),
       prisma.award.findMany({
         where: { giverId: meId, OR: or },
         select: { postId: true, commentId: true, kind: true },

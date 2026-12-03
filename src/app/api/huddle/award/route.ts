@@ -30,7 +30,7 @@ export const POST = route(async (req: Request) => {
     }
     const given = await awardsGivenToday(tx, me.id);
     if (given >= AWARDS_PER_DAY) {
-      throw tooMany(`You have given ${AWARDS_PER_DAY} awards today. You get more at midnight UTC.`);
+      throw tooMany(`You have given ${AWARDS_PER_DAY} awards today. You get more at midnight IST.`);
     }
     await tx.award.create({ data: { giverId: me.id, receiverId: target.authorId, kind, ...where } });
     await tx.user.update({ where: { id: target.authorId }, data: { socialPoints: { increment: AWARD_POINTS } } });

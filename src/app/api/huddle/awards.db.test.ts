@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
+import { playDayStart } from '@/lib/play/rules';
 import { NO_PARAMS, createUser, getRequest, jsonRequest } from '@/test/db/helpers';
 import { signInAs, signOut } from '@/test/db/session';
 import { POST as postComment } from './comments/route';
@@ -10,7 +11,10 @@ import { GET as getPost } from './posts/[id]/route';
 import { GET as getMe } from './me/route';
 
 // `after()` needs a request scope; the moderation first pass has its own tests.
-vi.mock('next/server', async (orig) => ({ ...(await orig<typeof import('next/server')>()), after: () => {} }));
+vi.mock('next/server', async (orig) => ({
+  ...(await orig<typeof import('next/server')>()),
+  after: () => {},
+}));
 
 async function setup() {
   const [author, other] = [await createUser(), await createUser()];
@@ -21,7 +25,9 @@ async function setup() {
     data: [author, other].map((u) => ({ userId: u.id, communityId: community.id })),
   });
   const makePost = () =>
-    prisma.post.create({ data: { communityId: community.id, authorId: author.id, title: 't', body: 'b' } });
+    prisma.post.create({
+      data: { communityId: community.id, authorId: author.id, title: 't', body: 'b' },
+    });
   return { author, other, makePost, post: await makePost() };
 }
 
@@ -29,7 +35,8 @@ const vote = (body: object) => postVote(jsonRequest('/api/huddle/vote', body), N
 const award = (body: object) => postAward(jsonRequest('/api/huddle/award', body), NO_PARAMS);
 const comment = (body: object) => postComment(jsonRequest('/api/huddle/comments', body), NO_PARAMS);
 const points = async (id: string) =>
-  (await prisma.user.findUniqueOrThrow({ where: { id }, select: { socialPoints: true } })).socialPoints;
+  (await prisma.user.findUniqueOrThrow({ where: { id }, select: { socialPoints: true } }))
+    .socialPoints;
 
 describe('nested replies', () => {
   it('refuses a parent from another post and a reply below level 4', async () => {
@@ -38,7 +45,9 @@ describe('nested replies', () => {
     const elsewhere = await prisma.comment.create({
       data: { postId: (await makePost()).id, authorId: other.id, body: 'x' },
     });
-    expect((await comment({ postId: post.id, parentId: elsewhere.id, body: 'hi' })).status).toBe(400);
+    expect((await comment({ postId: post.id, parentId: elsewhere.id, body: 'hi' })).status).toBe(
+      400
+    );
 
     let parentId: string | null = null;
     for (let level = 1; level <= 4; level++) {
@@ -54,9 +63,15 @@ describe('nested replies', () => {
 describe('social points from votes', () => {
   it('follows the vote value on a post and a comment, and ignores a self vote', async () => {
     const { author, other, post } = await setup();
-    const c = await prisma.comment.create({ data: { postId: post.id, authorId: author.id, body: 'x' } });
+    const c = await prisma.comment.create({
+      data: { postId: post.id, authorId: author.id, body: 'x' },
+    });
     signInAs(other);
-    for (const [value, total] of [[1, 1], [-1, -1], [0, 0]]) {
+    for (const [value, total] of [
+      [1, 1],
+      [-1, -1],
+      [0, 0],
+    ]) {
       expect((await vote({ postId: post.id, value })).status).toBe(200);
       expect(await points(author.id)).toBe(total);
     }
@@ -99,16 +114,39 @@ describe('POST /api/huddle/award', () => {
     const posts = [await makePost(), await makePost(), await makePost(), await makePost()];
     signInAs(other);
     expect((await award({ postId: posts[0].id, kind: 'KIND' })).status).toBe(201);
-    const race = await Promise.all(posts.slice(1).map((p) => award({ postId: p.id, kind: 'KIND' })));
+    const race = await Promise.all(
+      posts.slice(1).map((p) => award({ postId: p.id, kind: 'KIND' }))
+    );
     expect(race.map((r) => r.status).sort()).toEqual([201, 201, 429]);
     expect(await prisma.award.count()).toBe(3);
     expect(await points(author.id)).toBe(15);
-    expect((await (await getMe(getRequest('/api/huddle/me'), NO_PARAMS)).json()).awardsLeftToday).toBe(0);
+    expect(
+      (await (await getMe(getRequest('/api/huddle/me'), NO_PARAMS)).json()).awardsLeftToday
+    ).toBe(0);
+  });
+
+  it('counts the IST day: awards given before IST midnight do not count today', async () => {
+    const { author, other, makePost } = await setup();
+    const old = [await makePost(), await makePost(), await makePost()];
+    const justBefore = new Date(playDayStart(new Date()).getTime() - 60_000);
+    await prisma.award.createMany({
+      data: old.map((p) => ({
+        giverId: other.id,
+        receiverId: author.id,
+        postId: p.id,
+        kind: 'KIND' as const,
+        createdAt: justBefore,
+      })),
+    });
+    signInAs(other);
+    expect((await award({ postId: (await makePost()).id, kind: 'KIND' })).status).toBe(201);
   });
 
   it('shows awards and points in the feed and the comment tree', async () => {
     const { author, other, post } = await setup();
-    const c = await prisma.comment.create({ data: { postId: post.id, authorId: author.id, body: 'x' } });
+    const c = await prisma.comment.create({
+      data: { postId: post.id, authorId: author.id, body: 'x' },
+    });
     signInAs(other);
     await award({ postId: post.id, kind: 'HELPFUL' });
     await award({ commentId: c.id, kind: 'CLEAR' });
@@ -120,9 +158,14 @@ describe('POST /api/huddle/award', () => {
       author: { points: 10 },
     });
     const detail = await (
-      await getPost(getRequest(`/api/huddle/posts/${post.id}`), { params: Promise.resolve({ id: post.id }) })
+      await getPost(getRequest(`/api/huddle/posts/${post.id}`), {
+        params: Promise.resolve({ id: post.id }),
+      })
     ).json();
-    expect(detail.comments[0]).toMatchObject({ awards: [{ kind: 'CLEAR', count: 1 }], myAward: 'CLEAR' });
+    expect(detail.comments[0]).toMatchObject({
+      awards: [{ kind: 'CLEAR', count: 1 }],
+      myAward: 'CLEAR',
+    });
 
     signInAs(author);
     const mine = await (await getMe(getRequest('/api/huddle/me'), NO_PARAMS)).json();
@@ -133,9 +176,12 @@ describe('POST /api/huddle/award', () => {
 describe('parallel votes', () => {
   it('count once per voter on a post and a comment', async () => {
     const { author, other, post } = await setup();
-    const c = await prisma.comment.create({ data: { postId: post.id, authorId: author.id, body: 'x' } });
+    const c = await prisma.comment.create({
+      data: { postId: post.id, authorId: author.id, body: 'x' },
+    });
     signInAs(other);
-    const ten = (target: object) => Promise.all(Array.from({ length: 10 }, () => vote({ ...target, value: 1 })));
+    const ten = (target: object) =>
+      Promise.all(Array.from({ length: 10 }, () => vote({ ...target, value: 1 })));
     await ten({ postId: post.id });
     await ten({ commentId: c.id });
     expect((await prisma.post.findUniqueOrThrow({ where: { id: post.id } })).score).toBe(1);

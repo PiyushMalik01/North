@@ -22,13 +22,13 @@ const GROUPS: { period: QuestPeriod; label: string; icon: LucideIcon; hint: stri
     period: 'daily',
     label: 'Daily',
     icon: Flame,
-    hint: 'Resets every day at midnight UTC. These are what keep a streak alive.',
+    hint: 'Resets every day at midnight IST. These are what keep a streak alive.',
   },
   {
     period: 'weekly',
     label: 'Weekly',
     icon: CalendarDays,
-    hint: 'Resets on Monday at midnight UTC. Bigger asks.',
+    hint: 'Resets on Monday at midnight IST. Bigger asks.',
   },
   {
     period: 'once',
