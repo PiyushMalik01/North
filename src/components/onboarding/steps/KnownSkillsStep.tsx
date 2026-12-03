@@ -15,15 +15,18 @@ export function KnownSkillsStep({ onNext }: KnownSkillsStepProps) {
   const known = useOnboardingStore((s) => s.known);
   const setKnown = useOnboardingStore((s) => s.setKnown);
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  const save = async (skills: typeof known) => {
+  const save = async () => {
     if (saving) return;
     setSaving(true);
+    setFailed(false);
     const claims = await saveKnownSkills(
-      Object.entries(skills).map(([nodeId, level]) => ({ nodeId, level }))
+      Object.entries(known).map(([nodeId, level]) => ({ nodeId, level }))
     );
     setSaving(false);
     if (claims) onNext();
+    else setFailed(true);
   };
 
   const picked = Object.keys(known).length;
@@ -38,25 +41,32 @@ export function KnownSkillsStep({ onNext }: KnownSkillsStepProps) {
       </p>
 
       <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-        <KnownSkillsPicker tone="public" value={known} onChange={setKnown} />
+        <KnownSkillsPicker
+          tone="public"
+          failedText="Could not load the skills. You can skip this for now."
+          value={known} onChange={setKnown} />
       </div>
 
+      {failed && (
+        <p role="alert" className="text-sm text-[var(--text-secondary)]">
+          We could not save your skills.{' '}
+          <button type="button" onClick={onNext} className="underline underline-offset-2">
+            Continue anyway
+          </button>
+        </p>
+      )}
       <div className="flex items-center justify-between gap-3 pb-2">
         <button
           type="button"
-          disabled={saving}
-          onClick={() => {
-            setKnown({});
-            void save({});
-          }}
-          className="text-sm text-[var(--text-muted)] underline underline-offset-2 hover:text-[var(--text-primary)] disabled:opacity-50"
+          onClick={onNext}
+          className="text-sm text-[var(--text-muted)] underline underline-offset-2 hover:text-[var(--text-primary)]"
         >
           Nothing yet - skip
         </button>
         <button
           type="button"
           disabled={saving || picked === 0}
-          onClick={() => void save(known)}
+          onClick={() => void save()}
           className="h-11 rounded-full bg-[var(--accent)] px-6 text-sm font-medium text-[var(--accent-fg)] disabled:opacity-40"
         >
           {saving ? 'Saving...' : 'Continue'}

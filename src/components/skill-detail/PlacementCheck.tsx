@@ -40,7 +40,11 @@ export function PlacementCheck({ node, onPlaced }: PlacementCheckProps) {
     setBusy(true);
     const out = await submitPlacementCheck(node.id, check.token, answers);
     setBusy(false);
-    if (!out) return;
+    if (!out) {
+      // Expired token or limit reached: the old questions are no use any more.
+      setCheck(null);
+      return;
+    }
     setResult(out);
     setCheck(null);
     if (out.passed) onPlaced();
@@ -51,8 +55,9 @@ export function PlacementCheck({ node, onPlaced }: PlacementCheckProps) {
     return (
       <div className={box} role="status">
         <p>
-          You scored {result.score}%.{' '}
-          {result.passed ? 'You skip ahead.' : `Not quite (${node.passPercent}% needed). You can try again later.`}
+          {result.passed
+            ? `You scored ${result.score}%. You skip ahead.`
+            : `Not this time. You need ${node.passPercent}% to skip ahead.`}
         </p>
         {!result.passed && (
           <button type="button" className={cn(button, 'mt-3')} disabled={busy} onClick={() => void begin()}>

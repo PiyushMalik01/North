@@ -37,13 +37,15 @@ const TONES = {
 } as const;
 
 interface PickerProps {
+  /** Shown when the skills fail to load. */
+  failedText?: string;
   value: KnownSkills;
   onChange: (next: KnownSkills) => void;
   tone: keyof typeof TONES;
 }
 
 /** Every skill of every published tree, by branch, each a toggle with a level once picked. */
-export function KnownSkillsPicker({ value, onChange, tone }: PickerProps) {
+export function KnownSkillsPicker({ value, onChange, tone, failedText = 'Could not load the skills.' }: PickerProps) {
   const [trees, setTrees] = useState<SkillTreeDTO[] | null | 'failed'>(null);
   const t = TONES[tone];
 
@@ -58,7 +60,7 @@ export function KnownSkillsPicker({ value, onChange, tone }: PickerProps) {
   }, []);
 
   if (trees === null) return <p className={cn('text-sm', t.muted)}>Loading skills...</p>;
-  if (trees === 'failed') return <p className={cn('text-sm', t.muted)}>Could not load the skills. You can skip this for now.</p>;
+  if (trees === 'failed') return <p className={cn('text-sm', t.muted)}>{failedText}</p>;
 
   const count = Object.keys(value).length;
   const toggle = (id: string) => {
@@ -80,6 +82,7 @@ export function KnownSkillsPicker({ value, onChange, tone }: PickerProps) {
                   <li key={node.id}>
                     <SkillToggle
                       node={node}
+                      placed={node.placed}
                       level={value[node.id]}
                       t={t}
                       onToggle={() => toggle(node.id)}
@@ -110,12 +113,22 @@ function groupByBranch(tree: SkillTreeDTO) {
 interface ToggleProps {
   node: SkillNodeSummary;
   level: SkillDifficulty | undefined;
+  /** A passed placement stays: it was earned on that claim. */
+  placed: boolean;
   t: (typeof TONES)[keyof typeof TONES];
   onToggle: () => void;
   onLevel: (level: SkillDifficulty) => void;
 }
 
-function SkillToggle({ node, level, t, onToggle, onLevel }: ToggleProps) {
+function SkillToggle({ node, level, placed, t, onToggle, onLevel }: ToggleProps) {
+  if (placed) {
+    return (
+      <div className={cn('flex items-center justify-between gap-3 rounded-xl border px-3 py-2.5 text-sm', t.boxOn, t.text)}>
+        <span>{node.name}</span>
+        <span className={cn('text-xs', t.muted)}>Placed</span>
+      </div>
+    );
+  }
   return (
     <div className={cn('rounded-xl border px-3 py-2.5 transition-colors', level ? t.boxOn : t.box)}>
       <button
@@ -128,13 +141,12 @@ function SkillToggle({ node, level, t, onToggle, onLevel }: ToggleProps) {
         <span className={cn('text-xs', t.muted)}>{level ? 'I know this' : 'Add'}</span>
       </button>
       {level && (
-        <div role="radiogroup" aria-label={`Your level in ${node.name}`} className="mt-2 flex flex-wrap gap-1.5">
+        <div role="group" aria-label={`Your level in ${node.name}`} className="mt-2 flex flex-wrap gap-1.5">
           {LEVELS.map((l) => (
             <button
               key={l.value}
               type="button"
-              role="radio"
-              aria-checked={level === l.value}
+              aria-pressed={level === l.value}
               onClick={() => onLevel(l.value)}
               className={cn(
                 'rounded-full border px-3 py-1 text-xs transition-colors',

@@ -16,18 +16,22 @@ export function KnownSkillsPanel() {
   const [saved, setSaved] = useState<KnownSkills | null>(null);
   const [value, setValue] = useState<KnownSkills>({});
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let current = true;
     void fetchKnownClaims().then((claims) => {
-      if (!current || !claims) return;
+      if (!current) return;
+      if (!claims) return setFailed(true);
+      setFailed(false);
       setSaved(toMap(claims));
       setValue(toMap(claims));
     });
     return () => {
       current = false;
     };
-  }, []);
+  }, [attempt]);
 
   const dirty = saved !== null && JSON.stringify(saved) !== JSON.stringify(value);
 
@@ -47,7 +51,16 @@ export function KnownSkillsPanel() {
         Saying you know a skill changes nothing by itself. Pass its five-question check to skip ahead.
       </p>
       {saved === null ? (
-        <p className="text-sm text-[var(--ink-2)]">Loading...</p>
+        failed ? (
+          <p className="text-sm text-[var(--ink-2)]">
+            Could not load your skills.{' '}
+            <button type="button" onClick={() => setAttempt((n) => n + 1)} className="underline underline-offset-2">
+              Try again
+            </button>
+          </p>
+        ) : (
+          <p className="text-sm text-[var(--ink-2)]">Loading...</p>
+        )
       ) : (
         <>
           <div className="max-h-96 overflow-y-auto pr-1">
