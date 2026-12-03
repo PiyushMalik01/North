@@ -534,10 +534,17 @@ model CodeSubmission {
   similarity  Float?
   /// That earlier submission's id (plain column, no relation)
   similarToId String?
+  /// Null for rows written before history was kept; their language was not recorded
+  language    String?
+  /// Every row before history was kept is a pass
+  passed      Boolean  @default(true)
+  passedCount Int?
+  total       Int?
   createdAt   DateTime @default(now())
 
   @@index([challengeId])
   @@index([userId])
+  @@index([userId, challengeId, createdAt])
 }
 
 // ─── Quests / Gamification ────────────────────────────────

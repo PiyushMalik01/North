@@ -297,17 +297,22 @@ describe('assessment coding section', () => {
       userId: user.id,
       challengeId: CHALLENGE.id,
       source: 'GOOD answer',
+      language: 'python',
+      passed: true,
+      passedCount: 4,
+      total: 4,
     });
   });
 
-  it('scores a partial pass by tests passed and stores no code submission', async () => {
+  it('scores a partial pass by tests passed and records it as a failed submission', async () => {
     const skill = await seed();
     signInAs(await createUser());
     const attempt = await begin(skill.id);
     await openCoding(attempt.id);
     await section(attempt.id, code('submit', 'HALF answer'));
     expect((await codingRow(attempt.id)).score).toBe(2);
-    expect(await prisma.codeSubmission.count()).toBe(0);
+    const [saved] = await prisma.codeSubmission.findMany();
+    expect(saved).toMatchObject({ passed: false, passedCount: 2, total: 4, similarity: null });
   });
 
   it('refuses a second submit and an early submit', async () => {

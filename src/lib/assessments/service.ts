@@ -26,7 +26,7 @@ import type {
   SectionKind,
 } from '@/lib/assessments/types';
 import { getChallengePublic } from '@/lib/grader';
-import { similaritySignal, type SimilaritySignal } from '@/lib/grader/submission';
+import { recordSubmission, similaritySignal, type SimilaritySignal } from '@/lib/grader/submission';
 
 type Tx = Prisma.TransactionClient;
 
@@ -233,11 +233,14 @@ export async function submitSection(
       // Score and total come from the same run, so a changed test bank cannot make them disagree.
       data.score = coded.result.passedCount;
       data.maxScore = coded.result.total;
-      if (coded.signal) {
-        await tx.codeSubmission.create({
-          data: { userId, challengeId: coded.challengeId, source: body.source, ...coded.signal },
-        });
-      }
+      await recordSubmission(tx, {
+        userId,
+        challengeId: coded.challengeId,
+        language: body.language,
+        source: body.source,
+        result: coded.result,
+        signal: coded.signal,
+      });
     } else if (body.kind === 'REASONING') {
       data.answers = String(body.answers).trim();
       data.needsReview = true;
