@@ -1,4 +1,5 @@
-# Local development services only. Nothing here is used in production or CI.
+# Local development services only. Nothing here is used in production, and CI
+# does not run this file (it starts the same pinned runner image with docker run).
 #
 #   npm run db:up       start Postgres on localhost:5433
 #   npm run runner:up   start the Piston code runner on localhost:2000 and install its languages
