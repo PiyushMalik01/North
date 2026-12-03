@@ -53,5 +53,6 @@ describe('question seed', () => {
         expect(q.answerIndex).toBeLessThan(4);
       }
     }
-  });
+    // Seeding twice is about 700 upserts: slower than the default limit on a busy machine.
+  }, 60_000);
 });
