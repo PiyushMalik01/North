@@ -55,7 +55,6 @@ const exerciseSchema = z.object({
   brief: z.string(),
   bullets: z.array(z.string()),
   starterCode: z.array(z.object({ filename: z.string(), content: z.string() })).optional(),
-  englishPromptHint: z.string().optional(),
 });
 
 function parseExercise(value: Prisma.JsonValue | null): SkillExercise | null {

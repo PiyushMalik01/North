@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import { ExerciseRunner } from '@/components/exercise/ExerciseRunner';
+import { challengesForSkill } from '@/lib/grader';
 import { loadPublicSkill } from '../load';
 
 interface PageProps {
@@ -26,6 +27,9 @@ export default async function ExercisePage({ params }: PageProps) {
   if (!skill?.exercise) notFound();
 
   return (
-    <ExerciseRunner skill={{ slug: skill.slug, name: skill.name, exercise: skill.exercise }} />
+    <ExerciseRunner
+      skill={{ slug: skill.slug, name: skill.name, exercise: skill.exercise }}
+      challenges={challengesForSkill(skill.slug)}
+    />
   );
 }

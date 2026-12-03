@@ -38,6 +38,11 @@ export function listChallengesPublic(): PublicChallenge[] {
   return CHALLENGES.map(toPublic);
 }
 
+/** Just the id and title of the challenges that belong to a skill, for links. */
+export function challengesForSkill(slug: string): { id: string; title: string }[] {
+  return CHALLENGES.filter((c) => c.skill === slug).map(({ id, title }) => ({ id, title }));
+}
+
 export function getChallengePublic(id: string): PublicChallenge | null {
   const c = findChallenge(id);
   return c ? toPublic(c) : null;

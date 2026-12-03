@@ -14,7 +14,6 @@ interface ExerciseEditorProps {
   files: CodeFile[];
   values: Record<string, string>;
   onChange: (filename: string, content: string) => void;
-  onPasteAttempt?: (chars: number) => void;
   className?: string;
 }
 
@@ -46,7 +45,6 @@ export function ExerciseEditor({
   files,
   values,
   onChange,
-  onPasteAttempt,
   className,
 }: ExerciseEditorProps) {
   const [activeFile, setActiveFile] = useState(files[0]?.filename ?? '');
@@ -103,8 +101,6 @@ export function ExerciseEditor({
           language={language}
           value={values[activeFile] ?? ''}
           onChange={(v) => onChange(activeFile, v)}
-          blockPaste
-          onPasteAttempt={onPasteAttempt}
         />
       </div>
     </div>
