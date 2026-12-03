@@ -14,6 +14,7 @@ The migrations, in order.
 | `20260822000200_catalog` | Providers, course modules, skill tags and course prerequisites, which had reached the shared database without a migration. |
 | `20261203000000_rate_limit_window` | One table that holds rate-limit counters, so limits survive serverless cold starts. |
 | `20261203000100_skill_tree_model` | Tree kind and owner, branches, node rewards and rules, node-to-course links, and per-lesson progress. Additive; the tree's content comes from `npm run db:seed`. |
+| `20261204000000_assessment_engine` | The question bank, test sections, attempts, attempt sections and code submissions, plus the `SKILL` assessment type. Additive; the questions and each node's test come from `npm run db:seed`. |
 
 ## A fresh database
 
