@@ -9,7 +9,7 @@ export default defineConfig({
     // Their `@` alias would resolve to this checkout's src, so collecting them
     // fails on modules that only exist on the other branch.
     // `e2e/` holds Playwright tests, which run through `npm run test:e2e`.
-    exclude: [...configDefaults.exclude, '.claude/**', 'e2e/**', '**/*.db.test.ts'],
+    exclude: [...configDefaults.exclude, '.claude/**', 'e2e/**', '**/*.db.test.ts', '**/*.runner.test.ts'],
     // `*.db.test.ts` files need a real Postgres and run through
     // `npm run test:db` (see vitest.db.config.ts).
   },
