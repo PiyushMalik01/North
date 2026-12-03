@@ -74,10 +74,15 @@ describe('nextStreak', () => {
   });
 
   it('keeps a streak earned on consecutive UTC days across the switch', () => {
-    // Two IST days apart, one UTC day apart.
-    const last = new Date('2026-08-21T10:00:00.000Z');
-    expect(nextStreak(6, last, new Date('2026-08-22T19:00:00.000Z'))).toBe(7);
-    expect(nextStreak(6, last, new Date('2026-08-23T19:00:00.000Z'))).toBe(1);
+    // Two IST days apart, one UTC day apart, last active before the grace ends.
+    const last = new Date('2026-12-10T10:00:00.000Z');
+    expect(nextStreak(6, last, new Date('2026-12-11T19:00:00.000Z'))).toBe(7);
+    expect(nextStreak(6, last, new Date('2026-12-12T19:00:00.000Z'))).toBe(1);
+  });
+
+  it('resets for the same gap once the grace has ended', () => {
+    const last = new Date('2026-12-21T10:00:00.000Z');
+    expect(nextStreak(6, last, new Date('2026-12-22T19:00:00.000Z'))).toBe(1);
   });
 
   it('never returns 0 for an account that has been active', () => {

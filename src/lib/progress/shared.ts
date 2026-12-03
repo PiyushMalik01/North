@@ -39,6 +39,9 @@ export function dayIndex(date: Date): number {
   return Math.round(playDay(date).getTime() / 86_400_000);
 }
 
+/** Streaks last active before this instant keep the UTC-day grace in `nextStreak`. */
+const IST_SWITCH_GRACE_UNTIL = new Date('2026-12-15T00:00:00Z');
+
 /**
  * The streak after an activity at `now`.
  *
@@ -50,10 +53,10 @@ export function nextStreak(previous: number, lastActive: Date | null, now: Date)
   if (gap <= 0) return Math.max(previous, 1); // already counted today
   if (gap === 1) return previous + 1;
   // Streaks earned on UTC days survive the switch: two IST days apart but on
-  // consecutive UTC days (active before 18:30 UTC, back after 18:30 UTC next day).
+  // consecutive UTC days. Delete this branch and the constant after the grace date.
   const utcGap =
     Math.floor(now.getTime() / 86_400_000) - Math.floor(lastActive.getTime() / 86_400_000);
-  if (gap === 2 && utcGap === 1) return previous + 1;
+  if (gap === 2 && utcGap === 1 && lastActive < IST_SWITCH_GRACE_UNTIL) return previous + 1;
   return 1; // missed at least one day
 }
 
