@@ -292,12 +292,6 @@ export async function readAssessmentSummary(ref: string): Promise<Outcome<Assess
   return out.ok ? { ok: true, value: out.value.summary } : out;
 }
 
-/** The same, for a list or a button that only needs to know whether it worked. */
-export async function fetchAssessmentSummary(ref: string): Promise<AssessmentSummary | null> {
-  const out = await readAssessmentSummary(ref);
-  return out.ok ? out.value : null;
-}
-
 /** One attempt, with scores and the review once it is graded. */
 export async function readAttempt(id: string): Promise<Outcome<AttemptDTO>> {
   const out = await assessmentCall<{ attempt: AttemptDTO }>(`/attempts/${encodeURIComponent(id)}`);
