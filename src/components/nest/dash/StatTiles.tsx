@@ -298,7 +298,7 @@ function LevelTile({ snap }: { snap: Snapshot }) {
       <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
         <Stat value={snap.level} label="Level" />
         <Stat value={snap.xp.toLocaleString()} unit="xp" label="Earned in total" />
-        <Stat value={snap.proves.passed} unit={`of ${snap.proves.total}`} label="Assessments passed" />
+        <Stat value={snap.proves.passed} unit={`of ${snap.proves.total}`} label="Skill tests passed" />
       </div>
 
       <div className="mt-4">

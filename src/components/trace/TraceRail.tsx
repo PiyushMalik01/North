@@ -89,7 +89,7 @@ export function TraceRail({ snap }: { snap: Snapshot }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[13px] font-bold text-[var(--ink)]">
-            {snap.proves.passed} of {snap.proves.total} assessments passed
+            {snap.proves.passed} of {snap.proves.total} skill tests passed
           </span>
           <span className="block text-[11.5px] leading-[1.4] text-[var(--ink-2)]">
             Assessments are what turn a finished course into a proven skill

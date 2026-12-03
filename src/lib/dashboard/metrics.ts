@@ -15,7 +15,6 @@ import { useProgressStore, levelFromXp, xpIntoLevel, xpToNextLevel } from '@/sto
 import { useActivityLog } from '@/lib/activity/useActivity';
 import { useSkillStore, primaryTree } from '@/store/skillStore';
 import type { SkillNodeSummary, SkillTreeDTO } from '@/lib/skills/types';
-import { assessments } from '@/data/platform/prove';
 import type { QuestDTO } from '@/lib/quests/rules';
 import { useQuestStore } from '@/store/questStore';
 import type { Course, Material } from '@/data/platform/content';
@@ -253,7 +252,6 @@ export function useSnapshot(): Snapshot {
   const tree = useSkillStore((s) => primaryTree(s.trees));
   const completedMaterialIds = useProgressStore((s) => s.completedMaterialIds);
   const completedCourseIds = useProgressStore((s) => s.completedCourseIds);
-  const passedAssessmentIds = useProgressStore((s) => s.passedAssessmentIds);
   const quests = useQuestStore((s) => s.quests);
   const streak = useProgressStore((s) => s.streakDays);
 
@@ -268,7 +266,6 @@ export function useSnapshot(): Snapshot {
         tree,
         completedMaterialIds,
         completedCourseIds,
-        passedAssessmentIds,
         quests,
         streak,
         courses,
@@ -280,7 +277,6 @@ export function useSnapshot(): Snapshot {
       tree,
       completedMaterialIds,
       completedCourseIds,
-      passedAssessmentIds,
       quests,
       streak,
       courses,
@@ -297,7 +293,6 @@ export function buildSnapshot(input: {
   tree: SkillTreeDTO | null;
   completedMaterialIds: string[];
   completedCourseIds: string[];
-  passedAssessmentIds: string[];
   /** The server's quests; empty until they have loaded. */
   quests: QuestDTO[];
   streak: number;
@@ -311,7 +306,6 @@ export function buildSnapshot(input: {
     tree,
     completedMaterialIds,
     completedCourseIds,
-    passedAssessmentIds,
     quests,
     streak,
     courses,
@@ -367,8 +361,7 @@ export function buildSnapshot(input: {
   const isNewcomer =
     xp === 0 &&
     completedMaterialIds.length === 0 &&
-    treeNodes.every((n) => n.state === 'open' || n.state === 'locked') &&
-    passedAssessmentIds.length === 0;
+    treeNodes.every((n) => n.state === 'open' || n.state === 'locked');
 
   const activeToday = dayOf(activity, today).xp > 0 || dayOf(activity, today).materials > 0;
 
@@ -401,7 +394,8 @@ export function buildSnapshot(input: {
       minutesDone,
       minutesTotal,
     },
-    proves: { passed: passedAssessmentIds.length, total: assessments.length },
+    // A skill is proven when its test is passed, and the server marks the node done.
+    proves: { passed: treeNodes.filter((n) => n.state === 'done').length, total: treeNodes.length },
     questsReady,
     questXpAvailable,
     nextStep: pickNextStep({
