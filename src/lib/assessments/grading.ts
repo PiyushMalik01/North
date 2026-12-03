@@ -2,6 +2,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { conflict, notFound } from '@/lib/api/errors';
 import { applyActivity, ensureProfile, lockUser } from '@/lib/progress/service';
+import { refreshAttributes } from '@/lib/progress/attributes';
 import { scorePercent, xpOwed } from '@/lib/assessments/scoring';
 
 type Tx = Prisma.TransactionClient;
@@ -130,6 +131,7 @@ export async function reviewSection(
   attemptSectionId: string,
   review: { scorePercent: number; feedback: string; confidence?: number }
 ): Promise<void> {
+  let graded: string | null = null;
   await prisma.$transaction(async (tx) => {
     const found = await tx.attemptSection.findUnique({
       where: { id: attemptSectionId },
@@ -160,6 +162,11 @@ export async function reviewSection(
       where: { id: section.attemptId },
       select: { status: true },
     });
-    if (waiting === 0 && status === 'PENDING_REVIEW') await gradeAttempt(tx, section.attemptId);
+    if (waiting === 0 && status === 'PENDING_REVIEW') {
+      await gradeAttempt(tx, section.attemptId);
+      graded = found.attempt.userId;
+    }
   });
+  // After the commit. Never throws.
+  if (graded) await refreshAttributes(graded, new Date(), { force: true });
 }
