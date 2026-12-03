@@ -16,7 +16,7 @@ export type ExtraCheckpoint = {
 export type NodeExtras = {
   videos: ExtraVideo[];
   note: { key: string; title: string; minutes: number; body: string };
-  explain: { prompt: string; modelAnswer: string };
+  explain: { prompt: string; modelAnswer: string; rubric: string[] };
   checkpoints: Record<string, ExtraCheckpoint>;
 };
 
@@ -74,6 +74,7 @@ ETag: "v42"
     explain: {
       prompt: 'In one sentence, what happens between typing a URL and seeing the page?',
       modelAnswer: 'The browser looks up the IP with DNS, opens a secure connection, fetches the HTML over HTTP, then parses, lays out and paints it, using caches to skip work.',
+      rubric: ['Says the browser finds the server address (DNS lookup)', 'Says the browser requests the page from the server and gets HTML back', 'Says the browser then turns that HTML into the page you see'],
     },
     checkpoints: {
       l1: {
@@ -195,6 +196,7 @@ Native elements bring keyboard support, focus and screen reader meaning for free
     explain: {
       prompt: 'In one sentence, why does semantic HTML matter?',
       modelAnswer: 'Semantic elements tell browsers and assistive tech what each part is, so you get keyboard support, accessibility and better SEO without extra code.',
+      rubric: ['Says semantic elements describe the meaning or role of content', 'Says this helps browsers, screen readers or search engines understand the page'],
     },
     checkpoints: {
       l1: {
@@ -326,6 +328,7 @@ A component reacts to the size of its container, not the viewport, so the same c
     explain: {
       prompt: 'In one sentence, how is a container query different from a media query?',
       modelAnswer: 'A media query reacts to the viewport, while a container query reacts to the size of a parent container, so a component adapts wherever it is placed.',
+      rubric: ['Says a media query depends on the viewport or screen size', 'Says a container query depends on the size of a containing parent element'],
     },
     checkpoints: {
       l1: {
@@ -462,6 +465,7 @@ Browser support is still rolling out, so check it or use a polyfill.
     explain: {
       prompt: 'In one sentence, what does `await` do?',
       modelAnswer: 'await pauses the current async function until a promise settles, then gives you its value or throws its error, while the rest of the page keeps running.',
+      rubric: ['Says await pauses the async function until a promise settles', 'Says it returns the resolved value or throws the rejection', 'Says other code is not blocked while it waits'],
     },
     checkpoints: {
       l1: {
@@ -593,6 +597,7 @@ Use the same idea for environment variables: parse \`process.env\` once at start
     explain: {
       prompt: 'In one sentence, why use Zod when you already have TypeScript?',
       modelAnswer: 'TypeScript types vanish at runtime, so Zod checks real incoming data and also infers the matching type, keeping the check and the type in sync.',
+      rubric: ['Says TypeScript types are erased at runtime and do not check real data', 'Says Zod validates data at runtime, such as input from users or APIs', 'Says Zod can derive the TypeScript type from the schema'],
     },
     checkpoints: {
       l1: {
@@ -713,6 +718,7 @@ GitHub Actions runs your lint and tests on every PR.
     explain: {
       prompt: 'In one sentence, what is the difference between merge and rebase?',
       modelAnswer: 'Merge joins two histories with a merge commit and rewrites nothing, while rebase replays your commits on top of another branch, giving a linear history with new hashes.',
+      rubric: ['Says merge combines branches and keeps the history of both', 'Says rebase moves or replays commits on top of another branch', 'Says rebase rewrites commits and gives a linear history'],
     },
     checkpoints: {
       l1: {
@@ -829,6 +835,7 @@ packages:
     explain: {
       prompt: 'In one sentence, why does Vite start fast in development?',
       modelAnswer: 'Vite serves your source as native ES modules on demand and pre-bundles only dependencies, so it never bundles the whole app before starting.',
+      rubric: ['Says Vite serves source files as native ES modules instead of bundling everything first', 'Says it only transforms files when the browser requests them', 'Says dependencies are pre-bundled once'],
     },
     checkpoints: {
       l1: {
@@ -940,6 +947,7 @@ import { cn } from '@/lib/utils'; // clsx + tailwind-merge
     explain: {
       prompt: 'In one sentence, how is shadcn/ui different from a normal component library?',
       modelAnswer: 'shadcn/ui copies component source into your project, built on accessible Radix primitives, so you own and edit the code instead of importing a locked package.',
+      rubric: ['Says shadcn/ui puts the component source code into your own project', 'Says you can edit those components freely, unlike a package you only import'],
     },
     checkpoints: {
       l1: {
@@ -1064,6 +1072,7 @@ function LikeButton({ likes, save }: { likes: number; save: (n: number) => Promi
     explain: {
       prompt: 'In one sentence, what does useOptimistic do?',
       modelAnswer: 'useOptimistic shows the expected result immediately while an async action runs, then falls back to the real state when the action finishes or fails.',
+      rubric: ['Says it shows the expected result immediately, before the server responds', 'Says the UI returns to the real state once the action finishes or fails'],
     },
     checkpoints: {
       l1: {
@@ -1207,6 +1216,7 @@ With the React Compiler on, skip manual \`useMemo\` and \`useCallback\` unless y
     explain: {
       prompt: 'In one sentence, what does a custom hook share between components?',
       modelAnswer: 'A custom hook shares stateful logic, not state: each component that calls it gets its own independent state and effects.',
+      rubric: ['Says a custom hook shares logic between components', 'Says each component using it gets its own separate state, not shared state'],
     },
     checkpoints: {
       l1: {
@@ -1332,6 +1342,7 @@ Cancel, snapshot, update, roll back on error, then refetch to get the truth.
     explain: {
       prompt: 'In one sentence, what is the difference between server state and client state?',
       modelAnswer: 'Server state is data owned remotely that can change without you, so it needs caching and refetching; client state is UI-only data this browser owns.',
+      rubric: ['Says server state lives on a server and can change without the client knowing', 'Says server state needs caching, refetching or staleness handling', 'Says client state is local UI state the browser owns'],
     },
     checkpoints: {
       l1: {
@@ -1458,6 +1469,7 @@ A Server Action is a public POST endpoint, so authenticate and validate inside i
     explain: {
       prompt: 'In one sentence, when does a component need to be a Client Component?',
       modelAnswer: 'When it needs interactivity or browser-only features: state, effects, event handlers or APIs like window. Everything else can stay a Server Component.',
+      rubric: ['Says it needs interactivity, such as state, effects or event handlers', 'Says it may need browser-only APIs such as window', 'Says otherwise it can stay a Server Component'],
     },
     checkpoints: {
       l1: {
@@ -1594,6 +1606,7 @@ A CDN such as Vercel's serves cached responses from an edge near the user, so ma
     explain: {
       prompt: 'In one sentence, what does `updateTag` do that `revalidateTag` does not?',
       modelAnswer: 'updateTag, called from a Server Action, expires tagged entries immediately so the user sees their own write, while revalidateTag serves stale data as it refreshes.',
+      rubric: ['Says updateTag expires the cache immediately within a Server Action', 'Says the user sees their own change right away (read-your-writes)', 'Says revalidateTag can serve stale data while it refreshes'],
     },
     checkpoints: {
       l1: {
@@ -1706,6 +1719,7 @@ async function processAll(items) {
     explain: {
       prompt: 'In one sentence, what does INP measure?',
       modelAnswer: 'INP measures how quickly a page visibly responds to user interactions like clicks and key presses, reported near the worst interaction of a visit.',
+      rubric: ['Says INP measures how fast the page responds to user interactions', 'Says interactions include clicks, taps or key presses', 'Says it measures the time until the next visual update'],
     },
     checkpoints: {
       l1: {
@@ -1835,6 +1849,7 @@ RLS policies limit which rows each database role can see, enforced by the databa
     explain: {
       prompt: 'In one sentence, what does a database index do?',
       modelAnswer: 'An index is a sorted lookup structure that lets the database find matching rows without scanning the whole table, speeding reads at a small cost to writes.',
+      rubric: ['Says an index is a data structure that speeds up finding rows', 'Says it avoids scanning the whole table', 'Says it costs extra work on writes or extra storage'],
     },
     checkpoints: {
       l1: {
@@ -1960,6 +1975,7 @@ Newer Prisma versions use driver adapters for this; Drizzle supports those drive
     explain: {
       prompt: 'In one sentence, what is the N+1 query problem?',
       modelAnswer: 'N+1 is fetching a list with one query and then running one more query per item for related data, instead of loading it all with a join or include.',
+      rubric: ['Says N+1 means one query for a list followed by one extra query per item', 'Says this causes many unnecessary database round trips', 'Says the fix is to load related data together, such as with a join or include'],
     },
     checkpoints: {
       l1: {
@@ -2064,6 +2080,7 @@ if (saved) return Response.json(saved.body, { status: saved.status });
     explain: {
       prompt: 'In one sentence, what is an idempotency key for?',
       modelAnswer: 'An idempotency key lets a client safely retry a request: the server recognises the repeated key and returns the first result instead of doing the work twice.',
+      rubric: ['Says an idempotency key makes retrying a request safe', 'Says repeating the same key does not repeat the action, such as a double charge', 'Says the server returns the original result for a repeated key'],
     },
     checkpoints: {
       l1: {
@@ -2166,6 +2183,7 @@ You still check roles on the server for every protected action, not just by hidi
     explain: {
       prompt: 'In one sentence, why are passkeys more secure than passwords?',
       modelAnswer: 'Passkeys keep a private key on your device and are bound to the real site, so there is no shared secret to leak or type into a phishing page.',
+      rubric: ['Says a passkey uses a private key that stays on the device and is never shared', 'Says there is no shared secret, such as a password, to steal or leak', 'Says it is tied to the real site, which blocks phishing'],
     },
     checkpoints: {
       l1: {
@@ -2286,6 +2304,7 @@ const { object } = await generateObject({
     explain: {
       prompt: 'In one sentence, what is tool calling?',
       modelAnswer: 'Tool calling lets a model ask your code to run a described function with arguments it chooses; your app runs it and passes the result back to the model.',
+      rubric: ['Says the model chooses to call a function you described, with arguments', 'Says your own code runs the function, not the model', 'Says the result goes back to the model to continue its answer'],
     },
     checkpoints: {
       l1: {
@@ -2413,6 +2432,7 @@ Show the citations so users can check.
     explain: {
       prompt: 'In one sentence, what is retrieval-augmented generation?',
       modelAnswer: 'RAG retrieves the most relevant pieces of your own data for a question and adds them to the prompt, so the model answers from them and can cite sources.',
+      rubric: ['Says relevant data is retrieved first, such as by embeddings or search', 'Says that data is added to the prompt for the model', 'Says the answer is grounded in that data, not only in training'],
     },
     checkpoints: {
       l1: {
@@ -2525,6 +2545,7 @@ test('new user can sign up', async ({ page }) => {
     explain: {
       prompt: 'In one sentence, what does "test behaviour, not implementation" mean?',
       modelAnswer: 'Tests should use the app the way a user does and check visible results, so they keep passing when you refactor internals without changing behaviour.',
+      rubric: ['Says tests should exercise the app as a user would', 'Says tests should check visible outcomes, not internal details', 'Says tests then survive refactors that keep behaviour the same'],
     },
     checkpoints: {
       l1: {
@@ -2650,6 +2671,7 @@ Lab tests miss real devices and networks. Collect Core Web Vitals from real visi
     explain: {
       prompt: 'In one sentence, why use structured logs instead of plain text?',
       modelAnswer: 'Structured logs store each event as fields like level and requestId, so you can filter, search and join them across a request instead of grepping free text.',
+      rubric: ['Says structured logs record events as fields, such as JSON key-value pairs', 'Says fields make logs easy to filter, search or correlate', 'Says plain text logs are hard to query reliably'],
     },
     checkpoints: {
       l1: {
@@ -2751,6 +2773,7 @@ jobs:
     explain: {
       prompt: 'In one sentence, what is a preview deployment?',
       modelAnswer: 'A preview deployment is a full, separate copy of your app built from a branch or pull request, with its own URL, so changes can be checked before production.',
+      rubric: ['Says a preview deployment is a separate deployment of a branch or pull request', 'Says it has its own URL and does not touch production', 'Says it lets you test changes before merging'],
     },
     checkpoints: {
       l1: {
@@ -2858,6 +2881,7 @@ Run \`npm audit\` in CI, keep a lockfile, and review new packages before adding 
     explain: {
       prompt: 'In one sentence, what is cross-site scripting (XSS)?',
       modelAnswer: 'XSS is when an attacker gets their own script to run in other users\' browsers on your site, where it can act as them and read their data.',
+      rubric: ['Says an attacker gets their own script to run in another user\'s browser', 'Says it runs on a trusted site, usually via unescaped or injected input', 'Says the script can steal data or act as the user'],
     },
     checkpoints: {
       l1: {
@@ -2969,6 +2993,7 @@ Blameless means looking at systems and processes, not at who made the mistake.
     explain: {
       prompt: 'In one sentence, what should the first release of your capstone include?',
       modelAnswer: 'The smallest version that completes one core user loop end to end in production, with auth, monitoring and a real domain, for a real person\'s real problem.',
+      rubric: ['Says it should be the smallest version that works end to end', 'Says it should complete one core user loop for a real user', 'Says it should be released to production, not stay local'],
     },
     checkpoints: {
       l1: {
