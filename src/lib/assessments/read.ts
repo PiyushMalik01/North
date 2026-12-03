@@ -1,11 +1,13 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { notFound } from '@/lib/api/errors';
+import { drawChallenge } from '@/lib/assessments/coding';
 import { RESUME_WINDOW_MS, resolveNode } from '@/lib/assessments/node';
 import type {
   AssessmentSummary,
   AttemptDTO,
   AttemptSectionDTO,
+  CodingSectionDTO,
   ReviewItem,
   SectionKind,
   ServedQuestion,
@@ -42,17 +44,28 @@ export async function servedQuestions(db: Db, ids: string[]): Promise<ServedQues
   return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
+/** A coding test is offered only while it can be sat: the runner is on and the skill has a challenge. */
+const offered = (s: { kind: string }, slug: string) =>
+  s.kind !== 'CODING' || drawChallenge(slug) !== null;
+
+/** What was stored when the code was submitted; the source stays hidden until the result is shown. */
+function codingOf(answers: unknown, graded: boolean): CodingSectionDTO | undefined {
+  if (!answers || typeof answers !== 'object') return undefined;
+  const { source, ...rest } = answers as CodingSectionDTO;
+  return graded ? { ...rest, source } : rest;
+}
+
 export async function readSummary(userId: string, ref: string): Promise<AssessmentSummary> {
   const found = await resolveNode(ref);
   const node = await prisma.skillNode.findUniqueOrThrow({
     where: { id: found.id },
-    select: { passPercent: true },
+    select: { passPercent: true, slug: true },
   });
   const assessment = await prisma.assessment.findFirst({
     where: { skillId: found.id, type: 'SKILL' },
     select: {
       id: true,
-      sections: { where: { kind: { not: 'CODING' } }, orderBy: { sortOrder: 'asc' } },
+      sections: { orderBy: { sortOrder: 'asc' } },
     },
   });
   if (!assessment) {
@@ -101,12 +114,14 @@ export async function readSummary(userId: string, ref: string): Promise<Assessme
   return {
     hasTest: true,
     passPercent: node.passPercent,
-    sections: assessment.sections.map((s) => ({
-      kind: s.kind as SectionKind,
-      weight: s.weight,
-      questionCount: s.questionCount,
-      timeLimitSec: s.timeLimitSec,
-    })),
+    sections: assessment.sections
+      .filter((s) => offered(s, node.slug))
+      .map((s) => ({
+        kind: s.kind as SectionKind,
+        weight: s.weight,
+        questionCount: s.questionCount,
+        timeLimitSec: s.timeLimitSec,
+      })),
     best: best ? { scorePercent: best.score, passed: best.passed } : null,
     attempt,
     latest,
@@ -122,7 +137,11 @@ export async function readAttempt(userId: string, attemptId: string): Promise<At
     ? new Map(
         (
           await prisma.question.findMany({
-            where: { id: { in: attempt.sections.flatMap((s) => s.questionIds) } },
+            where: {
+              id: {
+                in: attempt.sections.flatMap((s) => (s.kind === 'CODING' ? [] : s.questionIds)),
+              },
+            },
           })
         ).map((q) => [q.id, q])
       )
@@ -135,7 +154,7 @@ export async function readAttempt(userId: string, attemptId: string): Promise<At
       const spec = specs.get(s.kind);
       const chosen = Array.isArray(s.answers) ? s.answers : [];
       const review: ReviewItem[] | null =
-        questions && s.kind !== 'REASONING'
+        questions && s.kind !== 'REASONING' && s.kind !== 'CODING'
           ? s.questionIds.flatMap((id, i) => {
               const q = questions.get(id);
               if (!q) return [];
@@ -161,6 +180,7 @@ export async function readAttempt(userId: string, attemptId: string): Promise<At
         maxScore: s.maxScore,
         feedback: graded ? s.feedback : null,
         review,
+        ...(s.kind === 'CODING' ? { coding: codingOf(s.answers, graded) } : {}),
       };
     });
 

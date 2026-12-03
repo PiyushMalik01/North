@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { LANGUAGE_IDS } from '@/lib/grader/languages';
+import { MAX_SOURCE } from '@/lib/grader/submission';
 
 const REASONING_MIN = 200;
 const REASONING_MAX = 4000;
@@ -7,7 +9,7 @@ export const summaryQuery = z.object({ skill: z.string().min(1).max(64) });
 
 export const startBody = z.object({ skill: z.string().min(1).max(64) }).strict();
 
-export const sectionBody = z
+const questionBody = z
   .object({
     kind: z.enum(['QUIZ', 'RAPID_FIRE', 'REASONING']),
     action: z.enum(['open', 'submit']),
@@ -41,4 +43,17 @@ export const sectionBody = z
     }
   });
 
+const code = { language: z.enum(LANGUAGE_IDS), source: z.string().max(MAX_SOURCE) };
+
+/** A coding section is opened, tried against the sample tests, then submitted once. */
+const codingBody = z.discriminatedUnion('action', [
+  z.object({ kind: z.literal('CODING'), action: z.literal('open') }).strict(),
+  z.object({ kind: z.literal('CODING'), action: z.literal('run'), ...code }).strict(),
+  z.object({ kind: z.literal('CODING'), action: z.literal('submit'), ...code }).strict(),
+]);
+
+export const sectionBody = z.union([questionBody, codingBody]);
+
+export type QuestionSectionBody = z.infer<typeof questionBody>;
+export type CodingSectionBody = z.infer<typeof codingBody>;
 export type SectionBody = z.infer<typeof sectionBody>;

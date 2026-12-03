@@ -1,6 +1,12 @@
 /** Shapes shared with the browser. No Prisma imports: this file is bundled client-side. */
 
+import type { PublicChallenge } from '@/lib/grader';
+import type { Language } from '@/lib/grader/languages';
+import type { TestResult } from '@/lib/grader/types';
+
 export type SectionKind = 'QUIZ' | 'RAPID_FIRE' | 'REASONING';
+/** Every kind a section can have. CODING is served only when the runner is on and the skill has a challenge; DTOs keep the narrower SectionKind until the screen handles it. */
+export type AnySectionKind = SectionKind | 'CODING';
 export type AttemptStatus = 'IN_PROGRESS' | 'PENDING_REVIEW' | 'GRADED';
 
 interface SectionSpec {
@@ -35,6 +41,22 @@ export interface OpenedSection {
   now: string;
   timeLimitSec: number | null;
   questions: ServedQuestion[];
+  /** Set on a CODING section only: the challenge without its hidden tests. */
+  challenge?: PublicChallenge;
+}
+
+/** What a run or a submit of code reports: sample tests carry detail, hidden ones only pass or fail. */
+export interface CodeVerdict {
+  passedCount: number;
+  total: number;
+  results: TestResult[];
+  compileError?: string;
+}
+
+/** A CODING section as the learner may see it. `source` is shown only once the attempt is graded. */
+export interface CodingSectionDTO extends Partial<CodeVerdict> {
+  language: Language;
+  source?: string;
 }
 
 /** Shown only once the attempt is graded. */
@@ -59,6 +81,8 @@ export interface AttemptSectionDTO {
   maxScore: number;
   feedback: string | null;
   review: ReviewItem[] | null;
+  /** Set on a submitted CODING section. */
+  coding?: CodingSectionDTO;
 }
 
 export interface AttemptDTO {

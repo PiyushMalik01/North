@@ -1,16 +1,32 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { badRequest, conflict, notFound } from '@/lib/api/errors';
+import { enforce } from '@/lib/api/rate-limit';
 import { lockUser } from '@/lib/progress/service';
 import { assertUnlocked } from '@/lib/skills/service';
 import { DEFAULT_SECTIONS } from '@/lib/assessments/defaults';
+import {
+  dealtChallenge,
+  drawChallenge,
+  gradeCode,
+  starterFor,
+  verdictOf,
+} from '@/lib/assessments/coding';
 import { gradeAttempt, reviewSection } from '@/lib/assessments/grading';
 import { RESUME_WINDOW_MS, resolveNode } from '@/lib/assessments/node';
 import { loadOwned, readAttempt, servedQuestions } from '@/lib/assessments/read';
 import { scoreReasoning } from '@/lib/assessments/rubric';
 import { countCorrect, isLate, shuffle } from '@/lib/assessments/scoring';
-import type { SectionBody } from '@/lib/assessments/schemas';
-import type { AttemptDTO, OpenedSection, SectionKind } from '@/lib/assessments/types';
+import type { CodingSectionBody, SectionBody } from '@/lib/assessments/schemas';
+import type {
+  AnySectionKind,
+  AttemptDTO,
+  CodeVerdict,
+  OpenedSection,
+  SectionKind,
+} from '@/lib/assessments/types';
+import { getChallengePublic } from '@/lib/grader';
+import { similaritySignal, type SimilaritySignal } from '@/lib/grader/submission';
 
 type Tx = Prisma.TransactionClient;
 
@@ -52,7 +68,7 @@ export async function startAttempt(userId: string, ref: string): Promise<Attempt
     await assertUnlocked(tx, userId, found);
     const node = await tx.skillNode.findUniqueOrThrow({
       where: { id: found.id },
-      select: { id: true, name: true, difficulty: true },
+      select: { id: true, slug: true, name: true, difficulty: true },
     });
     const assessmentId = await ensureAssessment(tx, node);
 
@@ -69,13 +85,24 @@ export async function startAttempt(userId: string, ref: string): Promise<Attempt
     if (running) return running.id;
 
     const specs = await tx.assessmentSection.findMany({
-      where: { assessmentId, kind: { not: 'CODING' } },
+      where: { assessmentId },
       orderBy: { sortOrder: 'asc' },
     });
-    if (specs.length === 0) throw conflict('This skill has no test yet.');
 
     const sections: Prisma.AttemptSectionCreateWithoutAttemptInput[] = [];
     for (const spec of specs) {
+      if (spec.kind === 'CODING') {
+        // Fixed for the attempt, like the drawn questions: no runner or no challenge means no section.
+        const challenge = drawChallenge(node.slug);
+        if (challenge) {
+          sections.push({
+            kind: 'CODING',
+            questionIds: [challenge.id],
+            maxScore: challenge.tests.length,
+          });
+        }
+        continue;
+      }
       const pool = await tx.question.findMany({
         where: { skillId: node.id, kind: spec.kind, retiredAt: null },
         select: { id: true },
@@ -89,6 +116,7 @@ export async function startAttempt(userId: string, ref: string): Promise<Attempt
         maxScore: spec.kind === 'REASONING' ? 100 : spec.questionCount,
       });
     }
+    if (sections.length === 0) throw conflict('This skill has no test yet.');
     const created = await tx.assessmentAttempt.create({
       data: { userId, assessmentId, sections: { create: sections } },
       select: { id: true },
@@ -105,18 +133,24 @@ function assertNotExpired(startedAt: Date): void {
   }
 }
 
-/** Open a section: the clock starts the first time only. */
-export async function openSection(
-  userId: string,
-  attemptId: string,
-  kind: SectionKind
-): Promise<OpenedSection> {
-  const attempt = await loadOwned(prisma, userId, attemptId);
+/** The section a learner may still sit, or the reason they may not. */
+function sittable(attempt: Awaited<ReturnType<typeof loadOwned>>, kind: AnySectionKind) {
   if (attempt.status !== 'IN_PROGRESS') throw conflict('This attempt is already finished.');
   assertNotExpired(attempt.startedAt);
   const section = attempt.sections.find((s) => s.kind === kind);
   if (!section) throw notFound('Section not found');
   if (section.submittedAt) throw conflict('This section has already been submitted.');
+  return section;
+}
+
+/** Open a section: the clock starts the first time only. */
+export async function openSection(
+  userId: string,
+  attemptId: string,
+  kind: AnySectionKind
+): Promise<OpenedSection> {
+  const attempt = await loadOwned(prisma, userId, attemptId);
+  const section = sittable(attempt, kind);
 
   await prisma.attemptSection.updateMany({
     where: { id: section.id, startedAt: null },
@@ -127,35 +161,84 @@ export async function openSection(
     select: { startedAt: true },
   });
   return {
-    kind,
+    kind: kind as SectionKind,
     startedAt: startedAt!.toISOString(),
     now: new Date().toISOString(),
     timeLimitSec: attempt.assessment.sections.find((s) => s.kind === kind)?.timeLimitSec ?? null,
-    questions: await servedQuestions(prisma, section.questionIds),
+    questions: kind === 'CODING' ? [] : await servedQuestions(prisma, section.questionIds),
+    ...(kind === 'CODING'
+      ? { challenge: getChallengePublic(dealtChallenge(section).id) ?? undefined }
+      : {}),
   };
+}
+
+/** Try code against the sample tests only. Stores nothing and leaves the section open. */
+export async function runCode(
+  userId: string,
+  attemptId: string,
+  body: Extract<CodingSectionBody, { action: 'run' }>
+): Promise<CodeVerdict> {
+  const section = sittable(await loadOwned(prisma, userId, attemptId), 'CODING');
+  if (!section.startedAt) throw conflict('Open the section before running code.');
+  const challenge = dealtChallenge(section);
+  starterFor(challenge, body.language);
+  const samples = { ...challenge, tests: challenge.tests.filter((t) => t.sample) };
+  return verdictOf(await gradeCode(body.source, body.language, samples));
+}
+
+/** Grade a final coding answer before any lock or write: the runner must not hold a transaction open. */
+async function gradeSubmission(
+  userId: string,
+  attemptId: string,
+  body: Extract<CodingSectionBody, { action: 'submit' }>
+) {
+  const section = sittable(await loadOwned(prisma, userId, attemptId), 'CODING');
+  if (!section.startedAt) throw conflict('Open the section before submitting it.');
+  const challenge = dealtChallenge(section);
+  const starter = starterFor(challenge, body.language);
+  // Submit is final, so the budget is small; checked after the cheap state checks.
+  await enforce(`assessment-submit:${userId}`, 5, 60_000);
+  const result = await gradeCode(body.source, body.language, challenge);
+  const signal: SimilaritySignal | null = result.passed
+    ? await similaritySignal(userId, challenge.id, body.source, starter)
+    : null;
+  return { challengeId: challenge.id, result, signal };
 }
 
 /** Submit a section once. The last one in finishes the attempt in the same transaction. */
 export async function submitSection(
   userId: string,
   attemptId: string,
-  kind: SectionKind,
+  kind: AnySectionKind,
   body: SectionBody
 ): Promise<AttemptDTO> {
-  const written: { id?: string; questionId?: string } = {};
+  const written: { id?: string; questionId?: string; answer?: string } = {};
+  if (body.kind === 'CODING' && body.action !== 'submit') throw badRequest('Not a submission.');
+  const coded = body.kind === 'CODING' ? await gradeSubmission(userId, attemptId, body) : null;
   await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     const attempt = await loadOwned(tx, userId, attemptId);
-    if (attempt.status !== 'IN_PROGRESS') throw conflict('This attempt is already finished.');
-    assertNotExpired(attempt.startedAt);
-    const section = attempt.sections.find((s) => s.kind === kind);
-    if (!section) throw notFound('Section not found');
-    if (section.submittedAt) throw conflict('This section has already been submitted.');
+    const section = sittable(attempt, kind);
     if (!section.startedAt) throw conflict('Open the section before submitting it.');
 
     const now = new Date();
     const data: Prisma.AttemptSectionUpdateInput = { submittedAt: now };
-    if (kind === 'REASONING') {
+    if (body.kind === 'CODING') {
+      if (!coded) throw badRequest('Send code to submit.');
+      data.answers = {
+        language: body.language,
+        source: body.source,
+        ...verdictOf(coded.result),
+      } as unknown as Prisma.InputJsonObject;
+      // Score and total come from the same run, so a changed test bank cannot make them disagree.
+      data.score = coded.result.passedCount;
+      data.maxScore = coded.result.total;
+      if (coded.signal) {
+        await tx.codeSubmission.create({
+          data: { userId, challengeId: coded.challengeId, source: body.source, ...coded.signal },
+        });
+      }
+    } else if (body.kind === 'REASONING') {
       data.answers = String(body.answers).trim();
       data.needsReview = true;
     } else {
@@ -180,7 +263,13 @@ export async function submitSection(
       if (late) data.feedback = 'Time ran out before this section was submitted.';
     }
     await tx.attemptSection.update({ where: { id: section.id }, data });
-    if (kind === 'REASONING') Object.assign(written, { id: section.id, questionId: section.questionIds[0] });
+    if (body.kind === 'REASONING') {
+      Object.assign(written, {
+        id: section.id,
+        questionId: section.questionIds[0],
+        answer: String(data.answers),
+      });
+    }
 
     const left = await tx.attemptSection.count({
       where: { attemptId, submittedAt: null },
@@ -198,7 +287,7 @@ export async function submitSection(
     }
   });
   // After the commit: the model call must not hold a transaction open.
-  if (written.id) await aiFirstPass(written.id, written.questionId, body.answers).catch(() => {});
+  if (written.id) await aiFirstPass(written.id, written.questionId, written.answer).catch(() => {});
   return readAttempt(userId, attemptId);
 }
 
