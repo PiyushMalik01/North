@@ -21,6 +21,7 @@ const MAX_PICKED = 11;
 function NewChatForm({ onCreated, groupOnly }: { onCreated: (threadId: string) => void; groupOnly: boolean }) {
   const [picked, setPicked] = useState<PersonDTO[]>([]);
   const [name, setName] = useState('');
+  const [share, setShare] = useState(true);
   const start = useStartThread();
   const blocked = useBlocks().data ?? [];
   const setBlock = useSetBlock();
@@ -33,7 +34,7 @@ function NewChatForm({ onCreated, groupOnly }: { onCreated: (threadId: string) =
 
   const submit = () =>
     start.mutate(
-      { userIds: picked.map((p) => p.id), ...(group ? { name: name.trim(), group: true } : {}) },
+      { userIds: picked.map((p) => p.id), ...(group ? { name: name.trim(), group: true, share } : {}) },
       {
         onSuccess: (thread) => onCreated(thread.id),
         onError: (err) => toast.error(err.message),
@@ -61,6 +62,23 @@ function NewChatForm({ onCreated, groupOnly }: { onCreated: (threadId: string) =
             placeholder="Study crew"
           />
         </div>
+      )}
+
+      {groupOnly && (
+        <label className="flex items-start gap-2.5">
+          <input
+            type="checkbox"
+            checked={share}
+            onChange={(e) => setShare(e.target.checked)}
+            className="mt-0.5 h-4 w-4 accent-[var(--ink)]"
+          />
+          <span className="min-w-0">
+            <span className="block text-[13px] font-bold text-[var(--ink)]">Share my progress with this hub</span>
+            <span className="block text-[12px] text-[var(--ink-2)]">
+              Members see your XP, streak, lessons and passed tests for this week, and nothing else.
+            </span>
+          </span>
+        </label>
       )}
 
       <Button type="submit" disabled={!ready || start.isPending}>
