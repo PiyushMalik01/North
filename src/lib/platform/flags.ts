@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { badRequest } from '@/lib/api/errors';
 import { DEFAULT_FLAGS, ZONE_PATHS } from '@/lib/platform/flag-definitions';
 
 /**
@@ -47,7 +48,7 @@ export function zoneForPath(pathname: string): string | null {
 
 export async function setFlag(key: string, enabled: boolean): Promise<void> {
   const known = DEFAULT_FLAGS.find((f) => f.key === key);
-  if (!known) throw new Error(`Unknown feature flag: ${key}`);
+  if (!known) throw badRequest('Unknown feature flag');
 
   await prisma.featureFlag.upsert({
     where: { key },
