@@ -26,7 +26,7 @@ export function StoreHydrator() {
     if (status === 'authenticated' && userId) {
       void useProgressStore.getState().hydrate(userId);
       // Always re-read: the tree carries this account's state on every node.
-      void useSkillStore.getState().refresh();
+      void useSkillStore.getState().load(userId);
     } else if (status === 'unauthenticated') {
       useProgressStore.getState().clear();
       useSkillStore.getState().clear();
