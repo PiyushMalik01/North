@@ -64,6 +64,14 @@ function unlockCounts(nodes: readonly SkillNodeSummary[]): Map<string, number> {
   return counts;
 }
 
+/** True when `word` begins a word of `text`: "next" is in "next.js", not in "context". */
+function startsAWord(text: string, word: string): boolean {
+  for (let at = text.indexOf(word); at !== -1; at = text.indexOf(word, at + 1)) {
+    if (at === 0 || !/[a-z0-9]/.test(text[at - 1])) return true;
+  }
+  return false;
+}
+
 /** The label of the first interest that points at this node, if any. */
 function interestMatch(
   node: SkillNodeSummary,
@@ -74,7 +82,7 @@ function interestMatch(
   for (const interest of interests) {
     const rule = INTEREST_MAP[interest];
     if (!rule) continue;
-    if ((branchSlug && rule.branches.includes(branchSlug)) || rule.words.some((w) => text.includes(w))) {
+    if ((branchSlug && rule.branches.includes(branchSlug)) || rule.words.some((w) => startsAWord(text, w))) {
       return rule.label;
     }
   }
@@ -128,7 +136,7 @@ export function rankRecommendations(input: RankInput): Recommendation[] {
           : label
             ? `Matches your interest in ${label}`
             : unlock > 0
-              ? `Opens ${unlock} more skill${unlock === 1 ? '' : 's'}`
+              ? `Leads to ${unlock} more skill${unlock === 1 ? '' : 's'}`
               : 'Ready for you now',
   }));
 }

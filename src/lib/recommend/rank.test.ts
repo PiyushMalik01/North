@@ -32,6 +32,16 @@ describe('rankRecommendations', () => {
     expect(ids(r)).toEqual(['c']);
   });
 
+  it('matches an interest word only where a word begins', () => {
+    const r = run(
+      [node('a', { name: 'Context switching' }), node('b', { name: 'Next.js routing' })],
+      { interests: ['Web Development'] }
+    );
+    expect(ids(r)).toEqual(['b', 'a']);
+    expect(r[0].reason).toBe('Matches your interest in web');
+    expect(r[1].reason).toBe('Ready for you now');
+  });
+
   it('puts the saved track first, in track order, with its reason', () => {
     const r = run([node('a'), node('b'), node('c', { state: 'in-progress' })], { track: ['b', 'a'] });
     expect(ids(r)).toEqual(['b', 'a', 'c']);
@@ -72,8 +82,8 @@ describe('rankRecommendations', () => {
     ];
     const r = run(nodes);
     expect(ids(r)).toEqual(['hub', 'a']);
-    expect(r[0].reason).toBe('Opens 2 more skills');
-    expect(r[1].reason).toBe('Opens 1 more skill');
+    expect(r[0].reason).toBe('Leads to 2 more skills');
+    expect(r[1].reason).toBe('Leads to 1 more skill');
   });
 
   it('ranks a node the learner claims to know at advanced lower', () => {

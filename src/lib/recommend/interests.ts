@@ -9,7 +9,7 @@ export interface InterestRule {
   label: string;
   /** Branch slugs, as seeded. */
   branches: string[];
-  /** Lower-case fragments matched against name, slug and description. */
+  /** Lower-case word beginnings matched against name, slug and description. */
   words: string[];
 }
 
@@ -22,7 +22,7 @@ export const INTEREST_MAP: Record<string, InterestRule> = {
   'Mobile Development': { label: 'mobile', branches: [], words: ['mobile', 'responsive', 'pwa'] },
   'Data Science': { label: 'data', branches: [], words: ['data', 'sql', 'postgres', 'analytics'] },
   'Machine Learning': { label: 'ai', branches: ['ai-layer'], words: ['llm', 'embedding', 'machine learning'] },
-  DevOps: { label: 'infra', branches: ['ship-it'], words: ['deploy', 'ci', 'observability'] },
+  DevOps: { label: 'infra', branches: ['ship-it'], words: ['deploy', 'ci/cd', 'continuous integration', 'observability'] },
   'Cloud Computing': { label: 'cloud', branches: [], words: ['deploy', 'vercel', 'edge', 'cloud'] },
   Cybersecurity: { label: 'security', branches: [], words: ['security', 'auth'] },
   'UI/UX Design': { label: 'design', branches: [], words: ['css', 'tailwind', 'accessib', 'design'] },

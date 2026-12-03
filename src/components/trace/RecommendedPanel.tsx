@@ -10,8 +10,13 @@ const BTN =
 
 /** What to learn next, with the student's own saved order beside it. */
 export function RecommendedPanel() {
-  const { data, saveTrack } = useRecommendations();
-  if (!data) return null;
+  // Every button waits for the save in flight: each one builds the next list from the last reply.
+  const { data, loaded, saving, saveTrack } = useRecommendations();
+  if (!data) {
+    return loaded ? (
+      <p className="mb-3.5 text-[12.5px] text-[var(--ink-2)]">Could not load your recommendations. Reload to try again.</p>
+    ) : null;
+  }
 
   const ids = data.track.map((t) => t.nodeId);
   const move = (i: number, by: -1 | 1) => {
@@ -42,8 +47,9 @@ export function RecommendedPanel() {
                   </div>
                   <button
                     type="button"
+                    disabled={saving}
                     onClick={() => void saveTrack(saved ? ids.filter((id) => id !== r.nodeId) : [...ids, r.nodeId])}
-                    className="shrink-0 rounded-full px-3 py-1.5 text-[12px] font-bold text-[var(--ink)] transition-colors hover:bg-[var(--panel-2)]"
+                    className="shrink-0 rounded-full px-3 py-1.5 text-[12px] font-bold text-[var(--ink)] transition-colors hover:bg-[var(--panel-2)] disabled:opacity-50"
                     style={{ border: '1px solid var(--line-2)' }}
                   >
                     {saved ? 'Remove' : 'Add to my track'}
@@ -69,13 +75,13 @@ export function RecommendedPanel() {
                 <Link href={`/skills/${t.slug}`} className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-[var(--ink)]">
                   {t.name}
                 </Link>
-                <button type="button" aria-label={`Move ${t.name} up`} disabled={i === 0} onClick={() => move(i, -1)} className={BTN}>
+                <button type="button" aria-label={`Move ${t.name} up`} disabled={saving || i === 0} onClick={() => move(i, -1)} className={BTN}>
                   <ArrowUp size={14} />
                 </button>
-                <button type="button" aria-label={`Move ${t.name} down`} disabled={i === ids.length - 1} onClick={() => move(i, 1)} className={BTN}>
+                <button type="button" aria-label={`Move ${t.name} down`} disabled={saving || i === ids.length - 1} onClick={() => move(i, 1)} className={BTN}>
                   <ArrowDown size={14} />
                 </button>
-                <button type="button" aria-label={`Remove ${t.name}`} onClick={() => void saveTrack(ids.filter((id) => id !== t.nodeId))} className={BTN}>
+                <button type="button" aria-label={`Remove ${t.name}`} disabled={saving} onClick={() => void saveTrack(ids.filter((id) => id !== t.nodeId))} className={BTN}>
                   <X size={14} />
                 </button>
               </li>
