@@ -27,7 +27,8 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
 - [x] Shared design system - `src/components/app/ui` drives every zone
 - [x] Real data flow for progress, XP, streaks, the activity log, and the
       admin panel, all server-owned
-- [x] Server-side code grading in the Piston runner, a separate container (JavaScript, Python, Java, C, C++), with hidden test cases; `POST /api/grade` answers 503 unless `PISTON_URL` is set. Production has no runner configured yet
+- [x] Server-side code grading in the Piston runner, a separate container (JavaScript, Python, Java, C, C++), with hidden test cases; `POST /api/grade` answers 503 unless `PISTON_URL` is set.
+  Production has no runner configured yet
 - [x] Test suite - 496 unit tests across 40 files, 239 database tests across 31 files, 22 runner tests and 11 Playwright browser tests in 6 files, each run at desktop and phone width (all counted on 2026-12-03; the browser tests are `npm run test:e2e`, local database only); CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Piston, started in the job)
 - [ ] Line coverage was about 9% on 2026-12-01 and has not been re-measured
 - [x] Assessment engine: server-graded skill tests, a passing score completes the skill node, XP scaled by score; written answers marked by the AI or by an admin at `/admin/reviews`
@@ -42,7 +43,8 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
 - [x] One shared code editor, one paste policy, and `/codespaces` redirects to `/prove/code`
 - [x] Every graded code submission is kept (latest 30 per learner and challenge), with a History panel, Load and Download on the challenge screen
 - [x] The exercise page is a practice space with a sandboxed live preview; it grades nothing and awards nothing
-- [ ] Production has no code runner. Where to host one is undecided and it must be free; until then grading and the coding section are off there
+- [ ] Production has no code runner.
+  Where to host one is undecided and it must be free; until then grading and the coding section are off there
 - [ ] Coding challenges for skills other than `js-modern`
 - [ ] A browser test for the coding section of a skill test (the browser CI job has no runner)
 
@@ -213,7 +215,8 @@ A new account reads 0 rather than a flattering constant, and local-only state is
 - [ ] Production runner host, behind a proxy that checks `PISTON_TOKEN`; the host is undecided and must be free
 
 **Done when**: Users can take coding and quiz assessments, get graded, and have skills auto-complete on pass.
-**Status**: met in code. In production the coding parts are off until a runner is hosted.
+**Status**: met in code.
+In production the coding parts are off until a runner is hosted.
 A skill test has quiz 25, rapid-fire 25 and reasoning 50, plus coding 40 when a runner is configured and the skill has a challenge; the weights are relative, so a test scores the sections it was dealt.
 Only `js-modern` has a challenge today.
 Coding challenges are graded for real and pay XP, but passing one outside a test does not complete a skill node.

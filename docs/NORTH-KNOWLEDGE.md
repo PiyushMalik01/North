@@ -68,7 +68,8 @@ There is no separate backend service; the API is Next.js route handlers under `s
 - **Editor**: Monaco, through one shared component (`src/components/shared/CodeEditor.tsx`).
 - **Code runner**: Piston, a separate container that runs submitted code (section 7).
 - **Fonts**: self-hosted through `next/font/local` from `src/app/fonts`; the font variables are set on `<html>`.
-- **Tests**: Vitest for unit and database tests, Playwright for browser tests. CI runs three jobs, `Verify`, `Browser tests` and `Runner tests`, on GitHub Actions.
+- **Tests**: Vitest for unit and database tests, Playwright for browser tests.
+  CI runs three jobs, `Verify`, `Browser tests` and `Runner tests`, on GitHub Actions.
 - **Hosting target**: Vercel.
 
 ```
@@ -407,8 +408,10 @@ Test counts were measured again on 2026-12-03, after section 3.
 - Unit tests: 40 files, 496 tests, all passing (`npm test`).
 - Database tests (`npm run test:db`): 31 files, 239 tests, all passing, run against a throwaway database.
   Several runs at once deadlock on the shared test database, so give each run its own `TEST_DATABASE_URL`.
-- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 11 tests in 6 spec files, each run at a desktop width and at 400 px, so 22 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more. They only run against a local database.
-- Runner tests (`npm run test:runner`): 22 tests in `src/lib/grader/piston.runner.test.ts`, against a real Piston: each of the 3 challenges solved in all 5 languages, and 7 more (wrong answer, infinite loop, compile error, Java compile error, runtime error, no network, huge output). They are skipped when `PISTON_URL` is not set.
+- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 11 tests in 6 spec files, each run at a desktop width and at 400 px, so 22 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more.
+  They only run against a local database.
+- Runner tests (`npm run test:runner`): 22 tests in `src/lib/grader/piston.runner.test.ts`, against a real Piston: each of the 3 challenges solved in all 5 languages, and 7 more (wrong answer, infinite loop, compile error, Java compile error, runtime error, no network, huge output).
+  They are skipped when `PISTON_URL` is not set.
 - CI has three jobs, `Verify`, `Browser tests` and `Runner tests`.
   The browser job has no runner, so nothing there exercises the coding section of a skill test.
 - Lint: 0 errors, 2 warnings (`exhaustive-deps` in two GSAP hooks).
