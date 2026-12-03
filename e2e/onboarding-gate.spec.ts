@@ -22,8 +22,8 @@ test.describe('onboarding is enforced', () => {
     await forgetLearner();
     await withDb((db) =>
       db.query(
-        `INSERT INTO "User" (id, email, name, password)
-         SELECT 'e2e-onboarding-user', $1, 'Fresh', password FROM "User" WHERE email = $2`,
+        `INSERT INTO "User" (id, email, name, password, "updatedAt")
+         SELECT 'e2e-onboarding-user', $1, 'Fresh', password, now() FROM "User" WHERE email = $2`,
         [EMAIL, STUDENT_EMAIL]
       )
     );
