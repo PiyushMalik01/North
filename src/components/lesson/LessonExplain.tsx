@@ -8,8 +8,9 @@ import { useAbsorbXp } from './useAbsorbXp';
 import { EXPLAIN_BUTTON, LessonExplainResult } from './LessonExplainResult';
 
 const MAX = 200;
-// The mark can take a while; only say so when the answer is not instant, so a no-AI lesson never claims it.
+// Neutral copy on purpose: a lesson without AI is slow for other reasons too.
 const SLOW_MS = 1500;
+const SLOW_COPY = 'Still working. This can take a few seconds.';
 
 /**
  * "Say it straight": explain the lesson in your own words, then compare with
@@ -59,6 +60,8 @@ export function LessonExplain({ lessonId, prompt }: { lessonId: string; prompt: 
     if (!mounted.current) return;
     setBusy(false);
     if (!res.ok) return setError(res.message);
+    // The server keeps the marked sentence; show that one beside its mark.
+    setText(res.data.text);
     setModelAnswer(res.data.modelAnswer);
     if (res.data.ai) setAi(res.data.ai);
     // A pass has nothing left to earn. Otherwise the first call only reveals and the buttons give the verdict.
@@ -69,7 +72,7 @@ export function LessonExplain({ lessonId, prompt }: { lessonId: string; prompt: 
   const block = (e: React.SyntheticEvent) => e.preventDefault();
 
   return (
-    <section aria-labelledby="lesson-explain" className="mt-6 rounded-lg border border-[var(--border-color)] p-4">
+    <section aria-labelledby="lesson-explain" aria-busy={busy} className="mt-6 rounded-lg border border-[var(--border-color)] p-4">
       <h2 id="lesson-explain" className="text-[10px] uppercase tracking-[0.14em] text-[var(--text-muted)]">
         Say it straight
       </h2>
@@ -102,21 +105,19 @@ export function LessonExplain({ lessonId, prompt }: { lessonId: string; prompt: 
           <button
             type="button"
             aria-disabled={busy || !text.trim()}
-            aria-busy={busy}
             onClick={() => void send(false)}
             className={`${EXPLAIN_BUTTON} mt-3`}
           >
             {busy ? 'Checking' : 'Show the model answer'}
           </button>
-          {slow && (
-            <p role="status" className="mt-3 text-sm text-[var(--text-secondary)]">
-              North is reading your sentence. This can take a few seconds.
-            </p>
-          )}
+          {slow && <p className="mt-3 text-sm text-[var(--text-secondary)]">{SLOW_COPY}</p>}
         </>
       ) : (
         <LessonExplainResult modelAnswer={modelAnswer} ai={ai} verdict={verdict} busy={busy} onSelfCheck={(g) => void send(g)} />
       )}
+      <p role="status" className="sr-only">
+        {slow ? SLOW_COPY : ai ? `North's mark: ${ai.score} out of 100` : ''}
+      </p>
       {error && (
         <p role="alert" className="mt-3 text-xs text-[var(--text-secondary)]">
           {error}

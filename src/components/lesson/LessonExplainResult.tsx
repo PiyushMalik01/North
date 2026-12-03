@@ -26,7 +26,7 @@ export function LessonExplainResult({
   onSelfCheck: (gotIt: boolean) => void;
 }) {
   return (
-    <div role="status" className="mt-4 space-y-3">
+    <div className="mt-4 space-y-3">
       {ai && (
         <div>
           <p className={LABEL}>North&apos;s mark: {ai.score}/100</p>
