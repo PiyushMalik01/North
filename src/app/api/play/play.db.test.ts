@@ -110,11 +110,15 @@ function authored(kind: string, windowMs: number | null): CardDef<{ pick: string
 
 /** Register stand-in authored kinds for one test. */
 async function withKinds(kinds: Partial<Record<PlayKind, CardDef>>, run: () => Promise<void>) {
+  const before = { ...CARDS };
   Object.assign(CARDS, kinds);
   try {
     await run();
   } finally {
-    for (const kind of Object.keys(kinds) as PlayKind[]) delete CARDS[kind];
+    for (const kind of Object.keys(kinds) as PlayKind[]) {
+      if (before[kind]) CARDS[kind] = before[kind];
+      else delete CARDS[kind];
+    }
   }
 }
 
@@ -127,10 +131,10 @@ describe('play routes', () => {
     expect((await act('x', { action: 'open' })).status).toBe(401);
   });
 
-  it('reject an unknown kind, an unregistered kind and a bad action', async () => {
+  it('reject an unknown kind and a bad action, and have nothing for a locked path', async () => {
     await learner();
     expect((await issue({ kind: 'NOPE' })).status).toBe(400);
-    expect((await issue({ kind: 'PARSONS' })).status).toBe(404);
+    expect((await issue({ kind: 'PARSONS' })).status).toBe(409);
     expect((await act('x', { action: 'peek' })).status).toBe(400);
   });
 
