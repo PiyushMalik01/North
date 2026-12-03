@@ -50,7 +50,8 @@ export function NestDashboard() {
         </p>
       </motion.div>
 
-      <NextStep snap={snap} />
+      {/* Its fallback is a first-run guess, wrong for a learner whose progress is not here yet. */}
+      {snap.status === 'ready' && <NextStep snap={snap} />}
 
       {snap.status === 'failed' && <ProgressFailed />}
 

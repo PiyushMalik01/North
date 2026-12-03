@@ -69,7 +69,7 @@ export function parseNorMessage(raw: string): ParsedNor {
   const askMatch = text.match(/\[ask:(focus|level|timeline)\]/i);
   const ask = askMatch ? ASK_KEYS[askMatch[1].toLowerCase() as keyof typeof ASK_KEYS] : null;
   // A half-streamed or unknown tag is dropped too, so it never shows in the chat.
-  text = text.replace(/\[ask:[^\]]*\]?/gi, '');
+  text = text.replace(/\[ask:[^\]]*\]?|\[a?s?k?$/gi, '');
 
   const done = /\[done\]/i.test(text);
   text = text.replace(/\[done\]/gi, '');

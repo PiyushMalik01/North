@@ -18,5 +18,6 @@ describe('parseNorMessage', () => {
     expect(parseNorMessage('nice, you are set.\n[done]')).toMatchObject({ ask: null, done: true });
     expect(parseNorMessage('hm\n[ask:salary]')).toEqual({ text: 'hm', options: [], done: false, ask: null });
     expect(parseNorMessage('hm\n[ask:fo').text).toBe('hm');
+    expect(parseNorMessage('hm\n[as').text).toBe('hm');
   });
 });
