@@ -18,14 +18,14 @@
  */
 const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
 
+/** True when the URL points at this machine. An unparseable value is false. */
+export function isLoopbackUrl(url: string): boolean {
+  return URL.canParse(url) && LOCAL.test(new URL(url).origin);
+}
+
+// An unparseable value is no more usable than an absent one.
 function isLocal(url: string | undefined): boolean {
-  if (!url) return true;
-  try {
-    return LOCAL.test(new URL(url).origin);
-  } catch {
-    // An unparseable value is no more usable than an absent one.
-    return true;
-  }
+  return !url || !URL.canParse(url) || isLoopbackUrl(url);
 }
 
 export function siteUrl(): string {
