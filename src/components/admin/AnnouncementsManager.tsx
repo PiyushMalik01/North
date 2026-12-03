@@ -94,17 +94,27 @@ export default function AnnouncementsManager() {
 
       <ul className="space-y-3">
         {items?.map((a) => (
-          <li key={a.id} className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-card p-5">
+          <li
+            key={a.id}
+            className="flex flex-wrap items-start justify-between gap-4 rounded-lg border border-border bg-card p-5"
+          >
             <div className="min-w-0 flex-1 space-y-1">
               <p className="font-medium text-foreground">{a.title}</p>
-              {a.body && <p className="whitespace-pre-line text-sm text-muted-foreground">{a.body}</p>}
+              {a.body && (
+                <p className="whitespace-pre-line text-sm text-muted-foreground">{a.body}</p>
+              )}
               <p className="text-xs text-muted-foreground">
                 {a.kind.toLowerCase()} · {new Date(a.publishedAt).toLocaleString()} ·{' '}
                 {a.author ?? 'unknown author'} · read by {a.reads}
                 {a.link ? ` · links to ${a.link}` : ''}
               </p>
             </div>
-            <Button variant="outline" size="sm" disabled={busy === a.id} onClick={() => void withdraw(a)}>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy === a.id}
+              onClick={() => void withdraw(a)}
+            >
               Withdraw
             </Button>
           </li>

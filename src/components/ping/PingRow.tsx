@@ -2,7 +2,16 @@
 
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowUpRight, Award, Bell, CalendarClock, Flame, Megaphone, Users, Zap } from 'lucide-react';
+import {
+  ArrowUpRight,
+  Award,
+  Bell,
+  CalendarClock,
+  Flame,
+  Megaphone,
+  Users,
+  Zap,
+} from 'lucide-react';
 import { INK, PASTEL, type PastelKey } from '@/components/app/ui/palette';
 import type { PingKind } from '@/data/platform/ping';
 import type { InboxItem } from '@/lib/platform/notifications';
@@ -58,7 +67,10 @@ export function PingRow({ ping, onOpen }: { ping: InboxItem; onOpen: () => void 
             </span>
           )}
           {!ping.read && (
-            <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: PASTEL.pink.deco }}>
+            <span
+              className="h-1.5 w-1.5 shrink-0 rounded-full"
+              style={{ background: PASTEL.pink.deco }}
+            >
               <span className="sr-only">Unread</span>
             </span>
           )}
@@ -72,7 +84,8 @@ export function PingRow({ ping, onOpen }: { ping: InboxItem; onOpen: () => void 
           {ping.ago}
           {ping.link && (
             <>
-              <span aria-hidden>·</span> Open <ArrowUpRight size={11} strokeWidth={2.4} aria-hidden />
+              <span aria-hidden>·</span> Open{' '}
+              <ArrowUpRight size={11} strokeWidth={2.4} aria-hidden />
             </>
           )}
         </span>

@@ -43,7 +43,11 @@ export default function PingView() {
     { value: 'unread', label: 'Unread', count: unreadListed },
     { value: 'you', label: 'What you did', count: personalCount },
     ...pingKinds
-      .map((k) => ({ value: k.id, label: k.label, count: items.filter((p) => p.kind === k.id).length }))
+      .map((k) => ({
+        value: k.id,
+        label: k.label,
+        count: items.filter((p) => p.kind === k.id).length,
+      }))
       .filter((o) => o.count > 0),
   ];
 
@@ -54,7 +58,15 @@ export default function PingView() {
   };
 
   return (
-    <Page rail={<PingRail personalCount={personalCount} unreadCount={inbox.unread} loading={inbox.loading} />}>
+    <Page
+      rail={
+        <PingRail
+          personalCount={personalCount}
+          unreadCount={inbox.unread}
+          loading={inbox.loading}
+        />
+      }
+    >
       <PageHeader
         zone="ping"
         title="Your inbox"
@@ -97,20 +109,34 @@ export default function PingView() {
       {inbox.loading && items.length === 0 ? (
         <ul className="flex flex-col gap-2.5" aria-busy="true" aria-label="Loading your inbox">
           {[0, 1, 2].map((i) => (
-            <li key={i} className="h-[76px] animate-pulse rounded-[20px]" style={{ background: 'var(--panel-2)' }} />
+            <li
+              key={i}
+              className="h-[76px] animate-pulse rounded-[20px]"
+              style={{ background: 'var(--panel-2)' }}
+            />
           ))}
         </ul>
       ) : visible.length === 0 ? (
         <EmptyState
           icon={Bell}
           hue="pink"
-          title={tab === 'you' ? 'Nothing from you yet' : tab === 'all' ? 'Your inbox is empty' : 'Nothing here'}
+          title={
+            tab === 'you'
+              ? 'Nothing from you yet'
+              : tab === 'all'
+                ? 'Your inbox is empty'
+                : 'Nothing here'
+          }
           body={
             tab === 'you' || tab === 'all'
               ? 'Once you finish a lesson, pass an assessment or claim a quest, it shows up here. Reminders and announcements land here too.'
               : 'No messages match this filter. Switch to All to see everything.'
           }
-          action={tab === 'you' || tab === 'all' ? { label: 'Find something to do', href: '/trace' } : undefined}
+          action={
+            tab === 'you' || tab === 'all'
+              ? { label: 'Find something to do', href: '/trace' }
+              : undefined
+          }
         />
       ) : (
         <ul className="flex flex-col gap-2.5">

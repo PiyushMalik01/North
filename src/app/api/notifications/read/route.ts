@@ -10,7 +10,12 @@ export const dynamic = 'force-dynamic';
 const body = z.union([
   z.object({ all: z.literal(true) }).strict(),
   z
-    .object({ ids: z.array(z.string().regex(/^[na]:[A-Za-z0-9_-]{1,64}$/)).min(1).max(100) })
+    .object({
+      ids: z
+        .array(z.string().regex(/^[na]:[A-Za-z0-9_-]{1,64}$/))
+        .min(1)
+        .max(100),
+    })
     .strict(),
 ]);
 

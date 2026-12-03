@@ -109,7 +109,7 @@ export async function readInbox(userId: string, now = new Date()): Promise<Inbox
         link: n.link,
         at: n.createdAt.toISOString(),
         read: n.readAt !== null,
-      }),
+      })
     ),
     ...announcements.map(
       (a): InboxEntry => ({
@@ -121,7 +121,7 @@ export async function readInbox(userId: string, now = new Date()): Promise<Inbox
         link: a.link,
         at: a.publishedAt.toISOString(),
         read: a.reads.length > 0,
-      }),
+      })
     ),
   ].sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0));
 
@@ -140,9 +140,16 @@ export function splitIds(ids: string[]): { personal: string[]; announcements: st
 }
 
 /** Mark the given inbox ids read, or everything when `ids` is 'all'. Only the learner's own rows change. */
-export async function markRead(userId: string, ids: string[] | 'all', now = new Date()): Promise<void> {
+export async function markRead(
+  userId: string,
+  ids: string[] | 'all',
+  now = new Date()
+): Promise<void> {
   if (ids === 'all') {
-    await prisma.notification.updateMany({ where: { userId, readAt: null }, data: { readAt: now } });
+    await prisma.notification.updateMany({
+      where: { userId, readAt: null },
+      data: { readAt: now },
+    });
     const open = await prisma.announcement.findMany({
       where: { publishedAt: { lte: now }, reads: { none: { userId } } },
       select: { id: true },

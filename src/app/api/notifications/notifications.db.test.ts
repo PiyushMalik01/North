@@ -12,8 +12,18 @@ const read = (body: unknown) => READ(jsonRequest('/api/notifications/read', body
 describe('notify', () => {
   it('stores a message once per key', async () => {
     const user = await createUser();
-    const first = await notify(user.id, { kind: 'REMINDER', title: 'Study today', body: 'One hour', key: 'tt:1' });
-    const again = await notify(user.id, { kind: 'REMINDER', title: 'Study today', body: 'One hour', key: 'tt:1' });
+    const first = await notify(user.id, {
+      kind: 'REMINDER',
+      title: 'Study today',
+      body: 'One hour',
+      key: 'tt:1',
+    });
+    const again = await notify(user.id, {
+      kind: 'REMINDER',
+      title: 'Study today',
+      body: 'One hour',
+      key: 'tt:1',
+    });
     expect(first).not.toBeNull();
     expect(again).toBeNull();
     expect(await prisma.notification.count({ where: { userId: user.id } })).toBe(1);
@@ -32,7 +42,9 @@ describe('notify', () => {
 
   it('refuses an outside link and an empty title', async () => {
     const user = await createUser();
-    await expect(notify(user.id, { kind: 'SYSTEM', title: 'x', body: '', link: 'https://evil.example' })).rejects.toThrow();
+    await expect(
+      notify(user.id, { kind: 'SYSTEM', title: 'x', body: '', link: 'https://evil.example' })
+    ).rejects.toThrow();
     await expect(notify(user.id, { kind: 'SYSTEM', title: '  ', body: '' })).rejects.toThrow();
   });
 
@@ -49,7 +61,10 @@ describe('notify', () => {
       })),
     });
     expect(await prune(user.id)).toBe(5);
-    const oldest = await prisma.notification.findFirst({ where: { userId: user.id }, orderBy: { createdAt: 'asc' } });
+    const oldest = await prisma.notification.findFirst({
+      where: { userId: user.id },
+      orderBy: { createdAt: 'asc' },
+    });
     expect(oldest?.title).toBe('m5');
   });
 });
@@ -65,10 +80,18 @@ describe('GET /api/notifications', () => {
     const other = await createUser();
     await notify(other.id, { kind: 'SYSTEM', title: 'not mine', body: '' });
     await prisma.notification.create({
-      data: { userId: me.id, kind: 'REMINDER', title: 'old', body: '', createdAt: new Date(Date.now() - 60_000) },
+      data: {
+        userId: me.id,
+        kind: 'REMINDER',
+        title: 'old',
+        body: '',
+        createdAt: new Date(Date.now() - 60_000),
+      },
     });
     await prisma.announcement.create({ data: { title: 'to all', body: 'hello' } });
-    await prisma.announcement.create({ data: { title: 'future', body: '', publishedAt: new Date(Date.now() + 3_600_000) } });
+    await prisma.announcement.create({
+      data: { title: 'future', body: '', publishedAt: new Date(Date.now() + 3_600_000) },
+    });
 
     signInAs(me);
     const res = await get();
@@ -92,7 +115,9 @@ describe('POST /api/notifications/read', () => {
     const res = await read({ ids: [`n:${mine!.id}`, `n:${theirs!.id}`, `a:${ann.id}`] });
     expect(res.status).toBe(200);
     expect((await res.json()).unread).toBe(0);
-    expect((await prisma.notification.findUnique({ where: { id: theirs!.id } }))?.readAt).toBeNull();
+    expect(
+      (await prisma.notification.findUnique({ where: { id: theirs!.id } }))?.readAt
+    ).toBeNull();
 
     // A second mark is harmless.
     expect((await read({ ids: [`a:${ann.id}`] })).status).toBe(200);

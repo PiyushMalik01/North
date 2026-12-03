@@ -3,9 +3,12 @@ import { isInternalLink } from './types';
 import { splitIds } from './service';
 
 describe('isInternalLink', () => {
-  it.each(['/', '/skills/react', '/chart/timetable?day=2026-12-04', '/ping#top'])('accepts %s', (link) => {
-    expect(isInternalLink(link)).toBe(true);
-  });
+  it.each(['/', '/skills/react', '/chart/timetable?day=2026-12-04', '/ping#top'])(
+    'accepts %s',
+    (link) => {
+      expect(isInternalLink(link)).toBe(true);
+    }
+  );
 
   it.each([
     'https://evil.example',

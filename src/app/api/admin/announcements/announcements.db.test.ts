@@ -16,7 +16,9 @@ describe('/api/admin/announcements', () => {
     signInAs(await createUser());
     expect((await post({ title: 'x' })).status).toBe(403);
     signInAs(await createUser('TEACHER'));
-    expect((await GET(new Request('http://localhost/api/admin/announcements'), NO_PARAMS)).status).toBe(403);
+    expect(
+      (await GET(new Request('http://localhost/api/admin/announcements'), NO_PARAMS)).status
+    ).toBe(403);
   });
 
   it('publishes, lists with read counts, and withdraws', async () => {
@@ -29,8 +31,16 @@ describe('/api/admin/announcements', () => {
     const learner = await createUser();
     await prisma.announcementRead.create({ data: { userId: learner.id, announcementId: id } });
 
-    const list = await (await GET(new Request('http://localhost/api/admin/announcements'), NO_PARAMS)).json();
-    expect(list.items[0]).toMatchObject({ id, kind: 'EVENT', reads: 1, author: admin.name, link: '/flare' });
+    const list = await (
+      await GET(new Request('http://localhost/api/admin/announcements'), NO_PARAMS)
+    ).json();
+    expect(list.items[0]).toMatchObject({
+      id,
+      kind: 'EVENT',
+      reads: 1,
+      author: admin.name,
+      link: '/flare',
+    });
 
     expect((await del(id)).status).toBe(200);
     expect(await prisma.announcementRead.count()).toBe(0);

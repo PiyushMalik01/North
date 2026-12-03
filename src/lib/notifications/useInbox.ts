@@ -22,7 +22,12 @@ async function getInbox(): Promise<InboxPayload | null> {
  * screen shows as a failure, never as an empty inbox.
  */
 export function useServerInbox() {
-  return useQuery({ queryKey: INBOX_KEY, queryFn: getInbox, staleTime: 30_000, refetchInterval: 120_000 });
+  return useQuery({
+    queryKey: INBOX_KEY,
+    queryFn: getInbox,
+    staleTime: 30_000,
+    refetchInterval: 120_000,
+  });
 }
 
 /** Mark some entries read, or all of them. The server answers with the new inbox. */

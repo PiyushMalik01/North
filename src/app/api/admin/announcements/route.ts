@@ -4,12 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/api/guard';
 import { route, readJson } from '@/lib/api/errors';
 import { enforce } from '@/lib/api/rate-limit';
-import {
-  BODY_MAX,
-  NOTIFICATION_KINDS,
-  TITLE_MAX,
-  isInternalLink,
-} from '@/lib/notifications/types';
+import { BODY_MAX, NOTIFICATION_KINDS, TITLE_MAX, isInternalLink } from '@/lib/notifications/types';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,7 +41,9 @@ const createSchema = z
       .string()
       .trim()
       .max(300)
-      .refine((v) => v === '' || isInternalLink(v), { message: 'Link must be an in-app path such as /skills' })
+      .refine((v) => v === '' || isInternalLink(v), {
+        message: 'Link must be an in-app path such as /skills',
+      })
       .optional(),
     /** Optional future publish time; defaults to now. */
     publishAt: z.iso.datetime().optional(),
