@@ -54,13 +54,15 @@ export function useActivityLog(): {
   activity: ActivityLog;
   events: ActivityEvent[];
   loading: boolean;
+  /** The request failed, so the empty log is not a real zero. */
+  failed: boolean;
 } {
   const { data, isPending } = useActivityQuery();
 
   const activity = useMemo<ActivityLog>(() => toActivityLog(data?.days ?? []), [data]);
   const events = useMemo<ActivityEvent[]>(() => toEvents(data?.trail ?? []), [data]);
 
-  return { activity, events, loading: isPending };
+  return { activity, events, loading: isPending, failed: !isPending && data == null };
 }
 
 /** Fold the server's per-day rows into the log shape `buildSnapshot` expects. */

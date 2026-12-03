@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildSnapshot, formatMinutes, availableNodes, shortestStarter } from './metrics';
+import { buildSnapshot, formatMinutes, availableNodes, shortestStarter, loadStatus } from './metrics';
 import type { NodeState, SkillNodeSummary, SkillTreeDTO } from '@/lib/skills/types';
 import { contentSeed } from '@/data/platform/content';
 import type { ActivityLog } from '@/lib/platform/activity';
@@ -280,5 +280,13 @@ describe('quests', () => {
   it('reports nothing before the quests have loaded', () => {
     expect(snap().questsReady).toBe(0);
     expect(snap().questXpAvailable).toBe(0);
+  });
+});
+
+describe('loadStatus', () => {
+  it('is loading until progress arrives, and failed only after a failed load', () => {
+    expect(loadStatus({ hydrated: false, loadFailed: false })).toBe('loading');
+    expect(loadStatus({ hydrated: false, loadFailed: true })).toBe('failed');
+    expect(loadStatus({ hydrated: true, loadFailed: false })).toBe('ready');
   });
 });

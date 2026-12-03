@@ -245,8 +245,23 @@ function pickNextStep(args: {
   };
 }
 
+export type LoadStatus = 'loading' | 'ready' | 'failed';
+
+/** Whether the learner's progress is here, on its way, or not coming. */
+export function loadStatus(s: { hydrated: boolean; loadFailed: boolean }): LoadStatus {
+  if (s.hydrated) return 'ready';
+  return s.loadFailed ? 'failed' : 'loading';
+}
+
+export function useLoadStatus(): LoadStatus {
+  const hydrated = useProgressStore((s) => s.hydrated);
+  const loadFailed = useProgressStore((s) => s.loadFailed);
+  return loadStatus({ hydrated, loadFailed });
+}
+
 /** The one hook every zone uses to talk about the learner. */
-export function useSnapshot(): Snapshot {
+export function useSnapshot(): Snapshot & { status: LoadStatus } {
+  const status = useLoadStatus();
   const xp = useProgressStore((s) => s.xp);
   // The per-day log is the server's, not the browser's. See useActivityLog.
   const { activity } = useActivityLog();
@@ -259,7 +274,7 @@ export function useSnapshot(): Snapshot {
   const courses = useContentStore((s) => s.courses);
   const materials = useContentStore((s) => s.materials);
 
-  return useMemo(
+  const snap = useMemo(
     () =>
       buildSnapshot({
         xp,
@@ -284,6 +299,7 @@ export function useSnapshot(): Snapshot {
       materials,
     ]
   );
+  return useMemo(() => ({ ...snap, status }), [snap, status]);
 }
 
 /** Pure builder — exported so it can be tested without React. */

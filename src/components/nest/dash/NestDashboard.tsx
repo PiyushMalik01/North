@@ -10,13 +10,14 @@ import { CourseShelf } from './CourseShelf';
 import { ProfileRail } from './ProfileRail';
 import { NextStep } from './NextStep';
 import { FirstRun } from './FirstRun';
+import { ProgressFailed } from './ProgressFailed';
 
 /** Time of day never changes under us mid-session, so there is nothing to subscribe to. */
 const subscribeNever = () => () => {};
 const greetingOnServer = () => 'Welcome back';
 
 /**
- * nest — the home dashboard.
+ * nest - the home dashboard.
  *
  * The layout is the reference's: one content column plus a profile rail. What
  * changed is everything inside it. Every figure now comes from
@@ -51,7 +52,9 @@ export function NestDashboard() {
 
       <NextStep snap={snap} />
 
-      {snap.isNewcomer ? (
+      {snap.status === 'failed' && <ProgressFailed />}
+
+      {snap.status === 'ready' && snap.isNewcomer ? (
         // FirstRun explains the loop and hands over three beginner picks. The
         // full shelf still follows it, so the catalog is reachable from the
         // dashboard on day one rather than only after the first course.
@@ -67,6 +70,8 @@ export function NestDashboard() {
 
 /** One sentence of orientation, true for this learner today. */
 function summarise(snap: ReturnType<typeof useSnapshot>): string {
+  if (snap.status === 'loading') return 'Loading your progress.';
+  if (snap.status === 'failed') return 'Your progress is not available right now.';
   if (snap.isNewcomer) {
     return `Nothing on your record yet. Your library has ${snap.courses.all.length} courses and your path has ${snap.nodes.total} skills. Here is how to start.`;
   }

@@ -22,7 +22,9 @@ const RANGES = [
 ] as const;
 
 export function ActivityCard() {
-  const { activity } = useActivityLog();
+  const { activity, loading, failed } = useActivityLog();
+  // Not a real zero until the server has answered.
+  const pending = loading || failed;
   const [rangeKey, setRangeKey] = useState<'7' | '30'>('7');
   const reduce = useReducedMotion();
 
@@ -31,7 +33,7 @@ export function ActivityCard() {
   const sum = total(activity, keys);
   const days = activeCount(activity, keys);
   const max = Math.max(1, ...keys.map((k) => dayOf(activity, k).xp));
-  const empty = sum.xp === 0;
+  const empty = !pending && sum.xp === 0;
 
   return (
     <div className="rounded-[20px] p-[18px]" style={{ background: 'var(--panel)' }}>
@@ -66,14 +68,14 @@ export function ActivityCard() {
       <div className="mt-2 flex items-baseline gap-2">
         <AnimatePresence mode="wait" initial={false}>
           <motion.span
-            key={`${rangeKey}-${sum.xp}`}
+            key={`${rangeKey}-${pending ? '-' : sum.xp}`}
             className="text-[24px] font-extrabold tabular-nums text-[var(--ink)]"
             initial={reduce ? false : { opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={reduce ? undefined : { opacity: 0, y: -6 }}
             transition={{ duration: 0.18 }}
           >
-            {sum.xp.toLocaleString()}
+            {pending ? '-' : sum.xp.toLocaleString()}
           </motion.span>
         </AnimatePresence>
         <span className="text-[12px] font-semibold text-[var(--ink-2)]">
@@ -84,7 +86,7 @@ export function ActivityCard() {
       <div className="mt-3 flex h-[62px] items-end gap-[3px]" aria-hidden>
         {keys.map((key, i) => {
           const day = dayOf(activity, key);
-          const h = day.xp > 0 ? 8 + (day.xp / max) * 50 : 3;
+          const h = !pending && day.xp > 0 ? 8 + (day.xp / max) * 50 : 3;
           const isToday = i === keys.length - 1;
           return (
             <motion.span
@@ -92,7 +94,7 @@ export function ActivityCard() {
               className="min-w-0 flex-1 rounded-full"
               style={{
                 background:
-                  day.xp > 0
+                  !pending && day.xp > 0
                     ? isToday
                       ? 'var(--active)'
                       : PASTEL.purple.deco
@@ -109,7 +111,11 @@ export function ActivityCard() {
       </div>
 
       <p className="mt-2.5 text-[11.5px] font-medium leading-[1.45] text-[var(--ink-2)]">
-        {empty
+        {pending
+          ? failed
+            ? 'Could not load your activity.'
+            : 'Loading your activity.'
+          : empty
           ? 'Nothing logged yet. Finish one lesson and this fills in from tomorrow.'
           : `Active on ${days} of the last ${range.days} days · ${sum.materials} lesson${sum.materials === 1 ? '' : 's'}, ${sum.proves} assessment${sum.proves === 1 ? '' : 's'}.`}
       </p>
