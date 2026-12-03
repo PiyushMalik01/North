@@ -51,7 +51,7 @@ export function QuestCard({ quest }: QuestCardProps) {
           <p className="mt-0.5 text-[12.5px] leading-[1.45] text-[var(--ink-2)]">{quest.detail}</p>
         </div>
         <Chip variant={isClaimed ? 'quiet' : 'solid'} hue={isClaimable ? 'mint' : 'gold'}>
-          +{quest.xp} xp
+          {isClaimed ? 'done' : 'practice'}
         </Chip>
       </div>
 
@@ -103,9 +103,9 @@ export function QuestCard({ quest }: QuestCardProps) {
       <div className="flex items-center justify-between gap-3">
         <span className="text-[11.5px] font-semibold text-[var(--ink-2)]">
           {isClaimed
-            ? `Claimed · ${quest.xp} xp banked`
+            ? 'Done'
             : isClaimable
-              ? 'Every step done — the XP is yours'
+              ? 'Every step done'
               : `${remaining} step${remaining === 1 ? '' : 's'} to go`}
         </span>
 
@@ -125,7 +125,7 @@ export function QuestCard({ quest }: QuestCardProps) {
             }
           >
             {isClaimable && <Gift size={13} strokeWidth={2.3} />}
-            {isClaimable ? `Claim ${quest.xp} xp` : 'Locked'}
+            {isClaimable ? 'Mark as done' : 'Locked'}
           </button>
         )}
       </div>

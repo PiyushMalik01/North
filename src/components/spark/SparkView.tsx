@@ -34,7 +34,7 @@ const GROUPS: { type: QuestType; label: string; icon: typeof Flame; hint: string
     type: 'weekly',
     label: 'Weekly',
     icon: CalendarDays,
-    hint: 'Resets on Monday. Bigger asks, bigger XP.',
+    hint: 'Resets on Monday. Bigger asks.',
   },
   {
     type: 'milestone',
@@ -85,7 +85,7 @@ export function SparkView() {
       <PageHeader
         zone="spark"
         title="Quests"
-        lead="Small goals that pay XP. They exist so a short session still counts for something — tick the steps as you do them, then claim."
+        lead="Small goals so a short session still counts for something. Tick the steps as you do them. Quests are remembered on this device and do not add XP yet."
       />
 
       <Pills
@@ -161,8 +161,8 @@ function SparkRail({
         </p>
         <p className="mt-2.5 text-[12px] leading-[1.5]" style={{ color: inkAlpha(0.66) }}>
           {claimable > 0
-            ? 'You have done the work. Claiming banks the XP against your level.'
-            : `${snap.questXpAvailable} xp is still sitting in quests you have not finished.`}
+            ? 'You have done the work. Mark them done to clear the list.'
+            : 'Finish every step of a quest to mark it done.'}
         </p>
       </div>
 
