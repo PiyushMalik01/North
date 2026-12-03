@@ -91,7 +91,8 @@ export const GET = route(async () => {
   const since = new Date(`${days[0]}T00:00:00.000Z`);
 
   // Grouped in the database: a heavy user logs thousands of rows in the window.
-  // Minutes are joined from `Material.minutes` for the ticked and un-ticked materials.
+  // Minutes are joined from `Material.minutes` for completed materials, and for un-ticked ones only when
+  // their completion is also inside the window.
   const [rows, trail, totalEvents] = await Promise.all([
     prisma.$queryRaw<{ day: string; action: string; n: number; xp: number; minutes: number }[]>`
       SELECT to_char(date_trunc('day', l."createdAt"), 'YYYY-MM-DD') AS day, l.action,
@@ -99,7 +100,11 @@ export const GET = route(async () => {
         COALESCE(SUM(m.minutes), 0)::int AS minutes
       FROM "ActivityLog" l
       LEFT JOIN "Material" m ON m.id = l.details->>'materialId'
-        AND l.action IN ('material.completed', 'material.uncompleted')
+        AND (l.action = 'material.completed' OR (l.action = 'material.uncompleted' AND EXISTS (
+          SELECT 1 FROM "ActivityLog" c
+          WHERE c."userId" = l."userId" AND c.action = 'material.completed'
+            AND c.details->>'materialId' = l.details->>'materialId'
+            AND c."createdAt" >= ${since})))
       WHERE l."userId" = ${user.id} AND l."createdAt" >= ${since}
       GROUP BY 1, 2`,
     prisma.activityLog.findMany({

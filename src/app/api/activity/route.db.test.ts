@@ -6,6 +6,7 @@ import { signInAs } from '@/test/db/session';
 
 describe('GET /api/activity', () => {
   it('sums each UTC day from the log, with minutes from the material', async () => {
+    const today = new Date().toISOString().slice(0, 10);
     const user = await createUser();
     const other = await createUser();
     const course = await createCourse({ materials: 2 });
@@ -32,7 +33,6 @@ describe('GET /api/activity', () => {
     signInAs(user);
     const body = await (await GET(getRequest('/api/activity'), NO_PARAMS)).json();
 
-    const today = new Date().toISOString().slice(0, 10);
     expect(body.calendar).toHaveLength(35);
     expect(body.calendar.find((d: { day: string }) => d.day === today).count).toBe(5);
     expect(body.days.find((d: { day: string }) => d.day === today)).toEqual({
@@ -44,5 +44,46 @@ describe('GET /api/activity', () => {
       quests: 1,
     });
     expect(body.totalEvents).toBe(6);
+  });
+
+  it('gives no minutes back for an un-tick whose completion is outside the window', async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const user = await createUser();
+    const course = await createCourse({ materials: 2 });
+    const materialId = course.materials[0].id;
+    const ticked = course.materials[1];
+    await prisma.activityLog.create({
+      data: {
+        userId: user.id,
+        action: 'material.completed',
+        xpEarned: 10,
+        details: { materialId },
+        createdAt: new Date(Date.now() - 60 * 86_400_000),
+      },
+    });
+    await prisma.activityLog.create({
+      data: {
+        userId: user.id,
+        action: 'material.completed',
+        xpEarned: 10,
+        details: { materialId: ticked.id },
+      },
+    });
+    await prisma.activityLog.create({
+      data: {
+        userId: user.id,
+        action: 'material.uncompleted',
+        xpEarned: -10,
+        details: { materialId },
+      },
+    });
+
+    signInAs(user);
+    const body = await (await GET(getRequest('/api/activity'), NO_PARAMS)).json();
+
+    expect(body.days.find((d: { day: string }) => d.day === today)).toMatchObject({
+      minutes: ticked.minutes,
+      materials: 0,
+    });
   });
 });
