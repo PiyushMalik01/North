@@ -13,7 +13,7 @@ Audit and remaining work: `docs/audit/2026-08-22-audit-and-fix-plan.md` (this fi
 
 ---
 
-## Current State (August 2026, updated 2026-12-03 after the code runner, the coding section, Section 4 and Section 8)
+## Current State (August 2026, updated 2026-12-04 after the code runner, the coding section, Sections 4, 5 and 8)
 
 The foundation is no longer missing.
 North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 56 API route handler files, and a signed-in product of 30+ pages across 13 zones on one design system.
@@ -46,6 +46,7 @@ CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Pist
 - [x] Section 4, feature 2c - known skills and the five-question placement check (merged 2026-12-03, #39); a pass skips prerequisites and pays no XP
 - [x] Section 4, feature 2d - optional personality steps in onboarding and the onboarding gate (merged 2026-12-03, #48); the public cached skill pages are not gated
 - [x] Section 8 - community completion (merged 2026-12-03, #42 to #44, #49, #51, #53, #54, #56 to #58 and #60): create, search, join and leave communities; start direct and group chats, block people; nested replies to 4 levels, awards and social points; an automatic first pass for moderation; hubs with a shared progress board
+- [x] Section 5 - notes and videos (2026-12-04): lesson page with Markdown notes and embedded videos, checkpoints, Say it straight, helpful feedback, AI-drafted notes with an admin review queue at `/admin/lessons`, and seeded notes, videos and checkpoints
 - [ ] Not built in the community: editing or deleting a community, private or college-gated communities, reporting chat messages, real-time push in chat, a cap on social points from votes, and the play layer mechanics that build on hubs
 - [ ] The shared database needs `npm run db:seed` (skills, questions, quests) from the owner's side, or skill tests have no questions
 - [x] Skill tests have a coding section (relative weight 40), dealt only where a runner is configured and the skill has a challenge; so far only `js-modern` has one
@@ -252,11 +253,23 @@ The `Grader` interface keeps the runner swappable; the remaining work is a produ
 - [x] External link cards, provider logos and course thumbnails
 - [x] The provider's official module curriculum on the course page
 - [x] Mark as read/completed tracking, with the server recording the time
-- [ ] Markdown rendering for notes
+- [x] Markdown rendering for notes (the lesson page, `src/components/shared/Markdown`)
 - [x] Video embed support (`trace/VideoEmbed.tsx`, click-to-play YouTube)
 
 **Status**: largely met.
 A failed content fetch keeps what is already on screen rather than blanking the library.
+
+### 5.3 - Notes and videos (Section 5, 2026-12-04)
+- [x] Lesson page `/skills/[slug]/lessons/[key]`: Markdown note or a `youtube-nocookie.com` video, an origin label, previous and next links
+- [x] Checkpoint: one multiple-choice question per lesson, graded on the server, 2 XP for a correct first answer
+- [x] Say it straight: the learner explains in their own words (paste blocked), sees the model answer, and 2 XP once for "I got it"
+- [x] Helpful or not helpful feedback per learner and lesson
+- [x] AI-drafted notes (`POST /api/admin/lessons/drafts`) stay drafts until an admin publishes them
+- [x] Review queue at `/admin/lessons`: drafts, and published lessons with 2 or more "not helpful" marks since the last review
+- [x] Seeded content: 25 North notes, 21 YouTube videos and 119 checkpoints
+- [ ] Timers (waits for calm mode)
+- [ ] AI marking of Say it straight (waits for Section 6)
+- [ ] The other wave 2 mechanics
 
 ---
 
