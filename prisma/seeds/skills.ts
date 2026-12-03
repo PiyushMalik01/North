@@ -4,7 +4,7 @@ import {
   curriculum,
   type CurriculumSkill,
   type LessonKind,
-} from '../../src/data/curriculum';
+} from './data/curriculum';
 import { log } from './context';
 
 /**
