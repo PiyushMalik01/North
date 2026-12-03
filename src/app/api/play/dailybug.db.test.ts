@@ -2,17 +2,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { GET as getBug } from './dailybug/route';
 import { GET as getBoard } from './speedboard/route';
+import { POST as postIssue } from './prompts/route';
+import { POST as postStack } from './stack/route';
+import { GET as getPost } from '../huddle/posts/[id]/route';
 import { POST as postPrompt } from './prompts/[id]/route';
 import { pairOf } from '@/lib/friends/service';
 import { NO_PARAMS, createUser, getRequest, jsonRequest } from '@/test/db/helpers';
 import { signInAs, signOut } from '@/test/db/session';
 import { bugHuntCard } from '@/lib/play/cards-code';
+import { todaysBugRef } from '@/lib/play/bugday';
+import { answerPrompt } from '@/lib/play/service';
+import { siteUrl } from '@/lib/site-url';
 import type { DailyBugDTO } from '@/lib/play/dailybug';
 import type { SpeedRow } from '@/lib/play/speedboard';
 import type { AnswerResult } from '@/lib/play/types';
 
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const act = (id: string, body: unknown) => postPrompt(jsonRequest(`/api/play/prompts/${id}`, body), ctx(id));
+const issue = (body: unknown) => postIssue(jsonRequest('/api/play/prompts', body), NO_PARAMS);
 const open = (id: string) => act(id, { action: 'open' });
 const pick = (id: string, line: number | null) => act(id, { action: 'answer', response: { line } });
 const readBug = async () => (await getBug(getRequest('/api/play/dailybug'), NO_PARAMS)).json() as Promise<DailyBugDTO>;
@@ -70,7 +77,7 @@ describe('the daily bug', () => {
     expect(paid._sum.xpEarned).toBe(5);
     const done = await readBug();
     expect(done).toMatchObject({ state: 'done', solved: true, xp: 5 });
-    expect(done.share).toMatch(/^North bug #\d+: found it\n/);
+    expect(done.share).toBe(`North bug #${done.number}: found it\n${siteUrl()}`);
     expect(await prisma.dailyPuzzleAttempt.findFirstOrThrow({ where: { userId: user.id } })).toMatchObject({
       tries: 1,
       solved: true,
@@ -84,10 +91,7 @@ describe('the daily bug', () => {
     expect(await res.json()).toMatchObject({ correct: false, xp: 0 });
     const done = await readBug();
     expect(done).toMatchObject({ state: 'done', solved: false, xp: 0 });
-    expect(done.share).toMatch(/^North bug #\d+: missed it\n\S+$/);
-    expect(done.share).not.toMatch(/line|\d+:\s*\S*\d/i);
-    const puzzle = await prisma.dailyPuzzle.findFirstOrThrow({ where: { kind: 'BUG_HUNT' } });
-    expect(done.share).not.toContain(puzzle.ref);
+    expect(done.share).toBe(`North bug #${done.number}: missed it\n${siteUrl()}`);
   });
 
   it('pays nothing when the same item is answered in the arcade the same day', async () => {
@@ -120,6 +124,8 @@ describe('the daily bug', () => {
     await open(bug.promptId);
     vi.setSystemTime(Date.UTC(2026, 11, 10, 18, 30, 0));
     expect((await pick(bug.promptId, 0)).status).toBe(409);
+    expect((await prisma.playPrompt.findUniqueOrThrow({ where: { id: bug.promptId } })).answeredAt).toBeNull();
+    expect(await prisma.activityLog.count({ where: { userId: user.id } })).toBe(0);
     expect((await readBug()).promptId).not.toBe(bug.promptId);
     vi.setSystemTime(Date.UTC(2026, 11, 10, 18, 29, 59));
     expect((await pick(bug.promptId, await bugLineOf(bug.promptId))).status).toBe(200);
@@ -157,16 +163,81 @@ describe('the daily bug', () => {
     const [a, b] = [await createUser(), await createUser()];
     await createUser('ADMIN');
     await prisma.community.create({ data: { slug: 'daily-bug', name: 'Daily Bug', description: 'x' } });
-    const ids: string[] = [];
+    const ids: [string, string][] = [];
     for (const u of [a, b]) {
       signInAs(u);
       const bug = await readBug();
       await open(bug.promptId);
-      ids.push(bug.promptId);
+      ids.push([u.id, bug.promptId]);
     }
-    signInAs(a);
-    await Promise.all(ids.map((id) => pick(id, 0)));
+    await Promise.all(ids.map(([userId, id]) => answerPrompt(userId, id, { line: 0 })));
     expect(await prisma.post.count()).toBe(1);
+  });
+});
+
+let slugs = 0;
+/** A learner with an open `js-modern` node, so the arcade and the Stack can deal bug hunt cards. */
+async function bugLearner() {
+  slugs += 1;
+  const user = await createUser();
+  const tree = await prisma.skillTree.create({
+    data: { slug: `bt-${slugs}-${Date.now()}`, name: 'T', description: 'T', category: 'Test', published: true },
+  });
+  await prisma.skillNode.create({
+    data: { slug: 'js-modern', name: 'js', description: 'd', estimatedHours: 1, difficulty: 'BEGINNER', treeId: tree.id },
+  });
+  signInAs(user);
+  return user;
+}
+
+describe('the day’s bug stays out of the arcade and the Stack', () => {
+  it('is never issued as an arcade card or dealt in the Stack on its own day', async () => {
+    const user = await bugLearner();
+    const ref = todaysBugRef(new Date());
+    for (let i = 0; i < 25; i += 1) expect((await issue({ kind: 'BUG_HUNT' })).status).toBe(200);
+    await postStack(jsonRequest('/api/play/stack', {}), NO_PARAMS);
+    const dealt = await prisma.playPrompt.findMany({ where: { userId: user.id }, select: { ref: true } });
+    expect(dealt.length).toBeGreaterThan(25);
+    expect(dealt.map((d) => d.ref)).not.toContain(ref);
+  });
+
+  it('still pays an ordinary bug hunt card 4', async () => {
+    await bugLearner();
+    const id = ((await (await issue({ kind: 'BUG_HUNT' })).json()) as { promptId: string }).promptId;
+    await open(id);
+    const res = (await (await pick(id, await bugLineOf(id))).json()) as AnswerResult;
+    expect(res).toMatchObject({ correct: true, xp: 4 });
+  });
+});
+
+describe('the discussion thread', () => {
+  const read = (id: string) => getPost(getRequest(`/api/huddle/posts/${id}`), { params: Promise.resolve({ id }) });
+
+  it('is shut until the learner has answered, and an ordinary post is not affected', async () => {
+    const [first, late] = [await createUser(), await createUser()];
+    await createUser('ADMIN');
+    const community = await prisma.community.create({ data: { slug: 'daily-bug', name: 'Daily Bug', description: 'x' } });
+    const ordinary = await prisma.post.create({
+      data: { communityId: community.id, authorId: first.id, title: 't', body: 'b' },
+    });
+    await play(first.id, true); // the first finisher makes the day's post
+    const post = await prisma.post.findFirstOrThrow({ where: { id: { startsWith: 'daily-bug-' } } });
+    signInAs(late);
+    expect((await read(post.id)).status).toBe(403);
+    expect((await read(ordinary.id)).status).toBe(200);
+    await readBug();
+    expect((await read(post.id)).status).toBe(403); // reading the bug is not trying it
+    await play(late.id, true);
+    expect((await read(post.id)).status).toBe(200);
+  });
+
+  it('opens after a wrong pick too', async () => {
+    const user = await createUser();
+    await createUser('ADMIN');
+    await prisma.community.create({ data: { slug: 'daily-bug', name: 'Daily Bug', description: 'x' } });
+    await play(user.id, false);
+    const post = await prisma.post.findFirstOrThrow();
+    expect((await read(post.id)).status).toBe(200);
   });
 });
 
