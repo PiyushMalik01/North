@@ -30,7 +30,7 @@ export const REGEX_ITEMS: RegexItem[] = [
       ...no('5876543210', '98765 43210', '987654321', '98765432101', '+92 9876543210', '0 9876543210', '919876543210', '+91 987654321a'),
     ],
     explanation:
-      'The number is ten digits and the first digit is 6, 7, 8 or 9. An optional +91 with a space or dash may come before it.',
+      'The number is ten digits and the first digit is 6, 7, 8 or 9. It may start with +91, and after +91 one space or dash is allowed but not required.',
   },
   {
     key: 'regex:hex-colour',

@@ -82,7 +82,7 @@ export const BIG_O_ITEMS: BigOItem[] = [
     answer: 'O(n^2)',
     trace: nested((i) => i + 1),
     explanation:
-      'Each item is compared with all the items after it. That is about half of n times n, and constants do not count, so it is still n squared.',
+      'In the worst case, when there is no duplicate, each item is compared with all the items after it. That is about half of n times n, and constants do not count, so it is still n squared.',
   },
   {
     key: 'bigo:doubling-passes',
@@ -110,7 +110,7 @@ export const BIG_O_ITEMS: BigOItem[] = [
     skill: SKILL,
     title: 'Count the pairs out of order',
     code:
-      'function countSwaps(arr) {\n  let count = 0;\n  for (let i = 0; i < arr.length - 1; i++) {\n    for (let j = 0; j < arr.length - 1 - i; j++) {\n      if (arr[j] > arr[j + 1]) count++;\n    }\n  }\n  return count;\n}',
+      'function countOutOfOrder(arr) {\n  let count = 0;\n  for (let i = 0; i < arr.length - 1; i++) {\n    for (let j = 0; j < arr.length - 1 - i; j++) {\n      if (arr[j] > arr[j + 1]) count++;\n    }\n  }\n  return count;\n}',
     answer: 'O(n^2)',
     trace: adjacent(),
     explanation:
