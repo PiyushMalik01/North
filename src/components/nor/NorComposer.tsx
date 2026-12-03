@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, Square } from 'lucide-react';
 
 interface NorComposerProps {
-  onSend: (text: string) => void;
+  /** Returns false when the message was refused, so the draft is kept. */
+  onSend: (text: string) => boolean | void;
   /** Present while a reply is streaming and can be stopped. */
   onStop?: () => void;
   streaming: boolean;
@@ -18,14 +19,16 @@ export function NorComposer({ onSend, onStop, streaming, disabled, placeholder, 
   const [draft, setDraft] = useState('');
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
+  // Disabling the box drops its focus to the page; give it back when it opens again.
   useEffect(() => {
-    if (autoFocus) inputRef.current?.focus();
-  }, [autoFocus]);
+    if (autoFocus && !disabled && (!document.activeElement || document.activeElement === document.body)) {
+      inputRef.current?.focus();
+    }
+  }, [autoFocus, disabled]);
 
   function submit() {
     if (!draft.trim() || disabled) return;
-    onSend(draft);
-    setDraft('');
+    if (onSend(draft) !== false) setDraft('');
   }
 
   return (

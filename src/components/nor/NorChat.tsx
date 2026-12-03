@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NorBubble, type ChatMessage } from './NorBubble';
 import { NorComposer } from './NorComposer';
 
@@ -9,7 +9,7 @@ export type { ChatMessage };
 interface NorChatProps {
   messages: ChatMessage[];
   streaming: boolean;
-  onSend: (text: string) => void;
+  onSend: (text: string) => boolean | void;
   onStop?: () => void;
   placeholder: string;
   /** Locks the message box, for example while a conversation is being cleared. */
@@ -53,8 +53,19 @@ export function NorChat({
 
   const last = messages[messages.length - 1];
 
+  // Say once, for screen readers, that a reply has finished.
+  const [announce, setAnnounce] = useState('');
+  const [wasStreaming, setWasStreaming] = useState(streaming);
+  if (wasStreaming !== streaming) {
+    setWasStreaming(streaming);
+    setAnnounce(!streaming && last?.role === 'assistant' && last.content ? 'Nor replied' : '');
+  }
+
   return (
     <>
+      <p role="status" className="sr-only">
+        {announce}
+      </p>
       <div ref={scrollRef} className="no-scrollbar min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {messages.length === 0 ? (
           empty

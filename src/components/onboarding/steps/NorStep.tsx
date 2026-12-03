@@ -2,8 +2,6 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
-import { cn } from '@/lib/utils';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { computeProfile } from '@/lib/onboarding/profile';
 import { parseNorMessage } from '@/lib/onboarding/norPrompt';
@@ -11,6 +9,9 @@ import { readSSE } from '@/lib/utils/parseSSE';
 import type { OnboardingProfile } from '@/types';
 import { NorChat, type ChatMessage } from '@/components/nor/NorChat';
 import { NorHeader, NorSkip } from './NorSkip';
+import { NorIntro } from './NorIntro';
+import { NorChips } from './NorChips';
+import { NorEnter } from './NorEnter';
 
 interface Msg {
   id: number;
@@ -19,12 +20,6 @@ interface Msg {
 }
 
 const MAX_USER_TURNS = 4;
-const INTRO_LINES = [
-  "hey - i'm nor.",
-  "your guide here. i'll help you figure out where to start, keep you moving, and i'm around whenever you're stuck.",
-  'i already caught a vibe from your answers. let me make it official.',
-];
-
 let mid = 0;
 
 export function NorStep() {
@@ -173,51 +168,17 @@ export function NorStep() {
     router.refresh();
   }, [markCompleted, router, saving]);
 
-  // ─── Intro ───
   if (phase === 'intro') {
     return (
-      <div
-        className="w-full max-w-md mx-auto h-full flex flex-col items-center justify-center text-center px-8 cursor-pointer"
-        onClick={() => setPhase('chat')}
-      >
-        <motion.span
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5 }}
-          className="font-[family-name:var(--font-oswald)] text-5xl font-semibold tracking-wide text-[var(--text-primary)] mb-6"
-        >
-          nor
-        </motion.span>
-        <div className="space-y-3 max-w-sm">
-          {INTRO_LINES.map((line, i) => (
-            <motion.p
-              key={i}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.5 + i * 0.75, duration: 0.5 }}
-              className={cn(
-                'text-[15px] leading-relaxed',
-                i === 0 ? 'text-[var(--text-primary)]' : 'text-[var(--text-secondary)]',
-              )}
-            >
-              {line}
-            </motion.p>
-          ))}
-        </div>
-        <motion.span
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 2.6, duration: 0.5 }}
-          className="text-[11px] text-[var(--text-muted)] mt-8"
-        >
-          tap to continue
-        </motion.span>
-        <NorSkip onSkip={() => void enter()} saving={saving} error={saveError} className="mt-4 items-center" />
-      </div>
+      <NorIntro
+        onContinue={() => setPhase('chat')}
+        onSkip={() => void enter()}
+        saving={saving}
+        error={saveError}
+      />
     );
   }
 
-  // ─── Chat ───
   return (
     <div className="relative w-full max-w-md mx-auto h-full flex flex-col overflow-hidden rounded-3xl bg-[var(--background)] border border-[var(--border-color)]">
       <NorHeader
@@ -229,57 +190,9 @@ export function NorStep() {
         streaming={streaming}
         onSend={send}
         disabled={streaming}
-        placeholder={streaming ? 'nor is typing�' : 'tell nor in your own words�'}
-        footer={
-        <AnimatePresence>
-          {chips.length > 0 && !ended && !streaming && (
-            <motion.div
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="self-start flex flex-wrap gap-2 mt-0.5"
-            >
-              {chips.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => send(c)}
-                  className={cn(
-                    'px-3.5 py-2 rounded-full text-[13px] cursor-pointer',
-                    'bg-[var(--surface-2)] border border-[var(--border-color)] text-[var(--text-secondary)]',
-                    'hover:border-[var(--accent)] hover:text-[var(--text-primary)] hover:-translate-y-px transition-all duration-150',
-                  )}
-                >
-                  {c}
-                </button>
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
-        }
-        composer={
-          ended ? (
-        <div className="space-y-2">
-          {saveError && (
-            <p className="text-[13px] text-red-500" role="alert">
-              {saveError}
-            </p>
-          )}
-          <button
-            type="button"
-            onClick={() => void enter()}
-            disabled={saving}
-            className={cn(
-              'w-full h-12 rounded-xl font-semibold text-sm cursor-pointer',
-              'bg-[var(--accent)] text-[var(--accent-fg)] hover:bg-[var(--accent-hover)] transition-colors duration-150',
-              'disabled:opacity-60 disabled:cursor-not-allowed',
-            )}
-          >
-            {saving ? 'saving…' : 'enter →'}
-          </button>
-        </div>
-          ) : undefined
-        }
+        placeholder={streaming ? 'nor is typing…' : 'tell nor in your own words…'}
+        footer={!ended && !streaming && <NorChips chips={chips} onPick={send} />}
+        composer={ended ? <NorEnter onEnter={() => void enter()} saving={saving} error={saveError} /> : undefined}
       />
     </div>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Trash2, X } from 'lucide-react';
 import type { NorMode } from './useNorChat';
 
@@ -18,6 +18,16 @@ const ICON_BUTTON =
 /** The title row, the memory line, and the inline confirm for clearing the conversation. */
 export function NorPanelHeader({ mode, canClear, clearing, onClear, onClose }: NorPanelHeaderProps) {
   const [confirming, setConfirming] = useState(false);
+  const clearRef = useRef<HTMLButtonElement>(null);
+  const keptRef = useRef(false);
+
+  // "Keep it" puts focus back on the button that opened the confirm.
+  useEffect(() => {
+    if (!confirming && keptRef.current) {
+      keptRef.current = false;
+      clearRef.current?.focus();
+    }
+  }, [confirming]);
 
   return (
     <>
@@ -43,6 +53,7 @@ export function NorPanelHeader({ mode, canClear, clearing, onClear, onClose }: N
         {canClear && !confirming && (
           <button
             type="button"
+            ref={clearRef}
             onClick={() => setConfirming(true)}
             disabled={clearing}
             aria-label="Clear my conversation with Nor"
@@ -73,7 +84,10 @@ export function NorPanelHeader({ mode, canClear, clearing, onClear, onClose }: N
             </button>
             <button
               type="button"
-              onClick={() => setConfirming(false)}
+              onClick={() => {
+                keptRef.current = true;
+                setConfirming(false);
+              }}
               className="rounded-full border border-[var(--border-hover)] px-3 py-1 font-bold text-[var(--text-primary)]"
             >
               Keep it

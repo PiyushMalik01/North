@@ -21,6 +21,7 @@ export type NorFault =
   | 'failed'
   | 'network'
   | 'clear-failed'
+  | 'history-failed'
   | null;
 
 /** The server refuses more than this; cut here so a long file still gets an answer. */
@@ -71,6 +72,7 @@ export function useNorChat() {
       const res = await fetch('/api/ai/chat');
       if (!res.ok) {
         loaded.current = false;
+        setFault(res.status === 401 ? 'signed-out' : 'history-failed');
         return;
       }
       const data = (await res.json()) as { mode?: string; messages?: NorMessage[] };
@@ -80,11 +82,11 @@ export function useNorChat() {
       setMessages((prev) => (prev.length ? prev : (data.messages ?? [])));
     } catch {
       loaded.current = false;
+      setFault('history-failed');
     } finally {
       setLoading(false);
     }
   }, []);
-
   useEffect(() => {
     void load();
   }, [load]);
@@ -109,11 +111,7 @@ export function useNorChat() {
     }
   }, [stop]);
 
-  const send = useCallback(async (text: string, code?: EditorCode | null) => {
-    const trimmed = text.trim();
-    // The ref, not `streaming`: two quick clicks both see the same render.
-    if (!trimmed || abortRef.current || clearingRef.current) return;
-
+  const run = useCallback(async (trimmed: string, code?: EditorCode | null) => {
     setFault(null);
     const outgoing: NorMessage = { id: nextId(), role: 'user', content: trimmed };
     const replyId = nextId();
@@ -184,6 +182,18 @@ export function useNorChat() {
       }
     }
   }, []);
+
+  /** Returns whether the message was taken, so the box keeps the draft when it was refused. */
+  const send = useCallback(
+    (text: string, code?: EditorCode | null): boolean => {
+      const trimmed = text.trim();
+      // The ref, not `streaming`: two quick clicks both see the same render.
+      if (!trimmed || abortRef.current || clearingRef.current) return false;
+      void run(trimmed, code);
+      return true;
+    },
+    [run]
+  );
 
   return { messages, streaming, loading, clearing, fault, mode, send, stop, clear };
 }

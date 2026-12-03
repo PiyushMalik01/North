@@ -1,9 +1,18 @@
 import { cn } from '@/lib/utils';
 
 /** "Include my code": a real switch, operable with Space or Enter. */
-export function NorCodeSwitch({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+export function NorCodeSwitch({
+  on,
+  truncated,
+  onChange,
+}: {
+  on: boolean;
+  /** The code is longer than what Nor is sent. */
+  truncated: boolean;
+  onChange: (on: boolean) => void;
+}) {
   return (
-    <div className="mb-2 flex items-center gap-2">
+    <div className="mb-2 flex flex-wrap items-center gap-x-2">
       <button
         type="button"
         role="switch"
@@ -25,6 +34,11 @@ export function NorCodeSwitch({ on, onChange }: { on: boolean; onChange: (on: bo
       <label htmlFor="nor-code-switch" className="text-[12px] font-semibold text-[var(--text-secondary)]">
         Include my code
       </label>
+      {on && truncated && (
+        <span className="basis-full pt-1 text-[11.5px] text-[var(--text-muted)]">
+          Only the first 8000 characters are sent.
+        </span>
+      )}
     </div>
   );
 }

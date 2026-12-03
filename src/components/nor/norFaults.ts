@@ -17,6 +17,8 @@ export function faultMessage(fault: NorFault, hasCode: boolean): string | null {
       return 'Could not reach North. Check your connection and try again.';
     case 'clear-failed':
       return 'Could not clear the conversation, so it is still stored. Check your connection and try again.';
+    case 'history-failed':
+      return 'Could not load your earlier conversation. Close Nor and open it again to retry; you can still chat meanwhile.';
     case 'failed':
       return 'That did not go through. Try again in a moment.';
     default:

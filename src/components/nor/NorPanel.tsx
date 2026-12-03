@@ -7,7 +7,7 @@ import { NorChat } from './NorChat';
 import { NorCodeSwitch } from './NorCodeSwitch';
 import { NorPanelHeader } from './NorPanelHeader';
 import { faultMessage } from './norFaults';
-import { useNorChat } from './useNorChat';
+import { MAX_CODE_CHARS, useNorChat } from './useNorChat';
 
 const STARTERS = [
   'What should I work on next?',
@@ -17,11 +17,13 @@ const STARTERS = [
 
 export function NorPanel({ onClose }: { onClose: () => void }) {
   const { messages, streaming, loading, clearing, fault, mode, send, stop, clear } = useNorChat();
-  const snapshot = useEditorCodeStore((s) => s.code);
+  // Booleans only, so typing in the editor does not re-render the panel.
+  const hasCode = useEditorCodeStore((s) => !!s.code?.source.trim());
+  const truncated = useEditorCodeStore((s) => (s.code?.source.length ?? 0) > MAX_CODE_CHARS);
   const [includeCode, setIncludeCode] = useState(true);
 
-  // Only offer the switch while an editor with something in it is on screen.
-  const code = snapshot && snapshot.source.trim() ? snapshot : null;
+  /** The code as it is at the moment of sending, if the learner allows it. */
+  const codeToSend = () => (hasCode && includeCode ? useEditorCodeStore.getState().code : null);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -31,7 +33,7 @@ export function NorPanel({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const notice = faultMessage(fault, !!code && includeCode);
+  const notice = faultMessage(fault, hasCode && includeCode);
 
   return (
     <motion.div
@@ -41,7 +43,7 @@ export function NorPanel({ onClose }: { onClose: () => void }) {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       exit={{ opacity: 0, y: 12, scale: 0.98 }}
       transition={{ duration: 0.18, ease: [0.21, 0.6, 0.35, 1] }}
-      className="flex h-[min(72vh,580px)] w-[min(calc(100vw-28px),392px)] flex-col overflow-hidden rounded-[20px] border border-[var(--line)] bg-[var(--panel)] shadow-[0_18px_48px_rgba(27,25,23,0.18)]"
+      className="flex h-[min(72vh,580px)] w-[min(calc(100vw-28px),392px)] flex-col overflow-hidden rounded-[20px] border border-[var(--line)] bg-[var(--panel)] shadow-2xl"
     >
       <NorPanelHeader
         mode={mode}
@@ -53,10 +55,10 @@ export function NorPanel({ onClose }: { onClose: () => void }) {
       <NorChat
         messages={messages}
         streaming={streaming}
-        disabled={clearing}
+        disabled={clearing || loading}
         autoFocus
         placeholder="Ask Nor"
-        onSend={(text) => void send(text, includeCode ? code : null)}
+        onSend={(text) => send(text, codeToSend())}
         onStop={stop}
         empty={
           loading ? (
@@ -74,7 +76,7 @@ export function NorPanel({ onClose }: { onClose: () => void }) {
                   <button
                     key={s}
                     type="button"
-                    onClick={() => void send(s, includeCode ? code : null)}
+                    onClick={() => send(s, codeToSend())}
                     className="rounded-full border border-[var(--border-hover)] px-3 py-1.5 text-left text-[12.5px] font-semibold text-[var(--text-primary)] transition-colors hover:bg-[var(--surface-2)]"
                   >
                     {s}
@@ -101,7 +103,7 @@ export function NorPanel({ onClose }: { onClose: () => void }) {
                 A test is open, so Nor gives hints, not answers.
               </p>
             )}
-            {code && <NorCodeSwitch on={includeCode} onChange={setIncludeCode} />}
+            {hasCode && <NorCodeSwitch on={includeCode} truncated={truncated} onChange={setIncludeCode} />}
           </>
         }
       />

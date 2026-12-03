@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Markdown } from '@/components/shared/Markdown';
@@ -26,7 +27,7 @@ function Typing() {
 }
 
 /** One turn. Assistant text is Markdown; the learner's own text is shown as typed. */
-export function NorBubble({ message, live }: { message: ChatMessage; live: boolean }) {
+export const NorBubble = memo(function NorBubble({ message, live }: { message: ChatMessage; live: boolean }) {
   const mine = message.role === 'user';
   return (
     <motion.li
@@ -61,4 +62,4 @@ export function NorBubble({ message, live }: { message: ChatMessage; live: boole
       </div>
     </motion.li>
   );
-}
+});
