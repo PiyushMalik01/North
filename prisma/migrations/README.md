@@ -3,7 +3,7 @@
 Until now this project had no migration history at all: the schema was applied with `prisma db push`, which performs unversioned DDL with implicit data loss and offers no rollback.
 `npm run build` also never applied anything, so a deploy could ship code that expected columns nobody had created.
 
-There are four migrations.
+The migrations, in order.
 
 | Migration | Purpose |
 |---|---|
@@ -11,6 +11,9 @@ There are four migrations.
 | `20260822000010_enable_rls` | Enables row level security on every public table, matching the convention the existing database already follows. |
 | `20260822000050_upgrade_from_db_push` | Transforms an existing `db push` database into the current schema. Fully idempotent, and a no-op on a fresh one. |
 | `20260822000100_integrity_constraints` | CHECK constraints, partial unique indexes, and partial feed indexes that the Prisma schema language cannot express. |
+| `20260822000200_catalog` | Providers, course modules, skill tags and course prerequisites, which had reached the shared database without a migration. |
+| `20261203000000_rate_limit_window` | One table that holds rate-limit counters, so limits survive serverless cold starts. |
+| `20261203000100_skill_tree_model` | Tree kind and owner, branches, node rewards and rules, node-to-course links, and per-lesson progress. Additive; the tree's content comes from `npm run db:seed`. |
 
 ## A fresh database
 
