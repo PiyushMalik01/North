@@ -68,7 +68,7 @@ export function AwardButton({
         <Award size={13} /> Award
         <span className="sr-only">, {left} left today</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-56">
+      <DropdownMenuContent align="start" className="napp w-56 bg-[var(--panel)] text-[var(--ink)]">
         <DropdownMenuGroup>
           <DropdownMenuLabel>{left} of 3 awards left today</DropdownMenuLabel>
           {KINDS.map((kind) => (
