@@ -1,30 +1,32 @@
 import { siteUrl } from '@/lib/site-url';
 import type { Metadata } from 'next';
-import { Roboto_Condensed, Oswald, Geist, Plus_Jakarta_Sans } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import { ThemeProvider } from '@/components/shared/ThemeProvider';
 import { Providers } from '@/components/providers/Providers';
 import { cn } from '@/lib/utils';
 
-const geist = Geist({ subsets: ['latin'], variable: '--font-sans' });
+// Latin variable fonts, kept in the repo so a build never needs the network.
+// All four are under the SIL Open Font License (see ./fonts/LICENSE.md).
+const geist = localFont({ src: './fonts/geist.woff2', weight: '100 900', variable: '--font-sans' });
 
 // Friendly geometric sans for the internal app UI (nav, cards, dashboards).
-const jakarta = Plus_Jakarta_Sans({
+const jakarta = localFont({
+  src: './fonts/plus-jakarta-sans.woff2',
+  weight: '400 800',
   variable: '--font-app',
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
 });
 
-const robotoCondensed = Roboto_Condensed({
+const robotoCondensed = localFont({
+  src: './fonts/roboto-condensed.woff2',
+  weight: '300 700',
   variable: '--font-roboto-condensed',
-  subsets: ['latin'],
-  weight: ['300', '400', '700'],
 });
 
-const oswald = Oswald({
+const oswald = localFont({
+  src: './fonts/oswald.woff2',
+  weight: '400 700',
   variable: '--font-oswald',
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
 });
 
 export const metadata: Metadata = {
