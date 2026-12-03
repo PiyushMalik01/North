@@ -23,9 +23,11 @@ const LEVEL: Record<string, SkillDifficulty> = {
 };
 
 /** The learner's trees and profile: the one read both the ranking and the plan start from. */
-async function readInputs(userId: string) {
+type Trees = Awaited<ReturnType<typeof readTrees>>;
+
+async function readInputs(userId: string, known?: Trees | Promise<Trees>) {
   const [trees, profile, levels] = await Promise.all([
-    readTrees(userId),
+    known ?? readTrees(userId),
     prisma.userProfile.findUnique({
       where: { userId },
       select: { interests: true, track: true, weeklyHours: true },
@@ -59,9 +61,16 @@ async function readInputs(userId: string) {
   };
 }
 
-/** Reads the learner's trees and profile, then ranks. No rules live here. */
-export async function loadRecommendations(userId: string, limit = 5): Promise<RecommendationsPayload> {
-  const { track, rank } = await readInputs(userId);
+/**
+ * Reads the learner's trees and profile, then ranks. No rules live here.
+ * Pass `trees` (or the promise of them) when the caller already read them.
+ */
+export async function loadRecommendations(
+  userId: string,
+  limit = 5,
+  trees?: Trees | Promise<Trees>
+): Promise<RecommendationsPayload> {
+  const { track, rank } = await readInputs(userId, trees);
   return { recommendations: rankRecommendations({ ...rank, limit }), track };
 }
 

@@ -34,11 +34,13 @@ export function NorSkip({ onSkip, saving, error, className }: NorSkipProps) {
 /** The chat header, with the skip link while the chat is still going. */
 export function NorHeader({ skip }: { skip: React.ReactNode }) {
   return (
-    <div className="flex items-baseline gap-2.5 px-5 py-4 border-b border-[var(--border-color)]/70">
-      <span className="font-[family-name:var(--font-oswald)] text-xl font-semibold text-[var(--text-primary)] tracking-wide">
-        nor
-      </span>
-      <span className="text-[11px] text-[var(--text-muted)]">your guide · knows you already</span>
+    <div className="flex min-h-16 items-center gap-2.5 px-5 py-4 border-b border-[var(--border-color)]/70">
+      <div className="flex items-baseline gap-2.5">
+        <span className="font-[family-name:var(--font-oswald)] text-xl font-semibold text-[var(--text-primary)] tracking-wide">
+          nor
+        </span>
+        <span className="text-[11px] text-[var(--text-muted)]">your guide · knows you already</span>
+      </div>
       {skip}
     </div>
   );

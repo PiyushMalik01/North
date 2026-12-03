@@ -49,5 +49,34 @@ export function cutLongCode(text: string): string {
     }
   }
   if (block) out.push(...(block.length - 1 > MAX_CODE_LINES ? [CODE_HIDDEN] : block));
-  return out.join('\n');
+  return cutIndentedCode(out).join('\n');
+}
+
+const INDENTED = /^( {4}|\t)/;
+const LIST_ITEM = /^\s*([-*+]|\d+[.)])\s/;
+const isIndented = (l: string) => INDENTED.test(l) && l.trim() !== '';
+
+/**
+ * A run of more than 3 indented lines right after a blank line (or the start)
+ * is Markdown indented code, so it is cut like a long fenced block. A run that
+ * follows a list item, or an indented line, is list prose and is kept.
+ */
+function cutIndentedCode(lines: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; ) {
+    if (isIndented(lines[i]) && (i === 0 || !lines[i - 1].trim())) {
+      let k = i - 1;
+      while (k >= 0 && !lines[k].trim()) k--;
+      const prose = k >= 0 && (LIST_ITEM.test(lines[k]) || isIndented(lines[k]));
+      let j = i;
+      while (j < lines.length && isIndented(lines[j])) j++;
+      if (!prose && j - i > MAX_CODE_LINES) {
+        out.push(CODE_HIDDEN);
+        i = j;
+        continue;
+      }
+    }
+    out.push(lines[i++]);
+  }
+  return out;
 }
