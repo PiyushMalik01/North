@@ -12,6 +12,10 @@ function loadable(row: CodeSubmissionRow, offered: Language[]): Language | null 
   return l && offered.includes(l) ? l : null;
 }
 
+function name(row: CodeSubmissionRow): string {
+  return row.language ? (LANGUAGES[row.language as Language]?.label ?? row.language) : 'Unknown';
+}
+
 function verdict(row: CodeSubmissionRow): string {
   if (row.passed) return 'Passed';
   return row.passedCount === null || row.total === null
@@ -27,16 +31,20 @@ export function CodeHistory({
   challengeId,
   offered,
   refreshKey,
+  grading,
   onLoad,
 }: {
   challengeId: string;
   offered: Language[];
   refreshKey: number;
+  /** A submission is being graded: Load waits. */
+  grading: boolean;
   onLoad: (language: Language, source: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<CodeSubmissionRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -52,7 +60,10 @@ export function CodeHistory({
   }, [open, challengeId, refreshKey]);
 
   async function load(row: CodeSubmissionRow, language: Language) {
+    // One Load at a time: every button is disabled while this one is in flight.
+    setLoading(true);
     const out = await fetchCodeSubmission(row.id);
+    setLoading(false);
     if (out.ok) onLoad(language, out.value.source);
     else setError(out.message);
   }
@@ -75,7 +86,7 @@ export function CodeHistory({
               <li key={row.id} className="flex items-center gap-3 py-1.5">
                 <span className="min-w-0 flex-1 truncate">
                   <span className="font-semibold text-[var(--ink)]">
-                    {row.language ? (LANGUAGES[row.language as Language]?.label ?? row.language) : 'Unknown'}
+                    {name(row)}
                   </span>
                   {' - '}
                   {verdict(row)}
@@ -84,7 +95,8 @@ export function CodeHistory({
                 </span>
                 <button
                   type="button"
-                  disabled={!target}
+                  disabled={!target || loading || grading}
+                  aria-label={`Load the ${name(row)} submission from ${timeAgo(row.createdAt)}`}
                   title={
                     target
                       ? undefined
