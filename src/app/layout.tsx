@@ -45,7 +45,18 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning className={cn('font-sans', geist.variable)}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      // The font variables sit on <html> because :root tokens in globals.css read them.
+      className={cn(
+        'font-sans',
+        geist.variable,
+        robotoCondensed.variable,
+        oswald.variable,
+        jakarta.variable
+      )}
+    >
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -68,10 +79,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body
-        className={`${robotoCondensed.variable} ${oswald.variable} ${jakarta.variable} antialiased`}
-        suppressHydrationWarning
-      >
+      <body className="antialiased" suppressHydrationWarning>
         <ThemeProvider>
           <Providers>{children}</Providers>
         </ThemeProvider>
