@@ -12,6 +12,8 @@ Section 14 is a snapshot of the end of section 1 and still describes the state a
 Updated 2026-12-03 for "Section 3 - code runner and coding section" (pull requests #32 to #35, #40, #41, #45, #46 and #52).
 Sections 2, 4, 6, 7, 9, 10, 11 and 13 reflect that work; section 16 summarises it.
 Section 15 is a snapshot of the end of section 2 and still describes the state at that time.
+Updated 2026-12-03 for "Section 4 - profile, onboarding, recommender" (pull requests #36 to #39, #47, #48 and #50).
+Sections 4, 6, 7, 8, 10 and 11 reflect that work; section 17 summarises it.
 
 Companion documents: `GOALS.md` (roadmap), `audit/2026-08-22-audit-and-fix-plan.md` (the August audit), `demo/demo-script.md` (demo walkthrough), `brand/lexicon.md` (vocabulary).
 
@@ -112,6 +114,7 @@ Grouped by domain:
 
 - **Auth**: `User` (role, status, bio, college, year), `Account`, `Session`, `VerificationToken`.
 - **Profile**: `UserProfile` holds onboarding output, four learning-style axes, five attributes (depth, execution, consistency, collaboration, clarity), `xp`, `rank`, `dayStreak`, `lastActiveDate`, `onboardingCompleted`, `leaderboardOptIn`.
+  Added 2026-12-05 by migration `20261205000000_profile_details`: optional `location`, `gender`, `pronouns`, `branch`, `weeklyHours` (a CHECK keeps it between 1 and 80), `avatar` (JSON: a description of parts, never an image) and `track` (the learner's saved skill node ids, in order).
 - **Catalog**: `Topic` to `Course` to `Material`; `Roadmap` to `RoadmapStep`; `Provider`, `CourseModule`, `SkillTag`, `CourseSkill`, `CoursePrerequisite`.
 - **Progress**: `UserMaterialProgress`, `UserCourseProgress`, `ActivityLog` (also the admin audit trail).
 - **Assessments**: `Assessment` (type `CODING`, `REASONING`, `QUIZ` or `SKILL`) and `AssessmentResult`.
@@ -127,13 +130,15 @@ Grouped by domain:
   `SkillTree` has `kind` (SKILL or SUBJECT), `ownerType` (PLATFORM or COLLEGE), `collegeId` and `published`.
   `SkillNode` has `branchId`, `whyNow`, `xp`, `passPercent` (default 70), `exercise` and `retiredAt`.
   `LearningContent` has `key`, `source`, `minutes` and `sortOrder`.
+  `UserSkillProgress` gained `claimedLevel` (what the learner says they know), `placementScore` and `placedAt` (set only by a passed placement check), by the same migration.
 - **Quests**: `Quest` (keyed by `key`) and `UserQuest`; progress is computed on the server from real activity (section 7).
 
 Migrations are versioned and written to be additive and idempotent, because the database is shared across working copies.
 Two add integrity checks (vote values, XP not negative, axes 0 to 100, URLs must be http or https) and the catalog tables.
 Three of the later ones are `20261203000000_rate_limit_window` (the `RateLimitWindow` table), `20261203000100_skill_tree_model` (the skill columns and tables above) and `20261204000000_assessment_engine` (the assessment tables above, with row level security on the five new tables).
 `20261205000100_code_submission_history` adds the `CodeSubmission` columns and index described above and no new table.
-`20261205000000_profile_details` and `20261208000000_community_completion` came from other work and are not described here.
+`20261205000000_profile_details` is columns only: the profile details and the placement columns above.
+`20261208000000_community_completion` came from other work and is not described here.
 Vercel deployments work again since 2026-12-03, so a merged migration is applied to the shared database when it deploys (taken from the maintainers' notes, not checked from the code).
 Row level security is enabled on every table with no policies: the app connects as the owner and bypasses it, so its only job is to block Supabase's public roles.
 All authorization is in application code.
@@ -174,7 +179,9 @@ Handler conventions: wrap in `route()` for one error envelope, validate with Zod
 | Area | Endpoints | Notes |
 |---|---|---|
 | Auth | `auth/[...nextauth]`, `auth/register` | Register is limited to 5 per hour per IP. |
-| Learner | `progress`, `activity`, `profile`, `onboarding`, `content` (GET), `grade`, `grade/history` (GET), `grade/history/[id]` (GET) | `content` GET is public. `grade` takes a language, answers 503 unless `PISTON_URL` is set, and is limited to 20 a minute per learner. The two history routes return the caller's own rows only and work while the runner is off. |
+| Learner | `progress`, `activity`, `profile` (GET, PATCH), `onboarding`, `content` (GET), `grade`, `grade/history` (GET), `grade/history/[id]` (GET) | `content` GET is public. `grade` takes a language, answers 503 unless `PISTON_URL` is set, and is limited to 20 a minute per learner. The two history routes return the caller's own rows only and work while the runner is off. `PATCH profile` takes the optional details, the avatar and the weekly hours, each validated; writes are limited to 20 a minute. |
+| Recommender | `recommendations` (GET), `recommendations/track` (PUT), `recommendations/plan` (GET) | All need a session. The track is the learner's own ordered list of skill ids; the server refuses a skill that is retired or not in a published tree. |
+| Known skills | `skills/known` (GET, PUT), `skills/[id]/placement` (POST) | All need a session. `PUT` replaces the whole set of claims. `placement` starts a check, or submits one with the signed token the start returned. |
 | Assessments | `assessments` (GET summary for a skill, POST start), `assessments/attempts/[id]` (GET), `assessments/attempts/[id]/sections` (POST open, run or submit) | All need a session. Starting an attempt is limited to 10 per hour. |
 | Quests | `quests` (GET), `quests/[key]/claim` (POST) | Need a session. A claim carries no body. |
 | Skills | `skills/trees`, `skills/[id]` (id or slug), `skills/[id]/start`, `skills/[id]/lessons` | All need a session. `lessons` sets one lesson done or not done. |
@@ -183,8 +190,8 @@ Handler conventions: wrap in `route()` for one error envelope, validate with Zod
 | Admin | `admin/stats`, `health`, `users`, `moderation`, `flags`, `skills` (GET, POST) and `assessments/reviews` (GET, POST) | All need `ADMIN`. Catalog writes go through `POST /api/content`, which checks for an admin itself. |
 | Unused | `leaderboard` | Built and working, but no page calls it. |
 
-There are 52 route handler files under `src/app/api`.
-The table does not list the routes added by other work after section 2: `recommendations`, `recommendations/plan`, `recommendations/track`, `skills/known`, `skills/[id]/placement`, and in huddle `blocks`, `users`, `communities/[slug]/membership` and `threads/[id]/leave`.
+There are 53 route handler files under `src/app/api`.
+The table does not list the routes added by other work after section 2, in huddle: `blocks`, `users`, `communities/[slug]/membership` and `threads/[id]/leave`.
 
 Unknown `/api/*` paths return a JSON 404.
 
@@ -214,13 +221,38 @@ Computed only on the server, in `src/lib/skills/state.ts` (pure) and `src/lib/sk
 State is never stored and never accepted from a client.
 
 - A node is **done** only when its skill test has been passed (`UserSkillProgress.completedAt`, set by the first pass).
-- A node is **cleared** as a prerequisite when it is done, or when it has lessons and every one of them is finished.
-  A node with no lessons can only be cleared by being done.
-- A node is **locked** until every prerequisite is cleared.
+- A node is **cleared** as a prerequisite when it is done, when it has lessons and every one of them is finished, or when it is **placed** (the learner passed its placement check).
+  A node with no lessons can only be cleared by being done or placed.
+- A node is **locked** until every prerequisite is cleared, unless it is placed: a placed node is never locked by its own prerequisites, because the learner has shown they know it.
+  A placed node is still not done: only the full skill test completes it and pays the XP.
 - An unlocked node is **in progress** once it is started or one lesson is finished.
   The checks run in this order: done, then locked, then in progress, otherwise open.
 - Otherwise it is **open**.
 - Retired nodes are hidden and gate nothing.
+
+### Recommender, plan and placement
+
+All in `src/lib/recommend/` (pure, no database or clock) and `src/lib/skills/known.ts`; the handlers only load the facts.
+
+- **Order of a recommendation** (`rank.ts`): only open or in-progress nodes are candidates; then nodes on the learner's saved track, in track order; then in-progress before open; then a score; then fewer estimated hours; then the id.
+  The score is interest match (weight 3), plus how many skills this one leads to, directly or further down (weight 1, capped at 6), minus 4 for each level the learner says they already know the skill at (intermediate 4, advanced 8), minus a penalty for a skill harder than their progress warrants.
+  Each result carries a plain reason: "On your track", "You started this", "Matches your interest in ...", "Leads to N more skills" or "Ready for you now".
+- **Interest matching** reads `UserProfile.interests` (the onboarding domains) through a small hand-written map in `interests.ts`: a skill matches by its branch or by a word at the start of a word in its name, slug or description.
+- **Saved track**: `PUT /api/recommendations/track` replaces the list.
+  The dashboard "Your next move" card shows the top recommendation, so a skill on the track comes first.
+- **The plan** (`plan.ts`): the order is simulated by taking the ranker's top pick, treating it as done, seeing what that opens, and repeating.
+  Each skill costs its remaining hours (its estimate scaled by lessons left, at least one hour; a placed skill costs one hour), counted in tenths of an hour.
+  Skills are cut into buckets by cumulative hours at the learner's weekly hours: 1 month (4 weeks), 3 months (13), 6 months (26) and later.
+  With no weekly hours set the plan assumes 6 and says so.
+  Skills that can never open (behind a prerequisite cycle) are kept in the last bucket.
+- **Claims** (`PUT /api/skills/known`): up to 50 skills, each at a level (beginner, intermediate or advanced).
+  A claim is only a statement: it changes no status, completion or XP.
+- **Placement check** (`known.ts`, `placementToken.ts`): for a skill the learner claims, five questions drawn from the skill's quiz bank.
+  The start returns the questions and a signed token that binds the learner, the skill and the exact questions, valid for 15 minutes and usable once.
+  Starts and submits are each limited to 3 a day per learner and skill, using the rate-limit table rather than a stored attempt.
+  The score is rounded down and passes at the skill's `passPercent`; a miss returns no score.
+  A pass sets `placedAt`, which clears the skill as a prerequisite (section 7, "Skill node state").
+  It pays no XP and does not complete the skill.
 
 ### Code grader
 
@@ -325,9 +357,14 @@ One `maintenance` flag plus one per main zone except nest.
 
 1. **Landing** `/`: marketing sections; the primary buttons go to `/dashboard`, which bounces an anonymous visitor to login.
 2. **Signup**: registers, signs in, goes to `/onboarding`.
-3. **Onboarding**: five steps (name, college and year, swipe six interest cards, four dilemmas, a short streamed chat with Nor).
-   The server derives the profile from the raw answers.
-4. **Dashboard** (nest): a "next move" card, stat tiles, course shelf, profile rail.
+3. **Onboarding**: six steps (name, college and year, skills you already know, swipe six interest cards, four dilemmas, a short streamed chat with Nor).
+   The three personality steps (interests, dilemmas, chat) each have "Skip for now".
+   The name is prefilled when the account already has one, and `/onboarding?step=<key>` opens a given step, which Settings uses to retake the personality questions.
+   The server derives the profile from the raw answers, and `POST /api/onboarding` writes only the parts that were answered, so a skipped part never overwrites an earlier one.
+   Finishing pays +50 XP, once.
+   The gate: a signed-in learner who has not finished onboarding is sent to `/onboarding` from every zone and from `/settings`, `/profile` and `/diagnostic` (the `(gated)` group, `src/lib/onboarding/gate.ts`).
+   Admins are exempt, and a failed database read lets the request through rather than taking every page down.
+4. **Dashboard** (nest): a "next move" card (the recommender's top pick), stat tiles, course shelf, profile rail.
    The "next move" for a newcomer with nothing to start points at `/prove`.
 5. **Admin**: admins land on `/admin`.
 
@@ -372,7 +409,10 @@ This is the most important table in the document.
 | Coding challenges (`/prove/code`) | Real where a runner is configured | Three challenges for one skill, in five languages, graded in the Piston runner. Without `PISTON_URL` grading answers 503. A History panel with Load and Download is on each challenge screen. |
 | Huddle rooms, posts, comments, votes, reports, chat | Real | But there is no way to start a new chat; only seeded threads exist. |
 | Nor assistant, onboarding chat | Real | Needs an AI provider connected. |
-| Settings, profile edit | Real | |
+| Settings: personal details, avatar builder, skills you know, retake personality | Real | Saved through `PATCH /api/profile` and `PUT /api/skills/known`. The avatar shows in the settings preview and the app rail only. |
+| Recommendations, saved track, "Your plan" (`/trace`, dashboard card) | Real | Computed on the server from the learner's real state. Weights are first guesses. |
+| Placement check (skill page) | Real | Five questions, signed single-use token; a pass clears the skill as a prerequisite, with no XP. |
+| Onboarding gate | Real | Zones, settings, profile and diagnostic need finished onboarding; public skill and exercise pages do not. |
 | Admin: users, moderation, content, flags, AI, stats, health | Real | |
 | Halo profile, gleams (badges), ping personal items | Derived | Computed from real progress and activity. |
 | Skill tree, skill map (`/trace/map`), `/skills/[slug]` | Real | 25 skills from the database; state computed on the server. A skill is done when its test is passed. |
@@ -408,8 +448,9 @@ Test counts were measured again on 2026-12-03, after section 3.
 - Unit tests: 40 files, 496 tests, all passing (`npm test`).
 - Database tests (`npm run test:db`): 31 files, 239 tests, all passing, run against a throwaway database.
   Several runs at once deadlock on the shared test database, so give each run its own `TEST_DATABASE_URL`.
-- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 11 tests in 6 spec files, each run at a desktop width and at 400 px, so 22 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more.
+- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 14 tests in 7 spec files, each run at a desktop width and at 400 px, so 28 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more.
   They only run against a local database.
+  The Section 4 file is `e2e/profile-recommender.spec.ts` (details and avatar, a claimed skill, the recommender and the plan); the onboarding gate has `e2e/onboarding-gate.spec.ts`.
 - Runner tests (`npm run test:runner`): 22 tests in `src/lib/grader/piston.runner.test.ts`, against a real Piston: each of the 3 challenges solved in all 5 languages, and 7 more (wrong answer, infinite loop, compile error, Java compile error, runtime error, no network, huge output).
   They are skipped when `PISTON_URL` is not set.
 - CI has three jobs, `Verify`, `Browser tests` and `Runner tests`.
@@ -474,7 +515,7 @@ Items 13 to 17, 19, 25 to 27, 30 and 31 were not re-checked on 2026-12-03.
 10. (Fixed) No screen claims XP it did not award: the exercise page is a practice space with no submit, the old practice quizzes are gone and a quest claim pays real XP.
 11. The leaderboard page is hardcoded and the opt-in switch has no visible effect.
 12. (Fixed) The debug "Test nav" bar on the onboarding screen is gone (no reference to it remains in `src`).
-13. Onboarding is not enforced: a new user can go straight to `/dashboard`.
+13. (Fixed) Onboarding is enforced for the zones, settings, profile and diagnostic; the public cached skill and exercise pages are not behind the gate (item 46).
 14. The Google button always shows even when Google sign-in is not configured; the GitHub and "Forgot?" buttons do nothing.
 15. The landing navbar always shows "Log in / Sign up", even when signed in.
 16. `/intro` (the story) is not linked from anywhere.
@@ -519,6 +560,16 @@ Items 13 to 17, 19, 25 to 27, 30 and 31 were not re-checked on 2026-12-03.
     Older submissions are deleted when a new one is stored.
 44. The coding section cannot be submitted while the runner is down.
     The learner keeps the typed code and the section stays open.
+45. The recommender's weights (interest 3, unlock value 1 capped at 6, claimed level 4, stretch 1.5) are first guesses, not tuned against real learners.
+46. The public cached skill and exercise pages (`/skills/*`) are not behind the onboarding gate; only the signed-in zones, settings, profile and diagnostic are.
+47. A placed skill can be tested without its prerequisites.
+    This is intended: the learner proved they know it.
+48. Interest matching uses a small hand-written map (`src/lib/recommend/interests.ts`), so a new domain needs a new row.
+49. Recommendations and the plan mix every published tree.
+    That is harmless with one tree and will matter once subject trees exist (Section 11 of the work plan).
+50. Placement limits use a rate-limit window, not a stored attempt, so there is no per-attempt history of placement checks.
+51. Other learners' avatars are not shown in the community; the avatar appears only in settings and the app rail.
+52. The quiz bank has 6 questions per skill and a placement check draws 5 of them, so a second check at the same skill repeats nearly everything.
 
 ---
 
@@ -695,3 +746,39 @@ A pull request on one of those branches has no Vercel check; CI on GitHub Action
 
 **Known gaps.**
 See section 11, items 1 and 39 to 44.
+
+---
+
+## 17. Section 4: profile, onboarding, recommender (2026-12-03)
+
+Merged to `main` on 2026-12-03 as pull requests #36 to #39, #47 and #48 (the browser tests and these notes close the section).
+
+**Profile details.**
+Migration `20261205000000_profile_details` adds the optional personal details, the avatar, the weekly hours, the saved track and the placement columns (section 4).
+`PATCH /api/profile` validates each field, and the "Personal details" panel in Settings saves them on their own.
+
+**Avatar builder.**
+`src/lib/avatar/parts.ts` is the list of parts and options; the server validates against it, and the profile stores a description, never an image.
+`src/components/avatar/BuiltAvatar.tsx` draws it as an SVG, in the Settings panel and the app rail.
+
+**Recommender and saved track.**
+Rules in section 7 ("Recommender, plan and placement"); endpoints in section 6.
+The dashboard "Your next move" card shows the top pick, and `/trace` has the "Recommended for you" and "My track" panels.
+
+**Known skills and placement check.**
+Learners can say which skills they know and at what level, in onboarding and in Settings.
+For a claimed skill the skill page offers a five-question check; a pass clears the skill as a prerequisite and pays no XP (sections 4 and 7).
+
+**The plan.**
+"Your plan" on `/trace` cuts what is left into 1, 3 and 6 month columns from the learner's weekly hours, and changing the hours updates the sentence above the columns.
+
+**Onboarding.**
+The personality steps are optional, each part is written only when answered, answers are prefilled on a retake, and `?step=` opens a step.
+The gate sends an unfinished learner to onboarding (section 8).
+
+**Tests.**
+Unit tests for the ranker, the plan, the placement token, the avatar parts and the onboarding derivation; database tests for each handler; browser tests in `e2e/profile-recommender.spec.ts` (details and avatar saved and shown after a reload, a claimed skill and the "prove it" offer, a recommendation added to the track and shown as the next move, the plan following the hours) and `e2e/onboarding-gate.spec.ts`.
+The placement check is not sat in the browser, because its daily limits would make a browser run flaky; it has handler tests.
+
+**Known gaps.**
+See section 11, items 45 to 52.

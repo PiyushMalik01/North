@@ -13,10 +13,10 @@ Audit and remaining work: `docs/audit/2026-08-22-audit-and-fix-plan.md` (this fi
 
 ---
 
-## Current State (August 2026, updated 2026-12-03 after the code runner and coding section)
+## Current State (August 2026, updated 2026-12-03 after the code runner, the coding section and Section 4)
 
 The foundation is no longer missing.
-North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 52 API route handler files, and a signed-in product of 30+ pages across 12 zones on one design system.
+North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 53 API route handler files, and a signed-in product of 30+ pages across 12 zones on one design system.
 
 - [x] Landing page, blog, intro story, dark/light theme system
 - [x] PostgreSQL (Supabase) via Prisma 7, with a versioned migration history
@@ -29,7 +29,7 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
       admin panel, all server-owned
 - [x] Server-side code grading in the Piston runner, a separate container (JavaScript, Python, Java, C, C++), with hidden test cases; `POST /api/grade` answers 503 unless `PISTON_URL` is set.
   Production has no runner configured yet
-- [x] Test suite - 496 unit tests across 40 files, 239 database tests across 31 files, 22 runner tests and 11 Playwright browser tests in 6 files, each run at desktop and phone width (all counted on 2026-12-03; the browser tests are `npm run test:e2e`, local database only); CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Piston, started in the job)
+- [x] Test suite - 496 unit tests across 40 files, 239 database tests across 31 files, 22 runner tests and 14 Playwright browser tests in 7 files, each run at desktop and phone width (all counted on 2026-12-03; the browser tests are `npm run test:e2e`, local database only); CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Piston, started in the job)
 - [ ] Line coverage was about 9% on 2026-12-01 and has not been re-measured
 - [x] Assessment engine: server-graded skill tests, a passing score completes the skill node, XP scaled by score; written answers marked by the AI or by an admin at `/admin/reviews`
 - [x] Quests counted and paid on the server (`src/lib/quests/`, `/api/quests`)
@@ -38,6 +38,11 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
       still read from static modules in `src/data/platform/`
 - [x] One skill-tree dataset - the database tree is the single source of truth (merged 2026-12-03, pull requests #14 to #19); `trace.ts` is deleted and `curriculum.ts` is seed data only
 - [x] Rate limits stored in Postgres (`RateLimitWindow`)
+- [x] Section 4, feature 2a - optional personal details (location, gender, pronouns, field of study, weekly hours) saved from Settings (merged 2026-12-03, #36)
+- [x] Section 4, feature 2b - avatar builder, shown in Settings and the app rail (merged 2026-12-03, #37)
+- [x] Section 4, feature 3 - recommender, saved track and the "Your plan" roadmap (merged 2026-12-03, #38 and #47); weights are first guesses and interest matching uses a small hand-written map
+- [x] Section 4, feature 2c - known skills and the five-question placement check (merged 2026-12-03, #39); a pass skips prerequisites and pays no XP
+- [x] Section 4, feature 2d - optional personality steps in onboarding and the onboarding gate (merged 2026-12-03, #48); the public cached skill pages are not gated
 - [ ] The shared database needs `npm run db:seed` (skills, questions, quests) from the owner's side, or skill tests have no questions
 - [x] Skill tests have a coding section (relative weight 40), dealt only where a runner is configured and the skill has a challenge; so far only `js-modern` has one
 - [x] One shared code editor, one paste policy, and `/codespaces` redirects to `/prove/code`
@@ -343,6 +348,8 @@ Track major technical decisions here so we remember why.
 | 2026-12-03 | Skill trees live in the database, and node state is computed on the server; this replaces the 2026-08-22 decision to serve trees from static modules | Three unrelated skill sets existed. A database tree can be edited by admins, owned by a college later, and joined to per-user progress. State is never stored or accepted from a client. |
 | 2026-12-03 | A skill is done only by passing its test: quiz 25, rapid-fire 25, reasoning 50, pass at `SkillNode.passPercent` | The explanation in the learner's own words carries the most weight. Weights live in `AssessmentSection` rows so later sections (mock exams) can compose their own. |
 | 2026-12-03 | Written answers are marked by the AI with a 0.7 confidence threshold, else by an admin | The AI cannot be the only judge. A low-confidence suggestion is kept and never shown to the learner before a reviewer acts. |
+| 2026-12-03 | A placement check clears a skill as a prerequisite but pays no XP and does not complete it | Saying "I know this" must not be a way to earn XP or skip the test. Only the full skill test completes a node. |
+| 2026-12-03 | Onboarding is enforced by a gate, and the personality steps are skippable | A learner with no profile reached the dashboard with an empty one. Skipping a part writes nothing, so a retake never overwrites earlier answers. |
 | 2026-12-03 | Code similarity is a signal only | It never changes a verdict, XP or a response; it is stored for a reviewer. |
 | 2026-12-03 | Submitted code runs in Piston, a separate container, with standard input and output as the one contract for five languages | The earlier in-process sandbox was not a security boundary. The server compares the output, so the runner never sees an expected value. |
 | 2026-12-03 | The coding section weighs 40, relative to quiz 25, rapid-fire 25 and reasoning 50 | A test scores the sections it was dealt, so a skill with no challenge, or a deployment with no runner, is unchanged and the written explanation stays the largest part. |
