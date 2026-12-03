@@ -5,7 +5,7 @@ import Google from 'next-auth/providers/google';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { authBaseConfig } from '@/lib/auth.config';
-import { callerKey, check } from '@/lib/api/rate-limit';
+import { callerKey, checkShared } from '@/lib/api/rate-limit';
 import {
   PLACEHOLDER_PASSWORD_HASH,
   SIGN_IN_LIMIT_PER_CALLER,
@@ -41,8 +41,8 @@ const providers: NextAuthConfig['providers'] = [
       // Slow down password guessing. Counted per target email and per caller, so
       // neither one account nor one address can be hammered. Over the limit the
       // attempt fails exactly like a wrong password.
-      const byEmail = check(`signin:e:${normalizeEmail(email)}`, SIGN_IN_LIMIT_PER_EMAIL, SIGN_IN_WINDOW_MS);
-      const byCaller = check(`signin:${callerKey(request)}`, SIGN_IN_LIMIT_PER_CALLER, SIGN_IN_WINDOW_MS);
+      const byEmail = await checkShared(`signin:e:${normalizeEmail(email)}`, SIGN_IN_LIMIT_PER_EMAIL, SIGN_IN_WINDOW_MS);
+      const byCaller = await checkShared(`signin:${callerKey(request)}`, SIGN_IN_LIMIT_PER_CALLER, SIGN_IN_WINDOW_MS);
       if (!byEmail.ok || !byCaller.ok) return null;
 
       const user = await prisma.user.findUnique({
