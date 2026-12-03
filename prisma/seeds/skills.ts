@@ -5,6 +5,7 @@ import {
   type CurriculumSkill,
   type LessonKind,
 } from './data/curriculum';
+import { lessonExtras } from './data/lesson-extras';
 import { log } from './context';
 
 /**
@@ -72,6 +73,19 @@ export function branchSlug(name: string): string {
     .replace(/&/g, ' ')
     .trim()
     .replace(/[^a-z0-9]+/g, '-');
+}
+
+async function upsertLesson(
+  prisma: PrismaClient,
+  skillId: string,
+  key: string,
+  data: Omit<Prisma.LearningContentUncheckedCreateInput, 'skillId' | 'key'>
+): Promise<void> {
+  await prisma.learningContent.upsert({
+    where: { skillId_key: { skillId, key } },
+    update: data,
+    create: { ...data, key, skillId },
+  });
 }
 
 export async function seedSkills(prisma: PrismaClient): Promise<void> {
@@ -160,6 +174,54 @@ export async function seedSkills(prisma: PrismaClient): Promise<void> {
     }
   }
 
+  // Authored extras follow the curriculum lessons: note first, then the video.
+  // Checkpoints are only created where none exists, so admin edits survive and
+  // no stored answer points at a rewritten question.
+  let extraCount = 0;
+  let checkpointCount = 0;
+  for (const [slug, extra] of Object.entries(lessonExtras)) {
+    const skillId = nodeIds[slug];
+    if (!skillId) throw new Error(`lesson-extras: unknown skill "${slug}"`);
+    const base = curriculum.find((s) => s.slug === slug)?.lessons.length ?? 0;
+    const { note, explain } = extra;
+    await upsertLesson(prisma, skillId, note.key, {
+      title: note.title,
+      type: 'NOTE',
+      body: note.body,
+      origin: 'NORTH',
+      source: 'North',
+      minutes: note.minutes,
+      sortOrder: base,
+      explainPrompt: explain.prompt,
+      modelAnswer: explain.modelAnswer,
+    });
+    extraCount += 1;
+    for (const [i, v] of extra.videos.entries()) {
+      await upsertLesson(prisma, skillId, v.key, {
+        title: v.title,
+        type: 'VIDEO',
+        url: v.url,
+        origin: 'CURATED',
+        source: v.source,
+        minutes: v.minutes,
+        sortOrder: base + 1 + i,
+      });
+      extraCount += 1;
+    }
+    for (const [key, cp] of Object.entries(extra.checkpoints)) {
+      const lesson = await prisma.learningContent.findUnique({
+        where: { skillId_key: { skillId, key } },
+        select: { id: true },
+      });
+      if (!lesson) throw new Error(`lesson-extras: "${slug}" has a checkpoint for unknown lesson "${key}"`);
+      const made = await prisma.lessonCheckpoint.createMany({
+        data: [{ contentId: lesson.id, ...cp, options: [...cp.options] }],
+        skipDuplicates: true,
+      });
+      checkpointCount += made.count;
+    }
+  }
+
   const retired = await prisma.skillNode.updateMany({
     where: { treeId: tree.id, slug: { in: LEGACY_RETIRED }, retiredAt: null },
     data: { retiredAt: new Date() },
@@ -206,6 +268,6 @@ export async function seedSkills(prisma: PrismaClient): Promise<void> {
   }
 
   log(
-    `✓ skills: 1 tree, ${branches.length} branches, ${curriculum.length} nodes (${retired.count} retired), ${lessonCount} lessons, ${wanted.size} prerequisites, ${linkCount} course links`
+    `✓ skills: 1 tree, ${branches.length} branches, ${curriculum.length} nodes (${retired.count} retired), ${lessonCount} lessons, ${extraCount} authored lessons, ${checkpointCount} new checkpoints, ${wanted.size} prerequisites, ${linkCount} course links`
   );
 }

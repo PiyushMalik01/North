@@ -17,6 +17,8 @@ Sections 4, 6, 7, 8, 10 and 11 reflect that work, and items 45 to 52 of section 
 Updated 2026-12-03 for "Section 8 - community completion" (pull requests #42 to #44, #49, #51, #53, #54, #56, #57, #58 and #60).
 Sections 4, 6, 7, 9, 10, 11 and 13 reflect that work.
 Section 17 summarises it.
+Updated 2026-12-04 for "Section 5 - notes and videos" (the lesson page #63 and the branch `feat/s05-lessons`).
+Section 18 summarises it.
 
 Companion documents: `GOALS.md` (roadmap), `audit/2026-08-22-audit-and-fix-plan.md` (the August audit), `demo/demo-script.md` (demo walkthrough), `brand/lexicon.md` (vocabulary).
 
@@ -866,3 +868,66 @@ Browser tests `e2e/communities.spec.ts` and `e2e/chat.spec.ts` (#57), then `e2e/
 
 **Known gaps.**
 See section 11, items 53 to 60.
+
+---
+
+## 18. Section 5: notes and videos (2026-12-04)
+
+The schema (migration `20261210000000_lesson_content`, #62) and the lesson page (#63) were on `main` first.
+This section adds the learning mechanics on that page, the AI drafts and the review queue.
+
+**Lesson page.**
+`/skills/[slug]/lessons/[key]` (`src/app/(platform)/skills/[slug]/lessons/[key]/page.tsx`) is public and cached for five minutes.
+It shows the Markdown note or a `youtube-nocookie.com` embed, an origin label ("Written by North", "AI-written, reviewed by North", "Curated from ..."), the checkpoint, "Say it straight", the "Was this helpful?" box and previous and next links.
+The learner's own state loads in the browser, so a signed-out visitor sees the lesson and none of the practice boxes.
+
+**Checkpoint.**
+One multiple-choice question with four options per lesson (`LessonCheckpoint`).
+`POST /api/lessons/[id]/checkpoint` grades a pick and `GET` returns the stored answer.
+Only the first answer is stored (`CheckpointAnswer`, unique per learner and checkpoint), and only a correct first answer pays 2 XP (`CHECKPOINT_XP`).
+The right answer reaches the browser only in the response, after the pick.
+Code: `src/lib/lessons/practice.ts`, `src/components/lesson/LessonCheckpoint.tsx`.
+
+**Say it straight.**
+The learner types up to 200 characters in their own words, with paste and drop blocked in the box.
+`POST /api/lessons/[id]/explain` stores the text (`LessonExplanation`) and returns the model answer, which is never in the page before that.
+The first call is the reveal and pays nothing.
+Pressing "I got it" afterwards pays 2 XP (`EXPLAIN_XP`) once per learner and lesson, ever.
+Nothing marks the text yet: the learner judges themselves.
+Code: `src/lib/lessons/practice.ts`, `src/components/lesson/LessonExplain.tsx`.
+
+**Feedback.**
+`GET` and `PUT /api/lessons/[id]/feedback` (`src/lib/lessons/feedback.ts`) keep one helpful or not helpful mark per learner and lesson, with an optional reason of up to 200 characters.
+Learners never see anyone's totals.
+
+**Admin.**
+The lesson editor in `/admin/content` can set or remove a checkpoint (`checkpointSchema` in `src/lib/skills/admin-schemas.ts`); changing or removing the question drops the stored answers.
+`/admin/lessons` (nav link "Lessons") is the review queue.
+
+**AI drafts.**
+`POST /api/admin/lessons/drafts` with `{ nodeId }` asks the connected AI for a 250 to 450 word note plus an explain prompt and model answer (`src/lib/lessons/drafts.ts`).
+The skill details are fenced as data in the prompt, the call times out after 60 seconds, and an unusable reply is a 502.
+The result is stored as a `DRAFT` lesson with origin `AI`, so learners never see it until an admin publishes it.
+It is limited to 5 drafts per admin per minute, and answers 503 when no AI is connected.
+
+**Review queue.**
+`GET /api/admin/lessons/reviews` lists up to 50 items, oldest first: every draft, and every published lesson with 2 or more "not helpful" marks since its last review, with counts and reasons.
+`POST` takes `{ id, action }` where action is `publish` (with optional edits to title, note, prompt and model answer), `keep` (stamps `reviewedAt`, so the count starts again) or `reject` (deletes a draft only).
+A 409 means another admin already handled the item.
+Code: `src/lib/lessons/reviews.ts`, `src/components/admin/LessonReviewQueue.tsx`.
+
+**Seeded content.**
+`prisma/seeds/data/lesson-extras.ts`, applied by `prisma/seeds/skills.ts`, adds 25 North notes (key `north-note`, origin `NORTH`), 21 YouTube videos and 119 checkpoints.
+The seed can be run again without duplicating anything.
+It resets the seeded notes and videos to the seed values, but it keeps checkpoints and their stored answers, so admin edits to a checkpoint survive.
+
+**Tests.**
+Database tests: `src/app/api/lessons/practice.db.test.ts`, `src/app/api/admin/lessons/lessons.db.test.ts`, `src/app/api/admin/skills/route.db.test.ts` and the seed test.
+Browser tests: `e2e/lessons.spec.ts`.
+
+**Deferred.**
+Timers wait for calm mode.
+AI marking of "Say it straight" waits for Section 6.
+The other wave 2 mechanics are not built.
+Videos are links to YouTube and nothing checks that they stay up.
+

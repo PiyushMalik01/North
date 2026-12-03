@@ -286,6 +286,9 @@ export async function readNode(
             body: true,
             source: true,
             minutes: true,
+            explainPrompt: true,
+            modelAnswer: true,
+            checkpoint: { select: { prompt: true, options: true } },
           },
         },
         courses: {
@@ -334,6 +337,8 @@ export async function readNode(
       source: c.source,
       minutes: c.minutes,
       completed: completed.has(c.id),
+      checkpoint: c.checkpoint,
+      explainPrompt: c.modelAnswer ? c.explainPrompt : null,
     })),
     courses: node.courses.map((c) => c.course),
     prerequisites: refs(summary.prerequisiteIds),

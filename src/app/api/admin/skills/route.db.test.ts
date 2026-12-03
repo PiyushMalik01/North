@@ -264,6 +264,64 @@ describe('admin skills: lessons', () => {
     expect(ok.status).toBe(200);
   });
 
+  it('sets, replaces and removes a checkpoint, and validates its shape', async () => {
+    await asAdmin();
+    const { third } = await createSkillTree();
+    const cp = { prompt: 'Q?', options: ['a', 'b', 'c', 'd'], answerIndex: 1, explanation: 'Because b.' };
+    const res = await post({ op: 'lesson.create', data: { nodeId: third.id, ...LESSON, checkpoint: cp } });
+    expect(res.status).toBe(200);
+    const id = (await res.json()).id as string;
+    const stored = () => prisma.lessonCheckpoint.findUnique({ where: { contentId: id } });
+    expect(await stored()).toMatchObject(cp);
+
+    for (const bad of [
+      { ...cp, options: ['a', 'b', 'c'] },
+      { ...cp, options: ['a', 'b', 'c', 'd', 'e'] },
+      { ...cp, options: ['a', 'b', 'c', ''] },
+      { ...cp, options: ['a', 'b', 'c', 'x'.repeat(121)] },
+      { ...cp, answerIndex: 4 },
+      { ...cp, answerIndex: -1 },
+      { ...cp, prompt: 'x'.repeat(301) },
+      { ...cp, explanation: 'x'.repeat(201) },
+      { ...cp, extra: 1 },
+    ]) {
+      expect((await post({ op: 'lesson.update', id, data: { checkpoint: bad } })).status).toBe(400);
+    }
+
+    expect((await post({ op: 'lesson.update', id, data: { title: 'Renamed' } })).status).toBe(200);
+    expect(await stored()).not.toBeNull();
+    expect((await post({ op: 'lesson.update', id, data: { checkpoint: { ...cp, answerIndex: 3 } } })).status).toBe(200);
+    expect((await stored())?.answerIndex).toBe(3);
+    expect((await post({ op: 'lesson.update', id, data: { checkpoint: null } })).status).toBe(200);
+    expect(await stored()).toBeNull();
+  });
+
+  it('drops stored checkpoint answers when the question changes, but not for an explanation edit', async () => {
+    await asAdmin();
+    const { third } = await createSkillTree();
+    const cp = { prompt: 'Q?', options: ['a', 'b', 'c', 'd'], answerIndex: 1, explanation: null };
+    const res = await post({ op: 'lesson.create', data: { nodeId: third.id, ...LESSON, checkpoint: cp } });
+    const id = (await res.json()).id as string;
+    const checkpoint = await prisma.lessonCheckpoint.findUniqueOrThrow({ where: { contentId: id } });
+    const learner = await createUser();
+    await prisma.checkpointAnswer.create({
+      data: { userId: learner.id, checkpointId: checkpoint.id, chosenIndex: 1, correct: true },
+    });
+    const count = () => prisma.checkpointAnswer.count({ where: { checkpointId: checkpoint.id } });
+    const update = (c: unknown) => post({ op: 'lesson.update', id, data: { checkpoint: c } });
+
+    await update({ ...cp, explanation: 'Now explained.' });
+    expect(await count()).toBe(1);
+    await update({ ...cp, answerIndex: 2 });
+    expect(await count()).toBe(0);
+
+    await prisma.checkpointAnswer.create({
+      data: { userId: learner.id, checkpointId: checkpoint.id, chosenIndex: 2, correct: true },
+    });
+    await update(null);
+    expect(await count()).toBe(0);
+  });
+
   it('refuses to draft a lesson that learners have finished', async () => {
     const admin = await createUser('ADMIN');
     signInAs(admin);

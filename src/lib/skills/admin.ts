@@ -13,6 +13,40 @@ import type { LessonOrigin, LessonType, SkillDifficulty, TreeKindName } from '@/
  * assessments, results and progress that point at it.
  */
 
+/**
+ * Set, replace or (with null) remove a lesson's checkpoint. Changing the
+ * question, options or right answer, or removing it, deletes the learners'
+ * stored answers so none shows a stale "correct". XP already paid stays.
+ */
+async function setCheckpoint(contentId: string, checkpoint: AdminCheckpoint | null) {
+  await prisma.$transaction(async (tx) => {
+    const old = await tx.lessonCheckpoint.findUnique({ where: { contentId } });
+    const changed =
+      old &&
+      (!checkpoint ||
+        old.prompt !== checkpoint.prompt ||
+        old.answerIndex !== checkpoint.answerIndex ||
+        JSON.stringify(old.options) !== JSON.stringify(checkpoint.options));
+    if (old && changed) await tx.checkpointAnswer.deleteMany({ where: { checkpointId: old.id } });
+    if (!checkpoint) {
+      await tx.lessonCheckpoint.deleteMany({ where: { contentId } });
+      return;
+    }
+    await tx.lessonCheckpoint.upsert({
+      where: { contentId },
+      create: { contentId, ...checkpoint },
+      update: checkpoint,
+    });
+  });
+}
+
+export interface AdminCheckpoint {
+  prompt: string;
+  options: string[];
+  answerIndex: number;
+  explanation: string | null;
+}
+
 export interface AdminLesson {
   id: string;
   title: string;
@@ -25,6 +59,7 @@ export interface AdminLesson {
   status: 'DRAFT' | 'PUBLISHED';
   explainPrompt: string | null;
   modelAnswer: string | null;
+  checkpoint: AdminCheckpoint | null;
 }
 
 export interface AdminNode {
@@ -82,7 +117,7 @@ export async function readAdminTrees(): Promise<AdminTree[]> {
         orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         include: {
           prerequisites: { select: { prerequisiteId: true } },
-          content: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] },
+          content: { orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], include: { checkpoint: true } },
           _count: { select: { progress: true } },
         },
       },
@@ -128,6 +163,12 @@ export async function readAdminTrees(): Promise<AdminTree[]> {
         status: c.status,
         explainPrompt: c.explainPrompt,
         modelAnswer: c.modelAnswer,
+        checkpoint: c.checkpoint && {
+          prompt: c.checkpoint.prompt,
+          options: c.checkpoint.options,
+          answerIndex: c.checkpoint.answerIndex,
+          explanation: c.checkpoint.explanation,
+        },
       })),
       learners: node._count.progress,
     })),
@@ -276,7 +317,7 @@ export async function mutateSkills(m: AdminSkillMutation): Promise<string> {
       return m.id;
 
     case 'lesson.create': {
-      const { nodeId, type, ...rest } = m.data;
+      const { nodeId, type, checkpoint, ...rest } = m.data;
       const last = await prisma.learningContent.aggregate({
         where: { skillId: nodeId },
         _max: { sortOrder: true },
@@ -289,10 +330,11 @@ export async function mutateSkills(m: AdminSkillMutation): Promise<string> {
           sortOrder: (last._max.sortOrder ?? -1) + 1,
         },
       });
+      if (checkpoint) await setCheckpoint(lesson.id, checkpoint);
       return lesson.id;
     }
     case 'lesson.update': {
-      const { type, ...rest } = m.data;
+      const { type, checkpoint, ...rest } = m.data;
       // Drafting a finished lesson would re-lock nodes learners already cleared.
       if (rest.status === 'DRAFT' && (await prisma.userContentProgress.count({ where: { contentId: m.id } })) > 0) {
         throw conflict('Learners have finished this lesson, so it stays published.');
@@ -301,6 +343,7 @@ export async function mutateSkills(m: AdminSkillMutation): Promise<string> {
         where: { id: m.id },
         data: { ...rest, ...(type ? { type: TO_CONTENT[type] } : {}) },
       });
+      if (checkpoint !== undefined) await setCheckpoint(m.id, checkpoint);
       return m.id;
     }
     case 'lesson.delete':

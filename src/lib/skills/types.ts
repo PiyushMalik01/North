@@ -92,6 +92,10 @@ export interface SkillLessonDTO {
   source: string | null;
   minutes: number;
   completed: boolean;
+  /** The question, never the answer: that comes back from the server on submit. */
+  checkpoint: { prompt: string; options: string[] } | null;
+  /** Only set when the lesson also has a model answer to reveal. */
+  explainPrompt: string | null;
 }
 
 export interface SkillExercise {
