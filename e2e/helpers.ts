@@ -407,6 +407,34 @@ export async function answerCard(page: Page): Promise<void> {
   } else await press('1', 1);
 }
 
+/** The IST day key `back` days before today, the way the server names days. */
+export function istDay(back = 0): string {
+  return new Date(Date.now() + 5.5 * 3_600_000 - back * 86_400_000).toISOString().slice(0, 10);
+}
+
+/**
+ * Gives a learner a streak state, active today, and one `streak.freeze` row for `frozenDay` when
+ * given. The learner is deleted by `forgetLearners`, which removes these rows with it.
+ */
+export async function giveStreak(
+  learner: Learner,
+  state: { streak: number; longest: number; freezes: number; frozenDay?: string }
+): Promise<void> {
+  await withDb(async (db) => {
+    await db.query(
+      `UPDATE "UserProfile" SET "dayStreak" = $2, "longestStreak" = $3, "streakFreezes" = $4, "lastActiveDate" = now()
+        WHERE "userId" = $1`,
+      [learner.id, state.streak, state.longest, state.freezes]
+    );
+    if (state.frozenDay) {
+      await db.query(
+        `INSERT INTO "ActivityLog" (id, "userId", action, details, "xpEarned") VALUES ($1, $2, 'streak.freeze', $3, 0)`,
+        [`${learner.id}-freeze`, learner.id, JSON.stringify({ day: state.frozenDay })]
+      );
+    }
+  });
+}
+
 /** Forgets the sign-in counters of these accounts, and of this machine's address: only ever a local database. */
 export async function clearSignInLimits(emails: string[]): Promise<void> {
   await withDb((db) =>
