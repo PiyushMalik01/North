@@ -22,4 +22,20 @@ describe('GET /api/leaderboard', () => {
     expect(body.optedIn).toBe(false);
     expect(body.standings.map((row: { id: string }) => row.id)).toEqual([shown.id]);
   });
+
+  it('keeps opted-in people on the weekly board when others earn more', async () => {
+    const shown = await createUser();
+    await prisma.userProfile.create({ data: { userId: shown.id, leaderboardOptIn: true } });
+    await prisma.activityLog.create({ data: { userId: shown.id, action: 't', xpEarned: 5 } });
+    for (let i = 0; i < 26; i++) {
+      const hidden = await createUser();
+      await prisma.userProfile.create({ data: { userId: hidden.id } });
+      await prisma.activityLog.create({ data: { userId: hidden.id, action: 't', xpEarned: 500 } });
+    }
+
+    signInAs(shown);
+    const res = await GET(getRequest('/api/leaderboard?range=this-week'), NO_PARAMS);
+    const body = await res.json();
+    expect(body.standings.map((row: { id: string }) => row.id)).toEqual([shown.id]);
+  });
 });

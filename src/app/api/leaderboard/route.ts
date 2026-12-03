@@ -38,14 +38,13 @@ export interface LeaderboardResponse {
 export const GET = route(async (req: Request) => {
   // Standings carry names, so they are for signed-in users only.
   const viewer = await requireUser();
-  const range = new URL(req.url).searchParams.get('range') === 'this-week' ? 'this-week' : 'all-time';
+  const range =
+    new URL(req.url).searchParams.get('range') === 'this-week' ? 'this-week' : 'all-time';
 
-  const viewerProfile = viewer
-    ? await prisma.userProfile.findUnique({
-        where: { userId: viewer.id },
-        select: { leaderboardOptIn: true },
-      })
-    : null;
+  const viewerProfile = await prisma.userProfile.findUnique({
+    where: { userId: viewer.id },
+    select: { leaderboardOptIn: true },
+  });
   const optedIn = viewerProfile?.leaderboardOptIn ?? false;
 
   if (range === 'all-time') {
@@ -70,13 +69,13 @@ export const GET = route(async (req: Request) => {
         level: levelFromXp(r.xp),
         streak: r.dayStreak,
         rank: i + 1,
-        you: r.userId === viewer?.id,
+        you: r.userId === viewer.id,
       }));
 
     return NextResponse.json<LeaderboardResponse>({
       range,
       standings,
-      me: await meRow(viewer?.id ?? null, optedIn, standings),
+      me: await meRow(viewer.id, optedIn, standings),
       optedIn,
     });
   }
@@ -85,14 +84,18 @@ export const GET = route(async (req: Request) => {
   const since = new Date(Date.now() - 7 * 86_400_000);
   const grouped = await prisma.activityLog.groupBy({
     by: ['userId'],
-    where: { createdAt: { gte: since }, xpEarned: { gt: 0 } },
+    where: {
+      createdAt: { gte: since },
+      xpEarned: { gt: 0 },
+      user: { status: 'ACTIVE', profile: { leaderboardOptIn: true } },
+    },
     _sum: { xpEarned: true },
     orderBy: { _sum: { xpEarned: 'desc' } },
-    take: TOP_N * 2, // filter for opt-in below, so over-fetch a little
+    take: TOP_N,
   });
 
   const profiles = await prisma.userProfile.findMany({
-    where: { userId: { in: grouped.map((g) => g.userId) }, leaderboardOptIn: true },
+    where: { userId: { in: grouped.map((g) => g.userId) } },
     select: {
       userId: true,
       dayStreak: true,
@@ -101,38 +104,35 @@ export const GET = route(async (req: Request) => {
   });
   const byId = new Map(profiles.map((p) => [p.userId, p]));
 
-  const standings = grouped
-    .filter((g) => byId.get(g.userId)?.user.status === 'ACTIVE')
-    .slice(0, TOP_N)
-    .map((g, i) => {
-      const profile = byId.get(g.userId)!;
-      const xp = g._sum.xpEarned ?? 0;
-      return {
-        id: g.userId,
-        name: profile.user.name ?? profile.user.email.split('@')[0],
-        xp,
-        level: levelFromXp(xp),
-        streak: profile.dayStreak,
-        rank: i + 1,
-        you: g.userId === viewer?.id,
-      };
-    });
+  const standings = grouped.map((g, i) => {
+    const profile = byId.get(g.userId)!;
+    const xp = g._sum.xpEarned ?? 0;
+    return {
+      id: g.userId,
+      name: profile.user.name ?? profile.user.email.split('@')[0],
+      xp,
+      level: levelFromXp(xp),
+      streak: profile.dayStreak,
+      rank: i + 1,
+      you: g.userId === viewer.id,
+    };
+  });
 
   return NextResponse.json<LeaderboardResponse>({
     range,
     standings,
-    me: await meRow(viewer?.id ?? null, optedIn, standings),
+    me: await meRow(viewer.id, optedIn, standings),
     optedIn,
   });
 });
 
 /** The viewer's own row, when they are opted in but off the visible page. */
 async function meRow(
-  userId: string | null,
+  userId: string,
   optedIn: boolean,
   standings: StandingRow[]
 ): Promise<StandingRow | null> {
-  if (!userId || !optedIn || standings.some((s) => s.you)) return null;
+  if (!optedIn || standings.some((s) => s.you)) return null;
 
   const profile = await prisma.userProfile.findUnique({
     where: { userId },
