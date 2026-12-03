@@ -12,7 +12,7 @@ import type { ChoiceReveal, EchoResponse, QuizResponse } from '@/lib/play/types'
 const WINDOW_MS = 30_000;
 
 /** A live multiple-choice question on a live, published node. */
-const choiceWhere = {
+export const choiceWhere = {
   kind: { in: ['QUIZ', 'RAPID_FIRE'] },
   retiredAt: null,
   answerIndex: { not: null },

@@ -15,6 +15,8 @@ import {
 } from '@/lib/play/cards';
 import { leastRecent, recordEcho } from '@/lib/play/choice';
 import { readDimAndAura } from '@/lib/play/state';
+import { afterRankedAnswer } from '@/lib/play/ranked';
+import { rankedOf } from '@/lib/play/ranked-rules';
 import {
   bestRun,
   CALM_FACTOR,
@@ -342,8 +344,9 @@ export async function answerPrompt(
     const retryOf = (p.answer as { retryOf?: unknown }).retryOf;
     const relight = (p.answer as { relight?: boolean }).relight === true;
     let xp = 0;
-    // A relight round is not due, so it pays nothing.
-    if (relight) xp = 0;
+    // A relight round is not due, and a ranked answer is rank, not XP: neither pays.
+    const ranked = rankedOf(p.answer);
+    if (relight || ranked) xp = 0;
     else if (correct && typeof retryOf === 'string') {
       const original = await tx.playPrompt.findFirst({
         where: { id: retryOf, userId, correct: false },
@@ -356,11 +359,16 @@ export async function answerPrompt(
       });
       xp = earlier === 0 ? def.xp : 0;
     }
-    const { paid } = await awardPractice(tx, userId, {
-      action: `play.${p.kind.toLowerCase()}`,
-      xp,
-      details: { promptId: p.id },
-    });
+    // A ranked answer writes no activity row either: no cap use, no streak.
+    const paid = ranked
+      ? 0
+      : (
+          await awardPractice(tx, userId, {
+            action: `play.${p.kind.toLowerCase()}`,
+            xp,
+            details: { promptId: p.id },
+          })
+        ).paid;
     const saved = await tx.playPrompt.update({
       where: { id },
       data: {
@@ -373,6 +381,7 @@ export async function answerPrompt(
     });
     if (p.kind === 'ECHO' && p.skillId)
       await recordEcho(tx, userId, p.skillId, response, correct, now, relight);
+    if (ranked) await afterRankedAnswer(tx, userId, ranked, now);
     return resultOf(tx, saved, def);
   });
 }
@@ -383,7 +392,7 @@ type PromptRow = Prisma.PlayPromptGetPayload<object>;
 async function resultOf(tx: Tx, p: PromptRow, def: CardDef): Promise<AnswerResult> {
   const now = new Date();
   const { reveal } = def.grade(p.answer, def.response.parse(p.response));
-  const select = { answeredAt: true, correct: true, late: true, skillId: true } as const;
+  const select = { answeredAt: true, correct: true, late: true, skillId: true, answer: true } as const;
   // A deal's cards (at most 12), or the day's most recent free-play answers.
   const siblings = p.dealId
     ? await tx.playPrompt.findMany({
@@ -404,7 +413,10 @@ async function resultOf(tx: Tx, p: PromptRow, def: CardDef): Promise<AnswerResul
           select,
         })
       ).reverse();
-  const upTo = siblings.filter((s) => s.answeredAt && s.answeredAt <= p.answeredAt!);
+  // A ranked answer neither extends nor breaks a combo.
+  const upTo = siblings.filter(
+    (s) => s.answeredAt && s.answeredAt <= p.answeredAt! && !rankedOf(s.answer)
+  );
   const result: AnswerResult = {
     correct: p.correct ?? false,
     late: p.late ?? false,
