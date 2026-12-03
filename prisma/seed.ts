@@ -6,6 +6,7 @@ import { seedSkills } from './seeds/skills';
 import { seedQuestions } from './seeds/questions';
 import { seedCommunities } from './seeds/community';
 import { seedFlags } from './seeds/flags';
+import { seedQuests } from './seeds/quests';
 import { seedDemoProgress } from './seeds/demo-progress';
 
 /**
@@ -32,6 +33,7 @@ async function main(): Promise<void> {
     await seedQuestions(ctx.prisma);
     await seedCommunities(ctx.prisma, users, ctx.demo);
     await seedFlags(ctx.prisma);
+    await seedQuests(ctx.prisma);
     await seedDemoProgress(ctx.prisma, ctx.demo);
     console.log('Done.');
   } finally {

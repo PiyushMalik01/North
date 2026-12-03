@@ -1,4 +1,4 @@
-import type { PrismaClient, ContentType, Difficulty, Prisma, QuestType } from '@prisma/client';
+import type { PrismaClient, ContentType, Difficulty, Prisma } from '@prisma/client';
 import {
   branches,
   curriculum,
@@ -73,50 +73,6 @@ export function branchSlug(name: string): string {
     .trim()
     .replace(/[^a-z0-9]+/g, '-');
 }
-
-const QUESTS: {
-  key: string;
-  type: QuestType;
-  title: string;
-  description: string;
-  reward: number;
-}[] = [
-  {
-    key: 'finish-responsive',
-    type: 'SKILL',
-    title: 'Complete Responsive Design',
-    description: 'Finish all topics in Responsive Design',
-    reward: 150,
-  },
-  {
-    key: 'build-landing-page',
-    type: 'CHALLENGE',
-    title: 'Build a Landing Page',
-    description: 'Apply HTML, CSS and responsive skills to build a real landing page',
-    reward: 300,
-  },
-  {
-    key: 'flexbox-recall',
-    type: 'RECALL',
-    title: 'CSS Flexbox Recall',
-    description: 'Quick quiz on flexbox concepts',
-    reward: 50,
-  },
-  {
-    key: 'master-async',
-    type: 'SKILL',
-    title: 'Master Async JavaScript',
-    description: 'Complete all async JS topics including Promises and Fetch',
-    reward: 200,
-  },
-  {
-    key: 'api-integration',
-    type: 'CHALLENGE',
-    title: 'API Integration Challenge',
-    description: 'Build a weather app using a public API',
-    reward: 350,
-  },
-];
 
 export async function seedSkills(prisma: PrismaClient): Promise<void> {
   const tree = await prisma.skillTree.upsert({
@@ -248,15 +204,7 @@ export async function seedSkills(prisma: PrismaClient): Promise<void> {
     }
   }
 
-  for (const q of QUESTS) {
-    await prisma.quest.upsert({
-      where: { key: q.key },
-      update: { type: q.type, title: q.title, description: q.description, reward: q.reward },
-      create: q,
-    });
-  }
-
   log(
-    `✓ skills: 1 tree, ${branches.length} branches, ${curriculum.length} nodes (${retired.count} retired), ${lessonCount} lessons, ${wanted.size} prerequisites, ${linkCount} course links, ${QUESTS.length} quests`
+    `✓ skills: 1 tree, ${branches.length} branches, ${curriculum.length} nodes (${retired.count} retired), ${lessonCount} lessons, ${wanted.size} prerequisites, ${linkCount} course links`
   );
 }
