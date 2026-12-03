@@ -25,7 +25,7 @@ type Phase = 'quiz' | 'result';
  * app's own type rather than the display face used on the landing page.
  */
 export default function AssessmentRunner({ assessment, onExit, onPassed }: AssessmentRunnerProps) {
-  const { questions, passPct, durationSec, xp } = assessment;
+  const { questions, passPct, durationSec } = assessment;
   const total = questions.length;
   const isRapid = assessment.kind === 'rapid' && durationSec != null;
 
@@ -126,7 +126,7 @@ export default function AssessmentRunner({ assessment, onExit, onPassed }: Asses
 
         <p className="max-w-[44ch] text-[13.5px] leading-[1.55] text-[var(--ink-2)]">
           {passed
-            ? `Passed. ${xp} xp added, and "${assessment.title}" is now marked proven on your skill path — that cannot be taken away.`
+            ? `Passed. "${assessment.title}" is now marked proven on this device. Quiz results are not saved to your account yet, so this one does not add XP.`
             : `Not this time. Nothing is lost: your streak, XP and skills are untouched. Review the explanations above and retake it whenever you like.`}
         </p>
 

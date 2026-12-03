@@ -113,7 +113,7 @@ export default function ProveView() {
       <PageHeader
         zone="prove"
         title="Prove what you know"
-        lead="Claiming a skill is not the same as having it. Pass an assessment and the matching skill on your path is marked proven, for good."
+        lead="Claiming a skill is not the same as having it. Quizzes here are practice for now: a pass is remembered on this device and does not add XP. Coding challenges are graded on the server."
       />
 
       <Pills
@@ -195,7 +195,7 @@ function AssessmentCard({
           </Chip>
         ) : (
           <Chip variant="solid" hue={KIND[assessment.kind].hue}>
-            +{assessment.xp} xp
+            practice
           </Chip>
         )}
       </div>
