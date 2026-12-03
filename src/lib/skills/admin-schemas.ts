@@ -31,6 +31,14 @@ const nodeFields = {
   topics: z.array(text(80)).max(20),
 };
 
+/** One multiple-choice question: exactly four options, one of them right. */
+export const checkpointSchema = z.strictObject({
+  prompt: text(300),
+  options: z.array(text(120)).length(4),
+  answerIndex: z.number().int().min(0).max(3),
+  explanation: z.string().trim().max(200).nullable(),
+});
+
 const lessonFields = {
   title: text(200),
   type: z.enum(['article', 'video', 'resource', 'note']),
@@ -44,6 +52,8 @@ const lessonFields = {
   status: z.enum(['DRAFT', 'PUBLISHED']).optional(),
   explainPrompt: z.string().trim().min(1).max(300).nullable().optional(),
   modelAnswer: z.string().trim().min(1).max(300).nullable().optional(),
+  /** null removes the checkpoint, absent leaves it alone. */
+  checkpoint: checkpointSchema.nullable().optional(),
 };
 
 export const adminSkillMutation = z.discriminatedUnion('op', [

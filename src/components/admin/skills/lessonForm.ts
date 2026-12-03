@@ -12,6 +12,10 @@ export const EMPTY_LESSON = {
   status: 'PUBLISHED' as AdminLesson['status'],
   explainPrompt: '',
   modelAnswer: '',
+  cpPrompt: '',
+  cpOptions: ['', '', '', ''],
+  cpAnswer: 0,
+  cpExplanation: '',
 };
 
 export type LessonForm = typeof EMPTY_LESSON;
@@ -27,6 +31,10 @@ export const lessonToForm = (l: AdminLesson): LessonForm => ({
   status: l.status,
   explainPrompt: l.explainPrompt ?? '',
   modelAnswer: l.modelAnswer ?? '',
+  cpPrompt: l.checkpoint?.prompt ?? '',
+  cpOptions: l.checkpoint?.options ?? ['', '', '', ''],
+  cpAnswer: l.checkpoint?.answerIndex ?? 0,
+  cpExplanation: l.checkpoint?.explanation ?? '',
 });
 
 /** Empty text fields go to the server as null, so a cleared box clears the value. */
@@ -41,4 +49,13 @@ export const formToData = (f: LessonForm) => ({
   status: f.status,
   explainPrompt: f.explainPrompt.trim() || null,
   modelAnswer: f.modelAnswer.trim() || null,
+  // An empty question removes the checkpoint.
+  checkpoint: f.cpPrompt.trim()
+    ? {
+        prompt: f.cpPrompt,
+        options: f.cpOptions,
+        answerIndex: f.cpAnswer,
+        explanation: f.cpExplanation.trim() || null,
+      }
+    : null,
 });
