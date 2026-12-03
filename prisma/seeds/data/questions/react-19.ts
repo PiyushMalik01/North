@@ -28,7 +28,7 @@ export const questions: SkillQuestionSet = {
       kind: 'QUIZ',
       prompt: 'What does `useOptimistic` give you?',
       options: [
-        'An immediate UI value that settles to the real one when the async action finishes',
+        'An instant UI value that settles when the action ends',
         'A way to subscribe to server state from any component',
         'A debounced setter for fast-changing form fields',
         'A way to memoize an expensive computed value',
@@ -58,7 +58,7 @@ export const questions: SkillQuestionSet = {
         'With React Compiler enabled, when might you still write `useMemo` or `useCallback` by hand?',
       options: [
         'Never, because the compiler covers every possible case',
-        'When you need a value with a precisely controlled identity, such as an effect dependency',
+        'When you need a precisely controlled identity, like an effect dependency',
         'Whenever a component receives any props at all',
         'Only inside class components that still exist',
       ],
@@ -115,7 +115,7 @@ export const questions: SkillQuestionSet = {
       prompt: 'Where must you call `useState` and `useEffect`?',
       options: [
         'Inside loops that run per item',
-        'At the top level of a component or custom hook',
+        'At the top level of components and hooks',
         'Inside click handlers',
         'Inside `if` branches',
       ],
@@ -130,7 +130,7 @@ export const questions: SkillQuestionSet = {
         'Only after the first render',
         'Before the component renders',
         'Never, unless you call it yourself',
-        'Before the effect runs again and when the component unmounts',
+        'Before each re-run and on unmount',
       ],
       answer: 3,
       explanation: 'React runs the previous cleanup before re-running the effect and on unmount.',
