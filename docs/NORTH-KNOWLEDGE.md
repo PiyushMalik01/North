@@ -312,12 +312,10 @@ Items marked *verified* were reproduced or read directly; others are noted as in
 
 ### Security
 
-1. **The code grader sandbox can be escaped (verified by running it).**
-   A submission can call `console.log.constructor("return process")()` and get the server's real `process` object.
-   A probe through the actual `gradeSubmission` function read a planted environment variable and had it returned in the response logs.
-   Any signed-in user can therefore read `DATABASE_URL`, `AUTH_SECRET`, `SECRETS_ENCRYPTION_KEY` and `OPENAI_API_KEY` through `POST /api/grade`.
-   Until this is fixed, `/api/grade` should not be exposed on a deployment that holds real secrets.
-   The fix is real isolation (isolated-vm, a container or a hosted runner), which `GOALS.md` already lists as open work.
+1. **The code grader sandbox is not a real security boundary (verified by running it).**
+   It runs submissions with Node's `vm` module, which Node itself documents as not a security mechanism.
+   Treat `POST /api/grade` as unsafe on any deployment that holds real secrets until submissions run in real isolation (isolated-vm, a container or a hosted runner), which `GOALS.md` already lists as open work.
+   The reproduction details are kept out of this public document; ask the maintainers.
 2. **Login timing leaks which emails exist (verified in code).**
    The dummy hash used for unknown emails is 66 characters, and bcryptjs rejects any hash that is not 60 instantly.
    Registration also answers 409 for an existing email.
@@ -415,7 +413,7 @@ Teacher, college and recruiter features (Milestones 9 and 10) have not started b
 
 Suggested order of work:
 
-1. Fix the grader sandbox, or disable `/api/grade` on any deployment with real secrets.
+1. Replace the grader sandbox with real isolation, and keep `/api/grade` off until then.
 2. Mount the toast container in the student app, and remove the false "XP added" messages.
 3. Choose one skill model and connect course completion, quizzes and coding challenges to it.
 4. Wire perch to `/api/leaderboard`.
