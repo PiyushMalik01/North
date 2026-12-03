@@ -183,9 +183,11 @@ Computed only on the server, in `src/lib/skills/state.ts` (pure) and `src/lib/sk
 State is never stored and never accepted from a client.
 
 - A node is **done** only when an assessment has been passed. Nothing can do that yet; the assessment engine is the next section of work.
-- A node is **cleared** as a prerequisite when it is done or every lesson is finished.
+- A node is **cleared** as a prerequisite when it is done, or when it has lessons and every one of them is finished.
+  A node with no lessons can only be cleared by being done.
 - A node is **locked** until every prerequisite is cleared.
-- A node is **in progress** once it is started or one lesson is finished.
+- An unlocked node is **in progress** once it is started or one lesson is finished.
+  The checks run in this order: done, then locked, then in progress, otherwise open.
 - Otherwise it is **open**.
 - Retired nodes are hidden and gate nothing.
 
