@@ -62,7 +62,6 @@ interface LocalProgress {
   questSteps: Record<string, boolean>; // key `${questId}:${stepId}`
   savedDriftIds: string[];
   earnedGleamIds: string[];
-  completedNodeIds: string[];
   /** Events the learner has said they are attending, in flare. */
   registeredEventIds: string[];
 }
@@ -73,7 +72,6 @@ const EMPTY_LOCAL: LocalProgress = {
   questSteps: {},
   savedDriftIds: [],
   earnedGleamIds: [],
-  completedNodeIds: [],
   registeredEventIds: [],
 };
 
@@ -94,7 +92,9 @@ interface ProgressState extends ServerProgress, LocalProgress {
   completeCourse: (courseId: string) => Promise<void>;
 
   // local-only
-  passAssessment: (assessmentId: string, nodeId: string | undefined) => void;
+  /** Remembers a practice quiz as passed. It does not touch the skill tree:
+   *  a node's state is the server's to decide. */
+  passAssessment: (assessmentId: string) => void;
   toggleQuestStep: (questId: string, stepId: string) => void;
   claimQuest: (questId: string) => void;
   toggleSavedDrift: (id: string) => void;
@@ -160,17 +160,12 @@ export const useProgressStore = create<ProgressState>()(
           if (snapshot) set(applySnapshot(snapshot));
         },
 
-        passAssessment: (assessmentId, nodeId) =>
-          set((s) => {
-            if (s.passedAssessmentIds.includes(assessmentId)) return {};
-            return {
-              passedAssessmentIds: [...s.passedAssessmentIds, assessmentId],
-              completedNodeIds:
-                nodeId && !s.completedNodeIds.includes(nodeId)
-                  ? [...s.completedNodeIds, nodeId]
-                  : s.completedNodeIds,
-            };
-          }),
+        passAssessment: (assessmentId) =>
+          set((s) =>
+            s.passedAssessmentIds.includes(assessmentId)
+              ? {}
+              : { passedAssessmentIds: [...s.passedAssessmentIds, assessmentId] }
+          ),
 
         toggleQuestStep: (questId, stepId) =>
           set((s) => {
@@ -216,7 +211,6 @@ export const useProgressStore = create<ProgressState>()(
           questSteps: s.questSteps,
           savedDriftIds: s.savedDriftIds,
           earnedGleamIds: s.earnedGleamIds,
-          completedNodeIds: s.completedNodeIds,
           registeredEventIds: s.registeredEventIds,
         }),
         // v1/v2 persisted a fabricated 2340 XP and a 7-day streak. Discard it.

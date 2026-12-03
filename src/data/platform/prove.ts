@@ -1,5 +1,7 @@
 /**
- * prove — assessments. Passing one marks its linked trace node done and grants xp.
+ * prove - practice assessments. Each names the skill it practises. Passing one
+ * is remembered in this browser only; it does not change the skill tree, whose
+ * state is decided on the server.
  * kinds: quiz (multiple choice), rapid (timed multiple choice), code (stub for now).
  */
 
@@ -17,8 +19,8 @@ export interface Assessment {
   id: string;
   title: string;
   kind: ProveKind;
-  branchId: string;
-  nodeId?: string; // trace node completed on pass
+  /** The skill this quiz practises, by its slug in the skill tree. */
+  nodeSlug?: string;
   xp: number;
   passPct: number; // percent correct required to pass
   durationSec?: number; // for rapid
@@ -38,8 +40,7 @@ export const assessments: Assessment[] = [
     id: 'quiz-js',
     title: 'JavaScript Core',
     kind: 'quiz',
-    branchId: 'web',
-    nodeId: 'js',
+    nodeSlug: 'js-modern',
     xp: 140,
     passPct: 70,
     questions: [
@@ -54,8 +55,7 @@ export const assessments: Assessment[] = [
     id: 'quiz-html',
     title: 'Semantic HTML',
     kind: 'quiz',
-    branchId: 'web',
-    nodeId: 'html',
+    nodeSlug: 'html-css-essentials',
     xp: 80,
     passPct: 70,
     questions: [
@@ -68,8 +68,7 @@ export const assessments: Assessment[] = [
     id: 'quiz-css',
     title: 'CSS & Layout',
     kind: 'quiz',
-    branchId: 'web',
-    nodeId: 'css',
+    nodeSlug: 'modern-css',
     xp: 120,
     passPct: 70,
     questions: [
@@ -82,8 +81,7 @@ export const assessments: Assessment[] = [
     id: 'quiz-react',
     title: 'React Basics',
     kind: 'quiz',
-    branchId: 'react',
-    nodeId: 'react-basics',
+    nodeSlug: 'react-19',
     xp: 180,
     passPct: 70,
     questions: [
@@ -96,8 +94,7 @@ export const assessments: Assessment[] = [
     id: 'quiz-hooks',
     title: 'Hooks & State',
     kind: 'quiz',
-    branchId: 'react',
-    nodeId: 'hooks',
+    nodeSlug: 'react-patterns',
     xp: 200,
     passPct: 70,
     questions: [
@@ -110,8 +107,7 @@ export const assessments: Assessment[] = [
     id: 'quiz-ts',
     title: 'TypeScript',
     kind: 'quiz',
-    branchId: 'craft',
-    nodeId: 'ts',
+    nodeSlug: 'typescript',
     xp: 200,
     passPct: 70,
     questions: [
@@ -124,8 +120,7 @@ export const assessments: Assessment[] = [
     id: 'rapid-async',
     title: 'Async — Rapid Fire',
     kind: 'rapid',
-    branchId: 'web',
-    nodeId: 'async',
+    nodeSlug: 'js-modern',
     xp: 160,
     passPct: 60,
     durationSec: 60,
@@ -140,8 +135,7 @@ export const assessments: Assessment[] = [
     id: 'rapid-router',
     title: 'App Router — Rapid Fire',
     kind: 'rapid',
-    branchId: 'react',
-    nodeId: 'app-router',
+    nodeSlug: 'nextjs-app-router',
     xp: 240,
     passPct: 60,
     durationSec: 75,

@@ -8,7 +8,7 @@ import { ArrowLeft, Check, Clock3, Lock, ShieldCheck } from 'lucide-react';
 import { useProgressStore } from '@/store/progressStore';
 import { useSnapshot } from '@/lib/dashboard/metrics';
 import { assessments, type Assessment } from '@/data/platform/prove';
-import { traceNodes } from '@/data/platform/trace';
+import { useSkillStore, primaryTree } from '@/store/skillStore';
 import { Page, Section } from '@/components/app/ui/Page';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { Pills, type PillOption } from '@/components/app/ui/Pills';
@@ -50,7 +50,7 @@ export default function ProveView() {
   const searchParams = useSearchParams();
   const passAssessment = useProgressStore((s) => s.passAssessment);
   const passed = useProgressStore((s) => s.passedAssessmentIds);
-  const completedNodes = useProgressStore((s) => s.completedNodeIds);
+  const tree = useSkillStore((s) => primaryTree(s.trees));
   const snap = useSnapshot();
 
   const [filter, setFilter] = useState<string>('all');
@@ -101,7 +101,7 @@ export default function ProveView() {
           <AssessmentRunner
             assessment={active}
             onExit={() => setActive(null)}
-            onPassed={() => passAssessment(active.id, active.nodeId)}
+            onPassed={() => passAssessment(active.id)}
           />
         </div>
       </Page>
@@ -145,7 +145,7 @@ export default function ProveView() {
                     key={a.id}
                     assessment={a}
                     isPassed={passed.includes(a.id)}
-                    unlocksDone={!!a.nodeId && completedNodes.includes(a.nodeId)}
+                    skillName={tree?.nodes.find((n) => n.slug === a.nodeSlug)?.name}
                     onStart={() => setActive(a)}
                   />
                 ))}
@@ -161,16 +161,16 @@ export default function ProveView() {
 function AssessmentCard({
   assessment,
   isPassed,
-  unlocksDone,
+  skillName,
   onStart,
 }: {
   assessment: Assessment;
   isPassed: boolean;
-  unlocksDone: boolean;
+  /** The skill this practises, once the tree has loaded. */
+  skillName?: string;
   onStart: () => void;
 }) {
   const isCode = assessment.kind === 'code';
-  const node = traceNodes.find((n) => n.id === assessment.nodeId);
 
   return (
     <motion.article
@@ -184,9 +184,9 @@ function AssessmentCard({
         <div className="min-w-0">
           <h3 className="text-[15.5px] font-bold text-[var(--ink)]">{assessment.title}</h3>
           <p className="mt-1 text-[12px] leading-[1.45] text-[var(--ink-2)]">
-            {node
-              ? `Proves “${node.title}” on your skill path`
-              : 'A standalone check — no skill attached yet'}
+            {skillName
+              ? `Practice for “${skillName}” on your skill path`
+              : 'A standalone check, not tied to a skill'}
           </p>
         </div>
         {isPassed ? (
@@ -222,7 +222,7 @@ function AssessmentCard({
       <div className="mt-4 flex items-center justify-between gap-3">
         {isPassed ? (
           <span className="text-[11.5px] font-semibold" style={{ color: 'var(--ink-3)' }}>
-            {unlocksDone ? 'Skill unlocked on your path' : 'Passed — retake any time'}
+            Passed. Retake any time
           </span>
         ) : (
           <span className="text-[11.5px] font-semibold" style={{ color: 'var(--ink-3)' }}>
@@ -294,7 +294,7 @@ function ProveRail({ snap }: { snap: ReturnType<typeof useSnapshot> }) {
             {snap.nodes.available.length === 1 ? '' : 's'} open on your map
           </span>
           <span className="block text-[11.5px] leading-[1.4] text-[var(--ink-2)]">
-            See which assessment unlocks what
+            See what is open and what each skill needs
           </span>
         </span>
       </Link>
