@@ -123,6 +123,14 @@ Promise.resolve().then(() => ${call}).then((v) => console.log(String(v)), (e) =>
     'bug:nan-compare': ["parseMarks('abc')", 'NaN', '0'],
     'bug:float-money': ['isPaidInFull([0.1, 0.2], 0.3)', 'false', 'true'],
     'bug:parseint-map': ["toNumbers('10,10,10').join(',')", '10,NaN,2', '10,10,10'],
+    'bug:string-concat-amount': ["addFees([{ amount: '500' }, { amount: '250' }])", '0500250', '750'],
+    'bug:shallow-copy': ["(() => { const s = { name: 'Ravi', marks: [40] }; withExtraMark(s); return s.marks.join(','); })()", '40,10', '40'],
+    'bug:in-operator': ["hasRoute({ R42: 'Central' }, 'toString')", 'true', 'false'],
+    'bug:or-zero': ["runsOf({ name: 'Kiran', runs: 0 })", 'Kiran: did not bat', 'Kiran: 0'],
+    'bug:promise-all-no-await': ['feeList([1, 2], async (id) => id * 10)', 'Fees: [object Promise]', 'Fees: 10,20'],
+    'bug:foreach-return': ['findBeds([{ number: 101, beds: 2 }, { number: 102, beds: 3 }], 102)', 'null', '3'],
+    'bug:switch-fallthrough': ["busFare('suburb')", '35', '20'],
+    'bug:slice-last-digits': ["lastFour('1234 5678 9012')", '****012', '****9012'],
   };
 
   it('bug hunt functions go wrong with the bug and right with the fix', async () => {

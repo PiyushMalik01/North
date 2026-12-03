@@ -86,7 +86,7 @@ describe('predict items', () => {
 });
 
 describe('bug hunt items', () => {
-  it('has 20 items', () => expect(BUG_HUNT_ITEMS).toHaveLength(20));
+  it('has 28 items', () => expect(BUG_HUNT_ITEMS).toHaveLength(28));
 
   it.each(BUG_HUNT_ITEMS.map((i) => [i.key, i] as const))('%s has one buggy line', (_, item) => {
     expect(item.lines.length).toBeGreaterThanOrEqual(5);
