@@ -23,6 +23,7 @@ The migrations, in order.
 | `20261212000200_careers_market` | Section 12 careers dataset: the `MarketTrend` enum, `MarketRole` (demand, pay band, source, date checked), `MarketRoleSkill` (weight 1 to 3 per skill node), `Firm` and `FirmRole`, with CHECKs and RLS. Additive; the starter rows come from `npm run db:seed` and are create-only. |
 | `20261212000300_public_profile` | Section 12 consent: `UserProfile.username` (unique, CHECK lower case 3 to 24), `publicProfile` and `recruiterVisible`, both default false, with a CHECK that recruiter visibility needs the public profile. Additive. |
 | `20261212000400_app_theme` | Section 13: the `AppTheme` enum and `UserProfile.appTheme` (default LIGHT) and `accent` (default `ink`, CHECK against the six accents in `src/lib/theme/accents.ts`). Additive; existing learners see no change. |
+| `20261212000500_newsletter` | Section 9 layer (c): `NewsletterSubscription` (learner and skill), `NewsletterIssue` (curated links and summary, DRAFT, SENDING or SENT) and `NewsletterDelivery` (one email per issue and learner; the primary key makes sending idempotent), with CHECKs and RLS. Additive. |
 
 ## A fresh database
 

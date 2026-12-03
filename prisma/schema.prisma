@@ -87,10 +87,13 @@ model User {
 
   // Section 9: inbox
   notifications         Notification[]
-  announcementsAuthored Announcement[]     @relation("announcementAuthor")
+  announcementsAuthored Announcement[]           @relation("announcementAuthor")
   announcementReads     AnnouncementRead[]
   studySessions         StudySession[]
   lifeCheckpoints       LifeCheckpoint[]
+  newsletterSubs        NewsletterSubscription[]
+  newsletterDeliveries  NewsletterDelivery[]
+  newsletterIssues      NewsletterIssue[]        @relation("newsletterAuthor")
 
   @@index([role])
   @@index([createdAt])
@@ -327,14 +330,16 @@ model SkillNode {
   prerequisites SkillPrerequisite[] @relation("skill")
   dependents    SkillPrerequisite[] @relation("prerequisite")
 
-  progress      UserSkillProgress[]
-  assessments   Assessment[]
-  questions     Question[]
-  content       LearningContent[]
-  courses       SkillNodeCourse[]
-  memories      NodeMemory[]
-  studySessions StudySession[]
-  marketRoles   MarketRoleSkill[]
+  progress         UserSkillProgress[]
+  assessments      Assessment[]
+  questions        Question[]
+  content          LearningContent[]
+  courses          SkillNodeCourse[]
+  memories         NodeMemory[]
+  studySessions    StudySession[]
+  marketRoles      MarketRoleSkill[]
+  newsletterSubs   NewsletterSubscription[]
+  newsletterIssues NewsletterIssue[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1587,4 +1592,69 @@ model FirmRole {
 enum AppTheme {
   LIGHT
   DARK
+}
+
+/// Section 9 layer (c): a learner's subscription to one skill's newsletter.
+model NewsletterSubscription {
+  userId    String
+  nodeId    String
+  createdAt DateTime @default(now())
+
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  node SkillNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, nodeId])
+  @@index([nodeId])
+}
+
+enum NewsletterStatus {
+  DRAFT
+  /// Sent to the inbox; emails go out in batches until every delivery has a row.
+  SENDING
+  SENT
+}
+
+/// One issue of a skill's newsletter: curated links with a short summary.
+model NewsletterIssue {
+  id          String           @id @default(cuid())
+  nodeId      String
+  title       String
+  summary     String
+  /// [{ title, url, note }], curated by an admin.
+  items       Json             @default("[]")
+  status      NewsletterStatus @default(DRAFT)
+  createdById String?
+  sentAt      DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  node       SkillNode            @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  createdBy  User?                @relation("newsletterAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  deliveries NewsletterDelivery[]
+
+  @@index([nodeId, status, sentAt])
+  @@index([status])
+}
+
+enum DeliveryStatus {
+  SENT
+  FAILED
+  /// The learner had unsubscribed or has no usable address by send time.
+  SKIPPED
+}
+
+/// One email for one issue to one learner. The primary key makes a send idempotent.
+model NewsletterDelivery {
+  issueId   String
+  userId    String
+  status    DeliveryStatus
+  /// The provider's message id, or a short failure reason.
+  detail    String?
+  createdAt DateTime       @default(now())
+
+  issue NewsletterIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  user  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([issueId, userId])
+  @@index([userId])
 }
