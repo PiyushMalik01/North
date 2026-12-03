@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma';
 import { notFound } from '@/lib/api/errors';
 import { resolveAvatar } from '@/lib/avatar/parts';
 import { displayStreak, levelFromXp, xpIntoLevel } from '@/lib/progress/service';
+import { refreshAttributes } from '@/lib/progress/attributes';
 
 /** The profile shape shared by `GET /api/profile` and the settings page, so the
  *  two can never disagree about what a profile is. */
@@ -46,6 +47,7 @@ export interface UserProfileView {
 }
 
 export async function loadProfile(userId: string): Promise<UserProfileView> {
+  await refreshAttributes(userId, new Date());
   const user = await prisma.user.findUnique({
     where: { id: userId },
     select: {

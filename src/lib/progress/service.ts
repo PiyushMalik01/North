@@ -1,5 +1,6 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
+import { refreshAttributes } from '@/lib/progress/attributes';
 import {
   NEUTRAL_ATTRIBUTES,
   levelFromXp,
@@ -131,6 +132,7 @@ export async function applyActivity(
 }
 
 export async function readProgress(userId: string): Promise<ProgressSnapshot> {
+  await refreshAttributes(userId, new Date());
   const [materials, courses, profile] = await Promise.all([
     prisma.userMaterialProgress.findMany({ where: { userId }, select: { materialId: true } }),
     prisma.userCourseProgress.findMany({ where: { userId }, select: { courseId: true } }),
