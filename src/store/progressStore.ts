@@ -109,6 +109,21 @@ function applySnapshot(snapshot: ProgressResponse): ServerProgress {
 /** Bumped by every hydrate and clear, so a late response can tell it is stale. */
 let epoch = 0;
 
+/** Ticks and completions on their way to the server; a second click on one is ignored. */
+const inFlight = new Set<string>();
+
+async function once(key: string, run: () => Promise<ProgressResponse | null>): Promise<ProgressResponse | null> {
+  if (inFlight.has(key)) return null;
+  inFlight.add(key);
+  const mine = epoch;
+  try {
+    const snapshot = await run();
+    return mine === epoch ? snapshot : null; // an account switch makes the reply stale
+  } finally {
+    inFlight.delete(key);
+  }
+}
+
 export const useProgressStore = create<ProgressState>()(
   devtools(
     persist(
@@ -149,13 +164,17 @@ export const useProgressStore = create<ProgressState>()(
         },
 
         toggleMaterial: async (materialId) => {
-          const snapshot = await progressMutate({ op: 'toggleMaterial', materialId });
+          const snapshot = await once(`m:${materialId}`, () =>
+            progressMutate({ op: 'toggleMaterial', materialId })
+          );
           if (snapshot) set(applySnapshot(snapshot));
         },
 
         completeCourse: async (courseId) => {
           if (get().completedCourseIds.includes(courseId)) return;
-          const snapshot = await progressMutate({ op: 'completeCourse', courseId });
+          const snapshot = await once(`c:${courseId}`, () =>
+            progressMutate({ op: 'completeCourse', courseId })
+          );
           if (snapshot) set(applySnapshot(snapshot));
         },
 

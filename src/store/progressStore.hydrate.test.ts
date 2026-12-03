@@ -28,3 +28,17 @@ describe('progress store account switch', () => {
     expect(useProgressStore.getState().loading).toBe(false);
   });
 });
+
+describe('progress store in-flight guard', () => {
+  it('sends one request for a double-clicked tick', async () => {
+    const { progressMutate } = await import('@/lib/platform/sync');
+    const mutate = vi.mocked(progressMutate);
+    mutate.mockClear();
+    mutate.mockResolvedValue(null);
+    const { toggleMaterial } = useProgressStore.getState();
+    await Promise.all([toggleMaterial('m1'), toggleMaterial('m1')]);
+    expect(mutate).toHaveBeenCalledTimes(1);
+    await toggleMaterial('m1');
+    expect(mutate).toHaveBeenCalledTimes(2);
+  });
+});
