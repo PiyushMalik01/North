@@ -153,6 +153,9 @@ describe('assessment routes', () => {
     });
     const c = (await (await start(first.id)).json()) as { attempt: AttemptDTO };
     expect(c.attempt.id).not.toBe(a.attempt.id);
+    // The stale one can no longer be opened or handed in.
+    const stale = await section(a.attempt.id, { kind: 'QUIZ', action: 'open' });
+    expect(stale.status).toBe(409);
   });
 
   it('never show answers before grading, and show the review after', async () => {
@@ -219,6 +222,29 @@ describe('assessment routes', () => {
     const row = await prisma.assessmentAttempt.findUniqueOrThrow({ where: { id } });
     expect([row.scorePercent, row.passed]).toEqual([75, true]);
     expect(await isDone(user.id, first.id)).toBe(true);
+  });
+
+  it('fail a score that only rounding would lift to the pass mark', async () => {
+    const { first } = await seed();
+    const user = await createUser();
+    signInAs(user);
+    // 25 + 18.75 + 26 = 69.75 against a pass mark of 70.
+    const id = await sit(first.id, 4, 3);
+    await review(id, 52);
+    const row = await prisma.assessmentAttempt.findUniqueOrThrow({ where: { id } });
+    expect([row.scorePercent, row.passed]).toEqual([69, false]);
+    expect(await isDone(user.id, first.id)).toBe(false);
+  });
+
+  it('keep the best result passed when the pass mark is raised later', async () => {
+    const { first } = await seed();
+    const user = await createUser();
+    signInAs(user);
+    await review(await sit(first.id, 4, 4), 50);
+    await prisma.skillNode.update({ where: { id: first.id }, data: { passPercent: 90 } });
+    await review(await sit(first.id, 4, 4), 60);
+    const best = await prisma.assessmentResult.findFirstOrThrow({ where: { userId: user.id } });
+    expect([best.score, best.passed]).toEqual([80, true]);
   });
 
   it('leave the node open and pay nothing on a fail', async () => {

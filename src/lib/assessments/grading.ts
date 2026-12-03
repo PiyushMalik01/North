@@ -80,7 +80,8 @@ export async function gradeAttempt(tx: Tx, attemptId: string): Promise<void> {
     const result = {
       score: percent,
       maxScore: 100,
-      passed,
+      // A pass stays a pass, even if the pass mark was raised since.
+      passed: passed || (previous?.passed ?? false),
       completedAt: now,
       timeSpent: Math.round((submittedAt.getTime() - attempt.startedAt.getTime()) / 1000),
     };

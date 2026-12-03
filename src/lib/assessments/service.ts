@@ -94,6 +94,13 @@ export async function startAttempt(userId: string, ref: string): Promise<Attempt
   return readAttempt(userId, attemptId);
 }
 
+/** An attempt that can no longer be resumed can no longer be sat either. */
+function assertNotExpired(startedAt: Date): void {
+  if (startedAt.getTime() <= Date.now() - RESUME_WINDOW_MS) {
+    throw conflict('This attempt has expired. Start a new one.');
+  }
+}
+
 /** Open a section: the clock starts the first time only. */
 export async function openSection(
   userId: string,
@@ -102,6 +109,7 @@ export async function openSection(
 ): Promise<OpenedSection> {
   const attempt = await loadOwned(prisma, userId, attemptId);
   if (attempt.status !== 'IN_PROGRESS') throw conflict('This attempt is already finished.');
+  assertNotExpired(attempt.startedAt);
   const section = attempt.sections.find((s) => s.kind === kind);
   if (!section) throw notFound('Section not found');
   if (section.submittedAt) throw conflict('This section has already been submitted.');
@@ -133,6 +141,7 @@ export async function submitSection(
     await lockUser(tx, userId);
     const attempt = await loadOwned(tx, userId, attemptId);
     if (attempt.status !== 'IN_PROGRESS') throw conflict('This attempt is already finished.');
+    assertNotExpired(attempt.startedAt);
     const section = attempt.sections.find((s) => s.kind === kind);
     if (!section) throw notFound('Section not found');
     if (section.submittedAt) throw conflict('This section has already been submitted.');
