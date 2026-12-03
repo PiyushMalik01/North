@@ -13,6 +13,7 @@ import {
   userSearchSchema,
   startThreadSchema,
   blockSchema,
+  sendMessageSchema,
 } from './schemas';
 
 describe('keyset cursor', () => {
@@ -136,8 +137,8 @@ describe('community schemas', () => {
 
 describe('chat schemas', () => {
   it('trims and bounds a people search', () => {
-    expect(userSearchSchema.parse({ q: '  ab ' }).q).toBe('ab');
-    expect(userSearchSchema.safeParse({ q: ' a ' }).success).toBe(false);
+    expect(userSearchSchema.parse({ q: '  abc ' }).q).toBe('abc');
+    expect(userSearchSchema.safeParse({ q: ' ab ' }).success).toBe(false);
     expect(userSearchSchema.safeParse({ q: 'x'.repeat(51) }).success).toBe(false);
   });
 
@@ -145,6 +146,7 @@ describe('chat schemas', () => {
     expect(startThreadSchema.safeParse({ userIds: ['a'] }).success).toBe(true);
     expect(startThreadSchema.safeParse({ userIds: ['a', 'b'] }).success).toBe(false);
     expect(startThreadSchema.safeParse({ userIds: ['a'], name: ' ' }).success).toBe(false);
+    expect(startThreadSchema.safeParse({ userIds: ['a'], name: 'Crew' }).success).toBe(false);
     expect(startThreadSchema.safeParse({ userIds: ['a', 'b'], name: 'Crew' }).success).toBe(true);
   });
 
@@ -153,6 +155,11 @@ describe('chat schemas', () => {
     expect(startThreadSchema.safeParse({ userIds: ['a', 'a'], name: 'x' }).success).toBe(false);
     const twelve = Array.from({ length: 12 }, (_, i) => `u${i}`);
     expect(startThreadSchema.safeParse({ userIds: twelve, name: 'x' }).success).toBe(false);
+  });
+
+  it('rejects an empty clientId', () => {
+    expect(sendMessageSchema.safeParse({ body: 'hi', clientId: '' }).success).toBe(false);
+    expect(sendMessageSchema.safeParse({ body: 'hi', clientId: 'c1' }).success).toBe(true);
   });
 
   it('needs a user id to block', () => {

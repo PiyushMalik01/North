@@ -8,7 +8,7 @@ import type { PersonDTO } from '@/lib/huddle/types';
 
 export const GET = route(async (req: Request) => {
   const me = await getCurrentUser();
-  await enforce(`people:${me.id}`, 30, 60_000);
+  await enforce(`people:${me.id}`, 15, 60_000);
   const { q } = userSearchSchema.parse({ q: new URL(req.url).searchParams.get('q') ?? '' });
 
   const rows = await prisma.user.findMany({

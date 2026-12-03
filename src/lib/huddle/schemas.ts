@@ -28,7 +28,7 @@ export const voteSchema = z
 
 export const sendMessageSchema = z.object({
   body: z.string().trim().min(1).max(4000),
-  clientId: z.string().max(64).optional(),
+  clientId: z.string().min(1).max(64).optional(),
 });
 
 export const readSchema = z.object({ messageId: id });
@@ -105,7 +105,7 @@ export function olderThan(cursor: Cursor | null) {
 
 // --- Chats and blocks ---
 
-export const userSearchSchema = z.object({ q: z.string().trim().min(2).max(50) });
+export const userSearchSchema = z.object({ q: z.string().trim().min(3).max(50) });
 
 export const startThreadSchema = z
   .object({
@@ -116,8 +116,9 @@ export const startThreadSchema = z
       .refine((ids) => new Set(ids).size === ids.length, { message: 'Pick each person once' }),
     name: z.string().trim().min(1).max(60).optional(),
   })
-  .refine((v) => v.userIds.length === 1 || !!v.name, {
-    message: 'A group needs a name',
+  // One person is always a direct chat, so a name only belongs to a group of two or more.
+  .refine((v) => (v.userIds.length === 1 ? !v.name : !!v.name), {
+    message: 'A group needs two or more people and a name',
     path: ['name'],
   });
 
