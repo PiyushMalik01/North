@@ -9,11 +9,12 @@ import {
   type InfiniteData,
   type QueryKey,
 } from '@tanstack/react-query';
-import { apiGet, apiPost, apiSend, qk, qkChat } from './client';
+import { apiGet, apiPost, apiSend, qk, qkChat, qkHub } from './client';
 import type {
   AwardKind,
   CommentDTO,
   CommunityDTO,
+  HubBoardDTO,
   HuddleUser,
   MeDTO,
   MessageDTO,
@@ -287,7 +288,7 @@ export function usePeopleSearch(q: string) {
 export function useStartThread() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { userIds: string[]; name?: string }) =>
+    mutationFn: (vars: { userIds: string[]; name?: string; group?: boolean }) =>
       apiPost<ThreadDTO>('/api/huddle/threads', vars),
     onSuccess: (thread) => {
       // Put it in the list now so the screen can open it before the refetch lands.
@@ -322,4 +323,44 @@ export function useSetBlock() {
       qc.invalidateQueries({ queryKey: qk.threads });
     },
   });
+}
+
+// --- Hubs ---
+
+export function useHubBoard(threadId: string) {
+  return useQuery({
+    queryKey: qkHub(threadId),
+    queryFn: () => apiGet<HubBoardDTO>(`/api/huddle/threads/${threadId}/progress`),
+  });
+}
+
+/** Run a hub change, then refresh its board and the thread list (member counts). */
+function useHubMutation<V>(threadId: string, run: (vars: V) => Promise<unknown>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onSuccess: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: qkHub(threadId) }),
+        qc.invalidateQueries({ queryKey: qk.threads }),
+      ]),
+  });
+}
+
+export function useSetSharing(threadId: string) {
+  return useHubMutation(threadId, (share: boolean) =>
+    apiSend(`/api/huddle/threads/${threadId}/sharing`, 'PATCH', { share }),
+  );
+}
+
+export function useAddMembers(threadId: string) {
+  return useHubMutation(threadId, (userIds: string[]) =>
+    apiPost(`/api/huddle/threads/${threadId}/members`, { userIds }),
+  );
+}
+
+export function useRemoveMember(threadId: string) {
+  return useHubMutation(threadId, (userId: string) =>
+    apiSend(`/api/huddle/threads/${threadId}/members`, 'DELETE', { userId }),
+  );
 }

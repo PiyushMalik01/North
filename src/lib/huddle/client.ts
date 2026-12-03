@@ -68,3 +68,5 @@ export const qkChat = {
   people: (q: string) => ['huddle', 'people', q] as QueryKey,
   blocks: ['huddle', 'blocks'] as QueryKey,
 };
+
+export const qkHub = (threadId: string) => ['huddle', 'hub', threadId] as QueryKey;
