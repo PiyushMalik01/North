@@ -15,7 +15,7 @@ const tag = () => Math.random().toString(36).slice(2, 8);
 let learners: Learner[] = [];
 test.afterEach(async () => {
   await forgetLearners(learners);
-  await forgetPractice();
+  await forgetPractice(learners);
   learners = [];
 });
 
@@ -48,7 +48,9 @@ test('a learner plays a short Stack to the recap by keyboard', async ({ page }) 
   await expectNoSidewaysScroll(page);
 
   const recap = page.getByText('aaj ka ho gaya');
-  for (;;) {
+  // One turn per card of the Stack, and one more to see the recap: never an endless loop.
+  const total = Number(/of (\d+)/.exec(await page.getByText(/Card \d+ of \d+/).first().innerText())?.[1]);
+  for (let turn = 0; turn <= total; turn++) {
     await card(page).or(recap).first().waitFor();
     if ((await recap.count()) > 0) break;
     await playCard(page);

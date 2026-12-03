@@ -16,7 +16,7 @@ const tag = () => Math.random().toString(36).slice(2, 8);
 let learners: Learner[] = [];
 test.afterEach(async () => {
   await forgetLearners(learners);
-  await forgetPractice();
+  await forgetPractice(learners);
   learners = [];
 });
 
@@ -38,6 +38,7 @@ const PLAY: Record<string, (page: Page) => Promise<void>> = {
   Predict: (p) => press(p, '1'),
   'Big O': (p) => press(p, '1'),
   'Bug hunt': async (p) => {
+    await press(p, 'Tab');
     await press(p, 'ArrowDown');
     await press(p, 'Enter');
   },
@@ -167,8 +168,9 @@ test('reduced motion gives the calm layouts, which play to a verdict', async ({ 
   await expect(verdict(page)).toBeVisible();
 
   await start(/^Big O/);
-  await expect(card(page).getByRole('img', { name: /array of 8 cells/ })).toBeVisible();
-  await expect(card(page).getByRole('button', { name: 'Replay' })).toBeVisible({ timeout: 20_000 });
+  // Reduced motion shows the whole trace as one still picture: nothing to replay.
+  await expect(card(page).getByRole('img', { name: /how many times the code touches each/ })).toBeVisible();
+  await expect(card(page).getByRole('button', { name: 'Replay' })).toHaveCount(0);
   await press(page, '1');
   await expect(verdict(page)).toBeVisible();
 });
@@ -253,4 +255,107 @@ test('a retry the server refuses is hidden with a plain line', async ({ page }) 
   await page.getByRole('button', { name: /Try once more/ }).click();
   await expect(page.getByText('There is no retry for this card.')).toBeVisible();
   await expect(page.getByRole('button', { name: /Try once more/ })).toHaveCount(0);
+});
+
+/** Misses a Parsons card on screen on purpose: the line that belongs to no working order goes first. */
+async function missParsons(page: Page, l: Learner): Promise<number> {
+  const { payload, answer } = await newestPrompt(l, 'PARSONS');
+  const lines = (payload as { lines: { id: string; text: string }[] }).lines;
+  const use = (payload as { use: number }).use;
+  const used = new Set((answer as { accepted: string[][] }).accepted[0]);
+  const pool = card(page).getByRole('list', { name: 'Lines to place' });
+  await pool.getByRole('button', { name: lines.find((x) => !used.has(x.id))!.text, exact: true }).first().click();
+  for (let i = 1; i < use; i++) await pool.getByRole('button').first().click();
+  await card(page).getByRole('button', { name: 'Check my order' }).click();
+  await expect(verdict(page)).toHaveText(/Not quite/);
+  return use;
+}
+
+async function finishRetry(page: Page, use: number): Promise<void> {
+  await expect(card(page).getByText('Your answer (0 of')).toBeVisible();
+  await expect(page.getByTestId('clock')).toHaveCount(0);
+  for (let i = 0; i < use; i++) await card(page).getByRole('list', { name: 'Lines to place' }).getByRole('button').first().click();
+  await card(page).getByRole('button', { name: 'Check my order' }).click();
+  await expect(card(page).getByText('The solution:')).toBeVisible();
+}
+
+test('a swipe by pointer drag answers the line', async ({ page }) => {
+  await learner(page);
+  await page.goto('/spark/arcade');
+  await page.getByRole('button', { name: /^Swipe sort/ }).click();
+  await expect(card(page).getByText(/Line 1 of \d+/)).toBeVisible();
+  const box = (await card(page).getByRole('region', { name: 'Line 1' }).boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.move(box.x + 20, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 160, y, { steps: 6 });
+  await page.mouse.up();
+  await expect(card(page).getByText(/Line 2 of \d+/)).toBeVisible();
+});
+
+test('a reload in the middle of a retry picks the same retry up again', async ({ page }) => {
+  const l = await learner(page);
+  await page.goto('/spark/arcade');
+  await page.getByRole('button', { name: /^Put in order/ }).click();
+  await expect(card(page)).toBeVisible();
+  const use = await missParsons(page, l);
+  await page.getByRole('button', { name: /Try once more/ }).click();
+  await expect(card(page).getByText('Your answer (0 of')).toBeVisible();
+  await page.reload();
+  await finishRetry(page, use);
+  await expect(verdict(page)).toBeVisible();
+});
+
+test('inside a Stack a reload in the middle of a retry finds it again, then carries on', async ({ page }) => {
+  const l = await learner(page);
+  const issue = async (kind: string) =>
+    ((await (await page.request.post('/api/play/prompts', { data: { kind } })).json()) as { promptId: string }).promptId;
+  const parsons = await issue('PARSONS');
+  const predict = await issue('PREDICT');
+  let missed = false;
+  // Like the real deal: once the Parsons card is answered the Stack reports it so.
+  await page.route('**/api/play/stack', (route) =>
+    route.fulfill({
+      json: {
+        id: null,
+        day: '2026-01-01',
+        cards: [
+          { promptId: parsons, kind: 'PARSONS', position: 0, state: missed ? 'answered' : 'new' },
+          { promptId: predict, kind: 'PREDICT', position: 1, state: 'new' },
+        ],
+      },
+    })
+  );
+  await page.goto('/spark/stack');
+  await expect(card(page)).toBeVisible();
+  const use = await missParsons(page, l);
+  missed = true;
+  await page.getByRole('button', { name: /Try once more/ }).click();
+  await expect(card(page).getByText('Your answer (0 of')).toBeVisible();
+  await page.reload();
+  await finishRetry(page, use);
+  await page.getByRole('button', { name: 'Continue' }).click();
+  // The Stack goes on to its second card, not past it.
+  await expect(page.getByText('Card 2 of 2')).toBeVisible();
+  await expect(card(page).getByRole('list').getByRole('button').first()).toBeVisible();
+});
+
+test('a slow answer to a card the learner left does not stick the next card', async ({ page }) => {
+  await learner(page);
+  await page.goto('/spark/arcade');
+  // Only answers are slowed: the first card's reply lands while the second is on screen.
+  await page.route('**/api/play/prompts/*', async (route) => {
+    if (route.request().postData()?.includes('"answer"')) await new Promise((r) => setTimeout(r, 2000));
+    await route.continue();
+  });
+  await page.getByRole('button', { name: /^Predict/ }).click();
+  await expect(card(page)).toBeVisible();
+  await page.keyboard.press('1');
+  await page.getByRole('button', { name: 'Back to the list' }).click();
+  await page.getByRole('button', { name: /^Predict/ }).click();
+  await expect(card(page)).toBeVisible();
+  await page.waitForTimeout(2500); // the first reply has landed by now
+  await expect(card(page)).toBeVisible();
+  await page.keyboard.press('1');
+  await expect(verdict(page)).toBeVisible();
 });

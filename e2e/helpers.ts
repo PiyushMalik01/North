@@ -19,6 +19,8 @@ function password(): string {
 }
 
 export async function signIn(page: Page, email: string): Promise<void> {
+  // Sign-ins are counted per account and per address; repeated local runs must not lock this one out.
+  await clearSignInLimits([email]);
   await page.goto('/login');
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(password());
@@ -342,9 +344,11 @@ export async function seedPractice(learner: Learner, count: number): Promise<voi
   });
 }
 
-/** Removes every practice question `seedPractice` made. */
-export async function forgetPractice(): Promise<void> {
-  await withDb((db) => db.query(`DELETE FROM "Question" WHERE key LIKE 'e2e-play-%'`));
+/** Removes the practice questions `seedPractice` made for these learners, and nobody else's. */
+export async function forgetPractice(learners: Learner[]): Promise<void> {
+  await withDb((db) =>
+    db.query('DELETE FROM "Question" WHERE key LIKE ANY($1)', [learners.map((l) => `e2e-play-${l.id}-%`)])
+  );
 }
 
 /** Opens the JavaScript node for a learner by clearing every other node (the pass goes with the learner). */
@@ -353,7 +357,8 @@ export async function openJavaScript(learner: Learner): Promise<void> {
     db.query(
       `INSERT INTO "UserSkillProgress" (id, "userId", "skillId", status, "completedAt", "updatedAt")
        SELECT 'e2e-js-' || $1 || '-' || n.id, $1, n.id, 'COMPLETED', now(), now()
-       FROM "SkillNode" n WHERE n.slug <> 'js-modern'`,
+       FROM "SkillNode" n WHERE n.slug <> 'js-modern'
+       ON CONFLICT DO NOTHING`,
       [learner.id]
     )
   );
@@ -385,6 +390,7 @@ export async function answerCard(page: Page): Promise<void> {
     await group.getByRole('button', { name: /^Fine/ }).waitFor();
     await press('f', 1);
   } else if (/One line has a bug/.test(text)) {
+    await press('Tab', 1); // into the lines
     await press('ArrowDown', 1);
     await press('Enter', 1);
   } else if (/Use \d+ of these/.test(text)) {
@@ -399,4 +405,14 @@ export async function answerCard(page: Page): Promise<void> {
     if (/Tick every/.test(text)) await group.getByRole('button', { name: 'Check my answers' }).click();
     else await press('m', 16);
   } else await press('1', 1);
+}
+
+/** Forgets the sign-in counters of these accounts, and of this machine's address: only ever a local database. */
+export async function clearSignInLimits(emails: string[]): Promise<void> {
+  await withDb((db) =>
+    db.query('DELETE FROM "RateLimitWindow" WHERE key = ANY($1) OR key LIKE $2', [
+      emails.map((e) => `signin:e:${e}`),
+      'signin:ip:%',
+    ])
+  );
 }
