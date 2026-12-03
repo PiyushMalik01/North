@@ -9,6 +9,10 @@ test('an exercise is a practice space: no fake submit, a sandboxed preview that 
   await page.goto('/skills/js-modern/exercise');
   await expect(page.locator('.monaco-editor').first()).toBeVisible({ timeout: 30_000 });
 
+  // On a phone the editor must keep room for several lines, not collapse.
+  const editorBox = await page.locator('.monaco-editor').first().boundingBox();
+  expect(editorBox?.height ?? 0).toBeGreaterThan(200);
+
   await expect(page.getByRole('button', { name: /submit/i })).toHaveCount(0);
   await expect(page.getByText(/\+120 XP/)).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Take the skill test' })).toHaveAttribute(

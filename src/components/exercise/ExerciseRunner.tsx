@@ -59,7 +59,7 @@ export function ExerciseRunner({ skill, challenges }: ExerciseRunnerProps) {
       />
 
       <main className="flex-1 p-5 lg:p-8 flex flex-col gap-5 lg:gap-6 min-w-0">
-        <div className="flex-1 min-h-[460px]">
+        <div className="h-[460px] lg:h-auto lg:flex-1 lg:min-h-[460px]">
           <ExerciseEditor
             files={files}
             values={codeValues}
