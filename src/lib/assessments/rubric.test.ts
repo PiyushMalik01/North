@@ -24,7 +24,8 @@ describe('scoreReasoning', () => {
     const [system, user] = ai.createJsonCompletion.mock.calls[0];
     expect(system).toContain('1. a');
     expect(system).not.toContain('because');
-    expect(user).toContain('<answer>\nbecause\n</answer>');
+    // The answer sits between two copies of a fence that changes on every call.
+    expect(user).toMatch(/(=== [0-9a-f-]{36} ===)\nbecause\n\1$/);
   });
 
   it('returns null for malformed JSON', async () => {
