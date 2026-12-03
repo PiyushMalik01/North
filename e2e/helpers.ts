@@ -471,3 +471,26 @@ export async function giveProof(learner: Learner): Promise<void> {
     );
   });
 }
+
+/**
+ * Dims the skill `seedPractice` passed: a recall row with `dimmedAt` set. The pass was three days ago, so
+ * `due` false puts the next echo days away (a relight card is a standalone one) and `due` true makes it
+ * due now. Returns the node's name and slug. The row goes with the learner.
+ */
+export async function dimPassedSkill(
+  learner: Learner,
+  opts: { run?: number; due?: boolean } = {}
+): Promise<{ name: string; slug: string }> {
+  return withDb(async (db) => {
+    const { rows } = await db.query<{ id: string; name: string; slug: string }>(
+      'SELECT id, name, slug FROM "SkillNode" ORDER BY id LIMIT 1'
+    );
+    const node = rows[0];
+    await db.query(
+      `INSERT INTO "NodeMemory" (id, "userId", "skillId", box, "dueAt", lapses, "lastRecalledAt", "dimmedAt", "rightInARow", "updatedAt")
+       VALUES ($1, $2, $3, 0, now() + ($4 || ' hours')::interval, 2, now() - interval '9 days', now() - interval '1 day', $5, now())`,
+      [`e2e-dim-${learner.id}`, learner.id, node.id, opts.due ? '-1' : '120', opts.run ?? 0]
+    );
+    return { name: node.name, slug: node.slug };
+  });
+}

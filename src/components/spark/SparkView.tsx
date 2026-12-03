@@ -6,6 +6,7 @@ import { Page, Section } from '@/components/app/ui/Page';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { Pills, type PillOption } from '@/components/app/ui/Pills';
 import { EmptyState } from '@/components/app/ui/EmptyState';
+import { DimLinkToday } from '@/components/play/DimLink';
 import { QuestCard } from './QuestCard';
 import { SparkRail } from './SparkRail';
 import { useQuestStore } from '@/store/questStore';
@@ -66,6 +67,8 @@ export function SparkView() {
         title="Quests"
         lead="Small goals so a short session still counts for something. Finish lessons and skill tests and the quests fill themselves in."
       />
+
+      <DimLinkToday className="mb-4" />
 
       <Pills
         options={options}
