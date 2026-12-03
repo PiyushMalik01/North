@@ -1280,3 +1280,28 @@ Every field page carries a note saying the figures are curated estimates, with t
 The header search indexes roles and companies once the learner starts typing.
 `src/data/platform/field.ts` (fixed job postings and company counts) and `FieldView` are deleted.
 Admins edit the dataset at `/admin/market`.
+
+### Public profile, resume and recruiter search (layer c)
+
+**Consent** (migration `20261212000300_public_profile`).
+`UserProfile.username` is the public handle: 3 to 24 lower case letters, digits or underscores, unique, with a reserved list in `src/lib/careers/username.ts`.
+`publicProfile` and `recruiterVisible` both start off.
+The rules live in `src/lib/careers/sharing.ts`: going public needs a handle, recruiter visibility needs the public profile, and going private (or clearing the handle) also leaves recruiter search.
+A database CHECK backs up the last rule.
+
+**One report.**
+`src/lib/careers/report.ts` builds the student report from existing tables only: name, college, year, branch, bio, avatar, XP, level, rank, streak, skills proven (passed SKILL tests, best score in percent) and proof of work (first pass per coding challenge, with its title from the test bank).
+It never carries email, and a suspended or banned account has no report.
+The public profile, both resumes and recruiter search all read from it, so they agree.
+
+| Route or page | Who | What |
+|---|---|---|
+| `GET/PUT /api/profile/sharing` | learner | Read or change the handle and the two switches; 400 on a broken rule, 409 on a taken handle. 20 writes a minute. |
+| `/u/[username]` | anyone | The public profile; a 404 unless the learner switched it on. Listed in the proxy's public prefixes. `noindex`: sharing a link is not consent to search engines. |
+| `/u/[username]/resume` | anyone | The same report as a printable one-page resume. |
+| `/resume` | learner | Their own resume, public or not. Printing uses the browser's dialog; no package. |
+| `GET /api/recruit` | RECRUITER, ADMIN | Learners with both switches on, newest XP first, 20 a page, filtered by a proven skill slug and a name or college search. 30 a minute. Unknown query keys are a 400. |
+| `/recruit` | RECRUITER, ADMIN | The search screen. It sits outside the learner app so recruiters skip student onboarding; admins reach it from the admin sidebar. |
+
+The switches are in Settings under "Public profile".
+Known gap: a recruiter who signs in still lands on `/dashboard`, which sends them to onboarding; they open `/recruit` directly for now.
