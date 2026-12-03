@@ -13,23 +13,25 @@ Audit and remaining work: `docs/audit/2026-08-22-audit-and-fix-plan.md` (this fi
 
 ---
 
-## Current State (August 2026, updated 2026-12-03 after the code runner, the coding section and Section 4)
+## Current State (August 2026, updated 2026-12-03 after the code runner, the coding section, Section 4 and Section 8)
 
 The foundation is no longer missing.
-North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 53 API route handler files, and a signed-in product of 30+ pages across 12 zones on one design system.
+North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 56 API route handler files, and a signed-in product of 30+ pages across 13 zones on one design system.
 
 - [x] Landing page, blog, intro story, dark/light theme system
 - [x] PostgreSQL (Supabase) via Prisma 7, with a versioned migration history
 - [x] Auth.js: credentials + Google, JWT sessions, role and suspension enforced
 - [x] Deny-by-default route gate (`src/proxy.ts`) plus per-handler authorization
 - [x] Backend API: content, progress, onboarding, profile, activity,
-      leaderboard, assessments, quests, huddle (rooms, chat, votes, reports), AI, and `/api/admin/*`
+      leaderboard, assessments, quests, huddle (communities, chat, hubs, votes, awards, reports), AI, and `/api/admin/*`
 - [x] Shared design system - `src/components/app/ui` drives every zone
 - [x] Real data flow for progress, XP, streaks, the activity log, and the
       admin panel, all server-owned
 - [x] Server-side code grading in the Piston runner, a separate container (JavaScript, Python, Java, C, C++), with hidden test cases; `POST /api/grade` answers 503 unless `PISTON_URL` is set.
   Production has no runner configured yet
-- [x] Test suite - 502 unit tests across 42 files, 239 database tests across 31 files, 22 runner tests and 15 Playwright browser tests in 8 files, each run at desktop and phone width (all counted on 2026-12-03; the browser tests are `npm run test:e2e`, local database only); CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Piston, started in the job)
+- [x] Test suite - 503 unit tests across 42 files, 262 database tests across 33 files, 22 runner tests and 28 Playwright browser tests in 13 files, each run at desktop and phone width (counted on 2026-12-03, the database tests listed but not run).
+The browser tests are `npm run test:e2e`, local database only).
+CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Piston, started in the job)
 - [ ] Line coverage was about 9% on 2026-12-01 and has not been re-measured
 - [x] Assessment engine: server-graded skill tests, a passing score completes the skill node, XP scaled by score; written answers marked by the AI or by an admin at `/admin/reviews`
 - [x] Quests counted and paid on the server (`src/lib/quests/`, `/api/quests`)
@@ -43,6 +45,8 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
 - [x] Section 4, feature 3 - recommender, saved track and the "Your plan" roadmap (merged 2026-12-03, #38 and #47); weights are first guesses and interest matching uses a small hand-written map
 - [x] Section 4, feature 2c - known skills and the five-question placement check (merged 2026-12-03, #39); a pass skips prerequisites and pays no XP
 - [x] Section 4, feature 2d - optional personality steps in onboarding and the onboarding gate (merged 2026-12-03, #48); the public cached skill pages are not gated
+- [x] Section 8 - community completion (merged 2026-12-03, #42 to #44, #49, #51, #53, #54, #56 to #58 and #60): create, search, join and leave communities; start direct and group chats, block people; nested replies to 4 levels, awards and social points; an automatic first pass for moderation; hubs with a shared progress board
+- [ ] Not built in the community: editing or deleting a community, private or college-gated communities, reporting chat messages, real-time push in chat, a cap on social points from votes, and the play layer mechanics that build on hubs
 - [ ] The shared database needs `npm run db:seed` (skills, questions, quests) from the owner's side, or skill tests have no questions
 - [x] Skill tests have a coding section (relative weight 40), dealt only where a runner is configured and the skill has a challenge; so far only `js-modern` has one
 - [x] One shared code editor, one paste policy, and `/codespaces` redirects to `/prove/code`
@@ -306,8 +310,17 @@ The client no longer invents XP: it sends the intent, the server decides the rew
 - [x] Create post, upvote/downvote, comments
 - [x] Direct messaging (`/huddle/chat`) and the flock (`/huddle/flock`)
 - [x] Reporting and a moderation queue
+- [x] Create, search, join and leave communities
+- [x] Start a direct or group chat from a people search, leave a chat, block a person
+- [x] Nested comment replies, 4 levels deep
+- [x] Awards and social points (votes move them, an upheld report takes 10 away)
+- [x] Automatic first pass for moderation: files a report for a human, never removes anything
+- [x] Hubs: a group chat with an owner, at most 12 people and an opt-in shared progress board
 - [ ] Rich text editor for posts
-- [ ] Nested comment replies
+- [ ] Edit or delete a community; private or college-gated communities
+- [ ] Report a chat message; real-time push in chat (it polls)
+- [ ] A cap on social points from votes
+- [ ] The play layer mechanics that build on hubs
 
 **Status**: met.
 

@@ -14,6 +14,9 @@ Sections 2, 4, 6, 7, 9, 10, 11 and 13 reflect that work; section 16 summarises i
 Section 15 is a snapshot of the end of section 2 and still describes the state at that time.
 Updated 2026-12-03 for "Section 4 - profile, onboarding, recommender" (pull requests #36 to #39, #47, #48 and #50).
 Sections 4, 6, 7, 8, 10 and 11 reflect that work, and items 45 to 52 of section 11 are its known gaps.
+Updated 2026-12-03 for "Section 8 - community completion" (pull requests #42 to #44, #49, #51, #53, #54, #56, #57, #58 and #60).
+Sections 4, 6, 7, 9, 10, 11 and 13 reflect that work.
+Section 17 summarises it.
 
 Companion documents: `GOALS.md` (roadmap), `audit/2026-08-22-audit-and-fix-plan.md` (the August audit), `demo/demo-script.md` (demo walkthrough), `brand/lexicon.md` (vocabulary).
 
@@ -97,7 +100,7 @@ docker-compose.yml dev database and the Piston runner
 |---|---|
 | Feb 2026 | Initial commit; landing page. |
 | May 2026 | Landing redesign (pixel grid, video hero, gold palette); onboarding, diagnostic, dashboard, skill detail, exercise runner, admin AI page. All mock data. |
-| Jun 2026 | Nest redesign; all 12 zones built; content CMS; live database, schema and seed; real auth with roles; content and progress persisted; tests and CI added. |
+| Jun 2026 | Nest redesign; all 13 zones built; content CMS; live database, schema and seed; real auth with roles; content and progress persisted; tests and CI added. |
 | Jul 2026 | UI overhaul to the cream app shell. |
 | 22 Aug 2026 | A full audit found the app largely unauthenticated and its numbers fabricated. One day of fixes followed: route gate, per-handler guards, server-owned XP, encrypted secrets, migrations, real admin APIs, real course catalog, one design system, server-side code grading, the Nor assistant on every page. |
 
@@ -124,7 +127,10 @@ Grouped by domain:
   The latest 30 per learner and challenge are kept; older rows are deleted in the same transaction as the new write.
   Rows from before history was kept have no language and are all passes.
   A skill's test is the `Assessment` with id `skill:<nodeId>`; coding challenges use `code:<challengeId>`.
-- **Community**: `Community`, `Membership`, `Post`, `Comment`, `PostVote`, `CommentVote`, `Report`, `Thread`, `ThreadParticipant`, `Message`.
+- **Community**: `Community`, `Membership`, `Post`, `Comment`, `PostVote`, `CommentVote`, `Report`, `Thread`, `ThreadParticipant`, `Message`, `Award` and `UserBlock`.
+  Added by migration `20261208000000_community_completion`: `Community.ownerId` and `college` (a label), `User.socialPoints`, `Thread.ownerId` (set for a group chat, the hub owner), `ThreadParticipant.sharesProgress` (default false), and `Report.reporterId` now nullable (an automatic report has no reporter).
+  `Award` has the giver, the receiver, a post or a comment and a `kind` (enum `AwardKind`: `HELPFUL`, `CLEAR`, `KIND`); `UserBlock` is one person blocking another.
+  Checks in the database: an award has exactly one target and cannot be to oneself, a giver gives one award per target, a block cannot be to oneself, there is one automatic report per post or comment, and a message is unique per thread, sender and `clientId` when the client id is set.
 - **Platform**: `AIConfig` (a single row), `FeatureFlag`, `RateLimitWindow` (rate limit counters).
 - **Skills** (added 2026-12-03): `SkillTree`, `SkillBranch`, `SkillNode`, `SkillPrerequisite`, `SkillNodeCourse`, `LearningContent`, `UserSkillProgress`, `UserContentProgress`.
   `SkillTree` has `kind` (SKILL or SUBJECT), `ownerType` (PLATFORM or COLLEGE), `collegeId` and `published`.
@@ -138,7 +144,8 @@ Two add integrity checks (vote values, XP not negative, axes 0 to 100, URLs must
 Three of the later ones are `20261203000000_rate_limit_window` (the `RateLimitWindow` table), `20261203000100_skill_tree_model` (the skill columns and tables above) and `20261204000000_assessment_engine` (the assessment tables above, with row level security on the five new tables).
 `20261205000100_code_submission_history` adds the `CodeSubmission` columns and index described above and no new table.
 `20261205000000_profile_details` is columns only: the profile details and the placement columns above.
-`20261208000000_community_completion` came from other work and is not described here.
+`20261208000000_community_completion` is additive and idempotent: the columns, the enum and the `Award` and `UserBlock` tables above, plus the indexes and checks, with row level security on the two new tables.
+Before it adds the `Message` unique index it clears the `clientId` of every later duplicate, so an existing duplicate cannot block the migration.
 Vercel deployments work again since 2026-12-03, so a merged migration is applied to the shared database when it deploys (taken from the maintainers' notes, not checked from the code).
 Row level security is enabled on every table with no policies: the app connects as the owner and bypasses it, so its only job is to block Supabase's public roles.
 All authorization is in application code.
@@ -185,13 +192,13 @@ Handler conventions: wrap in `route()` for one error envelope, validate with Zod
 | Assessments | `assessments` (GET summary for a skill, POST start), `assessments/attempts/[id]` (GET), `assessments/attempts/[id]/sections` (POST open, run or submit) | All need a session. Starting an attempt is limited to 10 per hour. |
 | Quests | `quests` (GET), `quests/[key]/claim` (POST) | Need a session. A claim carries no body. |
 | Skills | `skills/trees`, `skills/[id]` (id or slug), `skills/[id]/start`, `skills/[id]/lessons` | All need a session. `lessons` sets one lesson done or not done. |
-| Community | `huddle/me`, `communities`, `posts`, `posts/[id]`, `comments`, `vote`, `report`, `threads`, `threads/[id]/messages`, `threads/[id]/read` | All need a session. |
+| Community | `huddle/me`, `communities` (GET with `?q=`, POST), `communities/[slug]/membership` (POST join, DELETE leave), `posts`, `posts/[id]`, `comments`, `vote`, `report`, `award` (POST) | All need a session. Rules and limits in section 7 ("Community rules"). |
+| Chat and hubs | `huddle/users` (GET, people search), `blocks` (GET, POST, DELETE), `threads` (GET, POST), `threads/[id]/messages`, `threads/[id]/read`, `threads/[id]/leave` (POST), `threads/[id]/members` (POST add, DELETE remove), `threads/[id]/sharing` (PATCH), `threads/[id]/progress` (GET) | All need a session. `members`, `sharing` and `progress` are for group chats only (hubs); `members` is the owner's. |
 | AI | `ai/chat` (any user), `ai/status`, `ai/connect`, `ai/poll`, `ai/disconnect` (admin) | Chat streams server-sent events. |
 | Admin | `admin/stats`, `health`, `users`, `moderation`, `flags`, `skills` (GET, POST) and `assessments/reviews` (GET, POST) | All need `ADMIN`. Catalog writes go through `POST /api/content`, which checks for an admin itself. |
 | Unused | `leaderboard` | Built and working, but no page calls it. |
 
-There are 53 route handler files under `src/app/api`.
-The table does not list the routes added by other work after section 2, in huddle: `blocks`, `users`, `communities/[slug]/membership` and `threads/[id]/leave`.
+There are 56 route handler files under `src/app/api`.
 
 Unknown `/api/*` paths return a JSON 404.
 
@@ -339,10 +346,76 @@ Older placeholder quest rows without a rule stay in existing databases and the A
 
 ### Community
 
-Posting and commenting need membership of the room; reading, voting and reporting do not.
+Posting and commenting need membership of the community; reading, voting, awarding and reporting do not.
 Scores are cached counters kept in step inside a transaction.
 Removed content is soft-deleted and filtered from feeds.
-Chat is polling (threads every 8 seconds, the open conversation every 6).
+Chat is polling (threads every 8 seconds, the open conversation every 6, `src/lib/huddle/hooks.ts`).
+A group chat is a hub: it has an owner, a member list and an optional shared progress board.
+
+### Community rules
+
+Each rule is stated as the code has it, with the file that holds it.
+The numbers live in constants or schemas and are the source of truth; this part only restates them.
+
+- **Creating a community** (`src/app/api/huddle/communities/route.ts`, `src/lib/huddle/schemas.ts`): any signed-in learner.
+  Name 3 to 50 characters, description 1 to 300.
+  A name that matches an existing one ignoring case and spacing is refused with 409.
+  The limit is 3 creations a day per learner (a 24-hour window), counted only once the request is valid and the name is free.
+  The creator owns the community and is its first member.
+  "For my college" copies the profile's college onto the community as a label and is refused with 400 when the profile has none.
+  The label gates nothing: any learner can still see, join and post.
+  Ownership gives no extra powers yet.
+- **Joining and leaving** (`communities/[slug]/membership/route.ts`): any signed-in learner, no approval, 30 joins a minute.
+  Leaving keeps the posts and comments already written.
+- **Search and order** (`src/lib/huddle/communities.ts`): the term is at most 50 characters and matches the name or the description, ignoring case, with `%` and `_` taken literally.
+  Order is communities the caller has joined first, then member count (most first), then name, then id.
+  At most 50 rows come back and there is no paging.
+- **People search** (`src/app/api/huddle/users/route.ts`): the term is 3 to 50 characters, matched against the name; active accounts only, never the caller, never someone who has blocked the caller.
+  Results are by name, 10 rows at most, and 15 searches a minute are allowed.
+  A row has the id, the name and the college only.
+- **Starting a chat** (`threads/route.ts`, `src/lib/huddle/blocks.ts`): everyone picked must be an active account with no block in either direction, or the answer is the one neutral 403 "You cannot do that." that never says why.
+  One person gives a direct chat, and asking again reopens the same one for free.
+  A group (more than one person, or `group: true` for one) needs a name of 1 to 60 characters and takes up to 11 other people, so 12 with the creator (`startThreadSchema` in `src/lib/huddle/schemas.ts` caps this at creation; `HUB_MAX_MEMBERS` in `src/lib/huddle/hubs.ts` is enforced when the owner adds people).
+  A new thread costs one of 10 an hour.
+- **Blocks** (`blocks/route.ts`, `threads/[id]/messages/route.ts`): a block stops a new chat in both directions.
+  A thread with exactly two people, a direct chat or a group down to two, refuses sends when either has blocked the other; a larger group carries on.
+  The thread list hides a two-person thread with someone the caller blocked.
+  Blocking and unblocking are 30 a minute together with the list.
+- **Sending** (`messages/route.ts`): body 1 to 4000 characters, 60 a minute.
+  A retry with the same `clientId` from the same sender returns the stored message instead of a second one.
+- **Reply depth** (`src/lib/huddle/depth.ts`): `MAX_REPLY_DEPTH` is 4; a top-level comment is level 1 and a level-4 comment cannot be replied to (400).
+  The server checks that the parent is on the same post and that the direct parent is not removed (400).
+  Ancestors are not checked.
+- **Awards** (`src/lib/huddle/points.ts`, `src/app/api/huddle/award/route.ts`): kinds `HELPFUL`, `CLEAR` and `KIND`.
+  A learner gives at most `AWARDS_PER_DAY` = 3 a UTC day, one per post or comment, never on their own content or removed content.
+  Every award pays the receiver `AWARD_POINTS` = 5 social points whatever its kind, in the same transaction.
+  Awards cannot be taken back.
+  The call is also limited to 20 a minute.
+- **Votes and social points** (`vote/route.ts`): a vote changes the author's `socialPoints` by the change in that voter's vote (up +1, down -1, a switch from up to down -2, clearing takes it back), in the same transaction as the score.
+  A vote on your own content moves no points.
+  There is no cap on points from votes.
+- **Reports** (`report/route.ts`): reasons `SPAM`, `HARASSMENT`, `HATE`, `SELF_PROMO`, `OFF_TOPIC`, `OTHER`, a note up to 500 characters, never on your own content, one report per person per target, 20 a minute.
+- **Upheld-report penalty** (`src/app/api/admin/moderation/route.ts`): when an admin removes reported content, its author loses `REPORT_UPHELD` = 10 social points, once.
+  Restoring it gives them back.
+  Approving a report moves no points.
+  The admin queue pages by target, 50 at a time, so a target's report count and automatic flag are always whole.
+- **Automatic first pass** (`src/lib/huddle/moderation.ts`, started with `after()` from the post and comment routes): it runs only when an AI provider is connected.
+  The model judges the new text and may file a report with no reporter (the queue marks it automatic and shows its note) only when it flags the text with a confidence of at least `MIN_CONFIDENCE` = 0.8.
+  There is one automatic report per target.
+  It never removes or hides anything, never touches points, never reads chat messages, and cannot fail a post: it waits at most 20 seconds and a failure is logged by name and dropped.
+  A human decides every report.
+- **Hubs** (`src/lib/huddle/hubs.ts`, `threads/[id]/{members,sharing,progress}`): a hub is a group chat, at most 12 people (`HUB_MAX_MEMBERS`, enforced when the owner adds people).
+  Only the owner adds (up to 11 at once, each active and with no block against the owner, 20 requests a minute) and removes people.
+  The owner cannot remove themselves and uses leave.
+  When the owner leaves, ownership passes to the longest-standing member.
+  When the last person leaves the thread is deleted.
+  Sharing is each member's own switch, off by default.
+  The creator can turn theirs on at creation.
+  Nobody can turn on another person's.
+  The board, visible to every member, shows for each sharing member this UTC week (Monday start): XP earned (net), lessons ticked, tests passed, the stored streak and whether they were active today, plus a team total of XP and tests passed and how many of the members share.
+  A member who does not share is listed with id, name and owner flag and no figures, and their numbers are never read.
+- **Other limits**: 10 posts a minute (title up to 200 characters, body up to 5000) and 30 comments a minute (up to 2000 characters).
+  Votes are 120 a minute.
 
 ### Feature flags
 
@@ -407,7 +480,7 @@ This is the most important table in the document.
 | Lesson and course progress, XP, level, rank, streak | Real | Server-owned. |
 | Activity history, dashboard chart, time studied | Real | A 35-day window. |
 | Coding challenges (`/prove/code`) | Real where a runner is configured | Three challenges for one skill, in five languages, graded in the Piston runner. Without `PISTON_URL` grading answers 503. A History panel with Load and Download is on each challenge screen. |
-| Huddle rooms, posts, comments, votes, reports, chat | Real | But there is no way to start a new chat; only seeded threads exist. |
+| Huddle: communities (create, search, join), posts, nested comments, votes, awards, reports, direct and group chat, blocks, hubs | Real | Polling, not push. Social points come from votes and awards. Hubs show a shared progress board for members who opt in. An automatic first pass files reports when an AI provider is connected. |
 | Nor assistant, onboarding chat | Real | Needs an AI provider connected. |
 | Settings: personal details, avatar builder, skills you know, retake personality | Real | Saved through `PATCH /api/profile` and `PUT /api/skills/known`. The avatar shows in the settings preview and the app rail only. |
 | Recommendations, saved track, "Your plan" (`/trace`, dashboard card) | Real | Computed on the server from the learner's real state. Weights are first guesses. |
@@ -445,11 +518,12 @@ Coding challenges now name their skill, but a coding challenge does not complete
 The coverage and per-area figures below were measured on 2026-12-01 and have not been re-measured.
 Test counts were measured again on 2026-12-03, after section 3.
 
-- Unit tests: 42 files, 502 tests, all passing (`npm test`).
-- Database tests (`npm run test:db`): 31 files, 239 tests, all passing, run against a throwaway database.
+- Unit tests: 42 files, 503 tests, all passing (`npm test`).
+- Database tests (`npm run test:db`): 33 files, 262 tests (counted with `vitest list`, not run for this update), run against a throwaway database.
   Several runs at once deadlock on the shared test database, so give each run its own `TEST_DATABASE_URL`.
-- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 15 tests in 8 spec files, each run at a desktop width and at 400 px, so 30 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more.
+- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 28 tests in 13 spec files, each run at a desktop width and at 400 px, so 56 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more (58 listed in 14 files).
   They only run against a local database.
+  The Section 8 files are `e2e/communities.spec.ts` (create and find a community, join and leave it, a duplicate name) and `e2e/chat.spec.ts` (a direct chat between two learners, reopening it, blocking, a group and leaving it), `e2e/awards.spec.ts` (replies, awards and social points), `e2e/hubs.spec.ts` (the shared progress board and removing a member) and `e2e/moderation.spec.ts` (an automatic report in the admin queue).
   The Section 4 file is `e2e/profile-recommender.spec.ts` (details and avatar, a claimed skill, the recommender and the plan); the onboarding gate has `e2e/onboarding-gate.spec.ts`.
 - Runner tests (`npm run test:runner`): 22 tests in `src/lib/grader/piston.runner.test.ts`, against a real Piston: each of the 3 challenges solved in all 5 languages, and 7 more (wrong answer, infinite loop, compile error, Java compile error, runtime error, no network, huge output).
   They are skipped when `PISTON_URL` is not set.
@@ -462,8 +536,9 @@ Test counts were measured again on 2026-12-03, after section 3.
 
 The 2026-12-01 figures describe a suite of pure-function and data-integrity tests.
 Since then the skill service and skill handlers, the assessment engine and routes, the quests, the admin review route, the leaderboard, the progress route and `/api/grade` have database tests, and the skill path and admin tree editor have browser tests.
-The route gate, the other guards and handlers (huddle, ai, onboarding, profile, content) are still largely untested.
-The coverage table has not been re-measured, so its handler rows describe 2026-12-01.
+Since section 8 the huddle handlers have database tests (communities, chat, awards, hubs and the database constraints) and the moderation first pass has unit and database tests.
+The route gate, the other guards and handlers (ai, onboarding, profile, content) are still largely untested.
+The coverage table has not been re-measured, so its handler rows (and the `lib/huddle` row) describe 2026-12-01.
 
 | Area | Line coverage |
 |---|---|
@@ -570,6 +645,14 @@ Items 13 to 17, 19, 25 to 27, 30 and 31 were not re-checked on 2026-12-03.
 50. Placement limits use a rate-limit window, not a stored attempt, so there is no per-attempt history of placement checks.
 51. Other learners' avatars are not shown in the community; the avatar appears only in settings and the app rail.
 52. The quiz bank has 6 questions per skill and a placement check draws 5 of them, so a second check at the same skill repeats nearly everything.
+53. A community cannot be edited or deleted, and its owner has no extra powers.
+54. Communities cannot be private or limited to a college; the college is a label only.
+55. Chat messages cannot be reported, and the automatic first pass reads only posts and comments.
+56. Chat has no real-time push: the app polls (threads every 8 seconds, the open conversation every 6).
+57. Social points from votes have no cap, and an award cannot be taken back.
+58. Lists are cut, not paged: communities at 50, people search at 10, the chat list at 100 (the last filters blocked pairs after the cut, so a page can come back short).
+59. The play layer that builds on hubs (challenges, streak rules and rewards for a team) is not built; a hub today is a group chat with a progress board.
+60. The report route (`src/app/api/huddle/report/route.ts`) has no database test.
 
 ---
 
@@ -613,7 +696,7 @@ Lint, type-check, tests and the production build all pass afterwards.
 
 ## 13. Where the project stands
 
-The foundation is solid and honest: auth, authorization, a migrated schema, server-owned progress, a real catalog, a working community, an admin panel and an AI assistant.
+The foundation is solid and honest: auth, authorization, a migrated schema, server-owned progress, a real catalog, a working community with chat, hubs and awards, an admin panel and an AI assistant.
 That covers Milestones 0 to 3 and most of 5, 6, 7 and 8 in `GOALS.md`.
 The skill tree is a single database-backed model with server-computed state.
 The assessment engine (Milestone 4) is built: passing a skill's test marks the skill done and pays XP, and quests are counted on the server.
@@ -747,3 +830,39 @@ A pull request on one of those branches has no Vercel check; CI on GitHub Action
 **Known gaps.**
 See section 11, items 1 and 39 to 44.
 
+---
+
+## 17. Section 8: community completion (2026-12-03)
+
+Merged to `main` on 2026-12-03 as pull requests #42 to #44, #49, #51, #53, #54, #56, #57, #58 and #60.
+
+**Schema.**
+Migration `20261208000000_community_completion` (#43, section 4): ownership, the college label, social points, `Award`, `UserBlock`, the hub sharing switch and the nullable report author.
+
+**Communities (#49).**
+`POST /api/huddle/communities` creates, `GET ?q=` searches, `/communities/[slug]/membership` joins and leaves.
+Code in `src/app/api/huddle/communities`, `src/lib/huddle/communities.ts` and `src/components/huddle/rooms`.
+
+**Chat (#51).**
+People search, start a direct or group chat, leave, blocks, and retried sends deduplicated by `clientId`.
+Code in `src/app/api/huddle/threads`, `src/lib/huddle/{threads,blocks}.ts` and `src/components/huddle/chat`.
+
+**Replies, awards and social points (#54).**
+Replies nest to 4 levels, `POST /api/huddle/award` gives an award, and `src/lib/huddle/points.ts` holds the numbers.
+
+**Moderation (#53).**
+The automatic first pass (`src/lib/huddle/moderation.ts`), the admin queue paged by target and the upheld-report penalty.
+
+**Hubs (#56).**
+A group thread with an owner, with member, sharing and progress board routes, `src/lib/huddle/hubs.ts` and `src/components/huddle/flock`.
+
+**Audit fixes (#42, #44, #58).**
+The server fixes reject control characters in the post sign-in path, report AI settings errors without echoing their text, run course completion (`completeCourse` in `src/app/api/progress/route.ts`) with the finished-material count and the already-done check inside the transaction, after the lock `ensureProfile` takes, answer 400 for an unknown feature flag, let a suspended admin be demoted even when no other admin is active (the last-admin guard now has tests), and aggregate the activity calendar in SQL.
+The client fixes make admin screens report success only after the server answers, drop a signed-out account's late responses, and clear the query cache on sign-out.
+The zone map moved to `src/constants/zones.ts` (from a component folder), and the two community searches share one `escapeLike` helper.
+
+**Tests (#57, #60).**
+Browser tests `e2e/communities.spec.ts` and `e2e/chat.spec.ts` (#57), then `e2e/awards.spec.ts`, `e2e/hubs.spec.ts` and `e2e/moderation.spec.ts` (#60); database tests for the huddle routes except `report` (`src/app/api/huddle/report/route.ts`, which has none).
+
+**Known gaps.**
+See section 11, items 53 to 60.
