@@ -48,7 +48,7 @@ export default function TestRunner({ skill, last = false }: { skill: string; las
         title={node ? `${node.name} test` : 'Skill test'}
         lead={
           current
-            ? `Section ${done + 1} of 3: ${SECTION_LABEL[current.kind]}`
+            ? `Section ${done + 1} of ${phase.name === 'run' ? phase.attempt.sections.length : 3}: ${SECTION_LABEL[current.kind]}`
             : 'Prove the skill with a quiz, a rapid-fire round and a written explanation.'
         }
       />
