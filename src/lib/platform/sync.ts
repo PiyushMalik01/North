@@ -154,7 +154,7 @@ export async function contentMutate(
   const res = await postJson<{ id?: string }>(
     `${BASE}/content`,
     { entity, op, id, data },
-    { fail: 'Could not save — change not persisted.', offline: 'Could not save — you may be offline.' }
+    { fail: 'Could not save. The change was not kept.', offline: 'Could not save. You may be offline.' }
   );
   return res ? { ok: true, id: res.id } : { ok: false };
 }
@@ -175,7 +175,7 @@ export async function progressMutate(
   return postJson<ProgressResponse>(
     `${BASE}/progress`,
     body,
-    { fail: 'Could not save your progress.', offline: 'Could not save your progress — you may be offline.' },
+    { fail: 'Could not save your progress.', offline: 'Could not save your progress. You may be offline.' },
     401
   );
 }
