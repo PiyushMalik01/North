@@ -27,7 +27,7 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
 - [x] Real data flow for progress, XP, streaks, the activity log, and the
       admin panel, all server-owned
 - [x] Server-side code grading in the Piston runner (JavaScript, Python, Java, C, C++), with hidden test cases; `POST /api/grade` answers 503 unless `PISTON_URL` is set
-- [x] Test suite - 468 unit tests across 36 files (run on 2026-12-03, after Section 4), 22 database test files (not re-counted), and 12 Playwright browser tests in 6 files, each run at desktop and phone width (`npm run test:e2e`, local database only); CI runs `Verify` and `Browser tests`
+- [x] Test suite - 468 unit tests across 36 files (run on 2026-12-03, after Section 4), 182 database tests across 22 files (CI run on `485d667`), and 12 Playwright browser tests in 6 files, each run at desktop and phone width (`npm run test:e2e`, local database only); CI runs `Verify` and `Browser tests`
 - [ ] Line coverage was about 9% on 2026-12-01 and has not been re-measured
 - [x] Assessment engine: server-graded skill tests, a passing score completes the skill node, XP scaled by score; written answers marked by the AI or by an admin at `/admin/reviews`
 - [x] Quests counted and paid on the server (`src/lib/quests/`, `/api/quests`)
@@ -38,9 +38,9 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
 - [x] Rate limits stored in Postgres (`RateLimitWindow`)
 - [x] Section 4, feature 2a - optional personal details (location, gender, pronouns, field of study, weekly hours) saved from Settings (merged 2026-12-03, #36)
 - [x] Section 4, feature 2b - avatar builder, shown in Settings and the app rail (merged 2026-12-03, #37)
-- [x] Section 4, feature 2c - recommender, saved track and the "Your plan" roadmap (merged 2026-12-03, #38 and #47); weights are first guesses and interest matching uses a small hand-written map
-- [x] Section 4, feature 2d - known skills and the five-question placement check (merged 2026-12-03, #39); a pass skips prerequisites and pays no XP
-- [x] Section 4, feature 3 - optional personality steps in onboarding and the onboarding gate (merged 2026-12-03, #48); the public cached skill pages are not gated
+- [x] Section 4, feature 3 - recommender, saved track and the "Your plan" roadmap (merged 2026-12-03, #38 and #47); weights are first guesses and interest matching uses a small hand-written map
+- [x] Section 4, feature 2c - known skills and the five-question placement check (merged 2026-12-03, #39); a pass skips prerequisites and pays no XP
+- [x] Section 4, feature 2d - optional personality steps in onboarding and the onboarding gate (merged 2026-12-03, #48); the public cached skill pages are not gated
 - [ ] The shared database needs `npm run db:seed` (skills, questions, quests) from the owner's side, or skill tests have no questions
 - [ ] Skill tests have no coding section until the code runner exists (Section 3 of the work plan)
 - [ ] The exercise runner submits nowhere. The diagnostic page now redirects to prove

@@ -403,7 +403,7 @@ The coverage and per-area figures below were measured on 2026-12-01 and have not
 Test counts were updated on 2026-12-03, after Section 4.
 
 - Unit tests: 36 files, 468 tests, all passing (checked by running `npm test` on 2026-12-03, after Section 4; the latest CI run on `main` before Section 4's last pull request showed 467).
-- Database tests (`npm run test:db`): 22 test files; the test count was not re-run for this update, and CI does not run them, so run them locally.
+- Database tests (`npm run test:db`): 182 tests in 22 files, from the CI run on `485d667` (2026-12-03). CI runs them in the `Verify` job.
   Several runs at once deadlock on the shared test database, so give each run its own `TEST_DATABASE_URL`.
 - Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 26 as listed by `playwright test --list`: 2 sign-in setup steps plus 12 tests in 6 files, each run at a desktop width and at 400 px.
   They only run against a local database.
