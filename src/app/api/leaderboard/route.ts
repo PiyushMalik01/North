@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { requireUser } from '@/lib/api/guard';
 import { route } from '@/lib/api/errors';
 import { levelFromXp } from '@/lib/progress/service';
+import { periodBounds } from '@/lib/quests/rules';
 
 export const dynamic = 'force-dynamic';
 
@@ -73,13 +74,13 @@ export const GET = route(async (req: Request) => {
     return NextResponse.json<LeaderboardResponse>({
       range,
       standings,
-      me: await meRow(viewer.id, optedIn, standings),
+      me: await meRow(viewer.id, optedIn, standings, null),
       optedIn,
     });
   }
 
-  // This week: rank by XP actually earned in the last seven days.
-  const since = new Date(Date.now() - 7 * 86_400_000);
+  // This week: rank by XP actually earned since Monday 00:00 IST, the quests' week.
+  const since = periodBounds('weekly', new Date()).start as Date;
   const grouped = await prisma.activityLog.groupBy({
     by: ['userId'],
     where: {
@@ -119,16 +120,21 @@ export const GET = route(async (req: Request) => {
   return NextResponse.json<LeaderboardResponse>({
     range,
     standings,
-    me: await meRow(viewer.id, optedIn, standings),
+    me: await meRow(viewer.id, optedIn, standings, since),
     optedIn,
   });
 });
 
-/** The viewer's own row, when they are opted in but off the visible page. */
+/**
+ * The viewer's own row, when they are opted in but off the visible page.
+ * `since` is the start of the weekly window, or null for all-time, so the row
+ * shows the same figure and rank basis as the list it sits under.
+ */
 async function meRow(
   userId: string,
   optedIn: boolean,
-  standings: StandingRow[]
+  standings: StandingRow[],
+  since: Date | null
 ): Promise<StandingRow | null> {
   if (!optedIn || standings.some((s) => s.you)) return null;
 
@@ -138,15 +144,34 @@ async function meRow(
   });
   if (!profile) return null;
 
-  const ahead = await prisma.userProfile.count({
-    where: { leaderboardOptIn: true, user: { status: 'ACTIVE' }, xp: { gt: profile.xp } },
-  });
+  let xp = profile.xp;
+  let ahead: number;
+  if (since) {
+    const window = { createdAt: { gte: since }, xpEarned: { gt: 0 } };
+    xp =
+      (
+        await prisma.activityLog.aggregate({
+          where: { userId, ...window },
+          _sum: { xpEarned: true },
+        })
+      )._sum.xpEarned ?? 0;
+    const better = await prisma.activityLog.groupBy({
+      by: ['userId'],
+      where: { ...window, user: { status: 'ACTIVE', profile: { leaderboardOptIn: true } } },
+      having: { xpEarned: { _sum: { gt: xp } } },
+    });
+    ahead = better.length;
+  } else {
+    ahead = await prisma.userProfile.count({
+      where: { leaderboardOptIn: true, user: { status: 'ACTIVE' }, xp: { gt: xp } },
+    });
+  }
 
   return {
     id: userId,
     name: profile.user.name ?? profile.user.email.split('@')[0],
-    xp: profile.xp,
-    level: levelFromXp(profile.xp),
+    xp,
+    level: levelFromXp(xp),
     streak: profile.dayStreak,
     rank: ahead + 1,
     you: true,

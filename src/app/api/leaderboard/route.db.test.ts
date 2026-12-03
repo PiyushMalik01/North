@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { GET } from './route';
 import { NO_PARAMS, createUser, getRequest } from '@/test/db/helpers';
 import { signInAs } from '@/test/db/session';
+import { periodBounds } from '@/lib/quests/rules';
 
 const get = () => GET(getRequest('/api/leaderboard'), NO_PARAMS);
 
@@ -59,5 +60,32 @@ describe('GET /api/leaderboard', () => {
     const res = await GET(getRequest('/api/leaderboard?range=this-week'), NO_PARAMS);
     const body = await res.json();
     expect(body.standings.map((row: { id: string }) => row.id)).toEqual([shown.id]);
+  });
+
+  it('shows the viewer own weekly xp and weekly rank below the page, from Monday IST', async () => {
+    const viewer = await createUser();
+    await prisma.userProfile.create({
+      data: { userId: viewer.id, leaderboardOptIn: true, xp: 9999 },
+    });
+    const weekStart = periodBounds('weekly', new Date()).start as Date;
+    await prisma.activityLog.createMany({
+      data: [
+        { userId: viewer.id, action: 't', xpEarned: 5 },
+        // Just before Monday 00:00 IST: not this week.
+        { userId: viewer.id, action: 't', xpEarned: 400, createdAt: new Date(weekStart.getTime() - 1) },
+      ],
+    });
+    for (let i = 0; i < 25; i++) {
+      const other = await createUser();
+      await prisma.userProfile.create({ data: { userId: other.id, leaderboardOptIn: true } });
+      await prisma.activityLog.create({ data: { userId: other.id, action: 't', xpEarned: 100 } });
+    }
+
+    signInAs(viewer);
+    const body = await (
+      await GET(getRequest('/api/leaderboard?range=this-week'), NO_PARAMS)
+    ).json();
+    expect(body.standings).toHaveLength(25);
+    expect(body.me).toMatchObject({ id: viewer.id, xp: 5, rank: 26, you: true });
   });
 });
