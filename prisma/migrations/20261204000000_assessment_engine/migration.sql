@@ -78,6 +78,8 @@ CREATE TABLE IF NOT EXISTS "AttemptSection" (
     "kind" "AssessmentSectionKind" NOT NULL,
     "questionIds" TEXT[],
     "answers" JSONB,
+    "startedAt" TIMESTAMP(3),
+    "submittedAt" TIMESTAMP(3),
     "score" INTEGER,
     "maxScore" INTEGER NOT NULL,
     "feedback" TEXT,

@@ -475,6 +475,9 @@ model AttemptSection {
   questionIds  String[]
   /// Chosen option indexes, or the reasoning text
   answers      Json?
+  /// Set when the learner opens the section. A timed section counts from here.
+  startedAt    DateTime?
+  submittedAt  DateTime?
   score        Int?
   maxScore     Int
   feedback     String?               @db.Text
