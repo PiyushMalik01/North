@@ -15,7 +15,8 @@ export const practice: PracticeQuestionSet = {
         'Sentry merges errors that happened on the same day',
       ],
       answer: 1,
-      explanation: 'Grouping by stack trace turns repeated errors into one issue with a count.',
+      explanation:
+        'Events with the same stack trace share one issue, and its count goes up with each repeat.',
     },
     {
       key: 'observability:p02',

@@ -34,16 +34,15 @@ export const practice: PracticeQuestionSet = {
       key: 'auth-modern:p03',
       kind: 'QUIZ',
       prompt:
-        'A site stores `isAdmin=true` in a plain cookie that the browser can edit, and trusts it. What is the risk?',
+        'A site keeps the same session id before and after the user signs in. What attack does that allow?',
       options: [
-        'The cookie expires as soon as the tab is closed',
-        'The cookie makes every request a little slower',
-        'Anyone can edit the cookie and make themselves an admin',
-        'The cookie can never be read again on the server side',
+        'The password is sent twice over the network after sign in',
+        'The cookie is deleted by the browser at once on login',
+        'An attacker who planted the id can use it once the user signs in',
+        'The user is signed out of every other device they use',
       ],
       answer: 2,
-      explanation:
-        'A cookie is only text held by the browser, so the user can change what it says.',
+      explanation: 'A new session id at sign in makes an id that someone else planted useless.',
     },
     {
       key: 'auth-modern:p04',

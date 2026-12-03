@@ -36,7 +36,7 @@ export const practice: PracticeQuestionSet = {
       key: 'modern-css:p03',
       kind: 'QUIZ',
       prompt:
-        'A thumbnail on a list page and a large photo on the detail page both have `view-transition-name: hero`. What does a view transition do with them?',
+        'With cross-page view transitions enabled, a thumbnail on a list page and a large photo on the detail page both have `view-transition-name: hero`. What does a view transition do with them?',
       options: [
         'It fades the whole page out and in and ignores the shared name',
         'It copies the thumbnail styles onto the large photo for good',
