@@ -1,7 +1,8 @@
 'use client';
 
 import { clearStoredAnswers } from '@/components/prove/useStoredState';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
 import { useContentStore } from '@/store/contentStore';
 import { useProgressStore } from '@/store/progressStore';
@@ -19,12 +20,18 @@ import { useQuestStore } from '@/store/questStore';
 export function StoreHydrator() {
   const { data: session, status } = useSession();
   const userId = session?.user?.id ?? null;
+  const queryClient = useQueryClient();
+  const lastUserId = useRef<string | null>(null);
 
   useEffect(() => {
     void useContentStore.getState().hydrate();
   }, []);
 
   useEffect(() => {
+    // Cached queries belong to the account that fetched them.
+    if (lastUserId.current && lastUserId.current !== userId) queryClient.clear();
+    if (userId) lastUserId.current = userId;
+
     if (status === 'authenticated' && userId) {
       void useProgressStore.getState().hydrate(userId);
       // Always re-read: the tree carries this account's state on every node.
@@ -34,9 +41,10 @@ export function StoreHydrator() {
       useProgressStore.getState().clear();
       useSkillStore.getState().clear();
       useQuestStore.getState().clear();
+      queryClient.clear();
       clearStoredAnswers();
     }
-  }, [status, userId]);
+  }, [status, userId, queryClient]);
 
   return null;
 }
