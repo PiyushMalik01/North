@@ -108,7 +108,7 @@ export const questions: SkillQuestionSet = {
       options: [
         'Inside any function',
         'Inside any loop body',
-        'Inside an async function or at the top level of a module',
+        'In an async function or a module top level',
         'Inside a class body',
       ],
       answer: 2,
