@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { ModerationItemCard } from '@/components/admin/ModerationItemCard';
@@ -29,6 +29,13 @@ export default function ModerationQueue() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [reloads, setReloads] = useState(0);
 
+  const tabRef = useRef(tab);
+  const reloadsRef = useRef(reloads);
+  useEffect(() => {
+    tabRef.current = tab;
+    reloadsRef.current = reloads;
+  }, [tab, reloads]);
+
   // The fetch lives in the effect so no state is written synchronously in its body.
   useEffect(() => {
     let cancelled = false;
@@ -51,6 +58,7 @@ export default function ModerationQueue() {
 
   async function loadMore() {
     if (!data?.nextCursor) return;
+    const asked = { tab, reloads };
     setLoadingMore(true);
     const body = await adminGet<ModerationResponse>(
       `/api/admin/moderation?status=${tab}&cursor=${encodeURIComponent(data.nextCursor)}`
@@ -59,14 +67,10 @@ export default function ModerationQueue() {
       return null;
     });
     setLoadingMore(false);
-    if (!body) return;
+    // The admin switched tab or resolved something meanwhile: the list moved on.
+    if (!body || asked.tab !== tabRef.current || asked.reloads !== reloadsRef.current) return;
     setError(null);
-    // A target whose reports straddle two pages is already on screen.
-    const seen = new Set(data.items.map((i) => i.key));
-    setData({
-      ...body,
-      items: [...data.items, ...body.items.filter((i) => !seen.has(i.key))],
-    });
+    setData({ ...body, items: [...data.items, ...body.items] });
   }
 
   async function resolve(item: ModerationItem, action: 'approve' | 'remove' | 'restore') {
