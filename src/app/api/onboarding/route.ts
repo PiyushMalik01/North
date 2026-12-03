@@ -82,7 +82,14 @@ export const POST = route(async (req: Request) => {
 
     await tx.userProfile.update({
       where: { userId: user.id },
-      data: { ...derived, onboardingCompleted: true },
+      // Without personality answers the personality columns are left alone, so
+      // a skipped retake cannot wipe an earlier read.
+      data: {
+        interests: derived.interests,
+        goal: derived.goal,
+        ...(derived.personalityType ? derived : {}),
+        onboardingCompleted: true,
+      },
     });
 
     // Re-running onboarding must not award the bonus twice.
@@ -90,7 +97,7 @@ export const POST = route(async (req: Request) => {
       await applyActivity(tx, user.id, {
         action: 'onboarding.completed',
         xp: 50,
-        details: { personalityType: derived.personalityType },
+        details: derived.personalityType ? { personalityType: derived.personalityType } : {},
       });
     }
   });

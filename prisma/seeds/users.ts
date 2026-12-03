@@ -56,15 +56,16 @@ export async function seedUsers(prisma: PrismaClient): Promise<SeededUsers> {
         name: person.name,
         role: person.role,
         password: hash,
-        profile: { create: {} },
+        profile: { create: { onboardingCompleted: true } },
       },
       select: { id: true },
     });
     // Older seeds created these without a profile.
     await prisma.userProfile.upsert({
       where: { userId: user.id },
-      update: {},
-      create: { userId: user.id },
+      // Seeded demo accounts are past onboarding, or the zones gate would bounce them.
+      update: { onboardingCompleted: true },
+      create: { userId: user.id, onboardingCompleted: true },
     });
     ids[email] = user.id;
   }

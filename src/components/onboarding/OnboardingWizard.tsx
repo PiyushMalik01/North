@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { OnboardingProgress } from './OnboardingProgress';
@@ -12,6 +12,7 @@ import { TheChoicesStep } from './steps/TheChoicesStep';
 import { NorStep } from './steps/NorStep';
 import { cn } from '@/lib/utils';
 import { ArrowLeft } from 'lucide-react';
+import type { YearValue } from '@/types';
 
 const TOTAL_STEPS = 6;
 
@@ -21,7 +22,14 @@ const stepVariants = {
   exit: { opacity: 0, y: -12 },
 };
 
-export function OnboardingWizard() {
+interface WizardProps {
+  /** What the account already knows, so it is not asked again. */
+  known?: { name: string; college: string; year: YearValue | null };
+  /** Step key to open on, e.g. "choices" when retaking the personality questions. */
+  startAt?: string;
+}
+
+export function OnboardingWizard({ known, startAt }: WizardProps) {
   const { currentStep, nextStep, prevStep, setStep } = useOnboardingStore();
 
   const handleNext = useCallback(() => nextStep(), [nextStep]);
@@ -35,6 +43,21 @@ export function OnboardingWizard() {
     <TheChoicesStep key="choices" onNext={handleNext} />,
     <NorStep key="nor" />,
   ];
+
+  useEffect(() => {
+    const { data, updateData } = useOnboardingStore.getState();
+    if (known) {
+      updateData({
+        name: data.name || known.name,
+        college: data.college || known.college,
+        ...(known.year ? { year: known.year } : {}),
+      });
+    }
+    const at = steps.findIndex((s) => s.key === startAt);
+    if (at >= 0) setStep(at);
+    // Once on mount: the props come from the server and never change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="fixed inset-0 bg-[var(--background)] overflow-hidden flex flex-col">

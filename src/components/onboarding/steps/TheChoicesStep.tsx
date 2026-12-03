@@ -69,6 +69,14 @@ export function TheChoicesStep({ onNext }: TheChoicesStepProps) {
         </AnimatePresence>
       </div>
 
+      <button
+        type="button"
+        onClick={onNext}
+        className="absolute bottom-3 inset-x-0 z-20 mx-auto w-fit rounded-full bg-black/50 px-4 py-2 text-xs text-white/80 hover:text-white cursor-pointer"
+      >
+        Skip for now
+      </button>
+
       {/* Split */}
       <AnimatePresence mode="wait">
         <motion.div

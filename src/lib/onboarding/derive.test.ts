@@ -18,7 +18,12 @@ describe('deriveProfile', () => {
     expect(p.sprintVsMarathon).toBe(50);
     expect(p.guidedVsExplore).toBe(50);
     expect(p.goal).toBeNull();
-    expect(p.personalityType).toBe('Newcomer');
+    expect(p.personalityType).toBeNull();
+    expect(p.personalitySummary).toBeNull();
+  });
+
+  it('still reads a Nor-only answer as a personality', () => {
+    expect(deriveProfile(blank, 'x', { timeline: 'june' }).personalityType).toBe('Newcomer');
   });
 
   it('maps a shipper towards hands-on and execution', () => {

@@ -202,6 +202,22 @@ export function NorStep() {
         >
           tap to continue
         </motion.span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            void enter();
+          }}
+          disabled={saving}
+          className="mt-4 px-4 py-2 text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
+        >
+          {saving ? 'saving…' : 'Skip for now'}
+        </button>
+        {saveError && (
+          <p className="mt-2 text-[13px] text-red-500" role="alert">
+            {saveError}
+          </p>
+        )}
       </div>
     );
   }
@@ -214,7 +230,22 @@ export function NorStep() {
           nor
         </span>
         <span className="text-[11px] text-[var(--text-muted)]">your guide · knows you already</span>
+        {!ended && (
+          <button
+            type="button"
+            onClick={() => void enter()}
+            disabled={saving}
+            className="ml-auto text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer disabled:opacity-50"
+          >
+            {saving ? 'saving…' : 'Skip for now'}
+          </button>
+        )}
       </div>
+      {!ended && saveError && (
+        <p className="px-5 pt-2 text-[13px] text-red-500" role="alert">
+          {saveError}
+        </p>
+      )}
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-5 flex flex-col gap-3">
         {messages.map((m) => (

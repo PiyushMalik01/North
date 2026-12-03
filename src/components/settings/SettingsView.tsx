@@ -13,6 +13,7 @@ import { Field, inputClass } from '@/components/settings/fields';
 import { PersonalDetailsPanel } from '@/components/settings/PersonalDetailsPanel';
 import { AvatarPanel } from '@/components/settings/AvatarPanel';
 import { KnownSkillsPanel } from '@/components/settings/KnownSkillsPanel';
+import { PersonalityLine } from '@/components/settings/PersonalityLine';
 import type { UserProfileView } from '@/lib/profile/service';
 
 const YEARS = [
@@ -188,6 +189,8 @@ export function SettingsView({ profile }: { profile: UserProfileView }) {
               placeholder="land a frontend internship by June"
             />
           </Field>
+
+          <PersonalityLine answered={saved.personalityType !== null} />
 
           <button
             type="submit"
