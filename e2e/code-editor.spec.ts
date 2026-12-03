@@ -17,6 +17,8 @@ test('a challenge shows the editor and the language picker, and typing changes t
   const languages = page.getByRole('tablist', { name: 'Language' });
   await expect(languages).toBeVisible();
 
+  // Typing before the starter code has loaded would be overwritten by it.
+  await expect(page.locator('.view-lines').first()).toContainText(/\w/);
   await page.locator('.monaco-editor').first().click();
   await page.keyboard.type('# typed by the test');
   await expect(page.locator('.view-lines').first()).toContainText('typed by the test');
