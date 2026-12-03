@@ -85,6 +85,11 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Section 9: inbox
+  notifications         Notification[]
+  announcementsAuthored Announcement[]     @relation("announcementAuthor")
+  announcementReads     AnnouncementRead[]
+
   @@index([role])
   @@index([createdAt])
 }
@@ -1372,4 +1377,62 @@ model NodeMemory {
 
   @@unique([userId, skillId])
   @@index([userId, dueAt])
+}
+
+// ─── Section 9: notifications ─────────────────────────────
+
+/// What a message is about. Matches the filters on the ping inbox.
+enum NotificationKind {
+  SYSTEM
+  SOCIAL
+  STREAK
+  ACHIEVEMENT
+  EVENT
+  REMINDER
+}
+
+/// One message for one learner. Created only on the server, through `notify()`.
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      NotificationKind
+  title     String
+  body      String
+  /// An in-app path such as `/skills/react`. Never an outside address.
+  link      String?
+  /// Optional dedupe key: a second notify with the same key for the same learner is a no-op.
+  key       String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@unique([userId, key])
+  @@index([userId, createdAt])
+}
+
+/// A message to every learner. Stored once; read state is per learner in AnnouncementRead.
+model Announcement {
+  id          String             @id @default(cuid())
+  kind        NotificationKind   @default(SYSTEM)
+  title       String
+  body        String
+  link        String?
+  publishedAt DateTime           @default(now())
+  createdById String?
+  createdBy   User?              @relation("announcementAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  reads       AnnouncementRead[]
+  createdAt   DateTime           @default(now())
+
+  @@index([publishedAt])
+}
+
+model AnnouncementRead {
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  announcementId String
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  readAt         DateTime     @default(now())
+
+  @@id([userId, announcementId])
+  @@index([announcementId])
 }

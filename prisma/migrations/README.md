@@ -18,6 +18,7 @@ The migrations, in order.
 | `20261205000000_profile_details` | Optional personal details, avatar, saved track and weekly hours (with a CHECK) on `UserProfile`, and placement columns on `UserSkillProgress`. Columns only. |
 | `20261208000000_community_completion` | Community and thread owners, a college label, `User.socialPoints`, a progress-sharing flag, automatic reports (`Report.reporterId` nullable), `Award` and `UserBlock` with RLS, and a unique index that makes `Message.clientId` a dedupe key per thread and sender (repeats are blanked first). Additive apart from the nullable `reporterId` and that one-time blanking of repeated `clientId` values (no message is deleted). |
 | `20261209000000_play_layer` | The play layer: the `PlayKind` enum, `PlayPrompt`, `StackDeal`, `DailyPuzzle`, `DailyPuzzleAttempt` and `NodeMemory` with RLS, plus `UserProfile.calmMode`, `Question.practice` and `CodeSubmission.elapsedMs`. Additive. |
+| `20261212000000_notifications` | Section 9 inbox: the `NotificationKind` enum, `Notification` (per learner, unique on learner and key so a repeat is a no-op), `Announcement` (stored once for everyone) and `AnnouncementRead`, with length CHECKs and RLS. Additive. |
 
 ## A fresh database
 
