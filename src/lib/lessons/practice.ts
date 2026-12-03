@@ -199,6 +199,8 @@ async function markFirstSentence(
     const marked = await tx.lessonExplanation.updateMany({
       where: { ...where, aiMarkedAt: null },
       data: {
+        // Keep the sentence that was marked, even if another post changed it meanwhile.
+        text,
         aiScore: verdict.scorePercent,
         aiFeedback: verdict.feedback,
         aiPassed: passed,
