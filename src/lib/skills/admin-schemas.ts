@@ -13,6 +13,11 @@ const slug = z
   .max(64)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase words separated by hyphens');
 const text = (max: number) => z.string().trim().min(1).max(max);
+/** A web link. Other schemes are refused: the value is rendered as an href. */
+const webUrl = z
+  .url()
+  .max(2000)
+  .regex(/^https?:\/\//i, 'Use a link that starts with http:// or https://');
 
 const nodeFields = {
   name: text(160),
@@ -30,7 +35,7 @@ const lessonFields = {
   title: text(200),
   type: z.enum(['article', 'video', 'resource', 'note']),
   // A lesson links somewhere real, or carries its own text. Never a placeholder.
-  url: z.url().max(2000).nullable(),
+  url: webUrl.nullable(),
   body: z.string().trim().max(4000).nullable(),
   source: z.string().trim().max(80).nullable(),
   minutes: z.number().int().min(1).max(600),

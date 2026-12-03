@@ -37,7 +37,12 @@ export const materialCreate = z.object({
   title: z.string().trim().min(1).max(200),
   // A material either links somewhere real or has no link at all. "#" was the
   // old default and produced 33 dead links.
-  url: z.url().max(2000).nullable().optional(),
+  url: z
+    .url()
+    .max(2000)
+    .regex(/^https?:\/\//i, 'Use a link that starts with http:// or https://')
+    .nullable()
+    .optional(),
   minutes: z.number().int().min(1).max(600),
   sortOrder: z.number().int().min(0).max(10_000).optional(),
 });
