@@ -44,6 +44,59 @@ export async function createCourse(options: { materials: number; xp?: number }) 
   });
 }
 
+/**
+ * A small tree: `first` (two lessons) -> `second` (one lesson) -> `third` (one
+ * lesson). Returns the rows so a test can refer to them by name.
+ */
+export async function createSkillTree(options: { published?: boolean } = {}) {
+  counter += 1;
+  const tree = await prisma.skillTree.create({
+    data: {
+      slug: `tree-${counter}-${Date.now()}`,
+      name: `Tree ${counter}`,
+      description: 'Test tree',
+      category: 'Test',
+      published: options.published ?? true,
+      branches: { create: { slug: 'core', name: 'Core', description: 'Test branch' } },
+    },
+    include: { branches: true },
+  });
+  const node = (slug: string, sortOrder: number, lessons: number) =>
+    prisma.skillNode.create({
+      data: {
+        slug,
+        name: `Node ${slug}`,
+        description: 'Test node',
+        estimatedHours: 2,
+        difficulty: 'BEGINNER',
+        xp: 150,
+        sortOrder,
+        treeId: tree.id,
+        branchId: tree.branches[0].id,
+        content: {
+          create: Array.from({ length: lessons }, (_, i) => ({
+            key: `l${i + 1}`,
+            title: `Lesson ${i + 1}`,
+            type: 'ARTICLE' as const,
+            url: 'https://example.com/lesson',
+            sortOrder: i,
+          })),
+        },
+      },
+      include: { content: { orderBy: { sortOrder: 'asc' } } },
+    });
+  const first = await node('first', 0, 2);
+  const second = await node('second', 1, 1);
+  const third = await node('third', 2, 1);
+  await prisma.skillPrerequisite.createMany({
+    data: [
+      { skillId: second.id, prerequisiteId: first.id },
+      { skillId: third.id, prerequisiteId: second.id },
+    ],
+  });
+  return { tree, first, second, third };
+}
+
 export function jsonRequest(url: string, body: unknown): Request {
   return new Request(`http://localhost${url}`, {
     method: 'POST',
