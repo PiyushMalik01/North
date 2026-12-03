@@ -21,6 +21,7 @@ The migrations, in order.
 | `20261212000000_notifications` | Section 9 inbox: the `NotificationKind` enum, `Notification` (per learner, unique on learner and key so a repeat is a no-op), `Announcement` (stored once for everyone) and `AnnouncementRead`, with length CHECKs and RLS. Additive. |
 | `20261212000100_study_planner` | Section 9 timetable and life planner: `UserProfile.studyMinutes` (seven weekday minute budgets, CHECK 0 to 600), `StudySession` (unique per learner, IST day and skill) and `LifeCheckpoint`, the `StudySessionStatus` and `CheckpointHorizon` enums, CHECKs and RLS. Additive. |
 | `20261212000200_careers_market` | Section 12 careers dataset: the `MarketTrend` enum, `MarketRole` (demand, pay band, source, date checked), `MarketRoleSkill` (weight 1 to 3 per skill node), `Firm` and `FirmRole`, with CHECKs and RLS. Additive; the starter rows come from `npm run db:seed` and are create-only. |
+| `20261212000300_public_profile` | Section 12 consent: `UserProfile.username` (unique, CHECK lower case 3 to 24), `publicProfile` and `recruiterVisible`, both default false, with a CHECK that recruiter visibility needs the public profile. Additive. |
 
 ## A fresh database
 
