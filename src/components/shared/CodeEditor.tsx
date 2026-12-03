@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import dynamic from 'next/dynamic';
 import { cn } from '@/lib/utils';
 import { useThemeStore } from '@/store/themeStore';
+import { useEditorCodeStore } from '@/store/editorCodeStore';
 import { refusePaste } from './pastePolicy';
 
 // The only place in the app that loads Monaco, and never on the server.
@@ -50,6 +51,13 @@ export function CodeEditor({
   useEffect(() => {
     attempt.current = onPasteAttempt;
   });
+
+  // Tell Nor what is in the editor; withdrawn when this editor goes away.
+  const owner = useId();
+  useEffect(() => {
+    useEditorCodeStore.getState().publish(owner, { language, source: value });
+  }, [owner, language, value]);
+  useEffect(() => () => useEditorCodeStore.getState().clear(owner), [owner]);
 
   // Capture on the wrapper so Monaco's own handlers never see the event.
   useEffect(() => {

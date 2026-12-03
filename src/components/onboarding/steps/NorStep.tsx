@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
@@ -9,6 +9,7 @@ import { computeProfile } from '@/lib/onboarding/profile';
 import { parseNorMessage } from '@/lib/onboarding/norPrompt';
 import { readSSE } from '@/lib/utils/parseSSE';
 import type { OnboardingProfile } from '@/types';
+import { NorChat, type ChatMessage } from '@/components/nor/NorChat';
 import { NorHeader, NorSkip } from './NorSkip';
 
 interface Msg {
@@ -32,7 +33,6 @@ export function NorStep() {
   const [phase, setPhase] = useState<'intro' | 'chat'>('intro');
   const [messages, setMessages] = useState<Msg[]>([]);
   const [chips, setChips] = useState<string[]>([]);
-  const [input, setInput] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [ended, setEnded] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -46,16 +46,21 @@ export function NorStep() {
   // The gap nor's last message asked about; the next reply is stored under it.
   const asked = useRef<ReturnType<typeof parseNorMessage>['ask']>(null);
   const kicked = useRef(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const t = setTimeout(() => setPhase('chat'), 2800);
     return () => clearTimeout(t);
   }, []);
 
-  useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [messages, chips, ended, streaming]);
+  const chatMessages = useMemo<ChatMessage[]>(
+    () =>
+      messages.map((m) => ({
+        id: String(m.id),
+        role: m.role === 'nor' ? 'assistant' : 'user',
+        content: m.text,
+      })),
+    [messages],
+  );
 
   const stream = useCallback(async (history: { role: 'user' | 'assistant'; content: string }[]) => {
     setStreaming(true);
@@ -129,7 +134,6 @@ export function NorStep() {
       if (asked.current) setNorAnswer(asked.current, v.slice(0, 200));
       asked.current = null;
       setMessages((m) => [...m, { id: mid++, role: 'user', text: v }]);
-      setInput('');
       setChips([]);
       apiMsgs.current.push({ role: 'user', content: v });
       stream(apiMsgs.current);
@@ -220,30 +224,13 @@ export function NorStep() {
         skip={!ended && <NorSkip onSkip={() => void enter()} saving={saving} error={saveError} className="ml-auto" />}
       />
 
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-5 flex flex-col gap-3">
-        {messages.map((m) => (
-          <motion.div
-            key={m.id}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3, ease: [0.2, 0.7, 0.3, 1] }}
-            className={cn(
-              'max-w-[82%] text-[15px] leading-relaxed px-4 py-3 whitespace-pre-wrap',
-              m.role === 'nor'
-                ? 'self-start bg-[var(--surface-1)] border border-[var(--border-color)] text-[var(--text-primary)] rounded-[4px_16px_16px_16px]'
-                : 'self-end bg-[var(--accent)]/[0.13] border border-[var(--accent)]/30 text-[var(--text-primary)] rounded-[16px_4px_16px_16px]',
-            )}
-          >
-            {m.text || (
-              <span className="inline-flex gap-1 py-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-muted)] animate-pulse" />
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-muted)] animate-pulse [animation-delay:0.15s]" />
-                <span className="w-1.5 h-1.5 rounded-full bg-[var(--text-muted)] animate-pulse [animation-delay:0.3s]" />
-              </span>
-            )}
-          </motion.div>
-        ))}
-
+      <NorChat
+        messages={chatMessages}
+        streaming={streaming}
+        onSend={send}
+        disabled={streaming}
+        placeholder={streaming ? 'nor is typing�' : 'tell nor in your own words�'}
+        footer={
         <AnimatePresence>
           {chips.length > 0 && !ended && !streaming && (
             <motion.div
@@ -269,10 +256,10 @@ export function NorStep() {
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
-
-      {ended ? (
-        <div className="space-y-2 p-4 border-t border-[var(--border-color)]/70">
+        }
+        composer={
+          ended ? (
+        <div className="space-y-2">
           {saveError && (
             <p className="text-[13px] text-red-500" role="alert">
               {saveError}
@@ -291,37 +278,9 @@ export function NorStep() {
             {saving ? 'saving…' : 'enter →'}
           </button>
         </div>
-      ) : (
-        <div className="flex items-center gap-2.5 p-4 border-t border-[var(--border-color)]/70">
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') send(input);
-            }}
-            placeholder={streaming ? 'nor is typing…' : 'tell nor in your own words…'}
-            disabled={streaming}
-            className={cn(
-              'flex-1 h-11 rounded-xl px-4 text-sm outline-none disabled:opacity-50',
-              'bg-[var(--surface-1)] border border-[var(--border-color)] text-[var(--text-primary)]',
-              'placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]/60 transition-colors',
-            )}
-          />
-          <button
-            type="button"
-            onClick={() => send(input)}
-            disabled={streaming || !input.trim()}
-            className={cn(
-              'w-11 h-11 rounded-xl flex items-center justify-center text-lg cursor-pointer',
-              'bg-[var(--accent)] text-[var(--accent-fg)] disabled:opacity-30 disabled:cursor-not-allowed transition-all duration-150',
-            )}
-            aria-label="Send"
-          >
-            &rarr;
-          </button>
-        </div>
-      )}
+          ) : undefined
+        }
+      />
     </div>
   );
 }
