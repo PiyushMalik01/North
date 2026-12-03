@@ -11,6 +11,9 @@ interface OnboardingState {
   /** Skills the learner says they know. Kept apart from `data`, which is posted whole to the profile. */
   known: KnownSkills;
   completed: boolean;
+  /** The account whose first-win round is finished or skipped; the round is never offered to it again. */
+  firstWinUser: string | null;
+  markFirstWin: (userId: string) => void;
   setKnown: (known: KnownSkills) => void;
   setStep: (step: number) => void;
   nextStep: () => void;
@@ -39,6 +42,8 @@ export const useOnboardingStore = create<OnboardingState>()(
       data: { ...initialData },
       known: {},
       completed: false,
+      firstWinUser: null,
+      markFirstWin: (userId) => set({ firstWinUser: userId }),
 
       setKnown: (known) => set({ known }),
       setStep: (step) => set({ currentStep: Math.max(0, Math.min(TOTAL_STEPS - 1, step)) }),
@@ -75,6 +80,7 @@ export const useOnboardingStore = create<OnboardingState>()(
         data: s.data,
         known: s.known,
         completed: s.completed,
+        firstWinUser: s.firstWinUser,
       }),
     },
   ),

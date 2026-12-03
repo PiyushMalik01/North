@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { Client } from 'pg';
-import { STUDENT_EMAIL, signIn } from './helpers';
+import { STUDENT_EMAIL, answerCard, expectNoSidewaysScroll, signIn } from './helpers';
 
 // Unique per run, so a crashed run or a parallel one never touches another's row.
 const RUN = Date.now().toString(36);
@@ -18,7 +18,11 @@ async function withDb<T>(run: (db: Client) => Promise<T>): Promise<T> {
   }
 }
 
-const forgetLearner = () => withDb((db) => db.query('DELETE FROM "User" WHERE id = $1', [USER_ID]));
+const forgetLearner = () =>
+  withDb(async (db) => {
+    await db.query('DELETE FROM "User" WHERE id = $1', [USER_ID]);
+    await db.query('DELETE FROM "RateLimitWindow" WHERE key LIKE $1', [`%:${USER_ID}`]);
+  });
 
 test.describe('onboarding is enforced', () => {
   test.beforeEach(async () => {
@@ -38,6 +42,7 @@ test.describe('onboarding is enforced', () => {
     await signIn(page, EMAIL);
     await page.goto('/dashboard');
     await expect(page).toHaveURL(/\/onboarding/);
+    await page.getByRole('button', { name: /^Skip/ }).click();
 
     // The name is already known, so it is prefilled rather than asked again.
     await expect(page.locator('input')).toHaveValue('Fresh');
@@ -66,5 +71,34 @@ test.describe('onboarding is enforced', () => {
     await expect(page).toHaveURL(/\/onboarding/);
     await page.goto('/dashboard');
     await expect(page).toHaveURL(/\/dashboard/);
+  });
+
+  test('the first win is played before the form, and is not offered again after a reload', async ({ page }) => {
+    await signIn(page, EMAIL);
+    await page.goto('/onboarding');
+    await expect(page.getByRole('heading', { name: 'Your first win' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Skip/ })).toBeVisible();
+    await expectNoSidewaysScroll(page);
+    await expect(page.getByRole('group', { name: 'Current card', exact: true })).toBeVisible();
+    await answerCard(page);
+    await expect(page.getByRole('status').filter({ hasText: /^(Right|Not quite)/ })).toBeVisible();
+    await page.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.locator('input')).toHaveValue('Fresh');
+
+    await page.reload();
+    await expect(page.locator('input')).toHaveValue('Fresh');
+    await expect(page.getByRole('heading', { name: 'Your first win' })).toHaveCount(0);
+  });
+
+  test('skipping the first win goes to the form, and a reload mid-round comes back to the same round', async ({ page }) => {
+    await signIn(page, EMAIL);
+    await page.goto('/onboarding');
+    await expect(page.getByRole('group', { name: 'Current card', exact: true })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole('group', { name: 'Current card', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: /^Skip/ }).click();
+    await expect(page.locator('input')).toHaveValue('Fresh');
+    await page.reload();
+    await expect(page.locator('input')).toHaveValue('Fresh');
   });
 });
