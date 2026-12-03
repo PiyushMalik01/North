@@ -21,6 +21,8 @@ const bodySchema = z.object({
   challengeId: z.string().min(1),
   language: z.enum(LANGUAGE_IDS),
   source: z.string().max(MAX_SOURCE),
+  // shortcut: client-measured time for the learner's own private replay; it never feeds XP, score or rank, so it is not verified.
+  elapsedMs: z.number().int().min(0).max(6 * 3_600_000).optional(),
 });
 
 /**
@@ -50,7 +52,7 @@ export const POST = route(async (request: Request) => {
   await enforce(callerKey(request, user.id), 20, 60_000);
 
   const parsed = bodySchema.safeParse(await readJson(request));
-  if (!parsed.success) throw badRequest('challengeId, language and source are required');
+  if (!parsed.success) throw badRequest('challengeId, language, source and a valid elapsedMs are required');
   const { language } = parsed.data;
 
   // The challenge hangs its results off a skill node, so that node must exist
@@ -129,6 +131,7 @@ export const POST = route(async (request: Request) => {
       source: parsed.data.source,
       result,
       signal,
+      elapsedMs: parsed.data.elapsedMs,
     });
 
     if (firstPass) xpAwarded = challenge.xp ?? 0;

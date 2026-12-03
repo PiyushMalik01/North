@@ -302,6 +302,8 @@ describe('assessment coding section', () => {
       passedCount: 4,
       total: 4,
     });
+    // A skill test never keeps a time: the ghost belongs to the practice screen.
+    expect(saved[0].elapsedMs).toBeNull();
   });
 
   it('scores a partial pass by tests passed and records it as a failed submission', async () => {

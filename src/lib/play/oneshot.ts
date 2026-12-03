@@ -111,12 +111,15 @@ export async function readOneShotSummary(userId: string) {
 
 /**
  * One guess. A miss shows the next hint, the fourth miss ends the puzzle, and a
- * solve pays once whatever the number of tries. A finished puzzle is a 409.
+ * solve pays once whatever the number of tries. A finished puzzle, or a `number`
+ * that is not today's, is a 409.
  */
-export async function guessOneShot(userId: string, text: string): Promise<OneShotDTO> {
+export async function guessOneShot(userId: string, text: string, number: number): Promise<OneShotDTO> {
   // The clock is read once: the puzzle looked up and the attempt written belong to the same day.
   const now = new Date();
   const puzzle = await todaysPuzzle(playDay(now));
+  // A page left open past midnight still shows yesterday's puzzle: its guess must not count for today's.
+  if (puzzle.number !== number) throw conflict('A new puzzle has started.');
   return prisma.$transaction(async (tx) => {
     await lockUser(tx, userId); // two tabs cannot both spend the same try
     const before = await tx.dailyPuzzleAttempt.findUnique({

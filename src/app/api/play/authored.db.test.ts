@@ -18,7 +18,11 @@ const act = (id: string, body: unknown) =>
   postPrompt(jsonRequest(`/api/play/prompts/${id}`, body), ctx(id));
 const answer = (id: string, response: unknown) => act(id, { action: 'answer', response });
 const readOne = async () => (await getOneShot(getRequest('/api/play/oneshot'), NO_PARAMS)).json();
-const guess = (text: unknown) => postOneShot(jsonRequest('/api/play/oneshot', { guess: text }), NO_PARAMS);
+const guess = async (text: unknown, number?: number) =>
+  postOneShot(
+    jsonRequest('/api/play/oneshot', { guess: text, number: number ?? ((await readOne()) as OneShotDTO).number }),
+    NO_PARAMS
+  );
 const today = async () =>
   (await getToday(getRequest('/api/play/today'), NO_PARAMS)).json() as Promise<PlayToday>;
 
@@ -207,7 +211,20 @@ describe('the Parsons retry', () => {
       issue({ kind: 'PARSONS', retryOf: id }),
       issue({ kind: 'PARSONS', retryOf: id }),
     ]);
-    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    // Both taps got the one retry.
+    expect((await a.json()).promptId).toBe((await b.json()).promptId);
+    expect(await prisma.playPrompt.count({ where: { answer: { path: ['retryOf'], equals: id } } })).toBe(1);
+  });
+
+  it('hands back the same retry while it is unanswered, so a lost id can be found, and refuses after', async () => {
+    await learner();
+    const id = await missed();
+    const first = await issued({ kind: 'PARSONS', retryOf: id });
+    expect(await issued({ kind: 'PARSONS', retryOf: id })).toBe(first);
+    await act(first, { action: 'open' });
+    await answer(first, { order: [] });
+    expect((await issue({ kind: 'PARSONS', retryOf: id })).status).toBe(409);
   });
 
   it('only fits a Parsons card', async () => {
@@ -231,11 +248,30 @@ describe('the first win', () => {
     expect((await issue({ kind: 'SWIPE_SORT', firstWin: true })).status).toBe(409);
     expect((await issue({ kind: 'PREDICT', firstWin: true })).status).toBe(400);
   });
+
+  it('hands back the same round while it is unanswered, and a 409 once it was played', async () => {
+    signInAs(await createUser());
+    const id = await issued({ kind: 'SWIPE_SORT', firstWin: true });
+    expect(await issued({ kind: 'SWIPE_SORT', firstWin: true })).toBe(id);
+    await act(id, { action: 'open' });
+    await answer(id, await swipeAnswer(id));
+    expect((await issue({ kind: 'SWIPE_SORT', firstWin: true })).status).toBe(409);
+    expect(await prisma.playPrompt.count({ where: { kind: 'SWIPE_SORT' } })).toBe(1);
+  });
 });
 
 describe('the Daily One-Shot', () => {
   const item = (dto: OneShotDTO) => PREDICT_ITEMS.find((i) => i.variants.some((v) => v.code === dto.code))!;
   const outputOf = (dto: OneShotDTO) => item(dto).variants.find((v) => v.code === dto.code)!.output;
+
+  it('answers 409 to a guess for another puzzle number, and counts nothing', async () => {
+    await learner();
+    const { number } = (await readOne()) as OneShotDTO;
+    expect((await guess('x', number - 1)).status).toBe(409);
+    expect((await guess('x', number + 1)).status).toBe(409);
+    expect((await guess('x', 0)).status).toBe(400);
+    expect(await prisma.dailyPuzzleAttempt.count()).toBe(0);
+  });
 
   it('needs a session and a sane guess', async () => {
     signOut();

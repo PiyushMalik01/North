@@ -19,6 +19,8 @@ function password(): string {
 }
 
 export async function signIn(page: Page, email: string): Promise<void> {
+  // Sign-ins are counted per account and per address; repeated local runs must not lock this one out.
+  await clearSignInLimits([email]);
   await page.goto('/login');
   await page.locator('input[type="email"]').fill(email);
   await page.locator('input[type="password"]').fill(password());
@@ -315,4 +317,102 @@ export async function forgetLessonPractice(lessonId: string): Promise<void> {
       lessonId,
     ]);
   });
+}
+
+/**
+ * Give a learner something to practise: `count` practice questions on one skill
+ * and that skill passed three days ago (so an echo is due). The questions are
+ * removed by `forgetPractice`; the pass goes with the learner.
+ */
+export async function seedPractice(learner: Learner, count: number): Promise<void> {
+  await withDb(async (db) => {
+    const { rows } = await db.query<{ id: string }>('SELECT id FROM "SkillNode" ORDER BY id LIMIT 1');
+    const skillId = rows[0]?.id;
+    if (!skillId) throw new Error('The seed has no skill node');
+    for (let i = 0; i < count; i++) {
+      await db.query(
+        `INSERT INTO "Question" (id, key, "skillId", kind, prompt, options, "answerIndex", explanation, practice, "updatedAt")
+         VALUES ($1, $1, $2, 'QUIZ', $3, ARRAY['alpha','beta','gamma','delta'], 1, 'Because beta.', true, now())`,
+        [`e2e-play-${learner.id}-${i}`, skillId, `Practice question ${i + 1}?`]
+      );
+    }
+    await db.query(
+      `INSERT INTO "UserSkillProgress" (id, "userId", "skillId", status, "completedAt", "updatedAt")
+       VALUES ($1, $2, $3, 'COMPLETED', now() - interval '3 days', now())`,
+      [`e2e-play-pass-${learner.id}`, learner.id, skillId]
+    );
+  });
+}
+
+/** Removes the practice questions `seedPractice` made for these learners, and nobody else's. */
+export async function forgetPractice(learners: Learner[]): Promise<void> {
+  await withDb((db) =>
+    db.query('DELETE FROM "Question" WHERE key LIKE ANY($1)', [learners.map((l) => `e2e-play-${l.id}-%`)])
+  );
+}
+
+/** Opens the JavaScript node for a learner by clearing every other node (the pass goes with the learner). */
+export async function openJavaScript(learner: Learner): Promise<void> {
+  await withDb((db) =>
+    db.query(
+      `INSERT INTO "UserSkillProgress" (id, "userId", "skillId", status, "completedAt", "updatedAt")
+       SELECT 'e2e-js-' || $1 || '-' || n.id, $1, n.id, 'COMPLETED', now(), now()
+       FROM "SkillNode" n WHERE n.slug <> 'js-modern'
+       ON CONFLICT DO NOTHING`,
+      [learner.id]
+    )
+  );
+}
+
+/** The newest card of `kind` the learner was dealt, with the key the server holds for it. */
+export async function newestPrompt(learner: Learner, kind: string): Promise<{ payload: unknown; answer: unknown }> {
+  return withDb(async (db) => {
+    const { rows } = await db.query(
+      'SELECT payload, answer FROM "PlayPrompt" WHERE "userId" = $1 AND kind = $2::"PlayKind" ORDER BY "createdAt" DESC LIMIT 1',
+      [learner.id, kind]
+    );
+    return rows[0];
+  });
+}
+
+/**
+ * Gives some answer to the practice card on screen, by keyboard, whatever its kind.
+ * It stops at sending the answer: a confidence (echo) or the verdict comes after.
+ */
+export async function answerCard(page: Page): Promise<void> {
+  const group = page.getByRole('group', { name: 'Current card', exact: true });
+  const text = await group.innerText();
+  const press = async (key: string, times: number) => {
+    for (let i = 0; i < times; i++) await page.keyboard.press(key);
+  };
+  if (/Valid or error\?/.test(text)) await press('ArrowRight', 8);
+  else if (/Does this break\?/.test(text)) {
+    await group.getByRole('button', { name: /^Fine/ }).waitFor();
+    await press('f', 1);
+  } else if (/One line has a bug/.test(text)) {
+    await press('Tab', 1); // into the lines
+    await press('ArrowDown', 1);
+    await press('Enter', 1);
+  } else if (/Use \d+ of these/.test(text)) {
+    const use = Number(/Use (\d+) of these/.exec(text)?.[1]);
+    await group.getByRole('list', { name: 'Lines to place' }).getByRole('button').first().focus();
+    await press('Enter', use);
+    await group.getByRole('button', { name: 'Check my order' }).click();
+  } else if (/Call \d+ of|Choose a lane/.test(text)) {
+    await press('1', 5);
+    if (/Choose a lane/.test(text)) await group.getByRole('button', { name: 'Check my answers' }).click();
+  } else if (/pattern match it|Tick every/.test(text)) {
+    if (/Tick every/.test(text)) await group.getByRole('button', { name: 'Check my answers' }).click();
+    else await press('m', 16);
+  } else await press('1', 1);
+}
+
+/** Forgets the sign-in counters of these accounts, and of this machine's address: only ever a local database. */
+export async function clearSignInLimits(emails: string[]): Promise<void> {
+  await withDb((db) =>
+    db.query('DELETE FROM "RateLimitWindow" WHERE key = ANY($1) OR key LIKE $2', [
+      emails.map((e) => `signin:e:${e}`),
+      'signin:ip:%',
+    ])
+  );
 }

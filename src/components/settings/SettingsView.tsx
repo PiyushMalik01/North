@@ -13,6 +13,7 @@ import { Field, inputClass } from '@/components/settings/fields';
 import { PersonalDetailsPanel } from '@/components/settings/PersonalDetailsPanel';
 import { AvatarPanel } from '@/components/settings/AvatarPanel';
 import { KnownSkillsPanel } from '@/components/settings/KnownSkillsPanel';
+import { CalmModePanel } from '@/components/settings/CalmModePanel';
 import { PersonalityLine } from '@/components/settings/PersonalityLine';
 import type { UserProfileView } from '@/lib/profile/service';
 
@@ -242,6 +243,8 @@ export function SettingsView({ profile }: { profile: UserProfileView }) {
           </button>
         </div>
       </Panel>
+
+      <CalmModePanel initial={saved.calmMode} />
 
       <Panel className="mt-6 space-y-4">
         <PanelTitle>Appearance</PanelTitle>

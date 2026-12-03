@@ -73,6 +73,8 @@ export async function recordSubmission(
     source: string;
     result: Pick<GraderResult, 'passed' | 'passedCount' | 'total'>;
     signal: SimilaritySignal | null;
+    /** Practice screen only: ms since the learner opened the challenge in this sitting. */
+    elapsedMs?: number;
   }
 ): Promise<void> {
   const { userId, challengeId, result } = input;
@@ -85,6 +87,7 @@ export async function recordSubmission(
       passed: result.passed,
       passedCount: result.passedCount,
       total: result.total,
+      elapsedMs: input.elapsedMs,
       ...input.signal,
     },
   });

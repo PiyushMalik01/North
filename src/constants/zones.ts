@@ -63,6 +63,12 @@ export const ZONES: NavZone[] = [
     href: '/spark',
     group: 'main',
     hint: 'quests and tasks - small wins that move you forward.',
+    subs: [
+      { label: 'quests', href: '/spark' },
+      { label: 'stack', href: '/spark/stack' },
+      { label: 'arcade', href: '/spark/arcade' },
+      { label: 'Daily One-Shot', href: '/spark/daily' },
+    ],
   },
   {
     id: 'drift',

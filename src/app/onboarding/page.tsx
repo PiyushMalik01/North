@@ -33,6 +33,8 @@ export default async function OnboardingPage({
           : undefined
       }
       // A retake may jump to a step; a new learner may not skip name and college.
+      // The first-win round is for a signed-in learner who has not finished onboarding.
+      firstWinFor={user && !user.profile?.onboardingCompleted ? session?.user?.id : undefined}
       startAt={user?.profile?.onboardingCompleted ? step : undefined}
     />
   );

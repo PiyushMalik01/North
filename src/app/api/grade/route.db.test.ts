@@ -137,6 +137,40 @@ describe('POST /api/grade', () => {
     expect(grader.grade).toHaveBeenCalledWith(expect.any(String), 'python', expect.objectContaining({ id: 'sum-array' }));
   });
 
+  describe('elapsedMs', () => {
+    const stored = (userId: string) => prisma.codeSubmission.findMany({ where: { userId }, select: { elapsedMs: true } });
+
+    it('stores it when sent and leaves it null when not', async () => {
+      await seedSkillNode();
+      const user = await createUser();
+      signInAs(user);
+      expect((await post({ source: 'a', elapsedMs: 252_000 })).status).toBe(200);
+      expect((await post({ source: 'b' })).status).toBe(200);
+      const rows = (await stored(user.id)).map((r) => r.elapsedMs);
+      expect(rows.sort()).toEqual([252_000, null]);
+    });
+
+    it.each([-1, 6 * 3_600_000 + 1, 1.5, '5', null])('rejects %s with 400 and runs nothing', async (bad) => {
+      await seedSkillNode();
+      const user = await createUser();
+      signInAs(user);
+      expect((await post({ source: 'a', elapsedMs: bad })).status).toBe(400);
+      expect(grader.grade).not.toHaveBeenCalled();
+      expect(await stored(user.id)).toHaveLength(0);
+    });
+
+    it('accepts the bounds and stores nothing when the runner fails', async () => {
+      await seedSkillNode();
+      const user = await createUser();
+      signInAs(user);
+      expect((await post({ source: 'a', elapsedMs: 0 })).status).toBe(200);
+      expect((await post({ source: 'b', elapsedMs: 6 * 3_600_000 })).status).toBe(200);
+      vi.mocked(grader.grade).mockRejectedValueOnce(new RunnerError('down'));
+      expect((await post({ source: 'c', elapsedMs: 5 })).status).toBe(503);
+      expect(await stored(user.id)).toHaveLength(2);
+    });
+  });
+
   describe('similarity signal', () => {
     // Real submissions are the whole starter program with the function filled in.
     const starter = findChallenge('sum-array')!.starters.javascript!;

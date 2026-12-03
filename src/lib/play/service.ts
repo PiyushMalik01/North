@@ -149,7 +149,8 @@ async function storeFree(
 /**
  * The same Parsons item once more, untimed, after a miss. Only for the learner's
  * own card, answered wrong in today's play day, that is not itself a retry and
- * has none yet. Anything else is a 409, so a stranger's id says nothing.
+ * has none yet, or whose retry is still unanswered (the same retry is returned).
+ * Anything else is a 409, so a stranger's id says nothing.
  */
 export async function issueRetry(userId: string, promptId: string): Promise<IssuedPrompt> {
   const now = new Date();
@@ -161,28 +162,49 @@ export async function issueRetry(userId: string, promptId: string): Promise<Issu
     });
     if (!p || !p.answeredAt || p.answeredAt < playDayStart(now)) throw none();
     if ((p.answer as { retry?: boolean }).retry) throw none();
-    const again = await tx.playPrompt.count({
+    const again = await tx.playPrompt.findFirst({
       where: { userId, kind: 'PARSONS', answer: { path: ['retryOf'], equals: p.id } },
+      select: { id: true, answeredAt: true },
     });
-    if (again > 0) throw none();
+    // Asking again for a retry that is still unanswered hands back the same one, so a lost id can be found.
+    if (again) {
+      if (again.answeredAt) throw none();
+      return { promptId: again.id };
+    }
     const variant = randomVariant();
     const [card] = await cardOf('PARSONS').build([{ ref: p.ref, variant, retry: { of: p.id } }]);
     return storeFree(userId, 'PARSONS', { ...card, ref: p.ref, variant, skillId: p.skillId }, now, tx);
   });
 }
 
-/** A short swipe round for a learner who has not finished onboarding, whatever their nodes. */
+/**
+ * A short swipe round for a learner who has not finished onboarding, whatever their
+ * nodes. The stored answer carries a `firstWin` marker, so asking again hands back
+ * the same round while it is unanswered, and a played round is a 409 for good.
+ */
 async function issueFirstWin(userId: string): Promise<IssuedPrompt> {
-  const profile = await prisma.userProfile.findUnique({
-    where: { userId },
-    select: { onboardingCompleted: true },
+  return prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId); // two quick asks cannot both make a round
+    const profile = await tx.userProfile.findUnique({
+      where: { userId },
+      select: { onboardingCompleted: true },
+    });
+    if (profile?.onboardingCompleted) throw conflict('The first win is only for new learners.');
+    const again = await tx.playPrompt.findFirst({
+      where: { userId, kind: 'SWIPE_SORT', answer: { path: ['firstWin'], equals: true } },
+      select: { id: true, answeredAt: true },
+    });
+    if (again) {
+      if (again.answeredAt) throw conflict('The first win was already played.');
+      return { promptId: again.id };
+    }
+    const variant = randomVariant();
+    const [card] = await cardOf('SWIPE_SORT').build([
+      { ref: SWIPE_REF, variant, size: SWIPE_FIRST_WIN },
+    ]);
+    const answer = { ...(card.answer as object), firstWin: true };
+    return storeFree(userId, 'SWIPE_SORT', { ...card, answer, ref: SWIPE_REF, variant, skillId: null }, new Date(), tx);
   });
-  if (profile?.onboardingCompleted) throw conflict('The first win is only for new learners.');
-  const variant = randomVariant();
-  const [card] = await cardOf('SWIPE_SORT').build([
-    { ref: SWIPE_REF, variant, size: SWIPE_FIRST_WIN },
-  ]);
-  return storeFree(userId, 'SWIPE_SORT', { ...card, ref: SWIPE_REF, variant, skillId: null }, new Date());
 }
 
 /** One standalone card of `kind` (an Echo only for a node that is due). */
@@ -519,7 +541,7 @@ export async function getOrDealStack(userId: string): Promise<StackDTO> {
   return readStack(id);
 }
 
-/** The play home: read only, never deals a Stack. */
+/** The play home: never deals a Stack, but it creates missing echo rows and today's One-Shot row. */
 export async function readToday(userId: string): Promise<PlayToday> {
   const now = new Date();
   const day = playDay(now);

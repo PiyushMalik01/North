@@ -7,7 +7,9 @@ import { CodeEditor } from '@/components/shared/CodeEditor';
 import { Pills } from '@/components/app/ui/Pills';
 import { downloadFileName, saveText } from '@/lib/grader/download';
 import { LANGUAGES, LANGUAGE_IDS, type Language } from '@/lib/grader/languages';
+import { sittingStart } from '@/lib/grader/sitting';
 import type { PublicChallenge } from '@/lib/grader';
+import { CodeGhost } from './CodeGhost';
 import { CodeHistory } from './CodeHistory';
 import { CodePrompt } from './CodePrompt';
 import { CodeResult, type GradeResponse } from './CodeResult';
@@ -60,6 +62,8 @@ export function CodeChallenge({
   }
 
   async function submit() {
+    if (runningRef.current) return;
+    const elapsedMs = Date.now() - sittingStart(challenge.id);
     runningRef.current = true;
     setRunning(true);
     setError(null);
@@ -68,7 +72,7 @@ export function CodeChallenge({
       const res = await fetch('/api/grade', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ challengeId: challenge.id, language, source }),
+        body: JSON.stringify({ challengeId: challenge.id, language, source, elapsedMs }),
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -98,11 +102,12 @@ export function CodeChallenge({
               size="sm"
               layoutId="code-language"
               ariaLabel="Language"
+              className="max-w-full"
               value={language}
               onChange={running ? undefined : pick}
               options={offered.map((l) => ({ value: l, label: LANGUAGES[l].label }))}
             />
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span className="font-mono text-[12px] text-[var(--ink-2)]">
                 {LANGUAGES[language].file}
               </span>
@@ -153,6 +158,8 @@ export function CodeChallenge({
         )}
 
         {result && <CodeResult r={result} />}
+
+        <CodeGhost challengeId={challenge.id} refreshKey={historyKey} />
 
         {/* Practice screen only: history and download must never appear in a skill test (CodingSection). */}
         <CodeHistory

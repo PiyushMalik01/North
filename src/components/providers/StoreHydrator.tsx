@@ -1,6 +1,8 @@
 'use client';
 
+import { clearSittings } from '@/lib/grader/sitting';
 import { clearStoredAnswers } from '@/components/prove/useStoredState';
+import { clearPlayStored } from '@/components/play/stored';
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
@@ -8,6 +10,7 @@ import { useContentStore } from '@/store/contentStore';
 import { useProgressStore } from '@/store/progressStore';
 import { useSkillStore } from '@/store/skillStore';
 import { useQuestStore } from '@/store/questStore';
+import { useOnboardingStore } from '@/store/onboardingStore';
 
 /**
  * Server hydration for the stores that mirror the database.
@@ -43,6 +46,10 @@ export function StoreHydrator() {
       useQuestStore.getState().clear();
       queryClient.clear();
       clearStoredAnswers();
+      clearPlayStored();
+      // A draft left by the account that signed out must not greet the next one.
+      useOnboardingStore.getState().reset();
+      clearSittings();
     }
   }, [status, userId, queryClient]);
 
