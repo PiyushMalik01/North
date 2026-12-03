@@ -22,6 +22,7 @@ import {
   activeCount,
   dayKey,
   dayOf,
+  isActive,
   lastDays,
   longestStreak,
   shiftDay,
@@ -363,7 +364,7 @@ export function buildSnapshot(input: {
     completedMaterialIds.length === 0 &&
     treeNodes.every((n) => n.state === 'open' || n.state === 'locked');
 
-  const activeToday = dayOf(activity, today).xp > 0 || dayOf(activity, today).materials > 0;
+  const activeToday = isActive(dayOf(activity, today));
 
   return {
     isNewcomer,
