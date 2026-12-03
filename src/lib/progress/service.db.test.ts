@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { prisma } from '@/lib/prisma';
-import { applyActivity, ensureProfile, readProgress } from './service';
+import { applyActivity, ensureProfile, lockUser, readProgress } from './service';
 import { createUser } from '@/test/db/helpers';
 
 async function apply(userId: string, xp: number, action = 'test.action') {
@@ -46,6 +46,22 @@ describe('applyActivity', () => {
     const user = await createUser();
     await prisma.$transaction((tx) => ensureProfile(tx, user.id));
     await Promise.all(Array.from({ length: 8 }, () => apply(user.id, 10)));
+    const profile = await prisma.userProfile.findUniqueOrThrow({ where: { userId: user.id } });
+    expect(profile.xp).toBe(80);
+  });
+
+  it('creates a missing profile from racing paths without one of them failing', async () => {
+    const user = await createUser();
+    // One path ensures the profile first, the other takes the lock first.
+    const lockFirst = () =>
+      prisma.$transaction(async (tx) => {
+        await lockUser(tx, user.id);
+        await ensureProfile(tx, user.id);
+        await applyActivity(tx, user.id, { action: 'test.action', xp: 10 });
+      });
+    await Promise.all(
+      Array.from({ length: 8 }, (_, i) => (i % 2 ? lockFirst() : apply(user.id, 10)))
+    );
     const profile = await prisma.userProfile.findUniqueOrThrow({ where: { userId: user.id } });
     expect(profile.xp).toBe(80);
   });

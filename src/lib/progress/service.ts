@@ -30,6 +30,8 @@ type Tx = Prisma.TransactionClient | PrismaClient;
 export const MATERIAL_XP = 10;
 
 export async function ensureProfile(tx: Tx, userId: string): Promise<void> {
+  // Lock first, insert second, on every path: the other order can deadlock.
+  await lockUser(tx, userId);
   await tx.userProfile.createMany({ data: [{ userId }], skipDuplicates: true });
 }
 
