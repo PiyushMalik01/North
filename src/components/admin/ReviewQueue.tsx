@@ -39,10 +39,12 @@ export default function ReviewQueue() {
       { sectionId: item.id, scorePercent, feedback },
       'POST'
     );
+    // Stay busy until the list has reloaded, so a scored card cannot be sent twice.
+    if (result) {
+      toast.success('Review saved');
+      await load();
+    }
     setBusy(null);
-    if (!result) return;
-    toast.success('Review saved');
-    await load();
   }
 
   return (

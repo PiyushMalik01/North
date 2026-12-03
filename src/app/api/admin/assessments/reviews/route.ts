@@ -27,7 +27,7 @@ export const GET = route(async () => {
       questionIds: true,
       attempt: {
         select: {
-          user: { select: { name: true, email: true } },
+          user: { select: { name: true } },
           assessment: { select: { skill: { select: { name: true } } } },
         },
       },
@@ -44,7 +44,7 @@ export const GET = route(async () => {
       const question = byId.get(r.questionIds[0] ?? '');
       return {
         id: r.id,
-        learner: r.attempt.user.name ?? r.attempt.user.email ?? 'Unknown',
+        learner: r.attempt.user.name ?? 'Unnamed learner',
         skill: r.attempt.assessment.skill.name,
         submittedAt: r.submittedAt?.toISOString() ?? null,
         prompt: question?.prompt ?? '',

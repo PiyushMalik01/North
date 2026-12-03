@@ -342,7 +342,8 @@ describe('assessment routes', () => {
       prisma.attemptSection.findFirstOrThrow({ where: { attemptId, kind: 'REASONING' } });
 
     it('grades the attempt and completes the node on a confident mark', async () => {
-      ai.mockResolvedValue(verdict(0.9));
+      // 0.7 is the lowest confidence that is trusted without a person.
+      ai.mockResolvedValue(verdict(0.7));
       const { first } = await seed();
       const user = await createUser();
       signInAs(user);
@@ -351,7 +352,7 @@ describe('assessment routes', () => {
       expect(attempt).toMatchObject({ status: 'GRADED', scorePercent: 100, passed: true });
       expect(await reasoningRow(id)).toMatchObject({
         score: 100,
-        confidence: 0.9,
+        confidence: 0.7,
         needsReview: false,
         reviewedById: null,
       });
@@ -366,6 +367,9 @@ describe('assessment routes', () => {
       const id = await sit(first.id, 4, 4);
       const { attempt } = (await lastSubmit.json()) as { attempt: AttemptDTO };
       expect(attempt.status).toBe('PENDING_REVIEW');
+      // The learner must not see the unreviewed suggestion.
+      expect(JSON.stringify(attempt)).not.toContain('Suggested score');
+      expect(JSON.stringify(attempt)).not.toContain('Unsure.');
       expect(await reasoningRow(id)).toMatchObject({
         score: null,
         confidence: 0.69,
