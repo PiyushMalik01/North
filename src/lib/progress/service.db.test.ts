@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { prisma } from '@/lib/prisma';
+import { applyActivity, ensureProfile, readProgress } from './service';
+import { createUser } from '@/test/db/helpers';
+
+async function apply(userId: string, xp: number, action = 'test.action') {
+  await prisma.$transaction(async (tx) => {
+    await ensureProfile(tx, userId);
+    await applyActivity(tx, userId, { action, xp });
+  });
+}
+
+describe('applyActivity', () => {
+  it('adds XP, derives the rank and writes one activity row', async () => {
+    const user = await createUser();
+    await apply(user.id, 600);
+
+    const profile = await prisma.userProfile.findUniqueOrThrow({ where: { userId: user.id } });
+    expect(profile.xp).toBe(600);
+    expect(profile.rank).toBe('Explorer');
+    expect(profile.dayStreak).toBe(1);
+
+    const log = await prisma.activityLog.findMany({ where: { userId: user.id } });
+    expect(log).toHaveLength(1);
+    expect(log[0].xpEarned).toBe(600);
+  });
+
+  it('never lets XP go below zero', async () => {
+    const user = await createUser();
+    await apply(user.id, 10);
+    await apply(user.id, -500);
+    const profile = await prisma.userProfile.findUniqueOrThrow({ where: { userId: user.id } });
+    expect(profile.xp).toBe(0);
+    expect(profile.rank).toBe('Newcomer');
+  });
+
+  it('counts two actions on the same day as one streak day', async () => {
+    const user = await createUser();
+    await apply(user.id, 10);
+    await apply(user.id, 10);
+    const profile = await prisma.userProfile.findUniqueOrThrow({ where: { userId: user.id } });
+    expect(profile.dayStreak).toBe(1);
+  });
+
+  it('is what readProgress reports', async () => {
+    const user = await createUser();
+    await apply(user.id, 1200);
+    const snapshot = await readProgress(user.id);
+    expect(snapshot.xp).toBe(1200);
+    expect(snapshot.level).toBe(3);
+  });
+});
