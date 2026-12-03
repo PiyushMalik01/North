@@ -7,9 +7,12 @@
  *
  * The rules:
  *  - a node is DONE only when an assessment has been passed for it;
- *  - a node is CLEARED as a prerequisite when it is done, or when every one of
- *    its lessons has been finished. Assessments are optional for moving on;
- *  - a node is LOCKED until every prerequisite is cleared;
+ *  - a node is CLEARED as a prerequisite when it is done, when every one of
+ *    its lessons has been finished, or when it is PLACED (a placement check was
+ *    passed). Assessments are optional for moving on;
+ *  - a node is LOCKED until every prerequisite is cleared, unless it is placed:
+ *    the learner proved it, so its own prerequisites no longer gate it. A placed
+ *    node is still not done: only the full test pays XP;
  *  - an unlocked node is IN PROGRESS once it has been started or a lesson has
  *    been finished, and OPEN before that.
  */
@@ -26,6 +29,8 @@ export interface LearnerFacts {
   completedLessonIds: ReadonlySet<string>;
   startedNodeIds: ReadonlySet<string>;
   doneNodeIds: ReadonlySet<string>;
+  /** Nodes whose placement check was passed. Optional so older callers still compile. */
+  placedNodeIds?: ReadonlySet<string>;
 }
 
 export interface NodeStanding {
@@ -42,6 +47,7 @@ export const NO_FACTS: LearnerFacts = {
   completedLessonIds: new Set(),
   startedNodeIds: new Set(),
   doneNodeIds: new Set(),
+  placedNodeIds: new Set(),
 };
 
 export function computeStandings(
@@ -56,7 +62,8 @@ export function computeStandings(
     const done = facts.doneNodeIds.has(node.id);
     // A node with no lessons cannot be cleared by reading: only by proving it.
     const read = node.lessonIds.length > 0 && lessonsDone === node.lessonIds.length;
-    progress.set(node.id, { cleared: done || read, lessonsDone });
+    const placed = facts.placedNodeIds?.has(node.id) ?? false;
+    progress.set(node.id, { cleared: done || read || placed, lessonsDone });
   }
 
   const standings = new Map<string, NodeStanding>();
@@ -69,7 +76,7 @@ export function computeStandings(
 
     let state: NodeState;
     if (facts.doneNodeIds.has(node.id)) state = 'done';
-    else if (blockedBy.length > 0) state = 'locked';
+    else if (blockedBy.length > 0 && !facts.placedNodeIds?.has(node.id)) state = 'locked';
     else if (facts.startedNodeIds.has(node.id) || lessonsDone > 0) state = 'in-progress';
     else state = 'open';
 
