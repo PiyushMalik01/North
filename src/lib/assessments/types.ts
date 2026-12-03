@@ -31,6 +31,8 @@ export interface ServedQuestion {
 export interface OpenedSection {
   kind: SectionKind;
   startedAt: string;
+  /** The server's clock when it answered, so a device with the wrong time can still count down correctly. */
+  now: string;
   timeLimitSec: number | null;
   questions: ServedQuestion[];
 }

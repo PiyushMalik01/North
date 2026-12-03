@@ -129,6 +129,7 @@ export async function openSection(
   return {
     kind,
     startedAt: startedAt!.toISOString(),
+    now: new Date().toISOString(),
     timeLimitSec: attempt.assessment.sections.find((s) => s.kind === kind)?.timeLimitSec ?? null,
     questions: await servedQuestions(prisma, section.questionIds),
   };
