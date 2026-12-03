@@ -324,6 +324,7 @@ model SkillNode {
   courses       SkillNodeCourse[]
   memories      NodeMemory[]
   studySessions StudySession[]
+  marketRoles   MarketRoleSkill[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1495,4 +1496,79 @@ model LifeCheckpoint {
   updatedAt   DateTime          @updatedAt
 
   @@index([userId, periodStart])
+}
+
+// ─── Section 12: careers ──────────────────────────────────
+
+enum MarketTrend {
+  UP
+  FLAT
+  DOWN
+}
+
+/// A kind of job, curated by admins: what it is, how much it is asked for, what it pays,
+/// and which skills it needs. Every figure carries its source and the date it was checked.
+model MarketRole {
+  id           String            @id @default(cuid())
+  slug         String            @unique
+  title        String
+  summary      String
+  /// How often the role appears in postings, 0 to 100, as judged from the source.
+  demand       Int
+  trend        MarketTrend       @default(FLAT)
+  /// Yearly pay band for a fresher in India, in lakh rupees. Null when not known.
+  salaryMinLpa Int?
+  salaryMaxLpa Int?
+  source       String
+  sourceUrl    String?
+  /// The day the figures were last checked.
+  asOf         DateTime          @db.Date
+  published    Boolean           @default(true)
+  sortOrder    Int               @default(0)
+  skills       MarketRoleSkill[]
+  firms        FirmRole[]
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@index([published, sortOrder])
+}
+
+/// How much a role needs a skill: 3 core, 2 useful, 1 a plus.
+model MarketRoleSkill {
+  roleId String
+  role   MarketRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  nodeId String
+  node   SkillNode  @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  weight Int        @default(2)
+
+  @@id([roleId, nodeId])
+  @@index([nodeId])
+}
+
+/// A company that hires for the curated roles. No posting counts: those go stale in a day.
+model Firm {
+  id        String     @id @default(cuid())
+  slug      String     @unique
+  name      String
+  blurb     String
+  sector    String
+  url       String?
+  stack     String[]   @default([])
+  published Boolean    @default(true)
+  sortOrder Int        @default(0)
+  roles     FirmRole[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([published, sortOrder])
+}
+
+model FirmRole {
+  firmId String
+  firm   Firm       @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  roleId String
+  role   MarketRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([firmId, roleId])
+  @@index([roleId])
 }
