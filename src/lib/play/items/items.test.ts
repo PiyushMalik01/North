@@ -54,7 +54,9 @@ describe('all items', () => {
 
   it('contain no em dash', () => {
     const dir = __dirname;
-    const bad = readdirSync(dir).filter((f) => readFileSync(path.join(dir, f), 'utf8').includes(String.fromCharCode(0x2014)));
+    const bad = readdirSync(dir).filter((f) =>
+      readFileSync(path.join(dir, f), 'utf8').includes(String.fromCharCode(0x2014))
+    );
     expect(bad).toEqual([]);
   });
 });
@@ -121,21 +123,27 @@ describe('parsons items', () => {
 describe('wait for it items', () => {
   it('has 6 pairs of two', () => {
     expect(WAIT_FOR_IT_ITEMS).toHaveLength(12);
-    const pairs = Map.groupBy(WAIT_FOR_IT_ITEMS, (i) => i.pair);
+    const pairs = new Set(WAIT_FOR_IT_ITEMS.map((i) => i.pair));
     expect(pairs.size).toBe(6);
-    for (const [pair, items] of pairs) {
+    for (const pair of pairs) {
+      const items = WAIT_FOR_IT_ITEMS.filter((i) => i.pair === pair);
       expect(items, pair).toHaveLength(2);
-      expect(items.filter((i) => i.breaks), pair).toHaveLength(1);
+      expect(
+        items.filter((i) => i.breaks),
+        pair
+      ).toHaveLength(1);
       const [a, b] = items;
       expect(a.code).not.toBe(b.code);
-      expect(a.code.slice(0, a.freezeAt), pair).toBe(b.code.slice(0, b.freezeAt));
+      // The deciding line is on screen, so the two of a pair must not look the same.
+      expect(a.code.slice(0, a.freezeAt), pair).not.toBe(b.code.slice(0, b.freezeAt));
     }
   });
 
   it('freezes inside the code', () => {
     for (const i of WAIT_FOR_IT_ITEMS) {
       expect(i.freezeAt, i.key).toBeGreaterThan(0);
-      expect(i.freezeAt, i.key).toBeLessThan(i.code.length);
+      // The deciding line may be the last one, so the freeze can be the end of the code.
+      expect(i.freezeAt, i.key).toBeLessThanOrEqual(i.code.length);
     }
   });
 });
@@ -148,7 +156,9 @@ describe('swipe lines', () => {
 
   it('marks each line as the parser sees it, in sloppy and in strict mode', () => {
     expect(SWIPE_LINES.filter((l) => parses(l.code) !== l.valid).map((l) => l.code)).toEqual([]);
-    expect(SWIPE_LINES.filter((l) => parses(`'use strict'; ${l.code}`) !== l.valid).map((l) => l.code)).toEqual([]);
+    expect(
+      SWIPE_LINES.filter((l) => parses(`'use strict'; ${l.code}`) !== l.valid).map((l) => l.code)
+    ).toEqual([]);
   });
 
   it('keeps every line to one line', () => {

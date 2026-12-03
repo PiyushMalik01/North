@@ -2,7 +2,10 @@ import type { WaitForItItem } from './types';
 
 const SKILL = 'js-modern';
 
-/** The typing animation stops right after the first occurrence of `at`, just before the part that decides it. */
+/**
+ * The typing animation stops at the end of the line that holds the first
+ * occurrence of `at`: the deciding part is on screen, what it leads to is not.
+ */
 const item = (
   key: string,
   pair: string,
@@ -11,16 +14,19 @@ const item = (
   breaks: boolean,
   result: string,
   explanation: string
-): WaitForItItem => ({
-  key: `wait:${key}`,
-  skill: SKILL,
-  pair,
-  code,
-  freezeAt: code.indexOf(at) + at.length,
-  breaks,
-  result,
-  explanation,
-});
+): WaitForItItem => {
+  const eol = code.indexOf('\n', code.indexOf(at) + at.length);
+  return {
+    key: `wait:${key}`,
+    skill: SKILL,
+    pair,
+    code,
+    freezeAt: eol === -1 ? code.length : eol,
+    breaks,
+    result,
+    explanation,
+  };
+};
 
 export const WAIT_FOR_IT_ITEMS: WaitForItItem[] = [
   item(

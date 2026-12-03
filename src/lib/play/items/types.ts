@@ -59,7 +59,7 @@ export interface WaitForItItem {
   /** Shared by the two look-alike items of a pair. */
   pair: string;
   code: string;
-  /** Character index where the typing animation stops, just before the part that decides it. */
+  /** Character index where the typing animation stops: the end of the line that decides it. */
   freezeAt: number;
   /** True when the code throws or silently gives a wrong result. */
   breaks: boolean;
