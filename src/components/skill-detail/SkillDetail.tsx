@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react';
 import { fetchSkillNode, setSkillLesson, startSkill } from '@/lib/platform/sync';
 import { useProgressStore } from '@/store/progressStore';
 import { useSkillStore } from '@/store/skillStore';
+import { useQuestStore } from '@/store/questStore';
 import type { SkillLessonDTO, SkillNodeDetail } from '@/lib/skills/types';
 import { Toaster } from '@/components/ui/sonner';
 import { SkillHero } from './SkillHero';
@@ -57,6 +58,7 @@ export function SkillDetail({ initial }: SkillDetailProps) {
     if (result.progress && progress.ownerId === userId) progress.absorb(result.progress);
     // The map and dashboard read the tree, and this write may have moved it.
     void useSkillStore.getState().refresh();
+    void useQuestStore.getState().refresh();
   };
 
   const toggleLesson = async (lesson: SkillLessonDTO) => {

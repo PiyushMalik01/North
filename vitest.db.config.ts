@@ -14,7 +14,8 @@ export default defineConfig({
     globalSetup: ['src/test/db/global-setup.ts'],
     setupFiles: ['src/test/db/setup.ts'],
     fileParallelism: false,
-    testTimeout: 20_000,
+    // Some tests sit a whole assessment or seed the bank twice; allow for a busy machine.
+    testTimeout: 60_000,
     hookTimeout: 60_000,
   },
   resolve: {

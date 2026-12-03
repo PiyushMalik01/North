@@ -3,14 +3,13 @@
  *
  * The header search used to match zone names only, which meant typing a real
  * thing you were looking for ("hooks", "vercel", "two pointers") returned
- * nothing. This indexes what a learner actually searches for — courses,
- * roadmaps, skill nodes, assessments, quests and roles — alongside the zones,
+ * nothing. This indexes what a learner actually searches for - courses,
+ * roadmaps, skill nodes, assessments and roles - alongside the zones,
  * and tags each hit with the place it lives so the result is self-explaining.
  */
 import { NAV_ITEMS } from '@/components/app/nav';
 import type { SkillNodeSummary } from '@/lib/skills/types';
 import { assessments } from '@/data/platform/prove';
-import { quests } from '@/data/platform/spark';
 import { jobs, companies } from '@/data/platform/field';
 import type { Course, Roadmap } from '@/data/platform/content';
 import type { PastelKey } from '@/components/app/ui/palette';
@@ -21,7 +20,7 @@ export interface SearchHit {
   id: string;
   /** What the user reads first. */
   title: string;
-  /** Where it lives / what it is — always shown under the title. */
+  /** Where it lives / what it is - always shown under the title. */
   context: string;
   href: string;
   scope: Exclude<SearchScope, 'all'>;
@@ -50,7 +49,7 @@ export function buildIndex(
     hits.push({
       id: `zone-${z.id}`,
       title: z.plain,
-      context: `${z.label} — ${z.blurb}`,
+      context: `${z.label} - ${z.blurb}`,
       href: z.href,
       scope: 'places',
       hue: z.hue,
@@ -105,18 +104,6 @@ export function buildIndex(
     });
   }
 
-  for (const q of quests) {
-    hits.push({
-      id: `quest-${q.id}`,
-      title: q.title,
-      context: `${q.type} quest · +${q.xp} xp`,
-      href: '/spark',
-      scope: 'prove',
-      hue: 'mint',
-      keywords: q.detail,
-    });
-  }
-
   for (const j of jobs) {
     hits.push({
       id: `job-${j.id}`,
@@ -145,7 +132,12 @@ export function buildIndex(
 }
 
 /** Rank: title prefix beats title substring beats a keyword match. */
-export function search(index: SearchHit[], raw: string, scope: SearchScope, limit = 7): SearchHit[] {
+export function search(
+  index: SearchHit[],
+  raw: string,
+  scope: SearchScope,
+  limit = 7
+): SearchHit[] {
   const q = raw.trim().toLowerCase();
   if (!q) return [];
 

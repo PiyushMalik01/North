@@ -33,7 +33,7 @@ export function rankFromXp(xp: number): string {
 }
 
 /** UTC calendar day. Streaks need a fixed frame or they drift with travel. */
-function dayIndex(date: Date): number {
+export function dayIndex(date: Date): number {
   return Math.floor(date.getTime() / 86_400_000);
 }
 

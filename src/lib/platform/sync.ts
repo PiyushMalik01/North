@@ -10,6 +10,7 @@ import type {
 } from '@/data/platform/content';
 import type { ProgressSnapshot } from '@/lib/progress/shared';
 import type { SkillNodeDetail, SkillTreeDTO } from '@/lib/skills/types';
+import type { QuestDTO } from '@/lib/quests/rules';
 
 // ─── Response shapes ──────────────────────────────────────────────────────────
 
@@ -209,4 +210,26 @@ export function setSkillLesson(
   done: boolean
 ): Promise<SkillWriteResult | null> {
   return skillWrite(`${encodeURIComponent(ref)}/lessons`, { contentId, done });
+}
+
+// ─── Quests ───────────────────────────────────────────────────────────────────
+
+export async function fetchQuests(): Promise<QuestDTO[] | null> {
+  const body = await getJson<{ quests: QuestDTO[] }>(`${BASE}/quests`);
+  return body?.quests ?? null;
+}
+
+/** Claim a reached quest. No body: the server knows the reward. */
+export async function claimQuestReward(key: string): Promise<ProgressResponse | null> {
+  try {
+    const res = await fetch(`${BASE}/quests/${encodeURIComponent(key)}/claim`, { method: 'POST' });
+    if (!res.ok) {
+      toast.error(await messageFrom(res, 'Could not claim this quest.'));
+      return null;
+    }
+    return ((await res.json()) as { progress: ProgressResponse }).progress;
+  } catch {
+    toast.error('Could not claim this quest. You may be offline.');
+    return null;
+  }
 }
