@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import Editor from '@monaco-editor/react';
 import { Play, Lock, Loader2, Sparkles } from 'lucide-react';
 
+import { CodeEditor } from '@/components/shared/CodeEditor';
 import { PASTEL } from '@/components/app/ui/palette';
 import { Pills } from '@/components/app/ui/Pills';
 import { LANGUAGES, LANGUAGE_IDS, type Language } from '@/lib/grader/languages';
@@ -137,19 +137,13 @@ export function CodeChallenge({
               challenge and draft a solution.
             </p>
           )}
-          <Editor
+          <CodeEditor
             height="340px"
+            label="Solution"
             language={LANGUAGES[language].monaco}
             path={`solution/${LANGUAGES[language].file}`}
             value={source}
-            onChange={(v) => setEdits((e) => ({ ...e, [language]: v ?? '' }))}
-            options={{
-              minimap: { enabled: false },
-              fontSize: 13.5,
-              lineNumbers: 'on',
-              scrollBeyondLastLine: false,
-              padding: { top: 12 },
-            }}
+            onChange={(v) => setEdits((e) => ({ ...e, [language]: v }))}
           />
         </div>
 

@@ -2,7 +2,7 @@
 
 import { useId, useState } from 'react';
 import { toast } from 'sonner';
-import { useAntiPaste } from '@/components/exercise/hooks/useAntiPaste';
+import { refusePaste } from '@/components/shared/pastePolicy';
 import type { OpenedSection } from '@/lib/assessments/types';
 import { Panel } from '@/components/app/ui/Panel';
 import { cn } from '@/lib/utils';
@@ -28,7 +28,6 @@ export function ReasoningSection({ attemptId, section, onSubmit }: ReasoningSect
     (v): v is string => typeof v === 'string'
   );
   const [busy, setBusy] = useState(false);
-  const { onPaste, onKeyDown } = useAntiPaste(() => toast.message(OWN_WORDS));
   const id = useId();
 
   const length = text.trim().length;
@@ -54,12 +53,8 @@ export function ReasoningSection({ attemptId, section, onSubmit }: ReasoningSect
           id={id}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onPaste={onPaste}
-          onKeyDown={onKeyDown}
-          onDrop={(e) => {
-            e.preventDefault();
-            toast.message(OWN_WORDS);
-          }}
+          onPaste={(e) => refusePaste(e, () => toast.message(OWN_WORDS))}
+          onDrop={(e) => refusePaste(e, () => toast.message(OWN_WORDS))}
           disabled={busy}
           rows={10}
           aria-describedby={`${id}-count`}
