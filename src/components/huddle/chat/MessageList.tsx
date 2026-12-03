@@ -40,7 +40,13 @@ export function MessageList({ messages, myId, hasOlder, loadingOlder, onLoadOlde
   };
 
   return (
-    <div ref={parentRef} onScroll={onScroll} className="flex-1 overflow-y-auto px-4 py-3">
+    <div
+      ref={parentRef}
+      onScroll={onScroll}
+      role="log"
+      aria-label="Conversation"
+      className="flex-1 overflow-y-auto px-4 py-3"
+    >
       {loadingOlder && (
         <div className="py-2 text-center text-[11px] text-[var(--text-muted)]">loading older…</div>
       )}

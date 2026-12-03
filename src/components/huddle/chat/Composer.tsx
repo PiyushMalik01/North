@@ -27,6 +27,7 @@ export function Composer({ onSend }: { onSend: (body: string, cid: string) => Pr
       <input
         value={text}
         onChange={(e) => setText(e.target.value)}
+        aria-label="Message"
         placeholder="message…"
         className="flex-1 rounded-full border px-4 py-2.5 text-sm outline-none focus:border-[var(--text-secondary)]"
         style={{ background: 'var(--scene-bg)', borderColor: 'var(--scene-card-border)', color: 'var(--text-primary)' }}
