@@ -21,21 +21,27 @@ export async function norModeFor(userId: string): Promise<NorMode> {
 
 export const CODE_HIDDEN = '(code hidden while your test is open)';
 const MAX_CODE_LINES = 3;
-const FENCE_LINE = /^\s*(```|~~~)/;
+const FENCE_LINE = /^\s{0,3}(`{3,}|~{3,})(.*)$/;
 
 /**
- * Replace every fenced code block longer than 3 lines. A block the reply never
- * closed (a cut-off answer) counts too. Indented code and inline code are left
- * alone: this is a guard rail on top of the prompt, not the only defence.
+ * Replace every fenced code block longer than 3 lines. A block closes only on
+ * a line of the same character, at least as long as the opener, with no info
+ * string (CommonMark), so a nested or longer fence cannot end it early. A block
+ * the reply never closed (a cut-off answer) counts too. Indented code and
+ * inline code are left alone: this is a guard rail on top of the prompt.
  */
 export function cutLongCode(text: string): string {
   const out: string[] = [];
   let block: string[] | null = null;
+  let opener = '';
   for (const line of text.split('\n')) {
+    const m = FENCE_LINE.exec(line);
     if (block === null) {
-      if (FENCE_LINE.test(line)) block = [line];
-      else out.push(line);
-    } else if (FENCE_LINE.test(line)) {
+      if (m) {
+        block = [line];
+        opener = m[1];
+      } else out.push(line);
+    } else if (m && m[1][0] === opener[0] && m[1].length >= opener.length && !m[2].trim()) {
       out.push(...(block.length - 1 > MAX_CODE_LINES ? [CODE_HIDDEN] : [...block, line]));
       block = null;
     } else {

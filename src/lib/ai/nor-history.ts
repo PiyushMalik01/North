@@ -44,16 +44,28 @@ export async function turnsForModel(userId: string, reserved: number, budget: nu
   return kept;
 }
 
+/** Delete everything past the newest 100. Runs on every write, so a turn that never gets a reply cannot grow the table. */
+async function trim(tx: Pick<typeof prisma, 'norMessage'>, userId: string): Promise<void> {
+  const extra = await tx.norMessage.findMany({
+    where: { userId },
+    orderBy: [...NEWEST_FIRST],
+    skip: KEEP_MESSAGES,
+    select: { id: true },
+  });
+  if (extra.length) await tx.norMessage.deleteMany({ where: { id: { in: extra.map((e) => e.id) } } });
+}
+
 export async function storeUserTurn(userId: string, content: string, mode: NorMode): Promise<string> {
   const row = await prisma.norMessage.create({
     data: { userId, role: 'USER', content, mode },
     select: { id: true },
   });
+  await trim(prisma, userId);
   return row.id;
 }
 
-export async function dropTurn(id: string): Promise<void> {
-  await prisma.norMessage.deleteMany({ where: { id } });
+export async function dropTurn(userId: string, id: string): Promise<void> {
+  await prisma.norMessage.deleteMany({ where: { id, userId } });
 }
 
 /**
@@ -70,15 +82,9 @@ export async function storeReplyAndTrim(
 ): Promise<void> {
   if (!content.trim()) return;
   await prisma.$transaction(async (tx) => {
-    if ((await tx.norMessage.count({ where: { id: questionId } })) === 0) return;
+    if ((await tx.norMessage.count({ where: { id: questionId, userId } })) === 0) return;
     await tx.norMessage.create({ data: { userId, role: 'ASSISTANT', content, mode } });
-    const extra = await tx.norMessage.findMany({
-      where: { userId },
-      orderBy: [...NEWEST_FIRST],
-      skip: KEEP_MESSAGES,
-      select: { id: true },
-    });
-    if (extra.length) await tx.norMessage.deleteMany({ where: { id: { in: extra.map((e) => e.id) } } });
+    await trim(tx, userId);
   });
 }
 

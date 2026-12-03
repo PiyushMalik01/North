@@ -37,9 +37,12 @@ export function useNorChat() {
 
   /** Load the stored history once, on first open. A failure just leaves the panel empty. */
   const loaded = useRef(false);
+  /** Bumped by reset(), so a history read that was already in flight cannot bring the old messages back. */
+  const generation = useRef(0);
   const load = useCallback(async () => {
     if (loaded.current) return;
     loaded.current = true;
+    const started = generation.current;
     try {
       const res = await fetch('/api/ai/chat');
       if (!res.ok) {
@@ -47,6 +50,7 @@ export function useNorChat() {
         return;
       }
       const data = (await res.json()) as { messages?: NorMessage[] };
+      if (generation.current !== started) return;
       // Do not overwrite a conversation the learner already started.
       setMessages((prev) => (prev.length ? prev : (data.messages ?? [])));
     } catch {
@@ -60,6 +64,7 @@ export function useNorChat() {
 
   const reset = useCallback(() => {
     stop();
+    generation.current += 1;
     setMessages([]);
     setFault(null);
     // The server clears its copy; a failure here only means the old history returns on reload.

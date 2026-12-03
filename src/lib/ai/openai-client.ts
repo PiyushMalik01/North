@@ -94,7 +94,7 @@ export async function createChatStream(
       stream: true,
       temperature: cfg.temperature,
       max_completion_tokens: MAX_REPLY_TOKENS,
-    });
+    }, { signal });
     return (async function* () {
       for await (const chunk of stream) {
         const delta = chunk.choices[0]?.delta?.content;

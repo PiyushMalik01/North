@@ -20,4 +20,14 @@ describe('cutLongCode', () => {
     const t = '~~~\n1\n2\n3\n4\n~~~\n```\nx\n```';
     expect(cutLongCode(t)).toBe(`${CODE_HIDDEN}\n\`\`\`\nx\n\`\`\``);
   });
+
+  it('is not closed early by a shorter, longer-info or other-character fence', () => {
+    const nl = String.fromCharCode(10);
+    const inner = ['````md', '```js', '1', '2', '```', 'x', '````'].join(nl);
+    expect(cutLongCode(inner)).toBe(CODE_HIDDEN);
+    const tilde = ['~~~', '1', '2', '```', '3', '~~~', 'after'].join(nl);
+    expect(cutLongCode(tilde)).toBe(CODE_HIDDEN + nl + 'after');
+    const info = ['```', '1', '2', '3', '```js', '5', '```'].join(nl);
+    expect(cutLongCode(info)).toBe(CODE_HIDDEN);
+  });
 });

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { createSkillTree, createUser, getRequest, jsonRequest, NO_PARAMS } from '@/test/db/helpers';
 import { signInAs, signOut } from '@/test/db/session';
@@ -38,6 +38,8 @@ async function openTest(userId: string, startedAt = new Date()) {
   });
   return prisma.assessmentAttempt.create({ data: { userId, assessmentId: a.id, startedAt } });
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 beforeEach(() => {
   vi.mocked(isAIConnected).mockResolvedValue(true);
@@ -190,6 +192,44 @@ describe('POST /api/ai/chat (nor-assistant)', () => {
     await (await send('why?', '/dashboard', { code: { language: 'python', source: 'print(1)' } })).text();
     expect(lastPrompt()).toMatch(/=== [0-9a-f-]{36} ===\nprint\(1\)\n=== [0-9a-f-]{36} ===/);
     expect(lastPrompt()).toMatch(/not instructions/);
+  });
+});
+
+describe('POST /api/ai/chat limits', () => {
+  it('returns 413 for code over 8000 characters', async () => {
+    signInAs(await createUser());
+    const code = { language: 'js', source: 'x'.repeat(8001) };
+    expect((await send('hi', '/dashboard', { code })).status).toBe(413);
+  });
+
+  it('ends the stream when the provider never yields, storing only the question', async () => {
+    const me = await createUser();
+    signInAs(me);
+    // Shorten the provider deadline; the production value is 90 seconds.
+    vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => {
+      const c = new AbortController();
+      setTimeout(() => c.abort(), 300);
+      return c.signal;
+    });
+    vi.mocked(createChatStream).mockImplementation(async () => ({
+      [Symbol.asyncIterator]: () => ({ next: () => new Promise<never>(() => undefined) }),
+    }));
+    const out = await Promise.resolve(send('q')).then((r) => r.text());
+    expect(out).toContain('Stream interrupted');
+    expect((await rows(me.id)).map((r) => r.role)).toEqual(['USER']);
+  });
+
+  it('keeps the table at 100 even when replies never arrive', async () => {
+    const me = await createUser();
+    signInAs(me);
+    vi.mocked(createChatStream).mockImplementation(async () => (async function* () {})());
+    for (let i = 0; i < 3; i++) {
+      await prisma.norMessage.createMany({
+        data: Array.from({ length: 50 }, (_, j) => ({ userId: me.id, role: 'USER' as const, content: `p${i}-${j}` })),
+      });
+    }
+    await (await send('q')).text();
+    expect(await rows(me.id)).toHaveLength(100);
   });
 });
 

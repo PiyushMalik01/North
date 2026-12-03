@@ -24,6 +24,9 @@ export const dynamic = 'force-dynamic';
 const MAX_TURNS = 24;
 const MAX_CHARS_PER_TURN = 4_000;
 const MAX_TOTAL_CHARS = 24_000;
+const MAX_CODE_CHARS = 8_000;
+/** A provider that goes quiet must not hold the stream open forever. */
+const PROVIDER_TIMEOUT_MS = 90_000;
 
 /** Per-user budget. Without it this endpoint is an unmetered proxy on the
  *  operator's provider account. */
@@ -80,7 +83,8 @@ const assistantSchema = z.object({
     code: z
       .object({
         language: z.string().regex(/^[A-Za-z0-9+#._-]{1,20}$/),
-        source: z.string().min(1).max(8_000),
+        // Length is checked by hand: too long is a 413 like the message.
+        source: z.string().min(1),
       })
       .optional(),
   }),
@@ -110,7 +114,7 @@ interface Stored {
  * Whatever text was produced is stored, even when the stream breaks or the
  * client leaves.
  */
-function streamReply(source: AsyncIterable<string>, stored: Stored | null): Response {
+function streamReply(source: AsyncIterable<string>, stored: Stored | null, signal?: AbortSignal): Response {
   const buffered = stored?.mode === 'ASSESSMENT';
   let cancelled = false;
   const readable = new ReadableStream({
@@ -121,11 +125,20 @@ function streamReply(source: AsyncIterable<string>, stored: Stored | null): Resp
       let reply = '';
       if (stored) send({ mode: stored.mode });
       try {
-        for await (const delta of source) {
-          if (cancelled) break;
-          reply += delta;
-          if (!buffered) send({ content: delta });
+        // Race each chunk against the signal: a provider that never yields still ends the stream.
+        const it = source[Symbol.asyncIterator]();
+        const stopped = new Promise<'stop'>((resolve) =>
+          signal?.addEventListener('abort', () => resolve('stop'), { once: true })
+        );
+        for (;;) {
+          if (cancelled || signal?.aborted) break;
+          const next = await Promise.race([it.next(), stopped]);
+          if (next === 'stop' || next.done) break;
+          reply += next.value;
+          if (!buffered) send({ content: next.value });
         }
+        void it.return?.()?.catch?.(() => undefined);
+        if (signal?.aborted && !cancelled) throw new Error('provider timed out or aborted');
         if (buffered) {
           reply = cutLongCode(reply);
           if (reply) send({ content: reply });
@@ -151,10 +164,14 @@ function streamReply(source: AsyncIterable<string>, stored: Stored | null): Resp
   return new Response(readable, { headers: SSE_HEADERS });
 }
 
-async function assistantReply(me: { id: string; name: string | null; role: string }, raw: unknown) {
+async function assistantReply(me: { id: string; name: string | null; role: string }, req: Request, raw: unknown) {
   const { message, context } = assistantSchema.parse(raw);
   if (message.length > MAX_CHARS_PER_TURN) {
     throw new HttpError(413, 'That message is too long. Shorten it.');
+  }
+
+  if (context.code && context.code.source.length > MAX_CODE_CHARS) {
+    throw new HttpError(413, 'That code is too long. Send a shorter part.');
   }
 
   const mode = await norModeFor(me.id);
@@ -167,17 +184,18 @@ async function assistantReply(me: { id: string; name: string | null; role: strin
     })
   );
 
+  const signal = AbortSignal.any([req.signal, AbortSignal.timeout(PROVIDER_TIMEOUT_MS)]);
   const questionId = await storeUserTurn(me.id, message, mode);
   let chatStream: AsyncIterable<string>;
   try {
-    chatStream = await createChatStream([...history, { role: 'user', content: message }], systemPrompt);
+    chatStream = await createChatStream([...history, { role: 'user', content: message }], systemPrompt, signal);
   } catch (apiErr) {
     // Provider errors echo partial keys and request ids. Log, do not relay.
     console.error('[ai:chat] provider call failed', apiErr);
-    await dropTurn(questionId).catch(() => undefined);
+    await dropTurn(me.id, questionId).catch(() => undefined);
     throw new HttpError(502, 'The AI provider is not responding right now.');
   }
-  return streamReply(chatStream, { userId: me.id, questionId, mode });
+  return streamReply(chatStream, { userId: me.id, questionId, mode }, signal);
 }
 
 export const POST = route(async (req: Request) => {
@@ -190,7 +208,7 @@ export const POST = route(async (req: Request) => {
 
   const raw = await readJson(req);
   if ((raw as { prompt?: { id?: unknown } } | null)?.prompt?.id === 'nor-assistant') {
-    return assistantReply(me, raw);
+    return assistantReply(me, req, raw);
   }
 
   const { messages, prompt } = chatSchema.parse(raw);
