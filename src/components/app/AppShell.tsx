@@ -1,6 +1,7 @@
 'use client';
 
 import { AppIconRail } from './AppIconRail';
+import { AppToaster } from './AppToaster';
 import { AppTopbar } from './AppTopbar';
 import { PageTransition } from './PageTransition';
 import { NorDock } from '@/components/nor/NorDock';
@@ -27,6 +28,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
 
       <NorDock />
+      <AppToaster />
     </div>
   );
 }
