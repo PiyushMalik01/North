@@ -60,7 +60,7 @@ export function NewCommunity({ onCreated }: { onCreated: (slug: string) => void 
           </Button>
         }
       />
-      <DialogContent>
+      <DialogContent className="napp">
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>New community</DialogTitle>
