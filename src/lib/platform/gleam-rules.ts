@@ -1,5 +1,4 @@
 import { gleams, type GleamDef } from '@/data/platform/gleams';
-import { traceNodes } from '@/data/platform/trace';
 import type { Snapshot } from '@/lib/dashboard/metrics';
 
 export interface GleamState {
@@ -50,8 +49,8 @@ function measure(def: GleamDef, snap: Snapshot): [number, number, string] {
       return [snap.materials.minutesDone, rule.amount, 'minutes'];
     case 'branch': {
       const branch = snap.branches.find((b) => b.id === rule.branchId);
-      const total = branch?.total ?? traceNodes.filter((n) => n.branchId === rule.branchId).length;
-      return [branch?.done ?? 0, total, 'skills'];
+      // Until the tree has loaded there is no branch, and nothing is earned.
+      return [branch?.done ?? 0, branch?.total ?? 1, 'skills'];
     }
   }
 }
