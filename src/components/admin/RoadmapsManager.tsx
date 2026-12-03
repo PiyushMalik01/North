@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { toastOnSuccess } from '@/lib/admin/client';
 import { Plus, Pencil, Trash2, ArrowUp, ArrowDown, Route, GripVertical, X } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -48,22 +49,25 @@ function StepBuilder({ roadmapId }: StepBuilderProps) {
     const swapIndex = direction === 'up' ? index - 1 : index + 1;
     if (swapIndex < 0 || swapIndex >= next.length) return;
     [next[index], next[swapIndex]] = [next[swapIndex], next[index]];
-    updateRoadmap(roadmapId, { steps: next });
+    void updateRoadmap(roadmapId, { steps: next });
   }
 
   function removeStep(index: number) {
     const next = steps.filter((_, i) => i !== index);
-    updateRoadmap(roadmapId, { steps: next });
-    toast.success('Step removed');
+    void toastOnSuccess(updateRoadmap(roadmapId, { steps: next }), 'Step removed');
   }
 
-  function addStep() {
+  async function addStep() {
     if (!addCourseId) return;
     const newStep: RoadmapStep = { courseId: addCourseId, note: addNote.trim() || undefined };
-    updateRoadmap(roadmapId, { steps: [...steps, newStep] });
-    setAddCourseId('');
-    setAddNote('');
-    toast.success(`Step added: ${courseTitle(addCourseId)}`);
+    const ok = await toastOnSuccess(
+      updateRoadmap(roadmapId, { steps: [...steps, newStep] }),
+      `Step added: ${courseTitle(addCourseId)}`
+    );
+    if (ok) {
+      setAddCourseId('');
+      setAddNote('');
+    }
   }
 
   return (
@@ -229,8 +233,7 @@ function RoadmapCard({ roadmapId, isSelected, onSelect }: RoadmapCardProps) {
   const topicName = roadmap.topicId ? (topics.find((t) => t.id === roadmap.topicId)?.name ?? null) : null;
 
   function handleDelete() {
-    deleteRoadmap(roadmapId);
-    toast.success(`"${roadmap?.title ?? 'Roadmap'}" deleted`);
+    void toastOnSuccess(deleteRoadmap(roadmapId), `"${roadmap?.title ?? 'Roadmap'}" deleted`);
   }
 
   return (

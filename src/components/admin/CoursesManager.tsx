@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { toast } from 'sonner';
+import { toastOnSuccess } from '@/lib/admin/client';
 import { useContentStore } from '@/store/contentStore';
 import type { Topic, Course, Material } from '@/data/platform/content';
 import { cn } from '@/lib/utils';
@@ -179,22 +179,20 @@ export function CoursesManager() {
   }
 
   // confirm delete dispatcher
-  function handleConfirmDelete() {
+  async function handleConfirmDelete() {
     if (!deleteTarget) return;
     const { kind, id } = deleteTarget;
+    let ok: boolean;
     if (kind === 'topic') {
-      deleteTopic(id);
-      if (selectedTopicId === id) setSelectedTopicId(null);
-      toast.success('Topic deleted');
+      ok = await toastOnSuccess(deleteTopic(id), 'Topic deleted');
+      if (ok && selectedTopicId === id) setSelectedTopicId(null);
     } else if (kind === 'course') {
-      deleteCourse(id);
-      if (selectedCourseId === id) setSelectedCourseId(null);
-      toast.success('Course deleted');
+      ok = await toastOnSuccess(deleteCourse(id), 'Course deleted');
+      if (ok && selectedCourseId === id) setSelectedCourseId(null);
     } else {
-      deleteMaterial(id);
-      toast.success('Material deleted');
+      ok = await toastOnSuccess(deleteMaterial(id), 'Material deleted');
     }
-    setDeleteTarget(null);
+    if (ok) setDeleteTarget(null);
   }
 
   const courseCountFor = (topicId: string) =>
