@@ -4,7 +4,7 @@
  * This list previously contained six paths that had never existed
  * (`/skills/tree`, `/assessments`, `/learning`, `/community`, `/challenges`,
  * `/insights`) and omitted every zone that did. The zone routes themselves are
- * defined once in `components/nest/zones.ts` and are not duplicated here.
+ * defined once in `constants/zones.ts` and are not duplicated here.
  */
 export const ROUTES = {
   // public

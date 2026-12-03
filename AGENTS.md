@@ -57,7 +57,7 @@ Shared/reusable components go in `src/components/shared/`.
 - Sessions are Auth.js JWT cookies - never store tokens in a client store
 
 ### Navigation
-- Zones and their sub-routes are defined once in `src/components/nest/zones.ts`; the sidebar grouping and plain-English names live in `src/components/app/nav.ts`
+- Zones and their sub-routes are defined once in `src/constants/zones.ts`; the sidebar grouping and plain-English names live in `src/components/app/nav.ts`
 - Non-zone routes are listed in `src/constants/index.ts` under `ROUTES`
 - A new public page must also be added to the public list in `src/proxy.ts`, or it will redirect to login
 

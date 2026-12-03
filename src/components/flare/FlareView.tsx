@@ -15,7 +15,7 @@ import { KIND_META, KindPill, SpotsBar } from './FlareAtoms';
 import { FlareCard } from './FlareCard';
 
 /**
- * flare — live events.
+ * flare - live events.
  *
  * Registering used to live in component state, so the moment you navigated away
  * the app forgot you had signed up. It is now part of your progress, and the
@@ -202,7 +202,7 @@ function FlareRail({ registeredIds }: { registeredIds: string[] }) {
                   <Icon size={13} />
                 </span>
                 <span className="text-[12.5px] text-[var(--ink-2)]">
-                  <span className="font-bold text-[var(--ink)]">{meta.label}</span> —{' '}
+                  <span className="font-bold text-[var(--ink)]">{meta.label}</span> -{' '}
                   {k.id === 'hackathon'
                     ? 'build something over a weekend, in a team'
                     : k.id === 'contest'

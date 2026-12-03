@@ -56,7 +56,7 @@ export function TraceRail({ snap }: { snap: Snapshot }) {
 
         {snap.courses.inProgress.length === 0 ? (
           <p className="mt-2 text-[12px] leading-[1.5] text-[var(--ink-2)]">
-            Nothing started yet. Open any course and tick off the first lesson — it will show up
+            Nothing started yet. Open any course and tick off the first lesson - it will show up
             here.
           </p>
         ) : (

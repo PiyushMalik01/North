@@ -1,10 +1,10 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { CheckCircle2, Circle, Lock, Map, Route } from 'lucide-react';
+import { CheckCircle2, Circle, Lock, Map, RefreshCw, Route } from 'lucide-react';
 import { useContentStore } from '@/store/contentStore';
 import { useSnapshot, formatMinutes } from '@/lib/dashboard/metrics';
 import { Page, Section } from '@/components/app/ui/Page';
@@ -20,7 +20,7 @@ import { RecommendedPanel } from './RecommendedPanel';
 import type { Roadmap } from '@/data/platform/content';
 
 /**
- * trace — the route north.
+ * trace - the route north.
  *
  * One page per tab, driven by the URL, so the sub-nav in the header and the
  * content below it can never disagree. Previously `/trace` carried its own
@@ -41,7 +41,7 @@ export function TraceView() {
     tab === 'map'
       ? 'Every skill North tracks, and what each one is waiting on. Finishing the lessons of a skill opens the ones below it.'
       : tab === 'courses'
-        ? 'The full library. Pick anything — a course is a short set of lessons that ends in an assessment.'
+        ? 'The full library. Pick anything - a course is a short set of lessons that ends in an assessment.'
         : 'A roadmap is a set of courses in a fixed order. Follow one and you never have to guess what comes next.';
 
   return (
@@ -50,10 +50,52 @@ export function TraceView() {
       <ZoneTabs />
 
       {tab !== 'courses' && <RecommendedPanel />}
-      {tab === 'roadmaps' && <Roadmaps />}
-      {tab === 'courses' && <Library snap={snap} />}
+      {tab === 'roadmaps' && (
+        <ContentGate>
+          <Roadmaps />
+        </ContentGate>
+      )}
+      {tab === 'courses' && (
+        <ContentGate>
+          <Library snap={snap} />
+        </ContentGate>
+      )}
       {tab === 'map' && <SkillMap />}
     </Page>
+  );
+}
+
+/** A catalogue that has not loaded, or failed to, is not an empty catalogue. */
+function ContentGate({ children }: { children: ReactNode }) {
+  const hydrated = useContentStore((s) => s.hydrated);
+  const loadFailed = useContentStore((s) => s.loadFailed);
+  const refresh = useContentStore((s) => s.refresh);
+
+  if (hydrated) return <>{children}</>;
+  if (!loadFailed) {
+    return (
+      <p role="status" className="py-16 text-center text-[13px] text-[var(--ink-2)]">
+        Loading the library...
+      </p>
+    );
+  }
+  return (
+    <div className="flex flex-col items-center">
+      <EmptyState
+        icon={RefreshCw}
+        hue="salmon"
+        title="Could not load the library"
+        body="Something went wrong reaching the server. Your progress is safe."
+        className="w-full"
+      />
+      <button
+        type="button"
+        onClick={() => void refresh()}
+        className="mt-3 rounded-full bg-[var(--active)] px-4 py-2 text-[12.5px] font-bold text-[var(--active-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--active)]"
+      >
+        Try again
+      </button>
+    </div>
   );
 }
 

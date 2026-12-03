@@ -12,7 +12,7 @@ interface PageHeaderProps {
    */
   zone?: string;
   /**
-   * The plain-English headline. Defaults to the zone's plain name — say what
+   * The plain-English headline. Defaults to the zone's plain name - say what
    * this page is, in words a first-year student already knows.
    */
   title?: React.ReactNode;
@@ -26,7 +26,7 @@ interface PageHeaderProps {
 /**
  * The single page heading used by every zone: a zone chip, a plain-English
  * title, one explanatory line, and optional actions. One size, one casing, one
- * rhythm — the thing the app was missing most.
+ * rhythm - the thing the app was missing most.
  */
 export function PageHeader({ zone, title, lead, actions, className }: PageHeaderProps) {
   const meta = zone ? ZONE_META[zone] : undefined;

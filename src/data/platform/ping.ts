@@ -1,10 +1,10 @@
 /**
- * ping — the inbox.
+ * ping - the inbox.
  *
  * This file holds only messages that genuinely come from outside the learner:
  * announcements, event notices, and things other people did. Anything that
- * asserts a fact about *you* — "7-day streak", "gleam earned", "you placed in
- * the top 30%" — used to be hardcoded here too, which meant the inbox happily
+ * asserts a fact about *you* - "7-day streak", "gleam earned", "you placed in
+ * the top 30%" - used to be hardcoded here too, which meant the inbox happily
  * congratulated a brand new account on a streak it had never run. Those are now
  * generated from the activity log in `lib/platform/notifications.ts`.
  */

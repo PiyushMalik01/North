@@ -16,7 +16,7 @@ const TONE: Record<HealthState, { label: string; className: string }> = {
 /**
  * Live health checks, shared by the Overview and System screens.
  *
- * Both used to render literal strings — including "Database: Offline (ENOTFOUND)"
+ * Both used to render literal strings - including "Database: Offline (ENOTFOUND)"
  * which would have kept showing after the database recovered.
  */
 export function HealthStrip({ detailed = false }: { detailed?: boolean }) {
@@ -43,7 +43,13 @@ export function HealthStrip({ detailed = false }: { detailed?: boolean }) {
   if (error) {
     return (
       <Card>
-        <CardContent className="py-3 text-sm text-destructive">{error}</CardContent>
+        <CardContent className="flex items-center justify-between gap-3 py-3 text-sm text-destructive">
+          <span>{error}</span>
+          <Button variant="ghost" size="sm" onClick={() => void load()} disabled={refreshing}>
+            <RefreshCw className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+            <span className="ml-1.5">Re-check</span>
+          </Button>
+        </CardContent>
       </Card>
     );
   }

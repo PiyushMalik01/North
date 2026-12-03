@@ -29,7 +29,7 @@ import { MAINTENANCE_FLAG } from '@/lib/platform/flag-definitions';
  * nav of the browser that clicked the switch. Maintenance mode likewise blocks
  * non-admins for real, which is what its own description always claimed.
  *
- * The zone descriptions come from `components/nest/zones.ts`, so they cannot
+ * The zone descriptions come from `constants/zones.ts`, so they cannot
  * drift from the product again.
  */
 export default function SystemPanel() {
@@ -69,7 +69,7 @@ export default function SystemPanel() {
 
     setFlags(result.flags);
     if (flag.key === MAINTENANCE_FLAG) {
-      toast(enabled ? 'Maintenance mode ON — non-admins are blocked' : 'Maintenance mode off');
+      toast(enabled ? 'Maintenance mode ON - non-admins are blocked' : 'Maintenance mode off');
     } else {
       toast(enabled ? `${flag.key} enabled` : `${flag.key} disabled`);
     }
@@ -128,7 +128,7 @@ export default function SystemPanel() {
                 onCheckedChange={(checked) => maintenance && void toggle(maintenance, checked)}
               />
               <Label htmlFor="maintenance-switch" className="cursor-pointer">
-                {maintenance?.enabled ? 'ON — the platform is paused' : 'OFF'}
+                {maintenance?.enabled ? 'ON - the platform is paused' : 'OFF'}
               </Label>
             </div>
             {maintenance?.enabled && (
@@ -145,7 +145,7 @@ export default function SystemPanel() {
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">
-          Feature flags — zones
+          Feature flags - zones
         </h2>
         <Card>
           <CardHeader>

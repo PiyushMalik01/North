@@ -6,7 +6,7 @@ import {
   seedRoadmaps,
 } from './content';
 
-describe('content seed — referential integrity', () => {
+describe('content seed - referential integrity', () => {
   const topicIds = new Set(seedTopics.map((t) => t.id));
   const courseIds = new Set(seedCourses.map((c) => c.id));
 

@@ -1,5 +1,5 @@
 /**
- * drift — the feed. What's moving in the student's field: news, market, peers, events.
+ * drift - the feed. What's moving in the student's field: news, market, peers, events.
  * Saved items go to the "shelf" (tracked in the progress store).
  */
 
@@ -45,7 +45,7 @@ export const driftFeed: DriftItem[] = [
     id: 'd3',
     kind: 'peer',
     title: 'aanya shipped a portfolio in dive',
-    body: 'Built with App Router and server actions — went from node 4 to node 7 this week.',
+    body: 'Built with App Router and server actions - went from node 4 to node 7 this week.',
     source: 'flock',
     ago: '1d ago',
     tags: ['flock', 'nextjs'],
@@ -53,7 +53,7 @@ export const driftFeed: DriftItem[] = [
   {
     id: 'd4',
     kind: 'event',
-    title: 'Winter Frost Hack — registration open',
+    title: 'Winter Frost Hack - registration open',
     body: 'A 48-hour build sprint. Solo or squads of four. Prizes and recruiter visibility.',
     source: 'flare',
     ago: '1d ago',

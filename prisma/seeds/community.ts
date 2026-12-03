@@ -5,7 +5,7 @@ import type { SeededUsers } from './users';
 /**
  * Huddle communities, and optionally a small amount of demo conversation.
  *
- * Communities are always seeded — they are structural, and a user cannot post
+ * Communities are always seeded - they are structural, and a user cannot post
  * without one. Posts, comments, votes and DMs are demo *content* and only appear
  * when `SEED_DEMO_CONTENT=true`, because they put words in real accounts' mouths.
  *
@@ -81,7 +81,7 @@ export async function seedCommunities(
       id: 'seed-post-google-oa',
       community: 'placement-prep',
       author: 'rohan',
-      title: 'Cleared the Google OA — here is what actually mattered',
+      title: 'Cleared the Google OA - here is what actually mattered',
       body: 'Two medium DP problems and one graph. Speed > cleverness. Practice the patterns, not 500 random problems.',
       ageMin: 320,
       comments: [
@@ -189,7 +189,7 @@ async function seedThreads(prisma: PrismaClient, users: SeededUsers): Promise<vo
       members: ['piyush', 'aanya'],
       messages: [
         { id: 'seed-m-1', from: 'aanya', body: 'hey! did you finish the app router node?', ago: 90 },
-        { id: 'seed-m-2', from: 'piyush', body: 'almost — stuck on server actions tbh', ago: 88 },
+        { id: 'seed-m-2', from: 'piyush', body: 'almost - stuck on server actions tbh', ago: 88 },
         { id: 'seed-m-3', from: 'aanya', body: 'oh those are easy once it clicks. revalidatePath is the trick', ago: 86 },
         { id: 'seed-m-4', from: 'piyush', body: 'sending you my code in a sec', ago: 60 },
         { id: 'seed-m-5', from: 'aanya', body: 'go for it', ago: 58 },
@@ -202,7 +202,7 @@ async function seedThreads(prisma: PrismaClient, users: SeededUsers): Promise<vo
       members: ['piyush', 'rohan'],
       messages: [
         { id: 'seed-m-6', from: 'rohan', body: 'you in for the hackathon this weekend?', ago: 200 },
-        { id: 'seed-m-7', from: 'piyush', body: 'depends — what track?', ago: 198 },
+        { id: 'seed-m-7', from: 'piyush', body: 'depends - what track?', ago: 198 },
         { id: 'seed-m-8', from: 'rohan', body: 'ai tools. we need a frontend person', ago: 30 },
       ],
     },

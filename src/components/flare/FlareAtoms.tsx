@@ -47,7 +47,7 @@ export function SpotsBar({ spots, spotsLeft }: { spots: number; spotsLeft: numbe
       <div className="mb-1.5 flex items-baseline justify-between gap-2">
         <span className="text-[11.5px] font-semibold text-[var(--ink-2)]">
           {spotsLeft === 0
-            ? 'Full — registration closed'
+            ? 'Full - registration closed'
             : `${spotsLeft} of ${spots} places left`}
         </span>
         {nearlyFull && (

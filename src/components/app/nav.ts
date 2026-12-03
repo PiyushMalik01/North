@@ -1,9 +1,9 @@
 /**
  * The sidebar nav model for the app shell.
  *
- * Routes and sub-routes stay sourced from `nest/zones.ts` (single source of
+ * Routes and sub-routes stay sourced from `constants/zones.ts` (single source of
  * truth). What this file adds is *presentation and comprehension*: an icon, a
- * pastel hue, and — most importantly — a plain-English name and a one-line
+ * pastel hue, and - most importantly - a plain-English name and a one-line
  * explanation for every zone.
  *
  * North's zone names (nest, trace, prove, drift…) are deliberately invented, so
@@ -28,7 +28,7 @@ import {
   CircleUser,
   type LucideIcon,
 } from 'lucide-react';
-import { ZONES, type NavZone } from '@/components/nest/zones';
+import { ZONES, type NavZone } from '@/constants/zones';
 import { PASTEL, type PastelKey } from './ui/palette';
 
 export type { PastelKey };

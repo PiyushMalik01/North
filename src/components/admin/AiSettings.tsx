@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bot, Save, RotateCcw, KeyRound, Link2, Unlink, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -31,7 +31,7 @@ import { adminGet, adminWrite, type AiStatus } from '@/lib/admin/client';
  *
  * The previous version of this screen wrote provider, model, temperature and
  * system prompt to localStorage, which nothing read; showed a hardcoded
- * "Degraded — credential store unreachable" banner regardless of state; and
+ * "Degraded - credential store unreachable" banner regardless of state; and
  * offered Anthropic and Google in a dropdown that the backend cannot use. The
  * component that talked to the real endpoints was never rendered anywhere.
  */
@@ -55,32 +55,28 @@ export default function AiSettings() {
     setDraft(next);
   }, []);
 
+  const mounted = useRef(true);
+
   const load = useCallback(async () => {
     const data = await adminGet<AiStatus>('/api/ai/status').catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : 'Could not read the AI configuration.');
+      if (mounted.current) {
+        setError(err instanceof Error ? err.message : 'Could not read the AI configuration.');
+      }
       return null;
     });
-    if (data) {
+    if (data && mounted.current) {
       apply(data);
       setError(null);
     }
   }, [apply]);
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const data = await adminGet<AiStatus>('/api/ai/status').catch((err: unknown) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Could not read the AI configuration.');
-        }
-        return null;
-      });
-      if (data && !cancelled) apply(data);
-    })();
+    mounted.current = true;
+    void load();
     return () => {
-      cancelled = true;
+      mounted.current = false;
     };
-  }, [apply]);
+  }, [load]);
 
   const dirty = draft.model !== saved.model || draft.temperature !== saved.temperature;
 
@@ -184,7 +180,7 @@ export default function AiSettings() {
               </Badge>
               {status.apiKey.source === 'environment' ? (
                 <span className="text-xs text-muted-foreground">
-                  Set through OPENAI_API_KEY — change it there, not here.
+                  Set through OPENAI_API_KEY - change it there, not here.
                 </span>
               ) : (
                 <Button
@@ -277,7 +273,7 @@ export default function AiSettings() {
               </SelectContent>
             </Select>
             <p className="text-xs text-muted-foreground">
-              Only models the server accepts are listed — an arbitrary string used to be writable
+              Only models the server accepts are listed - an arbitrary string used to be writable
               straight through to the provider.
             </p>
           </div>

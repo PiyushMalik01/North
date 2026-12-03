@@ -106,6 +106,24 @@ function applySnapshot(snapshot: ProgressResponse): ServerProgress {
   };
 }
 
+/** Bumped by every hydrate and clear, so a late response can tell it is stale. */
+let epoch = 0;
+
+/** Ticks and completions on their way to the server; a second click on one is ignored. */
+const inFlight = new Set<string>();
+
+async function once(key: string, run: () => Promise<ProgressResponse | null>): Promise<ProgressResponse | null> {
+  if (inFlight.has(key)) return null;
+  inFlight.add(key);
+  const mine = epoch;
+  try {
+    const snapshot = await run();
+    return mine === epoch ? snapshot : null; // an account switch makes the reply stale
+  } finally {
+    inFlight.delete(key);
+  }
+}
+
 export const useProgressStore = create<ProgressState>()(
   devtools(
     persist(
@@ -118,17 +136,21 @@ export const useProgressStore = create<ProgressState>()(
 
         hydrate: async (userId) => {
           const { ownerId, loading } = get();
-          if (loading) return;
+          if (loading && ownerId === userId) return;
+          // Only another account makes in-flight replies stale; a same-account reload must not.
+          if (ownerId !== userId) epoch++;
+          const mine = epoch;
 
           set({
             loading: true,
-            // A different account is signing in on this browser - the persisted
-            // local-only state is not theirs.
-            ...(ownerId && ownerId !== userId ? EMPTY_LOCAL : {}),
+            // A different account is signing in on this browser - neither the
+            // persisted local-only state nor the old server values are theirs.
+            ...(ownerId && ownerId !== userId ? { ...EMPTY_SERVER, ...EMPTY_LOCAL, hydrated: false } : {}),
             ownerId: userId,
           });
 
           const snapshot = await fetchProgress();
+          if (mine !== epoch) return; // another account or a sign-out took over
           set({
             ...(snapshot ? applySnapshot(snapshot) : {}),
             loading: false,
@@ -138,16 +160,23 @@ export const useProgressStore = create<ProgressState>()(
 
         absorb: (snapshot) => set(applySnapshot(snapshot)),
 
-        clear: () => set({ ...EMPTY_SERVER, ...EMPTY_LOCAL, ownerId: null, hydrated: false }),
+        clear: () => {
+          epoch++;
+          set({ ...EMPTY_SERVER, ...EMPTY_LOCAL, ownerId: null, loading: false, hydrated: false });
+        },
 
         toggleMaterial: async (materialId) => {
-          const snapshot = await progressMutate({ op: 'toggleMaterial', materialId });
+          const snapshot = await once(`m:${materialId}`, () =>
+            progressMutate({ op: 'toggleMaterial', materialId })
+          );
           if (snapshot) set(applySnapshot(snapshot));
         },
 
         completeCourse: async (courseId) => {
           if (get().completedCourseIds.includes(courseId)) return;
-          const snapshot = await progressMutate({ op: 'completeCourse', courseId });
+          const snapshot = await once(`c:${courseId}`, () =>
+            progressMutate({ op: 'completeCourse', courseId })
+          );
           if (snapshot) set(applySnapshot(snapshot));
         },
 

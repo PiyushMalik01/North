@@ -17,7 +17,7 @@ import { fetchContent, contentMutate } from '@/lib/platform/sync';
  * Every mutation is server-first: the API call is awaited and local state is
  * only updated once the write succeeded. The previous version applied the edit
  * optimistically, generated the primary key on the client, and never rolled
- * back on failure — so the CMS could show content the database did not have.
+ * back on failure - so the CMS could show content the database did not have.
  */
 
 let hydrating: Promise<void> | null = null;

@@ -6,7 +6,7 @@ import { INK, PASTEL, type PastelKey } from './palette';
 interface EmptyStateProps {
   icon?: LucideIcon;
   hue?: PastelKey;
-  /** What is not here — stated plainly, never "No data". */
+  /** What is not here - stated plainly, never "No data". */
   title: string;
   /** Why it is empty and what to do about it. */
   body: string;

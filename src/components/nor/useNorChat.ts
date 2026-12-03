@@ -98,13 +98,19 @@ export function useNorChat() {
           setFault('failed');
         }
       } catch (err) {
-        if ((err as Error)?.name !== 'AbortError') {
+        if ((err as Error)?.name === 'AbortError') {
+          // Stopped before any text arrived: no blank bubble.
+          setMessages((prev) => prev.filter((m) => m.id !== replyId || m.content));
+        } else {
           setMessages((prev) => prev.filter((m) => m.id !== replyId));
           setFault('failed');
         }
       } finally {
-        abortRef.current = null;
-        setStreaming(false);
+        // A newer send may have taken over after stop(); leave its state alone.
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setStreaming(false);
+        }
       }
     },
     [messages, streaming]

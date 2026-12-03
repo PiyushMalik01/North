@@ -5,11 +5,11 @@ import { Explain } from './Explain';
 import { INK, inkAlpha } from './palette';
 
 interface StatProps {
-  /** The number itself. Keep it short — three characters reads best. */
+  /** The number itself. Keep it short - three characters reads best. */
   value: React.ReactNode;
   /** The unit, in the learner's words: `days`, `xp`, `of 11`. */
   unit?: string;
-  /** What the number counts. Always required — a bare number means nothing. */
+  /** What the number counts. Always required - a bare number means nothing. */
   label: string;
   /** Optional longer explanation, shown on hover / focus. */
   hint?: string;

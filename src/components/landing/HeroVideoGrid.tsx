@@ -40,10 +40,11 @@ export function HeroVideoGrid() {
     let videoReady = false;
     let videoPixels: Uint8ClampedArray | null = null;
 
-    video.addEventListener('canplaythrough', () => {
+    const onCanPlay = () => {
       videoReady = true;
       video.play().catch(() => {});
-    });
+    };
+    video.addEventListener('canplaythrough', onCanPlay);
     video.load();
 
     let centerX = 0;
@@ -141,6 +142,7 @@ export function HeroVideoGrid() {
 
     return () => {
       window.removeEventListener('resize', resize);
+      video.removeEventListener('canplaythrough', onCanPlay);
       cancelAnimationFrame(rafRef.current);
       video.pause();
       video.src = '';

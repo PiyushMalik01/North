@@ -96,7 +96,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
         }
         const res = await signIn('credentials', { email, password, redirect: false });
         if (res?.error) {
-          setError('Account created — please log in.');
+          setError('Account created - please log in.');
           switchMode('login');
           return;
         }
@@ -112,9 +112,9 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
 
   return (
     <div className="min-h-screen flex">
-      {/* Left — Form */}
+      {/* Left - Form */}
       <div className="flex-1 flex flex-col px-6 sm:px-12 lg:px-20 py-8">
-        {/* Top bar — logo + theme toggle */}
+        {/* Top bar - logo + theme toggle */}
         <div className="flex items-center justify-between">
           <Link
             href="/"
@@ -126,7 +126,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
           <ThemeToggle />
         </div>
 
-        {/* Form area — vertically centered */}
+        {/* Form area - vertically centered */}
         <div className="flex-1 flex items-center">
           <div className="w-full max-w-[380px] mx-auto">
             {/* Heading */}
@@ -160,10 +160,11 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
                   transition={{ duration: 0.25, ease: [0.23, 1, 0.32, 1], delay: 0.04 }}
                   className="space-y-4"
                 >
-                  {/* Name — signup only */}
+                  {/* Name - signup only */}
                   {!isLogin && (
-                    <FieldBlock label="Full name">
+                    <FieldBlock label="Full name" htmlFor="auth-name">
                       <input
+                        id="auth-name"
                         type="text"
                         placeholder="What should we call you?"
                         value={signupFields.name}
@@ -175,8 +176,9 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
                   )}
 
                   {/* Email */}
-                  <FieldBlock label="Email">
+                  <FieldBlock label="Email" htmlFor="auth-email">
                     <input
+                      id="auth-email"
                       type="email"
                       placeholder="you@university.edu"
                       value={email}
@@ -189,6 +191,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
                   {/* Password */}
                   <FieldBlock
                     label="Password"
+                    htmlFor="auth-password"
                     trailing={isLogin ? (
                       <button type="button" className="text-xs text-[var(--accent-text)] hover:text-[var(--accent)] transition-colors">
                         Forgot?
@@ -197,6 +200,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
                   >
                     <div className="relative">
                       <input
+                        id="auth-password"
                         type={showPassword ? 'text' : 'password'}
                         placeholder={isLogin ? '••••••••' : 'Min. 8 characters'}
                         value={password}
@@ -260,7 +264,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
                 <SocialButton
                   icon={<GitHubIcon />}
                   label="GitHub"
-                  onClick={() => setError('GitHub sign-in isn’t enabled yet — use email or Google.')}
+                  onClick={() => setError('GitHub sign-in isn’t enabled yet - use email or Google.')}
                 />
               </div>
             </form>
@@ -280,7 +284,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
         </div>
       </div>
 
-      {/* Right — Image + Quote panel (desktop only) */}
+      {/* Right - Image + Quote panel (desktop only) */}
       <div className="hidden lg:flex w-[44%] relative overflow-hidden">
         {/* Bird image as full background */}
         <Image
@@ -325,7 +329,7 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
                 </p>
                 {quotes[quoteIndex].author && (
                   <footer className="mt-3.5 text-sm text-white/50">
-                    — {quotes[quoteIndex].author}
+                    - {quotes[quoteIndex].author}
                   </footer>
                 )}
               </motion.blockquote>
@@ -360,11 +364,11 @@ const inputClass = cn(
   'transition-colors duration-150'
 );
 
-function FieldBlock({ label, trailing, children }: { label: string; trailing?: React.ReactNode; children: React.ReactNode }) {
+function FieldBlock({ label, htmlFor, trailing, children }: { label: string; htmlFor: string; trailing?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div>
       <div className="flex items-center justify-between mb-1.5">
-        <label className="text-xs font-medium text-[var(--text-secondary)] tracking-[0.02em]">{label}</label>
+        <label htmlFor={htmlFor} className="text-xs font-medium text-[var(--text-secondary)] tracking-[0.02em]">{label}</label>
         {trailing}
       </div>
       {children}

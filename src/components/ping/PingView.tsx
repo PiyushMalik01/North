@@ -13,7 +13,7 @@ import { useInbox, type InboxItem } from '@/lib/platform/notifications';
 import { cn } from '@/lib/utils';
 
 /**
- * ping — the inbox.
+ * ping - the inbox.
  *
  * Two kinds of message live here and they are labelled as such: things you did,
  * generated from your own activity, and announcements sent to everyone. Read
@@ -213,11 +213,11 @@ function PingRail({
         <p className="text-[13.5px] font-bold text-[var(--ink)]">Where these come from</p>
         <ul className="mt-2.5 flex flex-col gap-2 text-[12px] leading-[1.5] text-[var(--ink-2)]">
           <li>
-            <span className="font-bold text-[var(--ink)]">Tagged “you”</span> — generated from your
+            <span className="font-bold text-[var(--ink)]">Tagged “you”</span> - generated from your
             own activity log. Nothing else can create one.
           </li>
           <li>
-            <span className="font-bold text-[var(--ink)]">Everything else</span> — announcements and
+            <span className="font-bold text-[var(--ink)]">Everything else</span> - announcements and
             event notices sent to every student on North.
           </li>
         </ul>

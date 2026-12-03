@@ -7,7 +7,7 @@ interface Props {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  return { title: `course ${id} — North` };
+  return { title: `course ${id} - North` };
 }
 
 export default async function CourseDetailPage({ params }: Props) {

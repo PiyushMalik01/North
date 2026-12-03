@@ -301,7 +301,7 @@ One `maintenance` flag plus one per main zone except nest.
 ### App shell
 
 `AppShell` provides a left icon rail that expands on hover, a top bar with search (Ctrl/Cmd-K) and XP and streak pills, page transitions, and the floating Nor button.
-Zones are defined once in `src/components/nest/zones.ts`; grouping and plain names are in `src/components/app/nav.ts`.
+Zones are defined once in `src/constants/zones.ts`; grouping and plain names are in `src/components/app/nav.ts`.
 
 ### State
 
