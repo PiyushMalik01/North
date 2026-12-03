@@ -158,6 +158,11 @@ describe('chat schemas', () => {
     expect(startThreadSchema.safeParse({ userIds: ['a', 'b'], name: 'Crew' }).success).toBe(true);
   });
 
+  it('makes a group of two only when asked and named', () => {
+    expect(startThreadSchema.safeParse({ userIds: ['a'], group: true, name: 'Crew' }).success).toBe(true);
+    expect(startThreadSchema.safeParse({ userIds: ['a'], group: true }).success).toBe(false);
+  });
+
   it('rejects empty, repeated and oversized id lists', () => {
     expect(startThreadSchema.safeParse({ userIds: [] }).success).toBe(false);
     expect(startThreadSchema.safeParse({ userIds: ['a', 'a'], name: 'x' }).success).toBe(false);

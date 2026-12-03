@@ -95,3 +95,24 @@ export interface Page<T> {
 export interface PersonDTO extends HuddleUser {
   college: string | null;
 }
+
+// --- Hubs ---
+
+/** One sharing member's week. A member who keeps progress private has none of these keys. */
+export interface HubWeekDTO {
+  xp: number;
+  streak: number;
+  lessons: number;
+  testsPassed: number;
+  activeToday: boolean;
+}
+
+export type HubMemberDTO = { id: string; name: string; isOwner: boolean } & (
+  | ({ shares: true } & HubWeekDTO)
+  | { shares: false }
+);
+
+export interface HubBoardDTO {
+  members: HubMemberDTO[];
+  team: { xp: number; testsPassed: number; sharing: number; total: number };
+}

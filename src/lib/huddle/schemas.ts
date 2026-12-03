@@ -130,11 +130,29 @@ export const startThreadSchema = z
       .max(11)
       .refine((ids) => new Set(ids).size === ids.length, { message: 'Pick each person once' }),
     name: z.string().trim().min(1).max(60).optional(),
+    /** Make a group even for one other person (a hub of two). */
+    group: z.boolean().optional(),
+    /** Group only: the creator shares their week with the hub from the start. */
+    share: z.boolean().optional(),
   })
-  // One person is always a direct chat, so a name only belongs to a group of two or more.
-  .refine((v) => (v.userIds.length === 1 ? !v.name : !!v.name), {
-    message: 'A group needs two or more people and a name',
+  // One person is a direct chat unless `group` is set, so a name only belongs to a group.
+  .refine((v) => (v.group || v.userIds.length > 1 ? !!v.name : !v.name), {
+    message: 'A group needs a name',
     path: ['name'],
   });
 
 export const blockSchema = z.object({ userId: id });
+
+// --- Hubs ---
+
+export const hubMembersAddSchema = z.object({
+  userIds: z
+    .array(id)
+    .min(1)
+    .max(11)
+    .refine((ids) => new Set(ids).size === ids.length, { message: 'Pick each person once' }),
+});
+
+export const hubMemberRemoveSchema = z.object({ userId: id });
+
+export const hubSharingSchema = z.object({ share: z.boolean() });

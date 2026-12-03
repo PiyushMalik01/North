@@ -8,7 +8,7 @@ import {
   olderThan,
 } from '@/lib/huddle/schemas';
 import { route, readJson } from '@/lib/api/errors';
-import { blockedBetween, refused } from '@/lib/huddle/blocks';
+import { blockedBetween, pairOther, refused } from '@/lib/huddle/blocks';
 import { enforce } from '@/lib/api/rate-limit';
 import type { MessageDTO, Page } from '@/lib/huddle/types';
 
@@ -93,14 +93,15 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ id: stri
   let msg;
   try {
     msg = await prisma.$transaction(async (tx) => {
-      // Blocks only close direct chats; a group carries on without the pair.
+      // Blocks close any thread with exactly two people (a DM, or a group down to two);
+      // a larger group carries on without the pair.
       // Checked inside the write so a block committed a moment ago still counts.
       const thread = await tx.thread.findUnique({
         where: { id },
-        select: { type: true, participants: { select: { userId: true } } },
+        select: { participants: { select: { userId: true } } },
       });
-      const other = thread?.participants.find((p) => p.userId !== me.id);
-      if (thread?.type === 'DM' && other && (await blockedBetween(me.id, other.userId, tx))) {
+      const other = thread ? pairOther(thread.participants, me.id) : null;
+      if (other && (await blockedBetween(me.id, other, tx))) {
         throw refused();
       }
       const created = await tx.message.create({

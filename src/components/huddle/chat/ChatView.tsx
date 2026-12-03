@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import type { ThreadDTO } from '@/lib/huddle/types';
 import { useThreads } from '@/lib/huddle/hooks';
 import { cn } from '@/lib/utils';
@@ -19,7 +20,7 @@ import { NewChatDialog } from './NewChatDialog';
  * now fills the space it is actually given.
  */
 export function ChatView() {
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string | null>(useSearchParams().get('thread'));
   const [creating, setCreating] = useState(false);
   const { data: threads } = useThreads();
   const found = threads?.find((t) => t.id === selected) ?? null;

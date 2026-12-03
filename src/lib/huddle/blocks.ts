@@ -7,6 +7,12 @@ import { forbidden } from '@/lib/api/errors';
 /** One answer for every refused chat action, so it never says why. */
 export const refused = () => forbidden('You cannot do that.');
 
+/** The other person when a thread has exactly two participants, whatever its type; else null. */
+export function pairOther(participants: { userId: string }[], meId: string): string | null {
+  if (participants.length !== 2) return null;
+  return participants.find((p) => p.userId !== meId)?.userId ?? null;
+}
+
 /** True when either person has blocked the other. */
 export async function blockedBetween(a: string, b: string, db: Db = prisma): Promise<boolean> {
   const hit = await db.userBlock.findFirst({
