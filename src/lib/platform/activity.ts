@@ -81,27 +81,6 @@ export function isActive(day: DayActivity): boolean {
   return day.xp > 0 || day.materials > 0 || day.proves > 0 || day.quests > 0;
 }
 
-/**
- * Consecutive active days ending today.
- *
- * Yesterday still counts as alive: a streak only breaks once a whole day has
- * passed with nothing in it, so opening the app in the morning does not show
- * you a zero for a day you have not lived yet.
- */
-export function streakFrom(log: ActivityLog, today = dayKey()): number {
-  let cursor = today;
-  if (!isActive(dayOf(log, cursor))) {
-    cursor = shiftDay(today, -1);
-    if (!isActive(dayOf(log, cursor))) return 0;
-  }
-  let streak = 0;
-  while (isActive(dayOf(log, cursor))) {
-    streak += 1;
-    cursor = shiftDay(cursor, -1);
-  }
-  return streak;
-}
-
 /** The longest run of active days anywhere in the log. */
 export function longestStreak(log: ActivityLog): number {
   const keys = Object.keys(log).filter((k) => isActive(log[k])).sort();

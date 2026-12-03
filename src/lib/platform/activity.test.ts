@@ -6,7 +6,6 @@ import {
   longestStreak,
   relativeTime,
   shiftDay,
-  streakFrom,
   total,
   type ActivityLog,
 } from './activity';
@@ -29,38 +28,6 @@ describe('lastDays', () => {
   it('returns `count` keys, oldest first, ending on today', () => {
     const keys = lastDays(3, D);
     expect(keys).toEqual(['2026-08-18', '2026-08-19', '2026-08-20']);
-  });
-});
-
-describe('streakFrom', () => {
-  it('is 0 with no activity', () => {
-    expect(streakFrom({}, D)).toBe(0);
-  });
-
-  it('counts consecutive days ending today', () => {
-    const log: ActivityLog = {
-      '2026-08-18': day(),
-      '2026-08-19': day(),
-      '2026-08-20': day(),
-    };
-    expect(streakFrom(log, D)).toBe(3);
-  });
-
-  it('still counts a streak that ends yesterday, so mornings do not reset it', () => {
-    const log: ActivityLog = { '2026-08-18': day(), '2026-08-19': day() };
-    expect(streakFrom(log, D)).toBe(2);
-  });
-
-  it('breaks once a whole day is empty', () => {
-    const log: ActivityLog = { '2026-08-17': day(), '2026-08-19': day(), '2026-08-20': day() };
-    expect(streakFrom(log, D)).toBe(2);
-  });
-
-  it('does not count a day whose row exists but is empty', () => {
-    const log: ActivityLog = {
-      '2026-08-20': { xp: 0, materials: 0, proves: 0, quests: 0, minutes: 0 },
-    };
-    expect(streakFrom(log, D)).toBe(0);
   });
 });
 
