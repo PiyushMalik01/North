@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Clock3 } from 'lucide-react';
-import type { Snapshot } from '@/lib/dashboard/metrics';
+import type { NextStep as Step, Snapshot } from '@/lib/dashboard/metrics';
+import { useRecommendations } from '@/lib/recommend/useRecommendations';
 import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
 
 /**
@@ -14,7 +15,16 @@ import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
  */
 export function NextStep({ snap }: { snap: Snapshot }) {
   const reduce = useReducedMotion();
-  const step = snap.nextStep;
+  const top = useRecommendations().data?.recommendations[0];
+  // The server's pick wins; the browser's guess is only the fallback.
+  const step: Step = top
+    ? {
+        title: `${top.state === 'in-progress' ? 'Continue' : 'Start'} ${top.name}`,
+        why: top.reason,
+        href: `/skills/${top.slug}`,
+        cta: top.state === 'in-progress' ? 'Continue' : 'Open the skill',
+      }
+    : snap.nextStep;
 
   return (
     <motion.div
