@@ -15,6 +15,7 @@ export const CHALLENGES: CodingChallenge[] = [
       'Implement sumArray(nums): return the sum of an array of numbers. An empty ' +
       'array sums to 0. Use Array.reduce; no for-loops.',
     entry: 'sumArray',
+    skill: 'js-modern',
     starter: 'function sumArray(nums) {\n  // return the total of nums\n  \n}\n',
     xp: 120,
     timeoutMs: 2000,
@@ -31,6 +32,7 @@ export const CHALLENGES: CodingChallenge[] = [
     title: 'Reverse a string',
     prompt: 'Implement reverseString(s): return the string s reversed.',
     entry: 'reverseString',
+    skill: 'js-modern',
     starter: 'function reverseString(s) {\n  \n}\n',
     xp: 100,
     timeoutMs: 2000,
@@ -49,6 +51,7 @@ export const CHALLENGES: CodingChallenge[] = [
       'Implement countVowels(s): return how many vowels (a, e, i, o, u, ' +
       'case-insensitive) are in the string s.',
     entry: 'countVowels',
+    skill: 'js-modern',
     starter: 'function countVowels(s) {\n  \n}\n',
     xp: 110,
     timeoutMs: 2000,

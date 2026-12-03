@@ -7,6 +7,7 @@ import { HttpError, badRequest, notFound, readJson, route } from '@/lib/api/erro
 import { callerKey, enforce } from '@/lib/api/rate-limit';
 import { applyActivity, ensureProfile } from '@/lib/progress/service';
 import { gradeSubmission } from '@/lib/grader';
+import { findChallenge } from '@/lib/grader/testbank';
 import { graderEnabled } from '@/lib/grader/enabled';
 
 // Grading runs untrusted code in a worker sandbox, so it must be the Node runtime.
@@ -50,6 +51,16 @@ export const POST = route(async (request: Request) => {
   const parsed = bodySchema.safeParse(await readJson(request));
   if (!parsed.success) throw badRequest('challengeId and source are required');
 
+  // The challenge hangs its results off a skill node, so that node must exist
+  // before any submitted code runs.
+  const challengeDef = findChallenge(parsed.data.challengeId);
+  if (!challengeDef) throw notFound('Unknown challenge');
+  const node = await prisma.skillNode.findFirst({
+    where: { slug: challengeDef.skill, retiredAt: null, tree: { slug: 'web-development' } },
+    select: { id: true },
+  });
+  if (!node) throw new HttpError(503, 'This challenge is not linked to a skill yet.');
+
   const graded = await gradeSubmission(parsed.data.challengeId, parsed.data.source);
   if (!graded) throw notFound('Unknown challenge');
   const { challenge, result } = graded;
@@ -63,9 +74,6 @@ export const POST = route(async (request: Request) => {
 
     // Coding challenges live in the test bank, not the skill tree, so the
     // Assessment row exists only to hang results off. It is created once.
-    const node = await tx.skillNode.findFirst({ select: { id: true } });
-    if (!node) return;
-
     await tx.assessment.upsert({
       where: { id: assessmentId },
       update: {},
