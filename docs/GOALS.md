@@ -11,7 +11,7 @@ Audit and remaining work: `docs/audit/2026-08-22-audit-and-fix-plan.md` (this fi
 
 ---
 
-## Current State (August 2026)
+## Current State (August 2026, skill model updated 2026-12-03)
 
 The foundation is no longer missing.
 North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 30+ API route handlers, and a signed-in product of 30+ pages across 12 zones on one design system.
@@ -26,10 +26,14 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
 - [x] Real data flow for progress, XP, streaks, the activity log, and the
       admin panel, all server-owned
 - [x] Server-side code grading in an isolated sandbox, with hidden test cases
-- [x] Test suite - 218 tests across 19 files (2026-12-01), lint clean, production build green; line coverage is about 9%
+- [x] Test suite - 249 unit tests across 23 files, 73 database tests (`npm run test:db`) and 10 Playwright browser tests (`npm run test:e2e`, local database only); CI runs `Verify` and `Browser tests`. Line coverage was about 9% on 2026-12-01 and has not been re-measured
 - [ ] Assessments, quests, the drift feed, events, notifications and the job
       market still read from static modules in `src/data/platform/`
-- [ ] One skill-tree dataset (three incompatible ones exist today)
+- [x] One skill-tree dataset - the database tree is the single source of truth (merged 2026-12-03, pull requests #14 to #19); `trace.ts` is deleted and `curriculum.ts` is seed data only
+- [x] Rate limits stored in Postgres (`RateLimitWindow`)
+- [ ] Not live yet: Vercel deployments fail because the build cannot reach the production database, and the shared database has neither new migration applied nor the tree seeded
+- [ ] Nothing can mark a skill done: every learner reads "0 of 25 proven" until the assessment engine exists
+- [ ] The exercise runner submits nowhere and diagnostic results are not saved
 
 **Biggest remaining gap**: quests, the drift feed, events and the job market still read
 from static modules rather than the database. See Milestone 9 and 10.
@@ -99,27 +103,40 @@ Anything not explicitly listed as public now requires a session, and role plus s
 ### 2.1 - Skill Schema
 - [x] `SkillTree` and `SkillNode` tables
 - [x] `SkillPrerequisite` table (DAG edges)
-- [x] Skill categories, via `SkillTree` plus `Topic`
+- [x] `SkillBranch` table, and tree `kind` (SKILL or SUBJECT), `ownerType` (PLATFORM or COLLEGE), `collegeId` and `published`
+- [x] Node fields: `branchId`, `whyNow`, `xp`, `passPercent` (default 70), `exercise`, `retiredAt`; `SkillNodeCourse` links nodes to courses
+- [x] `LearningContent` gained `key`, `source`, `minutes`, `sortOrder`; `UserContentProgress` records finished lessons
 - [x] `UserSkillProgress` table with a `SkillStatus` enum
-- [x] Seed data: a complete skill tree (26 skill routes prerender at build)
+- [x] Seed data: `npm run db:seed` writes the `web-development` tree - 6 branches, 25 skills, 73 lessons, 40 prerequisite edges
+- [x] Migration `20261203000100_skill_tree_model` (additive); an earlier 17-node tree is renamed in place and 3 nodes are retired, never deleted
 
 ### 2.2 - Skill Tree API
-- [ ] `GET /api/skills/tree/[category]` - trees are served from `src/data/platform/trace.ts`, not an endpoint
-- [ ] `GET /api/skills/[id]` - same
-- [ ] `POST /api/skills/[id]/start`
-- [ ] `POST /api/skills/[id]/complete`
-- [x] Fetch the user's skill progress - `GET /api/progress` covers this
-- [x] Prerequisite validation - `SkillMap.tsx` derives `locked` from unmet `deps`
+- [x] `GET /api/skills/trees`
+- [x] `GET /api/skills/[id]` (id or slug)
+- [x] `POST /api/skills/[id]/start`
+- [x] `POST /api/skills/[id]/lessons` - sets one lesson done or not done; fixed 10 XP per lesson, taken back on un-tick, paid at most once
+- [x] `GET` and `POST /api/admin/skills` behind `requireAdmin()`
+- [x] Prerequisite validation on the server (no loops, same tree only)
+- [x] Node state computed on the server only (`src/lib/skills/state.ts`, `service.ts`): done needs a passed assessment; cleared as a prerequisite when done or every lesson is finished; locked until every prerequisite is cleared; in progress once started or one lesson is finished; otherwise open; retired nodes are hidden and gate nothing
+- [ ] `POST /api/skills/[id]/complete` - deliberately absent; a skill is done only by passing an assessment (Milestone 4)
 
 ### 2.3 - Skill Tree Page
-- [x] Skill tree visualization page (`/skills`, plus `/trace/map`)
+- [x] Skill tree visualization (`/trace/map`), reading `src/store/skillStore.ts`
 - [x] Render the DAG as an interactive node graph
-- [x] Node states visually distinct (`done` / `open` / `locked`)
+- [x] Node states visually distinct, from server state
 - [x] Click node goes to the skill detail page (`/skills/[slug]`)
-- [x] Progress indicator
+- [x] `/skills/[slug]` is public, rendered from the database and cached for five minutes; a signed-in learner's state is overlaid and lessons can be ticked there
+- [x] Progress indicator; dashboard snapshot, header search and badge rules read the same store
+- [x] Admin "Skill tree" tab in `/admin/content`: publish or hide a tree, add and rename branches, add and edit skills, set prerequisites, edit lessons, retire and restore skills; material links must be http or https
+- [x] Sitemap built from published platform skills
 
-**Status**: met through the UI and the progress API.
-Three incompatible skill-tree datasets still exist; consolidating them is open work.
+**Status**: met in code and merged to `main` on 2026-12-03, but not live.
+The shared database does not yet have the migration or the seeded tree, and Vercel builds are failing.
+Remaining work:
+- Every learner reads "0 of 25 proven" until the assessment engine (Milestone 4) can mark a skill done.
+- Links between skills use the slug alone; they must carry the tree once subject trees exist.
+- Un-ticking a lesson still counts as activity for the day streak.
+- The eight practice quizzes in prove no longer mark skills, and skip-challenge questions sit in `src/data/skip-challenges.ts` until the assessment engine grades them on the server.
 
 ---
 
@@ -293,6 +310,7 @@ Track major technical decisions here so we remember why.
 |------|----------|-----------|
 | 2026-05-15 | Start with Next.js API routes, not separate NestJS | Faster MVP. One codebase. Can extract later. |
 | 2026-08-22 | Serve skill trees and the course catalog from typed data modules, not skill endpoints | The tree is authored content, not user data. Static data prerenders, stays type safe and needs no round trip. Progress, which is per user, still goes through the API. |
+| 2026-12-03 | Skill trees live in the database, and node state is computed on the server; this replaces the 2026-08-22 decision to serve trees from static modules | Three unrelated skill sets existed. A database tree can be edited by admins, owned by a college later, and joined to per-user progress. State is never stored or accepted from a client. |
 | 2026-08-22 | One design system in `components/app/ui` for every zone | Three visual languages and six page widths were running at once. |
 | 2026-08-22 | Derive badges from progress rather than granting them through a store call | The granting call was never invoked, so badges stayed locked. Deriving is correct retroactively. |
 | 2026-08-22 | The server owns XP, streak, level and rank; the client only sends intent | The client used to award its own XP from localStorage, so the figures were only as honest as the browser. Local-only state is scoped to an account so it cannot leak between users. |
@@ -315,6 +333,6 @@ Track major technical decisions here so we remember why.
 
 ## Next Three Sessions
 
-1. **Consolidate the skill-tree data** into one dataset, so `/skills`, `/trace/map` and the dashboard all count the same nodes.
-2. **Finish Milestone 4**: quiz assessments, and let passing a challenge complete the skill node it belongs to rather than only awarding XP.
+1. **Get the skill model live**: fix the Vercel build, apply the two new migrations to the shared database and seed the tree.
+2. **Build the assessment engine (Milestone 4)**: quiz assessments, and let passing an assessment complete the skill node it belongs to rather than only awarding XP.
 3. **Move quests, events and the job market off static modules** onto the database, the way courses and progress already are.
