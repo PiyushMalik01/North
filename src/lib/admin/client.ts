@@ -39,6 +39,13 @@ export async function adminWrite<T>(
   }
 }
 
+/** Toasts `message` only when a store write succeeded; the store already toasts failures. */
+export async function toastOnSuccess(write: Promise<unknown>, message: string): Promise<boolean> {
+  const ok = Boolean(await write);
+  if (ok) toast.success(message);
+  return ok;
+}
+
 // ─── Response shapes ─────────────────────────────────────────────────────────
 
 export type UserRole = 'STUDENT' | 'TEACHER' | 'ADMIN' | 'RECRUITER';
