@@ -38,6 +38,7 @@ function CommentNode({ postId, c, depth }: { postId: string; c: CommentDTO; dept
               type="button"
               onClick={() => setReplying((r) => !r)}
               aria-expanded={replying}
+              aria-label={`Reply to ${c.author.name}`}
               className="text-xs text-[var(--text-muted)] transition-colors hover:text-[var(--text-secondary)]"
             >
               Reply

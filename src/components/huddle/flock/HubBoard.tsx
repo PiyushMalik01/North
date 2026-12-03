@@ -27,7 +27,7 @@ function MemberWeek({ m }: { m: HubMemberDTO }) {
 function MemberRow({ threadId, m, mine }: { threadId: string; m: HubMemberDTO; mine: boolean }) {
   const setSharing = useSetSharing(threadId);
   return (
-    <li className="grid gap-3 rounded-[18px] border border-[var(--line)] bg-[var(--panel)] p-4">
+    <li aria-label={m.name} className="grid gap-3 rounded-[18px] border border-[var(--line)] bg-[var(--panel)] p-4">
       <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5">
         <Avatar name={m.name} size={32} />
         <p className="min-w-0 truncate text-[14px] font-bold text-[var(--ink)]">

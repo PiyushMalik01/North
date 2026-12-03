@@ -28,7 +28,7 @@ export function ModerationItemCard({
   onResolve: (item: ModerationItem, action: 'approve' | 'remove' | 'restore') => void;
 }) {
   return (
-    <Card>
+    <Card role="article" aria-label={`Reported ${item.kind} by ${item.author}`}>
       <CardContent className="pt-4">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {item.kind === 'post' ? (
