@@ -182,8 +182,8 @@ Handler conventions: wrap in `route()` for one error envelope, validate with Zod
 | Admin | `admin/stats`, `health`, `users`, `moderation`, `flags`, `skills` (GET, POST) and `assessments/reviews` (GET, POST) | All need `ADMIN`. Catalog writes go through `POST /api/content`, which checks for an admin itself. |
 | Unused | `leaderboard` | Built and working, but no page calls it. |
 
-There are 48 route handler files under `src/app/api`.
-The table does not list `recommendations`, `recommendations/plan`, `recommendations/track`, `skills/known` and `skills/[id]/placement`, which came from other work.
+There are 52 route handler files under `src/app/api`.
+The table does not list the routes added by other work after section 2: `recommendations`, `recommendations/plan`, `recommendations/track`, `skills/known`, `skills/[id]/placement`, and in huddle `blocks`, `users`, `communities/[slug]/membership` and `threads/[id]/leave`.
 
 Unknown `/api/*` paths return a JSON 404.
 
@@ -402,13 +402,15 @@ Coding challenges now name their skill, but a coding challenge does not complete
 ## 10. Tests and coverage
 
 The coverage and per-area figures below were measured on 2026-12-01 and have not been re-measured.
-Test counts were updated on 2026-12-03.
+Test counts were measured again on 2026-12-03, after section 3.
 
-- Unit tests: 29 files, 407 tests, all passing (checked by running `npm test` on 2026-12-03, after section 2).
-- Database tests (`npm run test:db`): 16 test files; the test count was not re-run for this update.
+- Unit tests: 40 files, 496 tests, all passing (`npm test`).
+- Database tests (`npm run test:db`): 31 files, 239 tests, all passing, run against a throwaway database.
   Several runs at once deadlock on the shared test database, so give each run its own `TEST_DATABASE_URL`.
-- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 10 tests: 5 tests, each run at a desktop width and at 400 px. They only run against a local database.
-- CI has two jobs, `Verify` and `Browser tests`.
+- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 11 tests in 6 spec files, each run at a desktop width and at 400 px, so 22 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more. They only run against a local database.
+- Runner tests (`npm run test:runner`): 22 tests in `src/lib/grader/piston.runner.test.ts`, against a real Piston: each of the 3 challenges solved in all 5 languages, and 7 more (wrong answer, infinite loop, compile error, Java compile error, runtime error, no network, huge output). They are skipped when `PISTON_URL` is not set.
+- CI has three jobs, `Verify`, `Browser tests` and `Runner tests`.
+  The browser job has no runner, so nothing there exercises the coding section of a skill test.
 - Lint: 0 errors, 2 warnings (`exhaustive-deps` in two GSAP hooks).
 - Type-check: clean.
 - Production build: succeeds.
