@@ -1,0 +1,27 @@
+# Local development database only. Nothing here is used in production or CI.
+#
+#   npm run db:up      start Postgres on localhost:5433
+#   npm run db:down    stop it (data is kept in the north_pgdata volume)
+#
+# Port 5433 is used so it does not collide with a Postgres already on 5432.
+services:
+  db:
+    image: postgres:16
+    container_name: north-dev-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: north
+      POSTGRES_PASSWORD: north
+      POSTGRES_DB: north_dev
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - north_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U north -d north_dev"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  north_pgdata:
