@@ -46,6 +46,8 @@ export interface ActivityResponse {
   today: string;
   trail: ActivityEntry[];
   totalEvents: number;
+  /** Quests ever claimed, so the quests badge does not un-earn at a period reset. */
+  questsClaimed: number;
 }
 
 function windowDays(now: Date): string[] {
@@ -86,6 +88,7 @@ export const GET = route(async () => {
       trail: [],
       today,
       totalEvents: 0,
+      questsClaimed: 0,
     });
   }
 
@@ -95,7 +98,7 @@ export const GET = route(async () => {
   // Grouped in the database: a heavy user logs thousands of rows in the window.
   // Minutes are joined from `Material.minutes` for completed materials, and for un-ticked ones only when
   // their completion is also inside the window.
-  const [rows, trail, totalEvents] = await Promise.all([
+  const [rows, trail, totalEvents, questsClaimed] = await Promise.all([
     prisma.$queryRaw<{ day: string; action: string; n: number; xp: number; minutes: number }[]>`
       SELECT to_char(date_trunc('day', l."createdAt" + interval '5 hours 30 minutes'), 'YYYY-MM-DD') AS day, l.action,
         COUNT(*)::int AS n, COALESCE(SUM(l."xpEarned"), 0)::int AS xp,
@@ -116,6 +119,7 @@ export const GET = route(async () => {
       select: { id: true, action: true, xpEarned: true, details: true, createdAt: true },
     }),
     prisma.activityLog.count({ where: { userId: user.id } }),
+    prisma.activityLog.count({ where: { userId: user.id, action: 'quest.claimed' } }),
   ]);
 
   const byDay = new Map<string, ActivityDay>(days.map((day) => [day, emptyDay(day)]));
@@ -158,5 +162,6 @@ export const GET = route(async () => {
     })),
     today,
     totalEvents,
+    questsClaimed,
   });
 });

@@ -54,6 +54,8 @@ export function useActivityLog(): {
   activity: ActivityLog;
   /** The server's IST day until it answers, then the server's own `today`. */
   today: string;
+  /** Quests ever claimed. */
+  questsClaimed: number;
   events: ActivityEvent[];
   loading: boolean;
   /** The request failed, so the empty log is not a real zero. */
@@ -67,7 +69,14 @@ export function useActivityLog(): {
   // An unanswered or failed request falls back to the pure IST day, never the browser's.
   const today = data?.today ?? dayKey();
 
-  return { activity, events, today, loading: isPending, failed: !isPending && data == null };
+  return {
+    activity,
+    events,
+    today,
+    questsClaimed: data?.questsClaimed ?? 0,
+    loading: isPending,
+    failed: !isPending && data == null,
+  };
 }
 
 /** Fold the server's per-day rows into the log shape `buildSnapshot` expects. */

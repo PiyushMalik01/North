@@ -20,7 +20,7 @@ const quest = (state: QuestDTO['state']): QuestDTO => ({
   resetsAt: null,
 });
 
-const earned = (state: QuestDTO['state']) =>
+const earned = (state: QuestDTO['state'], questsClaimed = 0) =>
   earnedGleams(
     buildSnapshot({
       xp: 0,
@@ -33,12 +33,13 @@ const earned = (state: QuestDTO['state']) =>
       courses: contentSeed.courses,
       materials: contentSeed.materials,
       today: '2026-08-20',
+      questsClaimed,
     })
   )[0].earned;
 
 describe('the quests gleam', () => {
-  it('is earned by a claimed quest and not by a claimable one', () => {
+  it('counts claims ever, so a claim from an earlier period still counts', () => {
     expect(earned('claimable')).toBe(false);
-    expect(earned('claimed')).toBe(true);
+    expect(earned('open', 1)).toBe(true);
   });
 });

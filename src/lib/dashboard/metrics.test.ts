@@ -314,7 +314,6 @@ describe('quests', () => {
   it('counts only what the server says is claimable, and sums what is left to earn', () => {
     const s = snap({ quests: [quest('claimable', 40), quest('open', 60), quest('claimed', 200)] });
     expect(s.questsReady).toBe(1);
-    expect(s.questsClaimed).toBe(1);
     expect(s.questXpAvailable).toBe(100);
   });
 

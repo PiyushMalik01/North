@@ -115,7 +115,7 @@ export interface Snapshot {
 
   proves: { passed: number; total: number };
   questsReady: number;
-  /** Quests claimed in their current period, for the quests badge. */
+  /** Quests ever claimed, for the quests badge. */
   questsClaimed: number;
   questXpAvailable: number;
 
@@ -266,7 +266,7 @@ export function useSnapshot(): Snapshot & { status: LoadStatus } {
   const status = useLoadStatus();
   const xp = useProgressStore((s) => s.xp);
   // The per-day log is the server's, not the browser's. See useActivityLog.
-  const { activity, today } = useActivityLog();
+  const { activity, today, questsClaimed } = useActivityLog();
   const tree = useSkillStore((s) => primaryTree(s.trees));
   const completedMaterialIds = useProgressStore((s) => s.completedMaterialIds);
   const completedCourseIds = useProgressStore((s) => s.completedCourseIds);
@@ -289,6 +289,7 @@ export function useSnapshot(): Snapshot & { status: LoadStatus } {
         courses,
         materials,
         today,
+        questsClaimed,
       }),
     [
       xp,
@@ -301,6 +302,7 @@ export function useSnapshot(): Snapshot & { status: LoadStatus } {
       courses,
       materials,
       today,
+      questsClaimed,
     ]
   );
   return useMemo(() => ({ ...snap, status }), [snap, status]);
@@ -320,6 +322,8 @@ export function buildSnapshot(input: {
   courses: Course[];
   materials: Material[];
   today?: string;
+  /** Lifetime claims from the server's activity log. */
+  questsClaimed?: number;
 }): Snapshot {
   const {
     xp,
@@ -332,6 +336,7 @@ export function buildSnapshot(input: {
     courses,
     materials,
     today = dayKey(),
+    questsClaimed = 0,
   } = input;
 
   const weekKeys = lastDays(7, today);
@@ -369,7 +374,6 @@ export function buildSnapshot(input: {
   });
 
   const questsReady = quests.filter((q) => q.state === 'claimable').length;
-  const questsClaimed = quests.filter((q) => q.state === 'claimed').length;
   const questXpAvailable = quests
     .filter((q) => q.state !== 'claimed')
     .reduce((sum, q) => sum + q.reward, 0);
