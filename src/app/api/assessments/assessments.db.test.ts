@@ -136,6 +136,7 @@ describe('assessment routes', () => {
       ['REASONING', 50, 1, null],
     ]);
     expect(summary.attempt).toEqual({ id: attemptId, status: 'PENDING_REVIEW' });
+    expect(summary.latest).toEqual({ id: attemptId, status: 'PENDING_REVIEW' });
     expect(summary.passPercent).toBe(70);
 
     await prisma.skillNode.update({ where: { id: first.id }, data: { retiredAt: new Date() } });
