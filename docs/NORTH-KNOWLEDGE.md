@@ -511,7 +511,8 @@ This is the most important table in the document.
 | Perch leaderboard | Mock | Shows hardcoded people (`adminUsers`). The real `/api/leaderboard` and the opt-in setting are not connected to it. |
 | Ping inbox (`/ping`) | Real | Stored notifications sent by `notify()`, admin announcements from `/admin/announcements`, and the learner's own activity log. Read state is stored on the server. |
 | Study timetable (`/chart/timetable`), life planner (`/chart/planner`) | Real | Built from the learner's own plan and weekday hours; missed days repair themselves on read. |
-| Drift feed, flare events, field jobs, chart subjects, past papers, mocks | Static | Flare events are dated June. Chart shows every student the same grades. |
+| Field zone (`/field`, `/field/market`, `/field/firms`) | Real | Curated roles, skill demand and companies from the database, edited at `/admin/market`; each role shows the learner's match from passed tests. Figures are labelled estimates with a source and date. |
+| Drift feed, flare events, chart subjects, past papers, mocks | Static | Flare events are dated June. Chart shows every student the same grades. |
 | Dive playground | Real, browser only | Runs code on the page with no timeout; nothing is saved. |
 | Skill exercises (`/skills/[slug]/exercise`) | Practice only | A practice space: editor tabs, paste allowed, and a live preview in a sandboxed frame for HTML, CSS, JavaScript and TypeScript files, rebuilt when the learner presses Run (Ctrl+Enter). Nothing is graded, awarded or sent to the server; a draft is kept in the browser tab. It links to the skill test and, when the skill has one, a graded challenge. |
 | `/codespaces` | Redirect | Sends the old address to the real practice list at `/prove/code`. |
@@ -727,7 +728,7 @@ The play layer's first wave (short practice cards, spaced recall and a daily puz
 The core promise, "prove a skill and it counts", is delivered for quiz, rapid-fire and written answers, and for code on the one skill that has a challenge, wherever a runner is configured.
 Production has no runner yet.
 Courses and standalone coding challenges still do not update skill nodes.
-Several zones are still static showcases (drift, flare, field, chart, perch).
+Several zones are still static showcases (drift, flare, chart subjects, perch).
 Teacher, college and recruiter features (Milestones 9 and 10) have not started beyond roles in the schema.
 
 Suggested order of work:
@@ -1239,3 +1240,43 @@ Admins publish and withdraw announcements at `/admin/announcements`.
 
 - No reminder is sent before a study day yet; that needs the cron jobs of layer (c).
 - The class timetable that `/chart/timetable` used to show (static rooms and times) is gone from that page; `ChartView` still holds its unused `Timetable` function, which belongs to lane A's chart home.
+
+## 21. Section 12: careers and recruiters (lane B, 2026-12-04)
+
+### Careers dataset and the field zone (layers a and b)
+
+**Tables** (migration `20261212000200_careers_market`).
+
+- `MarketRole`: a kind of job with a summary, `demand` (0 to 100, how often it appears in postings), a `MarketTrend`, a yearly pay band for a fresher in India in lakh rupees (either end may be null), `source`, optional `sourceUrl`, `asOf` (the day checked), `published` and `sortOrder`.
+- `MarketRoleSkill`: the skills a role needs, weight 3 core, 2 useful, 1 a plus.
+- `Firm` and `FirmRole`: companies that hire for the roles, with a sector, a website and a short stack list.
+  There are no posting counts on purpose: they go stale in a day.
+
+**Seeding.**
+`prisma/seeds/market.ts` creates seven starter roles and six companies from `prisma/seeds/data/market.ts`, labelled "North starter estimate from public job postings. Check before relying on it."
+It is create-only: a row that exists is never overwritten, so admin edits survive a re-seed.
+
+**Rules** (`src/lib/careers/match.ts`, pure).
+
+- A role's match is the weighted share of its skills the learner has proven (node state `done`, that is, a passed test), rounded down; claimed and placed skills do not count.
+- A skill's demand is the sum over roles of the role's demand times weight over 3, scaled so the top skill is 100.
+
+**Endpoints.**
+
+| Route | Who | What |
+|---|---|---|
+| `GET /api/careers` | learner | Published roles with the caller's match and firms, skill demand, firms with the caller's match per role, and the latest `asOf`. 60 a minute. |
+| `GET/POST /api/admin/market/roles` | admin | The whole dataset with unpublished rows and the skill nodes to map; create a role. |
+| `PUT/DELETE /api/admin/market/roles/[id]` | admin | Replace a role whole, its skill list included; delete. |
+| `POST /api/admin/market/firms`, `PUT/DELETE /api/admin/market/firms/[id]` | admin | The same for companies and the roles they hire for. |
+
+Every write is a strict Zod schema: lower-case dashed slugs (409 on a clash), an ordered pay band, http or https links only, known skill nodes and roles only.
+
+**Screens.**
+`/field` lists roles closest match first, with core and useful skills as links that show whether each is proven.
+`/field/market` ranks skills by demand and names the roles that ask for each.
+`/field/firms` lists companies with the learner's match for each role they hire for.
+Every field page carries a note saying the figures are curated estimates, with the source and the date checked.
+The header search indexes roles and companies once the learner starts typing.
+`src/data/platform/field.ts` (fixed job postings and company counts) and `FieldView` are deleted.
+Admins edit the dataset at `/admin/market`.
