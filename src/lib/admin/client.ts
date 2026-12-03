@@ -148,7 +148,6 @@ export interface AiStatus {
   apiKey: { connected: boolean; hint: string | null; source: 'database' | 'environment' | null };
   model: string;
   temperature: number;
-  systemPrompt: string;
   allowedModels: string[];
   encryptionConfigured: boolean;
 }

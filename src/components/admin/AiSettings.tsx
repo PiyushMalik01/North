@@ -42,18 +42,14 @@ export default function AiSettings() {
   const [apiKey, setApiKey] = useState('');
   const [connecting, setConnecting] = useState(false);
 
-  type Settings = { model: string; temperature: number; systemPrompt: string };
-  const BLANK: Settings = { model: '', temperature: 0.7, systemPrompt: '' };
+  type Settings = { model: string; temperature: number };
+  const BLANK: Settings = { model: '', temperature: 0.7 };
 
   const [draft, setDraft] = useState<Settings>(BLANK);
   const [saved, setSaved] = useState<Settings>(BLANK);
 
   const apply = useCallback((data: AiStatus) => {
-    const next: Settings = {
-      model: data.model,
-      temperature: data.temperature,
-      systemPrompt: data.systemPrompt,
-    };
+    const next: Settings = { model: data.model, temperature: data.temperature };
     setStatus(data);
     setSaved(next);
     setDraft(next);
@@ -86,10 +82,7 @@ export default function AiSettings() {
     };
   }, [apply]);
 
-  const dirty =
-    draft.model !== saved.model ||
-    draft.temperature !== saved.temperature ||
-    draft.systemPrompt !== saved.systemPrompt;
+  const dirty = draft.model !== saved.model || draft.temperature !== saved.temperature;
 
   async function save() {
     setSaving(true);
@@ -306,20 +299,6 @@ export default function AiSettings() {
               onChange={(e) => setDraft((d) => ({ ...d, temperature: Number(e.target.value) }))}
               className="w-full accent-primary"
             />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="system-prompt">System prompt</Label>
-            <textarea
-              id="system-prompt"
-              value={draft.systemPrompt}
-              onChange={(e) => setDraft((d) => ({ ...d, systemPrompt: e.target.value }))}
-              className="flex min-h-40 w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm shadow-sm outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            />
-            <p className="text-xs text-muted-foreground">
-              Used for nor&apos;s general conversations. Onboarding builds its own prompt from the
-              student&apos;s answers, server-side.
-            </p>
           </div>
         </CardContent>
 
