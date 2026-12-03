@@ -50,11 +50,11 @@ export function GleamGrid({ states }: { states: GleamState[] }) {
 
             <p
               className="mt-2.5 text-[13px] font-bold leading-tight"
-              style={{ color: isEarned ? 'var(--ink)' : 'var(--ink-2)' }}
+              style={{ color: isEarned ? INK : 'var(--ink-2)' }}
             >
               {def.name}
             </p>
-            <p className="mt-1 flex-1 text-[11.5px] leading-[1.4] text-[var(--ink-2)]">
+            <p className={`mt-1 flex-1 text-[11.5px] leading-[1.4] text-[var(--ink-2)]${isEarned ? ' on-pastel' : ''}`}>
               {isEarned ? def.desc : def.how}
             </p>
 

@@ -50,7 +50,7 @@ export function SkillMapNode({ node, hue, last, blockedBy }: SkillMapNodeProps) 
     <motion.div
       whileHover={locked || reduce ? undefined : { x: 3 }}
       transition={{ type: 'spring', stiffness: 320, damping: 26 }}
-      className="flex min-w-0 flex-1 items-start gap-2 rounded-[14px] px-2.5 py-2"
+      className={`flex min-w-0 flex-1 items-start gap-2 rounded-[14px] px-2.5 py-2${state === 'open' || state === 'in-progress' ? ' on-pastel' : ''}`}
       style={{
         background: state === 'open' || state === 'in-progress' ? PASTEL[hue].wash : 'transparent',
       }}

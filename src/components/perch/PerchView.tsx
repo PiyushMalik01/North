@@ -110,6 +110,7 @@ export default function PerchView() {
             className={cn(
               'flex items-center gap-3 px-4 py-3',
               i > 0 && 'border-t border-[var(--line)]',
+              u.you && 'on-pastel',
             )}
             style={u.you ? { background: PASTEL.gold.wash } : undefined}
           >

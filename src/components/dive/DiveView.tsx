@@ -177,7 +177,7 @@ export default function DiveView() {
               )}
             </div>
             <pre
-              className="min-h-[88px] whitespace-pre-wrap rounded-[16px] p-3.5 font-mono text-[12.5px] leading-[1.6]"
+              className={cn('min-h-[88px] whitespace-pre-wrap rounded-[16px] p-3.5 font-mono text-[12.5px] leading-[1.6]', isError && 'on-pastel')}
               style={{
                 background: isError ? PASTEL.salmon.wash : 'var(--panel-2)',
                 color: output ? 'var(--ink)' : 'var(--ink-3)',
