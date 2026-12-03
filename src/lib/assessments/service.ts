@@ -15,7 +15,7 @@ import type { AttemptDTO, OpenedSection, SectionKind } from '@/lib/assessments/t
 type Tx = Prisma.TransactionClient;
 
 /** At or above this the AI's mark stands; below it the answer waits for a person. */
-export const AI_REVIEW_CONFIDENCE = 0.7;
+const AI_REVIEW_CONFIDENCE = 0.7;
 
 /** The node's test, created with the defaults the seeder uses when an admin-made node has none. */
 async function ensureAssessment(

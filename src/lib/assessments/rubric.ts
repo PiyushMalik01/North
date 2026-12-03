@@ -10,7 +10,7 @@ const verdict = z.object({
   feedback: z.string().trim().min(1).max(600),
 });
 
-export type ReasoningVerdict = z.infer<typeof verdict>;
+type ReasoningVerdict = z.infer<typeof verdict>;
 
 const SYSTEM = `You grade one written answer from a student against a rubric.
 

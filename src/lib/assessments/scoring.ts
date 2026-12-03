@@ -1,9 +1,9 @@
 /** Pure scoring maths for assessments: no database, no clock. */
 
 /** A timed section may be handed in this long after its limit, to cover network delay. */
-export const GRACE_MS = 10_000;
+const GRACE_MS = 10_000;
 
-export interface WeightedScore {
+interface WeightedScore {
   weight: number;
   score: number | null;
   maxScore: number;

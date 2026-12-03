@@ -102,7 +102,7 @@ export interface Roadmap {
   steps: RoadmapStep[];
 }
 
-export interface ContentSeed {
+interface ContentSeed {
   providers: Provider[];
   topics: Topic[];
   skills: SkillTag[];

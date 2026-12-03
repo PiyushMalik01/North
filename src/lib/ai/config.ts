@@ -11,8 +11,8 @@ import { decrypt, encrypt, isEncryptionConfigured } from '@/lib/crypto/secrets';
  */
 
 const SINGLETON_ID = 'singleton';
-export const DEFAULT_MODEL = 'gpt-4o-mini';
-export const DEFAULT_TEMPERATURE = 0.7;
+const DEFAULT_MODEL = 'gpt-4o-mini';
+const DEFAULT_TEMPERATURE = 0.7;
 
 /** Models the server will actually accept. An arbitrary string used to be
  *  writable straight through to the provider. */

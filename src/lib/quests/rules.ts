@@ -9,7 +9,7 @@ export type QuestPeriod = 'daily' | 'weekly' | 'once';
 export type QuestMetric = 'lessons' | 'testsSat' | 'testsPassed' | 'activeDays' | 'skillsProven';
 export type QuestState = 'open' | 'claimable' | 'claimed';
 
-export interface QuestRule {
+interface QuestRule {
   period: QuestPeriod;
   metric: QuestMetric;
   target: number;

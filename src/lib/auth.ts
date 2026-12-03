@@ -25,7 +25,7 @@ const googleId = process.env.GOOGLE_CLIENT_ID?.trim();
 const googleSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 
 /** Only offer Google when it is actually configured — otherwise the button 500s. */
-export const googleEnabled = !!(googleId && googleSecret);
+const googleEnabled = !!(googleId && googleSecret);
 
 const providers: NextAuthConfig['providers'] = [
   Credentials({

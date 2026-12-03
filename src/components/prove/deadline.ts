@@ -18,7 +18,7 @@ export function secondsLeft(
 }
 
 /** Hand in a second early, so the answers reach the server before it closes the section. */
-export const SUBMIT_AHEAD_SEC = 1;
+const SUBMIT_AHEAD_SEC = 1;
 
 export function isTimeUp(left: number): boolean {
   return left <= SUBMIT_AHEAD_SEC;

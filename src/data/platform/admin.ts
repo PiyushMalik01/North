@@ -6,7 +6,7 @@
 export type UserRole = 'student' | 'teacher' | 'admin';
 export type UserStatus = 'active' | 'suspended';
 
-export interface AdminUser {
+interface AdminUser {
   id: string;
   name: string;
   email: string;

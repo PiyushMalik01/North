@@ -53,7 +53,7 @@ export const reportSchema = z
  * `createdAt` alone is not unique, so rows sharing a timestamp were silently
  * skipped across page boundaries. The id breaks the tie.
  */
-export interface Cursor {
+interface Cursor {
   createdAt: Date;
   id: string;
 }

@@ -32,7 +32,7 @@ import type {
  */
 
 /** XP for finishing one lesson of a node. Taken back if the lesson is un-ticked. */
-export const LESSON_XP = 10;
+const LESSON_XP = 10;
 
 const DIFFICULTY: Record<Difficulty, SkillDifficulty> = {
   BEGINNER: 'beginner',

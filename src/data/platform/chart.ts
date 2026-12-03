@@ -7,21 +7,21 @@ export interface Subject {
   progress: number; // 0-100
 }
 
-export interface ClassSlot {
+interface ClassSlot {
   day: 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri';
   time: string;
   subject: string;
   room: string;
 }
 
-export interface PYQ {
+interface PYQ {
   id: string;
   subject: string;
   year: number;
   title: string;
 }
 
-export interface MockExam {
+interface MockExam {
   id: string;
   subject: string;
   questions: number;

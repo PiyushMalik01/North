@@ -9,7 +9,7 @@
  */
 export const INK = '#191A1D';
 
-export interface Pastel {
+interface Pastel {
   fill: string;
   deco: string;
   wash: string;

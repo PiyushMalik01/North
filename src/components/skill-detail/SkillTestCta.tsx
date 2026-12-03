@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ClipboardCheck, Lock } from 'lucide-react';
 import { ROUTES } from '@/constants';
 import { cn } from '@/lib/utils';
-import { fetchAssessmentSummary } from '@/lib/platform/sync';
+import { readAssessmentSummary } from '@/lib/platform/sync';
 import type { AssessmentSummary } from '@/lib/assessments/types';
 import type { SkillNodeDetail } from '@/lib/skills/types';
 import { stateLine, testState, type TestState } from '@/components/prove/testState';
@@ -40,8 +40,8 @@ export function SkillTestCta({ node, signedOut, personal }: SkillTestCtaProps) {
   useEffect(() => {
     if (!personal) return;
     let current = true;
-    void fetchAssessmentSummary(node.id).then((summary) => {
-      if (current) setLoaded({ id: node.id, summary });
+    void readAssessmentSummary(node.id).then((out) => {
+      if (current) setLoaded({ id: node.id, summary: out.ok ? out.value : null });
     });
     return () => {
       current = false;

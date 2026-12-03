@@ -192,6 +192,22 @@ describe('a learner mid-way through', () => {
   });
 });
 
+describe('active today', () => {
+  it.each([
+    ['a prove', { xp: 0, materials: 0, proves: 1, quests: 0, minutes: 0 }],
+    ['a quest', { xp: 0, materials: 0, proves: 0, quests: 1, minutes: 0 }],
+  ])('counts a day whose only activity is %s', (_label, day) => {
+    const s = snap({ activity: { [TODAY]: day }, streak: 3 });
+    expect(s.activeToday).toBe(true);
+    expect(s.nextStep.title).not.toMatch(/streak alive/);
+  });
+
+  it('is not active on a day with an empty row', () => {
+    const s = snap({ activity: { [TODAY]: { xp: 0, materials: 0, proves: 0, quests: 0, minutes: 0 } } });
+    expect(s.activeToday).toBe(false);
+  });
+});
+
 describe('course progress', () => {
   // Two of CS50x's five materials, so the course is genuinely part-done.
   const s = snap({ completedMaterialIds: ['m-cs50x-1', 'm-cs50x-2'] });

@@ -1,10 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { fetchAssessmentSummary } from '@/lib/platform/sync';
+import { readAssessmentSummary } from '@/lib/platform/sync';
 import type { AssessmentSummary } from '@/lib/assessments/types';
 
-export type SummaryEntry =
+type SummaryEntry =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'ready'; summary: AssessmentSummary };
@@ -15,10 +15,10 @@ export function useSkillTests(slugs: string[]) {
   const key = slugs.join(',');
 
   const load = useCallback((slug: string) => {
-    void fetchAssessmentSummary(slug).then((summary) =>
+    void readAssessmentSummary(slug).then((out) =>
       setEntries((e) => ({
         ...e,
-        [slug]: summary ? { status: 'ready', summary } : { status: 'error' },
+        [slug]: out.ok ? { status: 'ready', summary: out.value } : { status: 'error' },
       }))
     );
   }, []);

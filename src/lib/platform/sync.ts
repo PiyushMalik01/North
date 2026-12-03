@@ -21,7 +21,7 @@ import type {
 
 // ─── Response shapes ──────────────────────────────────────────────────────────
 
-export interface ContentResponse {
+interface ContentResponse {
   providers: Provider[];
   topics: Topic[];
   skills: SkillTag[];
@@ -53,7 +53,7 @@ type ContentData =
 // ─── Progress mutate body ─────────────────────────────────────────────────────
 
 /** No XP field: the server decides every amount. */
-export type ProgressMutateBody =
+type ProgressMutateBody =
   | { op: 'toggleMaterial'; materialId: string }
   | { op: 'completeCourse'; courseId: string };
 
@@ -87,6 +87,42 @@ async function getJson<T>(url: string): Promise<T | null> {
   }
 }
 
+interface PostTexts {
+  /** Toast when the server refuses. A message in the server's error body wins over it. */
+  fail: string;
+  /** Toast when the request never arrives. */
+  offline: string;
+}
+
+/** POST, toasting a refusal or a dropped connection. Null on any failure; `quietStatus` stays silent. */
+async function postJson<T>(
+  url: string,
+  body: unknown,
+  texts: PostTexts,
+  quietStatus?: number
+): Promise<T | null> {
+  try {
+    const res = await fetch(
+      url,
+      body === undefined
+        ? { method: 'POST' }
+        : {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          }
+    );
+    if (!res.ok) {
+      if (res.status !== quietStatus) toast.error(await messageFrom(res, texts.fail));
+      return null;
+    }
+    return (await res.json()) as T;
+  } catch {
+    toast.error(texts.offline);
+    return null;
+  }
+}
+
 // ─── Public API ───────────────────────────────────────────────────────────────
 
 /**
@@ -98,7 +134,7 @@ export async function fetchContent(): Promise<ContentResponse | null> {
   return getJson<ContentResponse>(`${BASE}/content`);
 }
 
-export interface ContentMutateResult {
+interface ContentMutateResult {
   ok: boolean;
   /** The server-generated id, present on a successful create. */
   id?: string;
@@ -115,22 +151,12 @@ export async function contentMutate(
   id?: string,
   data?: ContentData
 ): Promise<ContentMutateResult> {
-  try {
-    const res = await fetch(`${BASE}/content`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ entity, op, id, data }),
-    });
-    if (!res.ok) {
-      toast.error(await messageFrom(res, 'Could not save — change not persisted.'));
-      return { ok: false };
-    }
-    const body = (await res.json()) as { id?: string };
-    return { ok: true, id: body.id };
-  } catch {
-    toast.error('Could not save — you may be offline.');
-    return { ok: false };
-  }
+  const res = await postJson<{ id?: string }>(
+    `${BASE}/content`,
+    { entity, op, id, data },
+    { fail: 'Could not save. The change was not kept.', offline: 'Could not save. You may be offline.' }
+  );
+  return res ? { ok: true, id: res.id } : { ok: false };
 }
 
 /** Fetch the signed-in user's progress. Anonymous callers get real zeroes. */
@@ -145,24 +171,13 @@ export async function fetchProgress(): Promise<ProgressResponse | null> {
 export async function progressMutate(
   body: ProgressMutateBody
 ): Promise<ProgressResponse | null> {
-  try {
-    const res = await fetch(`${BASE}/progress`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) {
-      // 401 = signed out; progress is local-only for them, so stay quiet.
-      if (res.status !== 401) {
-        toast.error(await messageFrom(res, 'Could not save your progress.'));
-      }
-      return null;
-    }
-    return (await res.json()) as ProgressResponse;
-  } catch {
-    toast.error('Could not save your progress — you may be offline.');
-    return null;
-  }
+  // 401 = signed out; progress is local-only for them, so stay quiet.
+  return postJson<ProgressResponse>(
+    `${BASE}/progress`,
+    body,
+    { fail: 'Could not save your progress.', offline: 'Could not save your progress. You may be offline.' },
+    401
+  );
 }
 
 // ─── Skill tree ───────────────────────────────────────────────────────────────
@@ -181,28 +196,17 @@ export async function fetchSkillNode(ref: string): Promise<SkillNodeDetail | nul
   return body?.node ?? null;
 }
 
-export interface SkillWriteResult {
+interface SkillWriteResult {
   node: SkillNodeDetail;
   /** Present when the write could have changed XP. */
   progress?: ProgressResponse;
 }
 
-async function skillWrite(path: string, body: unknown): Promise<SkillWriteResult | null> {
-  try {
-    const res = await fetch(`${BASE}/skills/${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) {
-      toast.error(await messageFrom(res, 'Could not save your progress.'));
-      return null;
-    }
-    return (await res.json()) as SkillWriteResult;
-  } catch {
-    toast.error('Could not save your progress. You may be offline.');
-    return null;
-  }
+function skillWrite(path: string, body: unknown): Promise<SkillWriteResult | null> {
+  return postJson<SkillWriteResult>(`${BASE}/skills/${path}`, body, {
+    fail: 'Could not save your progress.',
+    offline: 'Could not save your progress. You may be offline.',
+  });
 }
 
 /** Mark a node started. The server refuses while it is still locked. */
@@ -228,17 +232,12 @@ export async function fetchQuests(): Promise<QuestDTO[] | null> {
 
 /** Claim a reached quest. No body: the server knows the reward. */
 export async function claimQuestReward(key: string): Promise<ProgressResponse | null> {
-  try {
-    const res = await fetch(`${BASE}/quests/${encodeURIComponent(key)}/claim`, { method: 'POST' });
-    if (!res.ok) {
-      toast.error(await messageFrom(res, 'Could not claim this quest.'));
-      return null;
-    }
-    return ((await res.json()) as { progress: ProgressResponse }).progress;
-  } catch {
-    toast.error('Could not claim this quest. You may be offline.');
-    return null;
-  }
+  const res = await postJson<{ progress: ProgressResponse }>(
+    `${BASE}/quests/${encodeURIComponent(key)}/claim`,
+    undefined,
+    { fail: 'Could not claim this quest.', offline: 'Could not claim this quest. You may be offline.' }
+  );
+  return res?.progress ?? null;
 }
 
 // ─── Skill tests ──────────────────────────────────────────────────────────────
@@ -290,12 +289,6 @@ export async function readAssessmentSummary(ref: string): Promise<Outcome<Assess
     `?skill=${encodeURIComponent(ref)}`
   );
   return out.ok ? { ok: true, value: out.value.summary } : out;
-}
-
-/** The same, for a list or a button that only needs to know whether it worked. */
-export async function fetchAssessmentSummary(ref: string): Promise<AssessmentSummary | null> {
-  const out = await readAssessmentSummary(ref);
-  return out.ok ? out.value : null;
 }
 
 /** One attempt, with scores and the review once it is graded. */
