@@ -52,7 +52,7 @@ export function cutLongCode(text: string): string {
   return cutIndentedCode(out).join('\n');
 }
 
-const INDENTED = /^( {4}|	)/;
+const INDENTED = /^( {4}|\t)/;
 const LIST_ITEM = /^\s*([-*+]|\d+[.)])\s/;
 const isIndented = (l: string) => INDENTED.test(l) && l.trim() !== '';
 
