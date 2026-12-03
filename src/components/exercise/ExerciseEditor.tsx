@@ -99,6 +99,7 @@ export function ExerciseEditor({
       <div className="flex-1 min-h-[300px]">
         <CodeEditor
           label={`Code: ${activeFile}`}
+          path={activeFile}
           language={language}
           value={values[activeFile] ?? ''}
           onChange={(v) => onChange(activeFile, v)}
