@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
 import type { OneShotDTO } from '@/lib/play/types';
-import { cn } from '@/lib/utils';
-import { CodeBlock, SECONDARY } from './cards/parts';
+import { CodeBlock } from './cards/parts';
+import { ShareCopy } from './ShareCopy';
 
 function xpLine(dto: OneShotDTO): string | null {
   if (dto.xp === undefined) return null; // only the reply to the last guess says what was paid
@@ -26,22 +25,7 @@ function ShareLines({ text, guesses }: { text: string; guesses: OneShotDTO['gues
 /** What the learner sees once the puzzle is over: the answer, why, the XP and a text to share. */
 export function DailyResult({ dto }: { dto: OneShotDTO }) {
   const text = dto.share ?? '';
-  const [copy, setCopy] = useState<'idle' | 'done' | 'manual'>('idle');
-  const field = useRef<HTMLTextAreaElement>(null);
   const xp = xpLine(dto);
-
-  useEffect(() => {
-    if (copy === 'manual') field.current?.select();
-  }, [copy]);
-
-  async function copyText() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopy('done');
-    } catch {
-      setCopy('manual'); // no clipboard (or blocked): show the text, selected, to copy by hand
-    }
-  }
 
   return (
     <section aria-label="Result" className="mt-4">
@@ -53,23 +37,7 @@ export function DailyResult({ dto }: { dto: OneShotDTO }) {
       {dto.explanation && <p className="mt-3 break-words text-[14px] leading-relaxed text-[var(--ink)]">{dto.explanation}</p>}
       {xp && <p className="mt-2 text-[13px] font-semibold text-[var(--ink-2)]">{xp}</p>}
       <ShareLines text={text} guesses={dto.guesses} />
-      <div className={cn('mt-3 flex flex-wrap items-center gap-3')}>
-        <button type="button" onClick={() => void copyText()} className={SECONDARY}>Copy</button>
-        <p role="status" className="text-[13px] font-semibold text-[var(--ink-2)]">
-          {copy === 'done' && 'Copied to the clipboard.'}
-          {copy === 'manual' && 'Copying is not available here. Copy the text below by hand.'}
-        </p>
-      </div>
-      {copy === 'manual' && (
-        <textarea
-          ref={field}
-          readOnly
-          rows={3}
-          aria-label="Text to share"
-          defaultValue={text}
-          className="mt-2 w-full rounded-[12px] border border-[var(--line)] bg-[var(--panel-2)] p-3 font-mono text-[13px] text-[var(--ink)]"
-        />
-      )}
+      <ShareCopy text={text} />
     </section>
   );
 }
