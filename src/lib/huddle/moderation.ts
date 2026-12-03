@@ -95,6 +95,12 @@ export async function firstPass(target: Target): Promise<void> {
       skipDuplicates: true,
     });
   } catch (err) {
-    console.error('[moderation] first pass failed', err);
+    // Only the error name: a parse error can quote the model reply, which can repeat the text.
+    const id = 'postId' in target ? target.postId : target.commentId;
+    console.error(
+      '[moderation] first pass failed',
+      id,
+      err instanceof Error ? err.name : 'unknown'
+    );
   }
 }
