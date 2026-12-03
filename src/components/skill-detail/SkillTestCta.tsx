@@ -34,6 +34,7 @@ const button = cn(
 
 /** One way into the skill's test, saying where the learner stands. Public pages show a sign-in prompt. */
 export function SkillTestCta({ node, signedOut, personal }: SkillTestCtaProps) {
+  const [nonce, setNonce] = useState(0);
   const [loaded, setLoaded] = useState<{ id: string; summary: AssessmentSummary | null } | null>(null);
 
   useEffect(() => {
@@ -45,7 +46,7 @@ export function SkillTestCta({ node, signedOut, personal }: SkillTestCtaProps) {
     return () => {
       current = false;
     };
-  }, [personal, node.id]);
+  }, [personal, node.id, nonce]);
 
   if (signedOut) {
     return (
@@ -57,6 +58,23 @@ export function SkillTestCta({ node, signedOut, personal }: SkillTestCtaProps) {
   }
 
   const summary = personal && loaded?.id === node.id ? loaded.summary : null;
+  if (personal && loaded?.id === node.id && !loaded.summary) {
+    return (
+      <p className="text-[11px] text-[var(--text-muted)]">
+        Could not load your test.{' '}
+        <button
+          type="button"
+          onClick={() => {
+            setLoaded(null);
+            setNonce((n) => n + 1);
+          }}
+          className="underline underline-offset-2 hover:text-[var(--text-primary)]"
+        >
+          Retry
+        </button>
+      </p>
+    );
+  }
   if (!summary || !summary.hasTest) return null;
 
   const blockers = node.prerequisites.filter((p) => p.state !== 'done').map((p) => p.name);
@@ -76,7 +94,20 @@ export function SkillTestCta({ node, signedOut, personal }: SkillTestCtaProps) {
           Take the test
         </span>
       )}
-      <p className="text-[11px] text-[var(--text-muted)]">{stateLine(state)}</p>
+      <p className="text-[11px] text-[var(--text-muted)]">
+        {stateLine(state)}
+        {summary.latest?.status === 'GRADED' && state.kind !== 'waiting' && (
+          <>
+            {' · '}
+            <Link
+              href={`${ROUTES.PROVE_TEST}/${node.slug}/result`}
+              className="underline underline-offset-2 hover:text-[var(--text-primary)]"
+            >
+              Last result
+            </Link>
+          </>
+        )}
+      </p>
     </div>
   );
 }

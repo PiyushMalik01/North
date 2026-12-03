@@ -14,8 +14,8 @@ import { TestResult } from './TestResult';
 import { useTestRunner } from './useTestRunner';
 
 /** One skill's test, from the intro to the result. Every refresh rebuilds its place from the server. */
-export default function TestRunner({ skill }: { skill: string }) {
-  const { phase, announce, passPercent, reload, settle, start } = useTestRunner(skill);
+export default function TestRunner({ skill, last = false }: { skill: string; last?: boolean }) {
+  const { phase, announce, passPercent, reload, settle, start } = useTestRunner(skill, last);
   const tree = useSkillStore((s) => primaryTree(s.trees));
   const node = tree?.nodes.find((n) => n.slug === skill || n.id === skill);
   const blockers =
@@ -78,6 +78,7 @@ export default function TestRunner({ skill }: { skill: string }) {
             attempt={phase.attempt}
             spec={current}
             onSettle={settle}
+            onRestart={start}
           />
         )}
         {phase.name === 'result' && (

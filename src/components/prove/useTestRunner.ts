@@ -21,7 +21,8 @@ export type Phase =
 const started = (a: AttemptDTO) => a.sections.some((s) => s.opened || s.submitted);
 
 /** Where a learner is in one skill's test, rebuilt from the server so a refresh lands in the right place. */
-export function useTestRunner(skill: string) {
+/** `last` opens the learner's most recent attempt, so a graded result can be read again. */
+export function useTestRunner(skill: string, last = false) {
   const [phase, setPhase] = useState<Phase>({ name: 'loading' });
   const [announce, setAnnounce] = useState('');
   const [nonce, setNonce] = useState(0);
@@ -31,10 +32,11 @@ export function useTestRunner(skill: string) {
     let live = true;
     void (async () => {
       const summary = await fetchAssessmentSummary(skill);
-      const open = summary?.attempt ? await fetchAttempt(summary.attempt.id) : null;
+      const wanted = last ? summary?.latest : summary?.attempt;
+      const open = wanted ? await fetchAttempt(wanted.id) : null;
       if (!live) return;
       setPassPercent(summary?.passPercent ?? null);
-      if (!summary || (summary.attempt && !open)) setPhase({ name: 'error' });
+      if (!summary || (wanted && !open)) setPhase({ name: 'error' });
       else if (open?.status === 'IN_PROGRESS' && started(open)) setPhase({ name: 'run', attempt: open });
       else if (open && open.status !== 'IN_PROGRESS') setPhase({ name: 'result', attempt: open });
       else setPhase({ name: 'intro', summary });
@@ -42,7 +44,7 @@ export function useTestRunner(skill: string) {
     return () => {
       live = false;
     };
-  }, [skill, nonce]);
+  }, [skill, last, nonce]);
 
   const reload = useCallback(() => {
     setPhase({ name: 'loading' });

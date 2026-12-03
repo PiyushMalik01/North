@@ -69,12 +69,23 @@ export function SkillTestRow({ node, state, summary, failed, onRetry }: SkillTes
             Retry
           </button>
         )}
-        {label && (
-          <Link href={`${ROUTES.PROVE_TEST}/${node.slug}`} className={buttonClass}>
-            {label}
-            <span className="sr-only"> {node.name}</span>
-          </Link>
-        )}
+        <div className="flex items-center gap-2">
+          {summary?.latest?.status === 'GRADED' && state?.kind !== 'waiting' && (
+            <Link
+              href={`${ROUTES.PROVE_TEST}/${node.slug}/result`}
+              className="rounded-full px-3 py-2 text-[12.5px] font-bold text-[var(--ink-2)] underline-offset-2 hover:text-[var(--ink)] hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
+            >
+              Last result
+              <span className="sr-only"> for {node.name}</span>
+            </Link>
+          )}
+          {label && (
+            <Link href={`${ROUTES.PROVE_TEST}/${node.slug}`} className={buttonClass}>
+              {label}
+              <span className="sr-only"> {node.name}</span>
+            </Link>
+          )}
+        </div>
       </div>
     </Panel>
   );

@@ -19,7 +19,7 @@ import { useSkillTests } from './useSkillTests';
 
 /** prove: one skill test per skill on the learner's tree, in the order the tree is drawn. */
 
-const NO_TEST: AssessmentSummary = { hasTest: false, passPercent: 0, sections: [], best: null, attempt: null };
+const NO_TEST: AssessmentSummary = { hasTest: false, passPercent: 0, sections: [], best: null, attempt: null, latest: null };
 
 const FILTERS: { value: string; label: string; match: (s: TestState) => boolean }[] = [
   { value: 'all', label: 'All', match: () => true },

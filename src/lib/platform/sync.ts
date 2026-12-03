@@ -259,7 +259,10 @@ export async function fetchAttempt(id: string): Promise<AttemptDTO | null> {
   return body?.attempt ?? null;
 }
 
-async function assessmentWrite<T>(path: string, body: unknown): Promise<T | null> {
+/** The server's answer when an attempt is older than its window: the screen offers a new one instead of a toast. */
+export const EXPIRED = 'expired' as const;
+
+async function assessmentWrite<T>(path: string, body: unknown): Promise<T | typeof EXPIRED | null> {
   try {
     const res = await fetch(`${BASE}/assessments${path}`, {
       method: 'POST',
@@ -267,7 +270,9 @@ async function assessmentWrite<T>(path: string, body: unknown): Promise<T | null
       body: JSON.stringify(body),
     });
     if (!res.ok) {
-      toast.error(await messageFrom(res, 'Could not save your test.'));
+      const message = await messageFrom(res, 'Could not save your test.');
+      if (res.status === 409 && message.includes('expired')) return EXPIRED;
+      toast.error(message);
       return null;
     }
     return (await res.json()) as T;
@@ -279,18 +284,20 @@ async function assessmentWrite<T>(path: string, body: unknown): Promise<T | null
 
 /** Begin a test, or pick up the one already running. */
 export async function startAssessment(ref: string): Promise<AttemptDTO | null> {
-  return (await assessmentWrite<{ attempt: AttemptDTO }>('', { skill: ref }))?.attempt ?? null;
+  const body = await assessmentWrite<{ attempt: AttemptDTO }>('', { skill: ref });
+  return body && body !== EXPIRED ? body.attempt : null;
 }
 
 /** Open a section. The server starts its clock the first time only. */
 export async function openAssessmentSection(
   attemptId: string,
   kind: SectionKind
-): Promise<OpenedSection | null> {
+): Promise<OpenedSection | typeof EXPIRED | null> {
   const body = await assessmentWrite<{ section: OpenedSection }>(
     `/attempts/${encodeURIComponent(attemptId)}/sections`,
     { kind, action: 'open' }
   );
+  if (body === EXPIRED) return EXPIRED;
   return body?.section ?? null;
 }
 
@@ -299,10 +306,11 @@ export async function submitAssessmentSection(
   attemptId: string,
   kind: SectionKind,
   answers: (number | null)[] | string
-): Promise<AttemptDTO | null> {
+): Promise<AttemptDTO | typeof EXPIRED | null> {
   const body = await assessmentWrite<{ attempt: AttemptDTO }>(
     `/attempts/${encodeURIComponent(attemptId)}/sections`,
     { kind, action: 'submit', answers }
   );
+  if (body === EXPIRED) return EXPIRED;
   return body?.attempt ?? null;
 }
