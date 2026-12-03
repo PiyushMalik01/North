@@ -18,6 +18,8 @@ function node(id: string, over: Partial<SkillNodeSummary> = {}): SkillNodeSummar
     cleared: false,
     lessonsDone: 0,
     lessonsTotal: 2,
+    placed: false,
+    claimedLevel: null,
     ...over,
   };
 }
