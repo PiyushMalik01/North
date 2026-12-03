@@ -90,7 +90,9 @@ export const PATCH = route(async (req: Request) => {
   }
 
   const losingAdmin =
-    target.role === 'ADMIN' && ((role && role !== 'ADMIN') || status === 'SUSPENDED');
+    target.status === 'ACTIVE' &&
+    target.role === 'ADMIN' &&
+    ((role && role !== 'ADMIN') || status === 'SUSPENDED');
 
   // The count and the write share one lock, so two admins cannot both pass the check.
   const updated = await prisma.$transaction(async (tx) => {
