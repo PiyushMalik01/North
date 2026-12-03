@@ -34,8 +34,8 @@ interface WizardProps {
 
 export function OnboardingWizard({ known, startAt, firstWinFor }: WizardProps) {
   const { currentStep, nextStep, prevStep, setStep, markFirstWin } = useOnboardingStore();
-  // Decided once in the browser, where the saved draft is known: null until then, so nothing flashes.
-  const [firstWin, setFirstWin] = useState<boolean | null>(null);
+  // Decided once in the browser, where the saved draft is known. Only a learner who may get the round waits (null).
+  const [firstWin, setFirstWin] = useState<boolean | null>(firstWinFor ? null : false);
   useEffect(() => {
     const saved = useOnboardingStore.getState();
     setFirstWin(!!firstWinFor && saved.firstWinUser !== firstWinFor && saved.currentStep === 0 && !startAt);
@@ -92,30 +92,35 @@ export function OnboardingWizard({ known, startAt, firstWinFor }: WizardProps) {
           <div className="w-[34px]" />
         )}
 
-        <OnboardingProgress currentStep={currentStep} totalSteps={TOTAL_STEPS} onStepClick={setStep} />
+        <OnboardingProgress currentStep={currentStep} totalSteps={TOTAL_STEPS} onStepClick={firstWin ? undefined : setStep} />
 
         <div className="w-[34px]" />
       </div>
 
       {/* Step content */}
       <div className="relative flex-1 overflow-hidden">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentStep}
-            variants={stepVariants}
-            initial="enter"
-            animate="center"
-            exit="exit"
-            transition={{ duration: 0.4, ease: [0.25, 0.1, 0.25, 1] }}
-            className="absolute inset-0 flex items-stretch justify-center px-4 py-4 sm:px-6"
-          >
-            {firstWin === null ? null : firstWin && firstWinFor ? (
-              <FirstWin onUsed={() => markFirstWin(firstWinFor)} onDone={() => setFirstWin(false)} />
-            ) : (
-              steps[currentStep]
-            )}
-          </motion.div>
-        </AnimatePresence>
+        {firstWin && firstWinFor ? (
+          // Outside the keyed step, so nothing the learner clicks can remount the round.
+          <div className="absolute inset-0 flex justify-center px-4 py-4 sm:px-6">
+            <FirstWin onUsed={() => markFirstWin(firstWinFor)} onDone={() => setFirstWin(false)} />
+          </div>
+        ) : (
+          firstWin === false && (
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={currentStep}
+                variants={stepVariants}
+                initial="enter"
+                animate="center"
+                exit="exit"
+                transition={{ duration: 0.4, ease: [0.25, 0.1, 0.25, 1] }}
+                className="absolute inset-0 flex items-stretch justify-center px-4 py-4 sm:px-6"
+              >
+                {steps[currentStep]}
+              </motion.div>
+            </AnimatePresence>
+          )
+        )}
       </div>
     </div>
   );

@@ -1,8 +1,6 @@
 const PREFIX = 'north-play:';
 
 export const ARCADE_KEY = `${PREFIX}arcade`;
-/** The first-win round card of this tab, so a reload comes back to the same card. */
-export const FIRST_WIN_KEY = `${PREFIX}firstwin`;
 /** What a screen was asking a retry for, so a reload or a lost reply can pick the retry up again. */
 export const retryKey = (screen: 'stack' | 'arcade') => `${PREFIX}retry:${screen}`;
 

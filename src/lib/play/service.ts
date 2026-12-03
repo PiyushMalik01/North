@@ -177,18 +177,34 @@ export async function issueRetry(userId: string, promptId: string): Promise<Issu
   });
 }
 
-/** A short swipe round for a learner who has not finished onboarding, whatever their nodes. */
+/**
+ * A short swipe round for a learner who has not finished onboarding, whatever their
+ * nodes. The stored answer carries a `firstWin` marker, so asking again hands back
+ * the same round while it is unanswered, and a played round is a 409 for good.
+ */
 async function issueFirstWin(userId: string): Promise<IssuedPrompt> {
-  const profile = await prisma.userProfile.findUnique({
-    where: { userId },
-    select: { onboardingCompleted: true },
+  return prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId); // two quick asks cannot both make a round
+    const profile = await tx.userProfile.findUnique({
+      where: { userId },
+      select: { onboardingCompleted: true },
+    });
+    if (profile?.onboardingCompleted) throw conflict('The first win is only for new learners.');
+    const again = await tx.playPrompt.findFirst({
+      where: { userId, kind: 'SWIPE_SORT', answer: { path: ['firstWin'], equals: true } },
+      select: { id: true, answeredAt: true },
+    });
+    if (again) {
+      if (again.answeredAt) throw conflict('The first win was already played.');
+      return { promptId: again.id };
+    }
+    const variant = randomVariant();
+    const [card] = await cardOf('SWIPE_SORT').build([
+      { ref: SWIPE_REF, variant, size: SWIPE_FIRST_WIN },
+    ]);
+    const answer = { ...(card.answer as object), firstWin: true };
+    return storeFree(userId, 'SWIPE_SORT', { ...card, answer, ref: SWIPE_REF, variant, skillId: null }, new Date(), tx);
   });
-  if (profile?.onboardingCompleted) throw conflict('The first win is only for new learners.');
-  const variant = randomVariant();
-  const [card] = await cardOf('SWIPE_SORT').build([
-    { ref: SWIPE_REF, variant, size: SWIPE_FIRST_WIN },
-  ]);
-  return storeFree(userId, 'SWIPE_SORT', { ...card, ref: SWIPE_REF, variant, skillId: null }, new Date());
 }
 
 /** One standalone card of `kind` (an Echo only for a node that is due). */

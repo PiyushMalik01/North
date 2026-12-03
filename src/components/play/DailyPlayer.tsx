@@ -35,7 +35,8 @@ export function DailyPlayer() {
     if (t.length > MAX_GUESS) return setInvalid(`A guess is at most ${MAX_GUESS} characters.`);
     setInvalid(null);
     was.current = true;
-    if (await guess(t)) setText('');
+    // Only clear what was sent: the learner may have typed on while the reply was in flight.
+    if (await guess(t)) setText((cur) => (cur.trim() === t ? '' : cur));
     else input.current?.focus();
   }
 
@@ -49,9 +50,7 @@ export function DailyPlayer() {
       {problem && (
         <Panel>
           <p role="alert" className="text-[13.5px] font-semibold text-[var(--ink)]">
-            {problem.status === 404
-              ? 'There is no puzzle today. Check back tomorrow.'
-              : problem.status === 401
+            {problem.status === 401
                 ? 'Your session ended. Sign in again to carry on.'
                 : "Could not load today's puzzle."}
           </p>
@@ -111,13 +110,19 @@ export function DailyPlayer() {
                   {sending ? 'Checking...' : 'Guess'}
                 </button>
               </div>
-              {invalid && <p id="daily-guess-error" className="mt-1.5 text-[13px] font-semibold text-[var(--ink)]">{invalid}</p>}
+              {invalid && <p id="daily-guess-error" role="alert" className="mt-1.5 text-[13px] font-semibold text-[var(--ink)]">{invalid}</p>}
             </form>
           )}
           {fault && (
             <div role="alert" className="mt-3 text-[13.5px] font-semibold text-[var(--ink)]">
               <p>{fault.text}</p>
               {fault.status === 401 && <Link href={ROUTES.LOGIN} className={`${PRIMARY} mt-2 inline-flex items-center`}>Sign in</Link>}
+            </div>
+          )}
+          {loadError && dto && (
+            <div role="alert" className="mt-3 text-[13.5px] font-semibold text-[var(--ink)]">
+              <p>Could not refresh today&apos;s puzzle.</p>
+              <button type="button" onClick={reload} className={`${PRIMARY} mt-2`}>Try again</button>
             </div>
           )}
           {done && <DailyResult dto={dto} />}

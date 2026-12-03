@@ -56,11 +56,13 @@ export function useOneShot() {
     const seen = version.current;
     try {
       const got = await playRequest<OneShotDTO>(URL);
-      if (!alive.current || seen !== version.current) return;
+      if (!alive.current || seen !== version.current) return null;
       setDto(got);
       setLoadError(null);
+      return got;
     } catch (e) {
       if (alive.current && seen === version.current) setLoadError(e as PlayError);
+      return null;
     }
   }, []);
 
@@ -76,12 +78,13 @@ export function useOneShot() {
   /** Resolves true when the guess was taken, so the caller can clear its field. */
   const guess = useCallback(
     async (text: string): Promise<boolean> => {
-      if (busy.current) return false;
+      if (busy.current || !dto) return false;
+      const sent = dto.number;
       busy.current = true;
       setSending(true);
       setFault(null);
       try {
-        const next = await playRequest<OneShotDTO>(URL, { guess: text.trim() });
+        const next = await playRequest<OneShotDTO>(URL, { guess: text.trim(), number: sent });
         version.current++;
         if (!alive.current) return true;
         setDto(next);
@@ -93,8 +96,11 @@ export function useOneShot() {
         if (error.status === 409) {
           // Already over (another tab, or a reply that never came): show the finished puzzle.
           version.current++;
-          await fetchToday();
-          setFault({ status: 409, text: 'This puzzle was already finished. Here is the result.' });
+          const now = await fetchToday();
+          setFault({
+            status: 409,
+            text: now && now.number !== sent ? 'A new puzzle has started. Your guess was not counted.' : 'This puzzle was already finished. Here is the result.',
+          });
           return true;
         }
         setFault({ status: error.status, text: guessFault(error.status) });
@@ -104,7 +110,7 @@ export function useOneShot() {
         if (alive.current) setSending(false);
       }
     },
-    [fetchToday]
+    [fetchToday, dto]
   );
 
   return { dto, loadError, fault, sending, announce, guess, reload };

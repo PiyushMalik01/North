@@ -63,13 +63,35 @@ test('solving on a later guess pays, and a reload shows the finished state with 
   const result = (await page.getByRole('region', { name: 'Result' }).textContent()) ?? '';
   expect(result).toContain('North #');
   expect(result).toContain('2/4');
-  await page.getByRole('button', { name: 'Copy' }).click();
-  await expect(page.getByRole('status').filter({ hasText: /Copied|Copying is not available/ })).toBeVisible();
-  // The share block is the part of the result below the explanation: it has no code and no answer.
+  // The share text is the header line and the squares line, and nothing else: no code, no answer.
   const share = (await page.getByRole('img', { name: /guess 1 wrong/ }).locator('xpath=..').textContent()) ?? '';
-  expect(share).toContain('North #');
-  expect(share).not.toContain(answer);
+  expect(share).toMatch(/^North #\d+ 2\/4\u{1F7E5}\u{1F7E9}$/u);
   expect(share).not.toContain(code);
+});
+
+/** A learner who solved first time, on a finished page. */
+async function solved(page: Page) {
+  await learner(page);
+  await page.goto('/spark/daily');
+  await guess(page, await answerOf(page));
+  await expect(page.getByText('Solved in 1 of 4.').first()).toBeVisible();
+}
+
+test('Copy puts the share text on the clipboard', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'clipboard permissions are a Chromium feature');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await solved(page);
+  await page.getByRole('button', { name: 'Copy' }).click();
+  await expect(page.getByText('Copied to the clipboard.')).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^North #\d+ 1\/4\r?\n\u{1F7E9}$/u);
+});
+
+test('without a clipboard the share text is shown to copy by hand', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await solved(page);
+  await page.getByRole('button', { name: 'Copy' }).click();
+  await expect(page.getByText('Copying is not available here.')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Text to share' })).toHaveValue(/^North #\d+ 1\/4\n\u{1F7E9}$/u);
 });
 
 test('four misses lose the puzzle', async ({ page }) => {
@@ -112,10 +134,26 @@ test('a bad guess is stopped before the request, and a server failure keeps what
   await expect(field(page)).toHaveValue('');
 });
 
+/** The dashboard words for the One-Shot state the server reports now, so the test never depends on the clock. */
+async function lineNow(page: Page): Promise<RegExp> {
+  const { oneShot } = (await (await page.request.get('/api/play/today')).json()) as {
+    oneShot: { state: string; tries: number };
+  };
+  const text =
+    oneShot.state === 'new'
+      ? 'not played'
+      : oneShot.state === 'solved'
+        ? `solved in ${oneShot.tries}`
+        : oneShot.state === 'failed'
+          ? 'missed'
+          : `${oneShot.tries} ${oneShot.tries === 1 ? 'guess' : 'guesses'} used`;
+  return new RegExp(`Today's One-Shot: ${text}$`);
+}
+
 test('a long guess does not widen the page, and the dashboard line follows the state', async ({ page }) => {
   await learner(page);
   await page.goto('/dashboard');
-  await expect(page.getByRole('link', { name: /Today's One-Shot: not played/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: await lineNow(page) })).toBeVisible();
   await page.getByRole('link', { name: /Today's One-Shot/ }).click();
   await expect(page).toHaveURL(/\/spark\/daily/);
   const answer = await answerOf(page);
@@ -124,12 +162,24 @@ test('a long guess does not widen the page, and the dashboard line follows the s
   await expect(page.getByText('Hint 1:')).toBeVisible();
   await expectNoSidewaysScroll(page);
   await page.goto('/dashboard');
-  await expect(page.getByRole('link', { name: /Today's One-Shot: 1 guess used/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: await lineNow(page) })).toBeVisible();
 
   await page.goto('/spark/daily');
   await guess(page, answer);
-  await expect(page.getByText('Solved in 2 of 4.')).toBeVisible();
+  await expect(page.getByText('Solved in 2 of 4.').first()).toBeVisible();
   await expectNoSidewaysScroll(page);
   await page.goto('/dashboard');
-  await expect(page.getByRole('link', { name: /Today's One-Shot: solved in 2/ })).toBeVisible();
+  await expect(page.getByRole('link', { name: await lineNow(page) })).toBeVisible();
+});
+
+test('too many guesses keeps what was typed', async ({ page }) => {
+  await learner(page);
+  await page.goto('/spark/daily');
+  await page.route('**/api/play/oneshot', (route) =>
+    route.request().method() === 'POST' ? route.fulfill({ status: 429, json: { error: 'slow' } }) : route.continue()
+  );
+  await guess(page, 'typed and kept');
+  await expect(page.getByRole('alert').filter({ hasText: 'Too many guesses' })).toBeVisible();
+  await expect(field(page)).toHaveValue('typed and kept');
+  await expect(page.getByRole('list', { name: 'Your guesses' })).toHaveCount(0);
 });

@@ -4,7 +4,6 @@ import { useEffect, useRef, useState } from 'react';
 import type { OneShotDTO } from '@/lib/play/types';
 import { cn } from '@/lib/utils';
 import { CodeBlock, SECONDARY } from './cards/parts';
-import { shareTextOf } from './shareText';
 
 function xpLine(dto: OneShotDTO): string | null {
   if (dto.xp === undefined) return null; // only the reply to the last guess says what was paid
@@ -26,7 +25,7 @@ function ShareLines({ text, guesses }: { text: string; guesses: OneShotDTO['gues
 
 /** What the learner sees once the puzzle is over: the answer, why, the XP and a text to share. */
 export function DailyResult({ dto }: { dto: OneShotDTO }) {
-  const text = shareTextOf(dto);
+  const text = dto.share ?? '';
   const [copy, setCopy] = useState<'idle' | 'done' | 'manual'>('idle');
   const field = useRef<HTMLTextAreaElement>(null);
   const xp = xpLine(dto);

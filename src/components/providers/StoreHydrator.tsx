@@ -9,6 +9,7 @@ import { useContentStore } from '@/store/contentStore';
 import { useProgressStore } from '@/store/progressStore';
 import { useSkillStore } from '@/store/skillStore';
 import { useQuestStore } from '@/store/questStore';
+import { useOnboardingStore } from '@/store/onboardingStore';
 
 /**
  * Server hydration for the stores that mirror the database.
@@ -45,6 +46,8 @@ export function StoreHydrator() {
       queryClient.clear();
       clearStoredAnswers();
       clearPlayStored();
+      // A draft left by the account that signed out must not greet the next one.
+      useOnboardingStore.getState().reset();
     }
   }, [status, userId, queryClient]);
 
