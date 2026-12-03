@@ -1241,6 +1241,35 @@ Admins publish and withdraw announcements at `/admin/announcements`.
 - No reminder is sent before a study day yet; that needs the cron jobs of layer (c).
 - The class timetable that `/chart/timetable` used to show (static rooms and times) is gone from that page; `ChartView` still holds its unused `Timetable` function, which belongs to lane A's chart home.
 
+### Email, newsletter, reminders and scheduled jobs (layer c)
+
+**Email** (`src/lib/email/transport.ts`).
+Every sender calls `sendEmail`; the transport comes from the environment.
+With `RESEND_API_KEY` and `EMAIL_FROM` set it posts to Resend's HTTP API over `fetch` (free tier, no package).
+Without them it runs in log mode: nothing is sent, one masked log line per message, and the last 50 kept in memory for tests.
+Another provider is one more `EmailTransport` and one more branch in `transportFromEnv`.
+
+**Newsletter** (migration `20261212000500_newsletter`, `src/lib/newsletter/`).
+Learners follow skills at `/ping/newsletter` (the ping zone now has inbox and newsletter tabs).
+An admin writes an issue at `/admin/newsletter`: a skill, a title, up to 20 curated links with notes, and a summary, which "Draft from the links with AI" can fill through the existing AI connection for the admin to edit.
+Sending is final: the issue freezes, every follower gets one inbox notification (key `newsletter:<issueId>`), and the first email batch goes out at once.
+`deliverPending` sends the rest in batches of 50 from the cron route.
+Each email is claimed by inserting its `NewsletterDelivery` row before sending, so two overlapping runs never email anyone twice; a crash between claim and send is recorded as a failure, not repeated.
+Every email carries a signed one-click unsubscribe link (HMAC over `AUTH_SECRET`, `/api/newsletter/unsubscribe`) and the `List-Unsubscribe` headers.
+
+**Study reminders** (`src/lib/planner/reminders.ts`).
+Once a day, every learner with study planned today and nothing ticked gets one inbox reminder (kind REMINDER, key `planner:remind:<day>`), never an email.
+
+**Scheduled jobs.**
+
+| Route | What | Suggested schedule |
+|---|---|---|
+| `GET /api/cron/newsletter` | The next batch of newsletter emails. | Every 15 minutes, or hourly on the Hobby plan's limits. |
+| `GET /api/cron/reminders` | The day's study reminders. | Once a day, 02:30 UTC (08:00 IST). |
+
+Both need `Authorization: Bearer $CRON_SECRET` (what Vercel cron sends) and answer 503 while `CRON_SECRET` is unset.
+They are not in `vercel.json` yet: adding them needs the owner's go-ahead, and the Vercel plan's cron limits decide the newsletter schedule.
+
 ## 21. Section 12: careers and recruiters (lane B, 2026-12-04)
 
 ### Careers dataset and the field zone (layers a and b)
