@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { AlertCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { TaskPanel } from './TaskPanel';
-import { CodeEditor, type CodeFile } from './CodeEditor';
+import { ExerciseEditor, type CodeFile } from './ExerciseEditor';
 import { EnglishBlock } from './EnglishBlock';
 import { ExerciseSubmit, type SubmitState } from './ExerciseSubmit';
 import type { SkillExercise } from '@/lib/skills/types';
@@ -88,7 +88,7 @@ export function ExerciseRunner({ skill }: ExerciseRunnerProps) {
 
       <main className="flex-1 p-5 lg:p-8 flex flex-col gap-5 lg:gap-6 min-w-0">
         <div className="flex-1 min-h-[460px]">
-          <CodeEditor
+          <ExerciseEditor
             files={files}
             values={codeValues}
             onChange={onCodeChange}

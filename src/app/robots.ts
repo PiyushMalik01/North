@@ -33,7 +33,6 @@ export default function robots(): MetadataRoute.Robots {
         '/prove',
         '/dive',
         '/trace',
-        '/codespaces',
       ],
     },
     sitemap: `${base}/sitemap.xml`,
