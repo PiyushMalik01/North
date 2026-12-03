@@ -34,6 +34,14 @@ export async function ensureProfile(tx: Tx, userId: string): Promise<void> {
 }
 
 /**
+ * Hold this learner's writes in a queue for the length of the transaction.
+ * Must be called on a transaction client: the lock is released when it ends.
+ */
+export async function lockUser(tx: Tx, userId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`skills:${userId}`}))`;
+}
+
+/**
  * Apply an XP delta, refresh the derived rank, and advance the day streak.
  * XP is floored at zero in the same statement that writes it, so it can never
  * be observed negative.
@@ -43,6 +51,7 @@ export async function applyActivity(
   userId: string,
   args: { action: string; xp?: number; details?: Prisma.InputJsonValue }
 ): Promise<void> {
+  await lockUser(tx, userId);
   const now = new Date();
   const profile = await tx.userProfile.findUniqueOrThrow({
     where: { userId },

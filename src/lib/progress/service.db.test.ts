@@ -42,6 +42,14 @@ describe('applyActivity', () => {
     expect(profile.dayStreak).toBe(1);
   });
 
+  it('keeps every XP write when transactions run at the same time', async () => {
+    const user = await createUser();
+    await prisma.$transaction((tx) => ensureProfile(tx, user.id));
+    await Promise.all(Array.from({ length: 8 }, () => apply(user.id, 10)));
+    const profile = await prisma.userProfile.findUniqueOrThrow({ where: { userId: user.id } });
+    expect(profile.xp).toBe(80);
+  });
+
   it('is what readProgress reports', async () => {
     const user = await createUser();
     await apply(user.id, 1200);
