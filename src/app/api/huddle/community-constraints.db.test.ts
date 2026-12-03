@@ -20,28 +20,28 @@ describe('community schema constraints', () => {
       prisma.award.create({
         data: { giverId: a.id, receiverId: b.id, postId: post.id, kind: 'HELPFUL', ...data },
       });
-    await expect(award({ receiverId: a.id })).rejects.toThrow();
-    await expect(award({ postId: null })).rejects.toThrow();
+    await expect(award({ receiverId: a.id })).rejects.toThrow(/Award_no_self_check/);
+    await expect(award({ postId: null })).rejects.toThrow(/Award_single_target_check/);
     const comment = await prisma.comment.create({
       data: { postId: post.id, authorId: b.id, body: 'x' },
     });
-    await expect(award({ commentId: comment.id })).rejects.toThrow();
+    await expect(award({ commentId: comment.id })).rejects.toThrow(/Award_single_target_check/);
     await award({});
-    await expect(award({})).rejects.toThrow();
+    await expect(award({})).rejects.toThrow(/Unique constraint/);
   });
 
   it('rejects a self block', async () => {
     const { a } = await setup();
     await expect(
       prisma.userBlock.create({ data: { blockerId: a.id, blockedId: a.id } }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(/UserBlock_no_self_check/);
   });
 
   it('allows one automatic report per post', async () => {
     const { post } = await setup();
     const auto = () => prisma.report.create({ data: { postId: post.id, reason: 'SPAM' } });
     await auto();
-    await expect(auto()).rejects.toThrow();
+    await expect(auto()).rejects.toThrow(/Unique constraint/);
   });
 
   it('rejects a repeated clientId in one thread from one sender', async () => {
@@ -52,6 +52,6 @@ describe('community schema constraints', () => {
         data: { threadId: thread.id, senderId: a.id, body: 'hi', clientId: 'k1' },
       });
     await send();
-    await expect(send()).rejects.toThrow();
+    await expect(send()).rejects.toThrow(/Unique constraint/);
   });
 });
