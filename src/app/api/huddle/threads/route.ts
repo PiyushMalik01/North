@@ -35,9 +35,9 @@ export const GET = route(async () => {
 
 export const POST = route(async (req: Request) => {
   const me = await getCurrentUser();
-  const { userIds, name } = startThreadSchema.parse(await readJson(req));
+  const { userIds, name, group } = startThreadSchema.parse(await readJson(req));
   if (userIds.includes(me.id)) throw badRequest('Pick someone other than yourself');
-  const isGroup = userIds.length > 1;
+  const isGroup = !!group || userIds.length > 1;
   const { thread, created } = await prisma.$transaction(async (tx) => {
     if (!isGroup) {
       // One lock per pair, so two simultaneous requests cannot both create a chat.
@@ -66,7 +66,13 @@ export const POST = route(async (req: Request) => {
         type: isGroup ? 'GROUP' : 'DM',
         name: isGroup ? name : null,
         ownerId: isGroup ? me.id : null,
-        participants: { create: [me.id, ...userIds].map((userId) => ({ userId })) },
+        participants: {
+          // The creator made the hub, so their numbers are on the board; everyone else decides for themselves.
+          create: [me.id, ...userIds].map((userId) => ({
+            userId,
+            ...(isGroup && userId === me.id ? { sharesProgress: true } : {}),
+          })),
+        },
       },
       include: threadInclude,
     });
