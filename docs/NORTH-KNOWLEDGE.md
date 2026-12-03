@@ -15,7 +15,8 @@ Section 15 is a snapshot of the end of section 2 and still describes the state a
 Updated 2026-12-03 for "Section 4 - profile, onboarding, recommender" (pull requests #36 to #39, #47, #48 and #50).
 Sections 4, 6, 7, 8, 10 and 11 reflect that work, and items 45 to 52 of section 11 are its known gaps.
 Updated 2026-12-03 for "Section 8 - community completion" (pull requests #42 to #44, #49, #51, #53, #54, #56, #57 and #58).
-Sections 4, 6, 7, 9, 10, 11 and 13 reflect that work; section 17 summarises it.
+Sections 4, 6, 7, 9, 10, 11 and 13 reflect that work.
+Section 17 summarises it.
 
 Companion documents: `GOALS.md` (roadmap), `audit/2026-08-22-audit-and-fix-plan.md` (the August audit), `demo/demo-script.md` (demo walkthrough), `brand/lexicon.md` (vocabulary).
 
@@ -99,7 +100,7 @@ docker-compose.yml dev database and the Piston runner
 |---|---|
 | Feb 2026 | Initial commit; landing page. |
 | May 2026 | Landing redesign (pixel grid, video hero, gold palette); onboarding, diagnostic, dashboard, skill detail, exercise runner, admin AI page. All mock data. |
-| Jun 2026 | Nest redesign; all 12 zones built; content CMS; live database, schema and seed; real auth with roles; content and progress persisted; tests and CI added. |
+| Jun 2026 | Nest redesign; all 13 zones built; content CMS; live database, schema and seed; real auth with roles; content and progress persisted; tests and CI added. |
 | Jul 2026 | UI overhaul to the cream app shell. |
 | 22 Aug 2026 | A full audit found the app largely unauthenticated and its numbers fabricated. One day of fixes followed: route gate, per-handler guards, server-owned XP, encrypted secrets, migrations, real admin APIs, real course catalog, one design system, server-side code grading, the Nor assistant on every page. |
 
@@ -369,11 +370,12 @@ The numbers live in constants or schemas and are the source of truth; this part 
 - **Search and order** (`src/lib/huddle/communities.ts`): the term is at most 50 characters and matches the name or the description, ignoring case, with `%` and `_` taken literally.
   Order is communities the caller has joined first, then member count (most first), then name, then id.
   At most 50 rows come back and there is no paging.
-- **People search** (`src/app/api/huddle/users/route.ts`): the term is 3 to 50 characters, matched against the name; active accounts only, never the caller, never someone who has blocked the caller; by name, 10 rows at most; 15 searches a minute.
+- **People search** (`src/app/api/huddle/users/route.ts`): the term is 3 to 50 characters, matched against the name; active accounts only, never the caller, never someone who has blocked the caller.
+  Results are by name, 10 rows at most, and 15 searches a minute are allowed.
   A row has the id, the name and the college only.
 - **Starting a chat** (`threads/route.ts`, `src/lib/huddle/blocks.ts`): everyone picked must be an active account with no block in either direction, or the answer is the one neutral 403 "You cannot do that." that never says why.
   One person gives a direct chat, and asking again reopens the same one for free.
-  A group (more than one person, or `group: true` for one) needs a name of 1 to 60 characters and takes up to 11 other people, so 12 with the creator (`HUB_MAX_MEMBERS` in `src/lib/huddle/hubs.ts`).
+  A group (more than one person, or `group: true` for one) needs a name of 1 to 60 characters and takes up to 11 other people, so 12 with the creator (`startThreadSchema` in `src/lib/huddle/schemas.ts` caps this at creation; `HUB_MAX_MEMBERS` in `src/lib/huddle/hubs.ts` is enforced when the owner adds people).
   A new thread costs one of 10 an hour.
 - **Blocks** (`blocks/route.ts`, `threads/[id]/messages/route.ts`): a block stops a new chat in both directions.
   A thread with exactly two people, a direct chat or a group down to two, refuses sends when either has blocked the other; a larger group carries on.
@@ -382,7 +384,8 @@ The numbers live in constants or schemas and are the source of truth; this part 
 - **Sending** (`messages/route.ts`): body 1 to 4000 characters, 60 a minute.
   A retry with the same `clientId` from the same sender returns the stored message instead of a second one.
 - **Reply depth** (`src/lib/huddle/depth.ts`): `MAX_REPLY_DEPTH` is 4; a top-level comment is level 1 and a level-4 comment cannot be replied to (400).
-  A reply must be under the same post and not under removed content.
+  The server checks that the parent is on the same post and that the direct parent is not removed (400).
+  Ancestors are not checked.
 - **Awards** (`src/lib/huddle/points.ts`, `src/app/api/huddle/award/route.ts`): kinds `HELPFUL`, `CLEAR` and `KIND`.
   A learner gives at most `AWARDS_PER_DAY` = 3 a UTC day, one per post or comment, never on their own content or removed content.
   Every award pays the receiver `AWARD_POINTS` = 5 social points whatever its kind, in the same transaction.
@@ -392,20 +395,25 @@ The numbers live in constants or schemas and are the source of truth; this part 
   A vote on your own content moves no points.
   There is no cap on points from votes.
 - **Reports** (`report/route.ts`): reasons `SPAM`, `HARASSMENT`, `HATE`, `SELF_PROMO`, `OFF_TOPIC`, `OTHER`, a note up to 500 characters, never on your own content, one report per person per target, 20 a minute.
-- **Upheld-report penalty** (`src/app/api/admin/moderation/route.ts`): when an admin removes reported content, its author loses `REPORT_UPHELD` = 10 social points, once; restoring it gives them back.
+- **Upheld-report penalty** (`src/app/api/admin/moderation/route.ts`): when an admin removes reported content, its author loses `REPORT_UPHELD` = 10 social points, once.
+  Restoring it gives them back.
   Approving a report moves no points.
   The admin queue pages by target, 50 at a time, so a target's report count and automatic flag are always whole.
 - **Automatic first pass** (`src/lib/huddle/moderation.ts`, started with `after()` from the post and comment routes): it runs only when an AI provider is connected.
-  The model judges the new text and may file a report with no reporter (the queue marks it automatic and shows its note) only when it flags the text with a confidence of at least `MIN_CONFIDENCE` = 0.8; there is one automatic report per target.
+  The model judges the new text and may file a report with no reporter (the queue marks it automatic and shows its note) only when it flags the text with a confidence of at least `MIN_CONFIDENCE` = 0.8.
+  There is one automatic report per target.
   It never removes or hides anything, never touches points, never reads chat messages, and cannot fail a post: it waits at most 20 seconds and a failure is logged by name and dropped.
   A human decides every report.
-- **Hubs** (`src/lib/huddle/hubs.ts`, `threads/[id]/{members,sharing,progress}`): a hub is a group chat, at most 12 people.
-  Only the owner adds (up to 11 at once, each active and with no block against the owner, 20 requests a minute) and removes people; the owner cannot remove themselves and uses leave.
-  When the owner leaves, ownership passes to the longest-standing member; when the last person leaves the thread is deleted.
+- **Hubs** (`src/lib/huddle/hubs.ts`, `threads/[id]/{members,sharing,progress}`): a hub is a group chat, at most 12 people (`HUB_MAX_MEMBERS`, enforced when the owner adds people).
+  Only the owner adds (up to 11 at once, each active and with no block against the owner, 20 requests a minute) and removes people.
+  The owner cannot remove themselves and uses leave.
+  When the owner leaves, ownership passes to the longest-standing member.
+  When the last person leaves the thread is deleted.
   Sharing is each member's own switch, off by default.
-  The creator can turn theirs on at creation; nobody can turn on another person's.
+  The creator can turn theirs on at creation.
+  Nobody can turn on another person's.
   The board, visible to every member, shows for each sharing member this UTC week (Monday start): XP earned (net), lessons ticked, tests passed, the stored streak and whether they were active today, plus a team total of XP and tests passed and how many of the members share.
-  A member who does not share shows only a name, and their numbers are never read.
+  A member who does not share is listed with id, name and owner flag and no figures, and their numbers are never read.
 - **Other limits**: 10 posts a minute (title up to 200 characters, body up to 5000) and 30 comments a minute (up to 2000 characters).
   Votes are 120 a minute.
 
@@ -644,6 +652,7 @@ Items 13 to 17, 19, 25 to 27, 30 and 31 were not re-checked on 2026-12-03.
 57. Social points from votes have no cap, and an award cannot be taken back.
 58. Lists are cut, not paged: communities at 50, people search at 10, the chat list at 100 (the last filters blocked pairs after the cut, so a page can come back short).
 59. The play layer that builds on hubs (challenges, streak rules and rewards for a team) is not built; a hub today is a group chat with a progress board.
+60. The report route (`src/app/api/huddle/report/route.ts`) has no database test.
 
 ---
 
@@ -848,12 +857,12 @@ The automatic first pass (`src/lib/huddle/moderation.ts`), the admin queue paged
 A group thread with an owner, with member, sharing and progress board routes, `src/lib/huddle/hubs.ts` and `src/components/huddle/flock`.
 
 **Audit fixes (#42, #44, #58).**
-The server fixes check the post sign-in path more strictly, report AI settings errors without echoing their text, run course completion under the learner lock, answer 400 for an unknown feature flag, keep the last-admin guard right for a suspended admin, and aggregate the activity calendar in SQL.
+The server fixes reject control characters in the post sign-in path, report AI settings errors without echoing their text, run course completion (`completeCourse` in `src/app/api/progress/route.ts`) with the finished-material count and the already-done check inside the transaction, after the lock `ensureProfile` takes, answer 400 for an unknown feature flag, let a suspended admin be demoted even when no other admin is active (the last-admin guard now has tests), and aggregate the activity calendar in SQL.
 The client fixes make admin screens report success only after the server answers, drop a signed-out account's late responses, and clear the query cache on sign-out.
 The zone map moved to `src/constants/zones.ts` (from a component folder), and the two community searches share one `escapeLike` helper.
 
 **Tests (#57).**
-Browser tests `e2e/communities.spec.ts` and `e2e/chat.spec.ts`; database tests for each huddle route.
+Browser tests `e2e/communities.spec.ts` and `e2e/chat.spec.ts`; database tests for the huddle routes except `report` (`src/app/api/huddle/report/route.ts`, which has none).
 
 **Known gaps.**
-See section 11, items 53 to 59.
+See section 11, items 53 to 60.

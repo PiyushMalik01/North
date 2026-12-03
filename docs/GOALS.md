@@ -16,7 +16,7 @@ Audit and remaining work: `docs/audit/2026-08-22-audit-and-fix-plan.md` (this fi
 ## Current State (August 2026, updated 2026-12-03 after the code runner, the coding section, Section 4 and Section 8)
 
 The foundation is no longer missing.
-North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 56 API route handler files, and a signed-in product of 30+ pages across 12 zones on one design system.
+North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 56 API route handler files, and a signed-in product of 30+ pages across 13 zones on one design system.
 
 - [x] Landing page, blog, intro story, dark/light theme system
 - [x] PostgreSQL (Supabase) via Prisma 7, with a versioned migration history
@@ -29,7 +29,9 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
       admin panel, all server-owned
 - [x] Server-side code grading in the Piston runner, a separate container (JavaScript, Python, Java, C, C++), with hidden test cases; `POST /api/grade` answers 503 unless `PISTON_URL` is set.
   Production has no runner configured yet
-- [x] Test suite - 500 unit tests across 41 files, 262 database tests across 33 files, 22 runner tests and 21 Playwright browser tests in 9 files, each run at desktop and phone width (counted on 2026-12-03, the database tests listed but not run; the browser tests are `npm run test:e2e`, local database only); CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Piston, started in the job)
+- [x] Test suite - 500 unit tests across 41 files, 262 database tests across 33 files, 22 runner tests and 21 Playwright browser tests in 9 files, each run at desktop and phone width (counted on 2026-12-03, the database tests listed but not run).
+The browser tests are `npm run test:e2e`, local database only).
+CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Piston, started in the job)
 - [ ] Line coverage was about 9% on 2026-12-01 and has not been re-measured
 - [x] Assessment engine: server-graded skill tests, a passing score completes the skill node, XP scaled by score; written answers marked by the AI or by an admin at `/admin/reviews`
 - [x] Quests counted and paid on the server (`src/lib/quests/`, `/api/quests`)
