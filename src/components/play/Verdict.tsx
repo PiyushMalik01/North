@@ -14,7 +14,7 @@ function xpLine({ xp, practiceXp, correct }: AnswerResult): string {
 
 /** The result of one card, and the one control that moves on. */
 /** Focus goes to the continue control as soon as the answer is shown. */
-export function Verdict({ result, onNext }: { result: AnswerResult; onNext: () => void }) {
+export function Verdict({ result, onNext, busy = false }: { result: AnswerResult; onNext: () => void; busy?: boolean }) {
   const { practiceXp, combo } = result;
   const go = useRef<HTMLButtonElement>(null);
   useEffect(() => go.current?.focus(), []);
@@ -33,12 +33,13 @@ export function Verdict({ result, onNext }: { result: AnswerResult; onNext: () =
         type="button"
         ref={go}
         onKeyDown={(e) => e.repeat && e.preventDefault()}
-        onClick={onNext}
+        aria-disabled={busy}
+        onClick={() => !busy && onNext()}
         aria-label="Continue"
         className="mt-3 flex min-h-11 w-full flex-col items-center justify-center rounded-[14px] bg-[var(--panel-2)] text-[12px] font-semibold text-[var(--ink-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--active)]"
       >
         <ChevronDown size={18} aria-hidden />
-        Tap here or press Enter
+        {busy ? 'Getting your retry...' : 'Tap here or press Enter'}
       </button>
     </div>
   );

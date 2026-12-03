@@ -1,6 +1,7 @@
 'use client';
 
 import { clearStoredAnswers } from '@/components/prove/useStoredState';
+import { clearPlayStored } from '@/components/play/stored';
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from 'next-auth/react';
@@ -43,6 +44,7 @@ export function StoreHydrator() {
       useQuestStore.getState().clear();
       queryClient.clear();
       clearStoredAnswers();
+      clearPlayStored();
     }
   }, [status, userId, queryClient]);
 

@@ -39,7 +39,11 @@ const WHAT: Record<PlayCall, string> = {
 };
 
 /** What to tell the learner for each status and call, and whether trying again can help. */
-export function describeError(error: PlayError, call: PlayCall): { text: string; retry: boolean } {
+export function describeError(
+  error: PlayError,
+  call: PlayCall,
+  skippable = true
+): { text: string; retry: boolean } {
   const what = WHAT[call];
   const kept = call === 'answer' ? ' Your answer was not lost.' : '';
   switch (error.status) {
@@ -50,7 +54,12 @@ export function describeError(error: PlayError, call: PlayCall): { text: string;
     case 404:
       return call === 'load'
         ? { text: 'Could not find your Stack.', retry: true }
-        : { text: 'This card is gone. Skip it to carry on.', retry: false };
+        : {
+            text: skippable
+              ? 'This card is gone. Skip it to carry on.'
+              : 'This card is gone. Go back to the list and pick another.',
+            retry: false,
+          };
     case 409:
       return { text: `Could not ${what}: the card is out of step with the server.${kept}`, retry: true };
     case 429:

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { clockOffsetMs } from '@/components/prove/deadline';
 import type { AnswerResult, IssuedPrompt, JsonValue, OpenedPrompt } from '@/lib/play/types';
 import { PlayError, playRequest } from './api';
+import { retryKey } from './stored';
 
 /** Everything the player knows about the card on screen. */
 export interface Slot {
@@ -28,11 +29,12 @@ const promptUrl = (id: string) => `/api/play/prompts/${id}`;
 export function usePromptSlot(
   id: string | undefined,
   playable = true,
-  onResult?: (result: AnswerResult) => void
+  onResult?: (result: AnswerResult, id: string) => void
 ) {
   const [slot, setSlot] = useState<Slot | null>(null);
   const [openTries, setOpenTries] = useState(0);
-  const sending = useRef(false);
+  // The id being answered: another card's slow answer must never block this one.
+  const sending = useRef<string | null>(null);
   const mine = slot && slot.id === id ? slot : null;
   const resultHook = useRef(onResult);
   useEffect(() => {
@@ -61,10 +63,12 @@ export function usePromptSlot(
 
   const respond = useCallback(
     async (response: JsonValue) => {
-      if (!id || !mine?.opened || sending.current || mine.result) return;
-      sending.current = true;
+      if (!id || !mine?.opened || sending.current === id || mine.result) return;
+      sending.current = id;
       const base = mine;
-      setSlot({ ...base, sending: true, response, error: undefined });
+      // A reply for a card the learner has left must not overwrite the card on screen.
+      const put = (next: Slot) => setSlot((s) => (s && s.id === base.id ? next : s));
+      put({ ...base, sending: true, response, error: undefined });
       try {
         // A 409 means the server lost the open; opening again is safe and keeps the clock.
         const result = await playRequest<AnswerResult>(promptUrl(id), { action: 'answer', response }).catch(
@@ -74,12 +78,12 @@ export function usePromptSlot(
             return playRequest<AnswerResult>(promptUrl(id), { action: 'answer', response });
           }
         );
-        resultHook.current?.(result);
-        setSlot({ ...base, sending: false, response, result });
+        resultHook.current?.(result, base.id);
+        put({ ...base, sending: false, response, result });
       } catch (cause) {
-        setSlot({ ...base, sending: false, response, error: { at: 'answer', cause: cause as PlayError } });
+        put({ ...base, sending: false, response, error: { at: 'answer', cause: cause as PlayError } });
       } finally {
-        sending.current = false;
+        if (sending.current === base.id) sending.current = null;
       }
     },
     [id, mine]
@@ -99,34 +103,95 @@ export type RetryState =
   | { status: 'idle' | 'busy' | 'gone' }
   | { status: 'failed'; error: PlayError };
 
+const read = (key: string) => {
+  try {
+    return window.sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+const write = (key: string, value: string | null) => {
+  try {
+    if (value === null) window.sessionStorage.removeItem(key);
+    else window.sessionStorage.setItem(key, value);
+  } catch {
+    // Storage is blocked: the retry still works, it just cannot be picked up after a reload.
+  }
+};
+
+const askRetry = (of: string) =>
+  playRequest<IssuedPrompt>('/api/play/prompts', { kind: 'PARSONS', retryOf: of });
+
 /**
  * The one retry of a missed PARSONS card: asks for a new prompt and hands its id
  * to `onIssued`. A 409 means there is none, so the control goes away. An answer
  * that lands after the learner moved to another card is dropped.
+ *
+ * The missed card's id is kept in the tab while the retry is open. After a reload,
+ * or a reply that never arrived, asking again returns the same unanswered retry,
+ * so it is picked up here (`resuming` until that is settled) and `onIssued`
+ * hears about it with `resumed` true.
  */
-export function useRetry(id: string | undefined, onIssued: (promptId: string) => void) {
+export function useRetry(
+  id: string | undefined,
+  onIssued: (promptId: string, resumed: boolean) => void,
+  screen: 'stack' | 'arcade'
+) {
+  const key = retryKey(screen);
   const [state, setState] = useState<RetryState & { id?: string }>({ status: 'idle' });
+  const [resuming, setResuming] = useState(() => typeof window !== 'undefined' && read(key) !== null);
   const busy = useRef(false);
+  const issued = useRef(new Set<string>());
   const latest = useRef({ id, onIssued });
   useEffect(() => {
     latest.current = { id, onIssued };
   });
 
+  useEffect(() => {
+    const of = read(key);
+    if (!of) return;
+    let live = true;
+    askRetry(of)
+      .then((got) => {
+        if (!live) return;
+        issued.current.add(got.promptId);
+        latest.current.onIssued(got.promptId, true);
+      })
+      .catch((e: unknown) => {
+        if (e instanceof PlayError && e.status === 409) write(key, null);
+      })
+      .finally(() => live && setResuming(false));
+    return () => {
+      live = false;
+    };
+  }, [key]);
+
   const start = useCallback(async () => {
     if (!id || busy.current) return;
     busy.current = true;
     setState({ status: 'busy', id });
+    write(key, id);
     try {
-      const issued = await playRequest<IssuedPrompt>('/api/play/prompts', { kind: 'PARSONS', retryOf: id });
-      if (latest.current.id === id) latest.current.onIssued(issued.promptId);
+      const got = await askRetry(id);
+      issued.current.add(got.promptId);
+      if (latest.current.id === id) latest.current.onIssued(got.promptId, false);
     } catch (e) {
       const error = e as PlayError;
+      if (error.status === 409) write(key, null);
       setState(error.status === 409 ? { status: 'gone', id } : { status: 'failed', error, id });
     } finally {
       busy.current = false;
     }
-  }, [id]);
+  }, [id, key]);
+
+  /** Tell the hook a prompt was answered: if it was a retry, there is nothing left to pick up. */
+  const answered = useCallback(
+    (promptId: string) => {
+      if (issued.current.has(promptId)) write(key, null);
+    },
+    [key]
+  );
 
   const mine: RetryState = state.id === id ? state : { status: 'idle' };
-  return { state: mine, start };
+  return { state: mine, start, answered, resuming };
 }

@@ -27,9 +27,10 @@ export function PromptBody({ play, retry, onNext, onSkip, children }: Props) {
   const opened = slot?.opened;
   const Card = opened ? CARDS[opened.kind] : undefined;
   const error = slot?.error;
-  const fault = error ? describeError(error.cause, error.at) : null;
+  const fault = error ? describeError(error.cause, error.at, !!onSkip) : null;
   const result = slot?.result;
   // A first miss on PARSONS reveals only where it went wrong; a retry reveals the solution.
+  const retrying = retry.state.status === 'busy';
   const missed = !!result && !result.correct && opened?.kind === 'PARSONS' && 'firstWrong' in (result.reveal as object);
 
   return (
@@ -49,7 +50,7 @@ export function PromptBody({ play, retry, onNext, onSkip, children }: Props) {
           />
         </div>
       )}
-      {result && <Verdict result={result} onNext={onNext} />}
+      {result && <Verdict result={result} onNext={onNext} busy={retrying} />}
       {missed && <RetryControl {...retry} />}
       {fault && (
         <div role="alert" className="mt-4 text-[13.5px] font-semibold text-[var(--ink)]">
@@ -82,7 +83,7 @@ function RetryControl({ state, start }: { state: RetryState; start: () => void }
         onClick={() => state.status !== 'busy' && start()}
         className="min-h-11 rounded-full border border-[var(--line)] bg-[var(--panel-2)] px-5 text-[13px] font-bold text-[var(--ink)] aria-disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--active)]"
       >
-        Try once more, no clock, 2 XP
+        Try once more, no clock
       </button>
       {failed && <p role="alert" className="mt-2 text-[13px] font-semibold text-[var(--ink)]">{failed.text}</p>}
     </div>
