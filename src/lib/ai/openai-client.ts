@@ -128,13 +128,15 @@ export async function createChatStream(
 
 /**
  * One non-streaming JSON reply from the active provider, for server-side jobs
- * such as grading. The ChatGPT backend only streams, so that path joins the
+ * such as grading. `maxTokens` caps the OpenAI path only; the ChatGPT backend
+ * takes no cap, so that path ignores it. The ChatGPT backend only streams, so that path joins the
  * deltas. Throws when no provider is connected or the call fails.
  */
 export async function createJsonCompletion(
   system: string,
   user: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  maxTokens = 800
 ): Promise<string> {
   const cfg = await getAIConfig();
   if (providerFor(cfg) === 'openai' && cfg.openaiApiKey) {
@@ -147,7 +149,7 @@ export async function createJsonCompletion(
           { role: 'user', content: user },
         ],
         response_format: { type: 'json_object' },
-        max_completion_tokens: 800,
+        max_completion_tokens: maxTokens,
       },
       { signal }
     );
