@@ -49,7 +49,7 @@ export function LessonFeedback({ lessonId }: { lessonId: string }) {
   };
 
   const pick = (helpful: boolean) => {
-    if (answer?.helpful === helpful) return;
+    if (busy || answer?.helpful === helpful) return;
     if (helpful) setReason('');
     void send(helpful);
   };
@@ -61,10 +61,10 @@ export function LessonFeedback({ lessonId }: { lessonId: string }) {
           Was this helpful?
         </h2>
         <div className="flex gap-2">
-          <Choice label="Helpful" active={answer?.helpful === true} onClick={() => pick(true)}>
+          <Choice label="Helpful" disabled={busy} active={answer?.helpful === true} onClick={() => pick(true)}>
             <ThumbsUp size={14} />
           </Choice>
-          <Choice label="Not helpful" active={answer?.helpful === false} onClick={() => pick(false)}>
+          <Choice label="Not helpful" disabled={busy} active={answer?.helpful === false} onClick={() => pick(false)}>
             <ThumbsDown size={14} />
           </Choice>
         </div>
@@ -115,11 +115,13 @@ export function LessonFeedback({ lessonId }: { lessonId: string }) {
 
 function Choice({
   label,
+  disabled,
   active,
   onClick,
   children,
 }: {
   label: string;
+  disabled: boolean;
   active: boolean;
   onClick: () => void;
   children: React.ReactNode;
@@ -128,9 +130,10 @@ function Choice({
     <button
       type="button"
       aria-pressed={active}
+      disabled={disabled}
       onClick={onClick}
       className={cn(
-        'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition-colors',
+        'inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs transition-colors disabled:opacity-60',
         active
           ? 'border-[var(--accent)] text-[var(--text-primary)]'
           : 'border-[var(--border-color)] text-[var(--text-secondary)] hover:bg-[var(--surface-1)]'
