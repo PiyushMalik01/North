@@ -12,6 +12,10 @@ export function saveText(name: string, text: string): void {
   const a = document.createElement('a');
   a.href = url;
   a.download = name;
+  // Firefox and Safari only follow a click on an anchor that is in the document.
+  document.body.appendChild(a);
   a.click();
-  URL.revokeObjectURL(url);
+  a.remove();
+  // Revoking at once can cancel the download in those browsers.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
