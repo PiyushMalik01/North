@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
-import { curriculum } from '@/data/curriculum';
+import { curriculum } from '../../../prisma/seeds/data/curriculum';
 import { seedSkills, TREE_SLUG, xpForHours } from '../../../prisma/seeds/skills';
 
 vi.spyOn(console, 'log').mockImplementation(() => {});

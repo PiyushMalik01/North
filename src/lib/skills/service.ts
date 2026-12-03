@@ -7,6 +7,7 @@ import {
   computeStandings,
   computeTiers,
   type GraphNode,
+  NO_FACTS,
   type LearnerFacts,
   type NodeStanding,
 } from '@/lib/skills/state';
@@ -90,7 +91,9 @@ const toGraph = (node: NodeRow): GraphNode => ({
 });
 
 /** What the database has recorded about one learner, for these nodes. */
-async function readFacts(db: Db, userId: string, nodeIds: string[]): Promise<LearnerFacts> {
+async function readFacts(db: Db, userId: string | null, nodeIds: string[]): Promise<LearnerFacts> {
+  // A signed-out visitor has no facts: the tree reads as untouched.
+  if (!userId) return NO_FACTS;
   const [lessons, progress] = await Promise.all([
     db.userContentProgress.findMany({
       where: { userId, content: { skillId: { in: nodeIds } } },
@@ -136,7 +139,7 @@ function summarise(
  * The nodes of these trees, grouped by tree, with this learner's standing on
  * each. Three queries however many trees are asked for.
  */
-async function standingsFor(db: Db, userId: string, treeIds: string[]) {
+async function standingsFor(db: Db, userId: string | null, treeIds: string[]) {
   const rows = await db.skillNode.findMany({
     where: { treeId: { in: treeIds }, ...ACTIVE },
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
@@ -213,34 +216,39 @@ export async function readTrees(userId: string, kind?: TreeKind): Promise<SkillT
   });
 }
 
+/** Trees a signed-out visitor may read: published and owned by the platform.
+ *  A college's tree is for its members, so it is never served without a session. */
+const PUBLIC_TREE = { published: true, ownerType: 'PLATFORM' } as const;
+
 /**
  * Find a node by its id or by its slug. Slugs repeat across trees, so a slug
  * can be narrowed with the tree's slug; without one, the first tree wins.
+ * With `publicOnly` the search is limited to what a visitor may read.
  */
-async function findNode(ref: string, treeSlug?: string) {
-  const visible = { ...ACTIVE, tree: { published: true } };
+async function findNode(ref: string, treeSlug?: string, publicOnly = false) {
+  const tree = publicOnly ? PUBLIC_TREE : { published: true };
   const byId = await prisma.skillNode.findFirst({
-    where: { id: ref, ...visible },
+    where: { id: ref, ...ACTIVE, tree },
     select: { id: true, treeId: true },
   });
   if (byId) return byId;
   return prisma.skillNode.findFirst({
-    where: {
-      slug: ref,
-      ...ACTIVE,
-      tree: { published: true, ...(treeSlug ? { slug: treeSlug } : {}) },
-    },
+    where: { slug: ref, ...ACTIVE, tree: { ...tree, ...(treeSlug ? { slug: treeSlug } : {}) } },
     orderBy: [{ tree: { sortOrder: 'asc' } }, { id: 'asc' }],
     select: { id: true, treeId: true },
   });
 }
 
+/**
+ * One node in full. Pass `null` for a signed-out visitor: the content is the
+ * same, and the state is that of someone who has not started.
+ */
 export async function readNode(
-  userId: string,
+  userId: string | null,
   ref: string,
   treeSlug?: string
 ): Promise<SkillNodeDetail> {
-  const found = await findNode(ref, treeSlug);
+  const found = await findNode(ref, treeSlug, userId === null);
   if (!found) throw notFound('Skill not found');
 
   const [node, { byId }, done] = await Promise.all([
@@ -273,10 +281,12 @@ export async function readNode(
       },
     }),
     standingsFor(prisma, userId, [found.treeId]),
-    prisma.userContentProgress.findMany({
-      where: { userId, content: { skillId: found.id } },
-      select: { contentId: true },
-    }),
+    userId
+      ? prisma.userContentProgress.findMany({
+          where: { userId, content: { skillId: found.id } },
+          select: { contentId: true },
+        })
+      : [],
   ]);
 
   const summary = byId.get(found.id)!;
@@ -427,4 +437,16 @@ export async function setLesson(
   });
 
   return node.id;
+}
+
+/** Slugs of every skill a signed-out visitor can open, for the sitemap. The
+ *  same rule as the public page, so the two can never disagree. */
+export async function listPublicSlugs(): Promise<{ slug: string; hasExercise: boolean }[]> {
+  const nodes = await prisma.skillNode.findMany({
+    where: { ...ACTIVE, tree: PUBLIC_TREE },
+    orderBy: [{ tree: { sortOrder: 'asc' } }, { sortOrder: 'asc' }],
+    select: { slug: true, exercise: true },
+    take: 2000,
+  });
+  return nodes.map((n) => ({ slug: n.slug, hasExercise: parseExercise(n.exercise) !== null }));
 }

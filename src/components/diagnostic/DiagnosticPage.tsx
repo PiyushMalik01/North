@@ -5,28 +5,29 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowRight, Check, Lock, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import {
-  branches,
-  curriculum,
-  type CurriculumBranch,
-  type CurriculumSkill,
-} from '@/data/curriculum';
-import { SkipChallengeModal } from './SkipChallengeModal';
+import { skipChallenges } from '@/data/skip-challenges';
+import { useSkillStore, primaryTree } from '@/store/skillStore';
+import { SkipChallengeModal, type SkipSkill } from './SkipChallengeModal';
 
 export function DiagnosticPage() {
   const [provedSlugs, setProvedSlugs] = useState<Set<string>>(new Set());
-  const [activeSkill, setActiveSkill] = useState<CurriculumSkill | null>(null);
+  const [activeSkill, setActiveSkill] = useState<SkipSkill | null>(null);
+  const tree = useSkillStore((s) => primaryTree(s.trees));
 
   const grouped = useMemo(() => {
-    const out: { branch: CurriculumBranch; skills: CurriculumSkill[] }[] = [];
-    for (const b of branches) {
-      const s = curriculum.filter(
-        (c) => c.branch === b.name && c.skipChallenge,
-      );
-      if (s.length > 0) out.push({ branch: b.name, skills: s });
+    // Names and branches come from the tree; only the questions are local.
+    const out: { branch: string; skills: SkipSkill[] }[] = [];
+    for (const b of tree?.branches ?? []) {
+      const skills = (tree?.nodes ?? []).flatMap((n) => {
+        const skipChallenge = skipChallenges[n.slug];
+        return n.branchId === b.id && skipChallenge
+          ? [{ slug: n.slug, name: n.name, description: n.description, skipChallenge }]
+          : [];
+      });
+      if (skills.length > 0) out.push({ branch: b.name, skills });
     }
     return out;
-  }, []);
+  }, [tree]);
 
   const provedCount = provedSlugs.size;
 
@@ -48,8 +49,8 @@ export function DiagnosticPage() {
           Skip what you already know
         </h1>
         <p className="mt-4 text-[15px] text-[var(--text-secondary)] leading-relaxed max-w-[52ch]">
-          Pick any skill, take the 4-question check. Get 3 right and we mark it
-          as known. No remedial chapters, no pretending you don&apos;t know things you do.
+          Pick any skill, take the 4-question check. Get 3 right and it is marked as known for this
+          session. No remedial chapters, no pretending you don&apos;t know things you do.
         </p>
 
         {provedCount > 0 && (
@@ -93,7 +94,7 @@ export function DiagnosticPage() {
                         'border transition-colors duration-150',
                         isProved
                           ? 'border-[var(--skill-completed)]/30 bg-[var(--skill-completed)]/5 cursor-default'
-                          : 'border-[var(--border-color)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-1)]',
+                          : 'border-[var(--border-color)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-1)]'
                       )}
                     >
                       <div className="min-w-0">
@@ -151,8 +152,8 @@ export function DiagnosticPage() {
           </span>
         </div>
         <p className="text-xs text-[var(--text-muted)] leading-relaxed max-w-[52ch]">
-          The remaining skills will have skip checks shortly. For now, take the
-          lessons — they&apos;re tight.
+          The remaining skills will have skip checks shortly. For now, take the lessons. They are
+          tight.
         </p>
       </motion.section>
 
@@ -162,7 +163,7 @@ export function DiagnosticPage() {
           href="/skills"
           className="text-sm text-[var(--text-muted)] hover:text-[var(--text-secondary)] transition-colors"
         >
-          I&apos;m new to all of this — start me at the top →
+          I&apos;m new to all of this, start me at the top
         </Link>
         <Link
           href="/dashboard"
@@ -170,11 +171,11 @@ export function DiagnosticPage() {
             'group inline-flex items-center gap-1.5',
             'h-10 px-4 rounded-lg text-sm font-medium',
             'bg-[var(--accent)] text-[var(--accent-fg)]',
-            'hover:bg-[var(--accent-hover)] transition-colors',
+            'hover:bg-[var(--accent-hover)] transition-colors'
           )}
         >
           <Sparkles size={14} strokeWidth={2.25} />
-          Done — open my dashboard
+          Done, open my dashboard
         </Link>
       </div>
 

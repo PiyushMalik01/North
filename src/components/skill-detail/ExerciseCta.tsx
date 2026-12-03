@@ -4,11 +4,11 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowRight, Code2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { ExerciseSpec } from '@/data/curriculum';
+import type { SkillExercise } from '@/lib/skills/types';
 
 interface ExerciseCtaProps {
   skillSlug: string;
-  exercise: ExerciseSpec;
+  exercise: SkillExercise;
 }
 
 export function ExerciseCta({ skillSlug, exercise }: ExerciseCtaProps) {
@@ -19,7 +19,7 @@ export function ExerciseCta({ skillSlug, exercise }: ExerciseCtaProps) {
       transition={{ duration: 0.4, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
       className={cn(
         'rounded-xl p-6 lg:p-8',
-        'bg-[var(--card)] border border-[var(--border-color)]',
+        'bg-[var(--card)] border border-[var(--border-color)]'
       )}
     >
       <div className="flex items-center gap-2 mb-4">
@@ -48,7 +48,7 @@ export function ExerciseCta({ skillSlug, exercise }: ExerciseCtaProps) {
 
       <div className="mt-7 flex items-center justify-between flex-wrap gap-3">
         <p className="text-[11px] text-[var(--text-muted)]">
-          Opens a workspace inside this skill — no copy-paste, with an English block on submit.
+          Opens a workspace inside this skill, with no copy-paste and an English block on submit.
         </p>
         <Link
           href={`/skills/${skillSlug}/exercise`}
@@ -58,7 +58,7 @@ export function ExerciseCta({ skillSlug, exercise }: ExerciseCtaProps) {
             'text-sm font-medium',
             'bg-[var(--accent)] text-[var(--accent-fg)]',
             'hover:bg-[var(--accent-hover)] transition-colors duration-150',
-            'active:translate-y-px',
+            'active:translate-y-px'
           )}
         >
           Open the workspace

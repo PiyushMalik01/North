@@ -4,10 +4,18 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, X, ArrowRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { CurriculumSkill, SkipChallenge } from '@/data/curriculum';
+import type { SkipChallenge } from '@/data/skip-challenges';
+
+/** A skill that has a skip check, with the check attached. */
+export interface SkipSkill {
+  slug: string;
+  name: string;
+  description: string;
+  skipChallenge: SkipChallenge;
+}
 
 interface SkipChallengeModalProps {
-  skill: CurriculumSkill;
+  skill: SkipSkill;
   open: boolean;
   onClose: () => void;
   onPass: (skillSlug: string) => void;
@@ -248,7 +256,7 @@ function ResultView({
   onPass,
   onClose,
 }: {
-  skill: CurriculumSkill;
+  skill: SkipSkill;
   challenge: SkipChallenge;
   correctCount: number;
   passed: boolean;

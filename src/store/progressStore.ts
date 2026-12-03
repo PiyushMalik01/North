@@ -85,6 +85,9 @@ interface ProgressState extends ServerProgress, LocalProgress {
    *  persisted data belongs to a different account — otherwise one person's
    *  progress leaks into the next on a shared browser. */
   hydrate: (userId: string) => Promise<void>;
+  /** Take a snapshot the server returned with some other write, so XP and
+   *  streak update without a second request. */
+  absorb: (snapshot: ProgressResponse) => void;
   /** Drop everything on sign-out. */
   clear: () => void;
 
@@ -146,6 +149,8 @@ export const useProgressStore = create<ProgressState>()(
             hydrated: !!snapshot,
           });
         },
+
+        absorb: (snapshot) => set(applySnapshot(snapshot)),
 
         clear: () => set({ ...EMPTY_SERVER, ...EMPTY_LOCAL, ownerId: null, hydrated: false }),
 

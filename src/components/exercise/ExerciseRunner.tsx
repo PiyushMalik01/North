@@ -9,10 +9,10 @@ import { TaskPanel } from './TaskPanel';
 import { CodeEditor, type CodeFile } from './CodeEditor';
 import { EnglishBlock } from './EnglishBlock';
 import { ExerciseSubmit, type SubmitState } from './ExerciseSubmit';
-import type { CurriculumSkill } from '@/data/curriculum';
+import type { SkillExercise } from '@/lib/skills/types';
 
 interface ExerciseRunnerProps {
-  skill: CurriculumSkill;
+  skill: { slug: string; name: string; exercise: SkillExercise };
 }
 
 const MIN_WORDS = 100;
