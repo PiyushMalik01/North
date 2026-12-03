@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Bot, Save, RotateCcw, KeyRound, Link2, Unlink, ShieldAlert } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -55,32 +55,28 @@ export default function AiSettings() {
     setDraft(next);
   }, []);
 
+  const mounted = useRef(true);
+
   const load = useCallback(async () => {
     const data = await adminGet<AiStatus>('/api/ai/status').catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : 'Could not read the AI configuration.');
+      if (mounted.current) {
+        setError(err instanceof Error ? err.message : 'Could not read the AI configuration.');
+      }
       return null;
     });
-    if (data) {
+    if (data && mounted.current) {
       apply(data);
       setError(null);
     }
   }, [apply]);
 
   useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      const data = await adminGet<AiStatus>('/api/ai/status').catch((err: unknown) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Could not read the AI configuration.');
-        }
-        return null;
-      });
-      if (data && !cancelled) apply(data);
-    })();
+    mounted.current = true;
+    void load();
     return () => {
-      cancelled = true;
+      mounted.current = false;
     };
-  }, [apply]);
+  }, [load]);
 
   const dirty = draft.model !== saved.model || draft.temperature !== saved.temperature;
 
