@@ -24,7 +24,7 @@ export function normalizeEmail(email: string): string {
 const googleId = process.env.GOOGLE_CLIENT_ID?.trim();
 const googleSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 
-/** Only offer Google when it is actually configured — otherwise the button 500s. */
+/** Only offer Google when it is actually configured - otherwise the button 500s. */
 const googleEnabled = !!(googleId && googleSecret);
 
 const providers: NextAuthConfig['providers'] = [
@@ -88,7 +88,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         select: { role: true, status: true },
       });
 
-      // Deleted or suspended — drop the session entirely.
+      // Deleted or suspended - drop the session entirely.
       if (!dbUser || dbUser.status === 'SUSPENDED') return null;
 
       token.role = dbUser.role;

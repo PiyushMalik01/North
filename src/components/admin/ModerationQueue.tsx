@@ -1,12 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
-import Link from 'next/link';
-import { Check, Trash2, Flag, MessageSquare, FileText, Undo2, ExternalLink } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { ModerationItemCard } from '@/components/admin/ModerationItemCard';
 import { AdminHeader } from '@/components/admin/AdminHeader';
-import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
@@ -19,111 +17,8 @@ import {
 
 type TabValue = 'PENDING' | 'APPROVED' | 'REMOVED';
 
-const SEVERE = new Set(['HARASSMENT', 'HATE']);
-
-function ReasonBadge({ reason }: { reason: string }) {
-  return (
-    <Badge variant={SEVERE.has(reason) ? 'destructive' : 'outline'}>
-      {reason.toLowerCase().replace('_', ' ')}
-    </Badge>
-  );
-}
-
-function ItemCard({
-  item,
-  busy,
-  onResolve,
-}: {
-  item: ModerationItem;
-  busy: boolean;
-  onResolve: (item: ModerationItem, action: 'approve' | 'remove' | 'restore') => void;
-}) {
-  return (
-    <Card>
-      <CardContent className="pt-4">
-        <div className="flex flex-wrap items-center gap-2 text-sm">
-          {item.kind === 'post' ? (
-            <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
-          ) : (
-            <MessageSquare className="h-4 w-4 shrink-0 text-muted-foreground" />
-          )}
-          <span className="font-medium text-foreground">{item.author}</span>
-          {item.reasons.map((r) => (
-            <ReasonBadge key={r} reason={r} />
-          ))}
-          <span className="flex items-center gap-1 text-muted-foreground">
-            <Flag className="h-3.5 w-3.5" />
-            {item.reports}
-          </span>
-          {item.removed && <Badge variant="destructive">removed</Badge>}
-          <time
-            dateTime={item.firstReportedAt}
-            className="ml-auto text-xs text-muted-foreground"
-            title={new Date(item.firstReportedAt).toLocaleString()}
-          >
-            {new Date(item.firstReportedAt).toLocaleDateString()}
-          </time>
-        </div>
-
-        <p className="mt-2 line-clamp-3 text-sm italic text-muted-foreground">
-          &ldquo;{item.excerpt}&rdquo;
-        </p>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {item.status === 'PENDING' && !item.removed ? (
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() => onResolve(item, 'approve')}
-                className="gap-1.5"
-              >
-                <Check className="h-3.5 w-3.5" />
-                Keep
-              </Button>
-              <Button
-                size="sm"
-                variant="destructive"
-                disabled={busy}
-                onClick={() => onResolve(item, 'remove')}
-                className="gap-1.5"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-                Remove
-              </Button>
-            </>
-          ) : item.removed ? (
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={busy}
-              onClick={() => onResolve(item, 'restore')}
-              className="gap-1.5"
-            >
-              <Undo2 className="h-3.5 w-3.5" />
-              Restore
-            </Button>
-          ) : (
-            <Badge variant="outline" className="border-emerald-600 text-emerald-600">
-              kept
-            </Badge>
-          )}
-
-          {item.postId && (
-            <Link
-              href={`/huddle/post/${item.postId}`}
-              className="ml-auto inline-flex items-center gap-1 text-xs text-muted-foreground transition-opacity hover:opacity-70"
-            >
-              View in context
-              <ExternalLink className="h-3 w-3" />
-            </Link>
-          )}
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
+const fail = (err: unknown) =>
+  err instanceof Error ? err.message : 'Could not load the moderation queue.';
 
 /** Backed by the `Report` table. Approve and Remove change the database. */
 export default function ModerationQueue() {
@@ -131,33 +26,26 @@ export default function ModerationQueue() {
   const [tab, setTab] = useState<TabValue>('PENDING');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [reloads, setReloads] = useState(0);
 
-  const load = useCallback(async (status: TabValue) => {
-    const body = await adminGet<ModerationResponse>(
-      `/api/admin/moderation?status=${status}`
-    ).catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : 'Could not load the moderation queue.');
-      return null;
-    });
-    if (body) {
-      setData(body);
-      setError(null);
-    }
-  }, []);
+  const tabRef = useRef(tab);
+  const reloadsRef = useRef(reloads);
+  useEffect(() => {
+    tabRef.current = tab;
+    reloadsRef.current = reloads;
+  }, [tab, reloads]);
 
-  // The fetch is inlined rather than calling `load` directly, so no state is
-  // written synchronously in the effect body.
+  // The fetch lives in the effect so no state is written synchronously in its body.
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const body = await adminGet<ModerationResponse>(
-        `/api/admin/moderation?status=${tab}`
-      ).catch((err: unknown) => {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Could not load the moderation queue.');
+      const body = await adminGet<ModerationResponse>(`/api/admin/moderation?status=${tab}`).catch(
+        (err: unknown) => {
+          if (!cancelled) setError(fail(err));
+          return null;
         }
-        return null;
-      });
+      );
       if (body && !cancelled) {
         setData(body);
         setError(null);
@@ -166,7 +54,24 @@ export default function ModerationQueue() {
     return () => {
       cancelled = true;
     };
-  }, [tab]);
+  }, [tab, reloads]);
+
+  async function loadMore() {
+    if (!data?.nextCursor) return;
+    const asked = { tab, reloads };
+    setLoadingMore(true);
+    const body = await adminGet<ModerationResponse>(
+      `/api/admin/moderation?status=${tab}&cursor=${encodeURIComponent(data.nextCursor)}`
+    ).catch((err: unknown) => {
+      setError(fail(err));
+      return null;
+    });
+    setLoadingMore(false);
+    // The admin switched tab or resolved something meanwhile: the list moved on.
+    if (!body || asked.tab !== tabRef.current || asked.reloads !== reloadsRef.current) return;
+    setError(null);
+    setData({ ...body, items: [...data.items, ...body.items] });
+  }
 
   async function resolve(item: ModerationItem, action: 'approve' | 'remove' | 'restore') {
     setBusy(item.key);
@@ -181,7 +86,7 @@ export default function ModerationQueue() {
     toast.success(
       action === 'remove' ? 'Content removed' : action === 'restore' ? 'Content restored' : 'Kept'
     );
-    await load(tab);
+    setReloads((n) => n + 1);
   }
 
   const counts = data?.counts;
@@ -217,7 +122,7 @@ export default function ModerationQueue() {
             {data && data.items.length === 0 && (
               <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">
                 {t === 'PENDING'
-                  ? 'Nothing pending — the queue is clear.'
+                  ? 'Nothing pending - the queue is clear.'
                   : t === 'APPROVED'
                     ? 'Nothing has been kept yet.'
                     : 'Nothing has been removed yet.'}
@@ -225,13 +130,24 @@ export default function ModerationQueue() {
             )}
 
             {data?.items.map((item) => (
-              <ItemCard
+              <ModerationItemCard
                 key={item.key}
                 item={item}
                 busy={busy === item.key}
                 onResolve={(i, action) => void resolve(i, action)}
               />
             ))}
+
+            {data?.nextCursor && (
+              <Button
+                variant="outline"
+                className="w-full"
+                disabled={loadingMore}
+                onClick={() => void loadMore()}
+              >
+                {loadingMore ? 'Loading...' : 'Load more'}
+              </Button>
+            )}
           </TabsContent>
         ))}
       </Tabs>

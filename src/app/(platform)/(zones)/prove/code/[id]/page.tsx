@@ -13,5 +13,5 @@ export default async function CodeChallengePage({
   const { id } = await params;
   const challenge = getChallengePublic(id);
   if (!challenge) notFound();
-  return <CodeChallenge challenge={challenge} gradingEnabled={graderEnabled()} />;
+  return <CodeChallenge key={challenge.id} challenge={challenge} gradingEnabled={graderEnabled()} />;
 }

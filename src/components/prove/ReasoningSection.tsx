@@ -18,10 +18,12 @@ const OWN_WORDS = 'Please type this in your own words. Pasting and dropping text
 interface ReasoningSectionProps {
   attemptId: string;
   section: OpenedSection;
+  /** Whether this attempt has a coding section, which changes how much this part counts. */
+  hasCoding: boolean;
   onSubmit: (text: string) => Promise<boolean>;
 }
 
-export function ReasoningSection({ attemptId, section, onSubmit }: ReasoningSectionProps) {
+export function ReasoningSection({ attemptId, section, hasCoding, onSubmit }: ReasoningSectionProps) {
   const [text, setText] = useStoredState<string>(
     answersKey(attemptId, 'REASONING'),
     '',
@@ -46,7 +48,7 @@ export function ReasoningSection({ attemptId, section, onSubmit }: ReasoningSect
           {section.questions[0]?.prompt}
         </label>
         <p className="text-[12.5px] leading-[1.5] text-[var(--ink-2)]">
-          Explain it the way you would to a classmate. This part counts for half of your score, so
+          Explain it the way you would to a classmate. This part counts for {hasCoding ? 'the largest part' : 'half'} of your score, so
           use your own words: pasting into this box is turned off.
         </p>
         <textarea

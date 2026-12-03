@@ -6,16 +6,17 @@
 **Last audited**: 2026-08-22, after merging the design-system branch into main.
 Every box below was checked by reading the code, not from memory.
 The state sections were brought up to date on 2026-12-03 after "Section 2 - Assessment engine" (pull requests #21 to #30).
+They were updated again on 2026-12-03 after "Section 3 - code runner and coding section" (pull requests #32 to #35, #40, #41, #45, #46 and #52).
 A box is ticked only when the feature actually runs; partial work is left unticked with a note saying what exists and what is missing.
 
 Audit and remaining work: `docs/audit/2026-08-22-audit-and-fix-plan.md` (this file lives in `docs/` too).
 
 ---
 
-## Current State (August 2026, updated 2026-12-03 after Section 4)
+## Current State (August 2026, updated 2026-12-03 after the code runner, the coding section and Section 4)
 
 The foundation is no longer missing.
-North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 41 API route handler files, and a signed-in product of 30+ pages across 12 zones on one design system.
+North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 53 API route handler files, and a signed-in product of 30+ pages across 12 zones on one design system.
 
 - [x] Landing page, blog, intro story, dark/light theme system
 - [x] PostgreSQL (Supabase) via Prisma 7, with a versioned migration history
@@ -26,8 +27,9 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
 - [x] Shared design system - `src/components/app/ui` drives every zone
 - [x] Real data flow for progress, XP, streaks, the activity log, and the
       admin panel, all server-owned
-- [x] Server-side code grading in the Piston runner (JavaScript, Python, Java, C, C++), with hidden test cases; `POST /api/grade` answers 503 unless `PISTON_URL` is set
-- [x] Test suite - 468 unit tests across 36 files (run on 2026-12-03, after Section 4), 182 database tests across 22 files (CI run on `485d667`), and 12 Playwright browser tests in 6 files, each run at desktop and phone width (`npm run test:e2e`, local database only); CI runs `Verify` and `Browser tests`
+- [x] Server-side code grading in the Piston runner, a separate container (JavaScript, Python, Java, C, C++), with hidden test cases; `POST /api/grade` answers 503 unless `PISTON_URL` is set.
+  Production has no runner configured yet
+- [x] Test suite - 496 unit tests across 40 files, 239 database tests across 31 files, 22 runner tests and 14 Playwright browser tests in 7 files, each run at desktop and phone width (all counted on 2026-12-03; the browser tests are `npm run test:e2e`, local database only); CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Piston, started in the job)
 - [ ] Line coverage was about 9% on 2026-12-01 and has not been re-measured
 - [x] Assessment engine: server-graded skill tests, a passing score completes the skill node, XP scaled by score; written answers marked by the AI or by an admin at `/admin/reviews`
 - [x] Quests counted and paid on the server (`src/lib/quests/`, `/api/quests`)
@@ -42,11 +44,17 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
 - [x] Section 4, feature 2c - known skills and the five-question placement check (merged 2026-12-03, #39); a pass skips prerequisites and pays no XP
 - [x] Section 4, feature 2d - optional personality steps in onboarding and the onboarding gate (merged 2026-12-03, #48); the public cached skill pages are not gated
 - [ ] The shared database needs `npm run db:seed` (skills, questions, quests) from the owner's side, or skill tests have no questions
-- [ ] Skill tests have no coding section until the code runner exists (Section 3 of the work plan)
-- [ ] The exercise runner submits nowhere. The diagnostic page now redirects to prove
+- [x] Skill tests have a coding section (relative weight 40), dealt only where a runner is configured and the skill has a challenge; so far only `js-modern` has one
+- [x] One shared code editor, one paste policy, and `/codespaces` redirects to `/prove/code`
+- [x] Every graded code submission is kept (latest 30 per learner and challenge), with a History panel, Load and Download on the challenge screen
+- [x] The exercise page is a practice space with a sandboxed live preview; it grades nothing and awards nothing
+- [ ] Production has no code runner.
+  Where to host one is undecided and it must be free; until then grading and the coding section are off there
+- [ ] Coding challenges for skills other than `js-modern`
+- [ ] A browser test for the coding section of a skill test (the browser CI job has no runner)
 
 **Biggest remaining gap**: the drift feed, events, the job market and the leaderboard page still
-read from static modules rather than the database, and skill tests have no coding section.
+read from static modules rather than the database, and production has no code runner.
 See Milestone 4, 9 and 10.
 
 ---
@@ -59,7 +67,7 @@ See Milestone 4, 9 and 10.
 - [x] Set up database connection and environment variables
 - [x] Install ORM (Prisma 7)
 - [x] Create initial schema: `User`, `Account`, `Session` tables
-- [x] Run first migration - eight migrations, including RLS, integrity constraints and the skill, rate limit and assessment tables
+- [x] Run first migration - eleven migrations, including RLS, integrity constraints, the skill, rate limit and assessment tables, and the code submission history columns
 - [x] Seed script for development data
 
 ### 0.2 - Authentication
@@ -179,39 +187,49 @@ A new account reads 0 rather than a flattering constant, and local-only state is
 - [x] `AssessmentResult` table
 - [x] Coding challenges with hidden test cases (`src/lib/grader/testbank.ts`, server-only); each names its skill
 - [x] `Question`, `AssessmentSection`, `AssessmentAttempt`, `AttemptSection` and `CodeSubmission` tables, and `AssessmentType.SKILL` (migration `20261204000000_assessment_engine`)
+- [x] `CodeSubmission` keeps every graded submission with its language and counts (migration `20261205000100_code_submission_history`)
 - [x] Seed data: 350 questions for the 25 skills (6 quiz, 6 rapid-fire, 2 reasoning each) in `prisma/seeds/data/questions/`, loaded by `prisma/seeds/questions.ts`
 
 ### 4.2 - Assessment API
-- [x] `POST /api/grade` - grades a submission and returns the verdict
+- [x] `POST /api/grade` - grades a submission in one of five languages and returns the verdict; 503 and nothing written if the runner is off or down
+- [x] `GET /api/grade/history?challengeId=` and `GET /api/grade/history/[id]` - the caller's own submissions, newest first, at most 30, with the source on the second
 - [x] Grading logic - the submission runs against the test cases in a sandbox
 - [x] Pass/fail determination - every test must pass
 - [x] XP awarded on first pass, through the same `applyActivity` path as everything else
-- [x] `GET` and `POST /api/assessments`, `GET /api/assessments/attempts/[id]` and `POST /api/assessments/attempts/[id]/sections` (open and submit a section); answers are never sent before grading
-- [x] Server grading in `src/lib/assessments/`: weighted score rounded down, pass at `SkillNode.passPercent` (70 by default), attempts expire after two hours
+- [x] `GET` and `POST /api/assessments`, `GET /api/assessments/attempts/[id]` and `POST /api/assessments/attempts/[id]/sections` (open, run or submit a section); answers are never sent before grading
+- [x] Server grading in `src/lib/assessments/`: weighted average over the sections the attempt has, rounded down, pass at `SkillNode.passPercent` (70 by default), attempts expire after two hours
 - [x] Auto-complete a skill node on pass, with XP scaled by the best passing score
 - [x] AI rubric for written answers (`rubric.ts`); below 0.7 confidence, or with no AI connected, the answer waits for an admin at `/admin/reviews` (`/api/admin/assessments/reviews`)
-- [x] Code similarity signal: a fingerprint of each passing code submission, written from `/api/grade`; no screen shows it
+- [x] Coding section in a skill test: open, run (sample tests only, 20 a minute) and submit (final); not submittable while the runner is down
+- [x] Code similarity signal: a fingerprint of each passing code submission, written by `/api/grade` and by the coding section; no screen shows it
 
 ### 4.3 - Assessment Pages
 - [x] Challenge list (`/prove/code`) and challenge page (`/prove/code/[id]`)
-- [x] Coding exercise page with Monaco (`/skills/[slug]/exercise`)
+- [x] Practice page with Monaco and a sandboxed live preview (`/skills/[slug]/exercise`); it grades nothing
+- [x] History, Load and Download on the challenge page
+- [x] Coding section in the test runner and on the result page
 - [x] Results: per-test verdict, captured console output, runtime errors
 - [x] Skill test list in the prove zone, the test runner at `/prove/test/[skill]`, the result page, and "Take the test" on the skill page
 - [x] Review queue for written answers (`/admin/reviews`)
 
 ### 4.4 - Code Execution
 - [x] Server-side execution in the Piston runner (its own container), and a test case runner
-- [x] Compare standard output with the expected output, ignoring only ``, trailing spaces and trailing blank lines
-- [ ] Production runner host, behind a proxy that checks `PISTON_TOKEN`
+- [x] `npm run runner:up` for a local runner, `npm run test:runner` against it, and a `Runner tests` job in CI
+- [x] Compare standard output with the expected output, ignoring only `
+`, trailing spaces and trailing blank lines
+- [ ] Production runner host, behind a proxy that checks `PISTON_TOKEN`; the host is undecided and must be free
 
 **Done when**: Users can take coding and quiz assessments, get graded, and have skills auto-complete on pass.
-**Status**: met for quiz, rapid-fire and written sections; the coding section waits for the code runner.
-A skill test has three sections (quiz 25, rapid-fire 25, reasoning 50) and `CODING` exists in the schema but the engine ignores it.
-Coding challenges are graded for real and pay XP, but passing one does not complete a skill node.
+**Status**: met in code.
+In production the coding parts are off until a runner is hosted.
+A skill test has quiz 25, rapid-fire 25 and reasoning 50, plus coding 40 when a runner is configured and the skill has a challenge; the weights are relative, so a test scores the sections it was dealt.
+Only `js-modern` has a challenge today.
+Coding challenges are graded for real and pay XP, but passing one outside a test does not complete a skill node.
 Reviewers are admins only.
-A submission runs in the Piston runner, a separate container, in JavaScript, Python, Java, C or C++, with a wall-clock limit, a memory cap and no network, so an infinite loop cannot hang the request.
+A submission runs in the Piston runner, a separate container, in JavaScript, Python, Java, C or C++, with limits on time, memory, processes and output and no network inside a job, so an infinite loop cannot hang the request.
+The paste block in a test is a deterrent, not a guarantee.
 Hidden test cases and their expected values never leave the server, so answers cannot be hard-coded to the visible checks.
-The `Grader` interface keeps the runner swappable; the remaining work is a production runner host.
+The `Grader` interface keeps the runner swappable; the remaining work is a production runner host and challenges for more skills.
 
 ---
 
@@ -333,6 +351,10 @@ Track major technical decisions here so we remember why.
 | 2026-12-03 | A placement check clears a skill as a prerequisite but pays no XP and does not complete it | Saying "I know this" must not be a way to earn XP or skip the test. Only the full skill test completes a node. |
 | 2026-12-03 | Onboarding is enforced by a gate, and the personality steps are skippable | A learner with no profile reached the dashboard with an empty one. Skipping a part writes nothing, so a retake never overwrites earlier answers. |
 | 2026-12-03 | Code similarity is a signal only | It never changes a verdict, XP or a response; it is stored for a reviewer. |
+| 2026-12-03 | Submitted code runs in Piston, a separate container, with standard input and output as the one contract for five languages | The earlier in-process sandbox was not a security boundary. The server compares the output, so the runner never sees an expected value. |
+| 2026-12-03 | The coding section weighs 40, relative to quiz 25, rapid-fire 25 and reasoning 50 | A test scores the sections it was dealt, so a skill with no challenge, or a deployment with no runner, is unchanged and the written explanation stays the largest part. |
+| 2026-12-03 | Keep the latest 30 graded submissions per learner and challenge | A learner can get their own work back without the table growing without bound. |
+| 2026-12-03 | No Vercel preview builds for `feat/`, `fix/`, `chore/` and `docs/` branches | Previews reached the Hobby limit of 100 deployments a day, which is shared with production. GitHub Actions still builds and tests every pull request. |
 | 2026-08-22 | One design system in `components/app/ui` for every zone | Three visual languages and six page widths were running at once. |
 | 2026-08-22 | Derive badges from progress rather than granting them through a store call | The granting call was never invoked, so badges stayed locked. Deriving is correct retroactively. |
 | 2026-08-22 | The server owns XP, streak, level and rank; the client only sends intent | The client used to award its own XP from localStorage, so the figures were only as honest as the browser. Local-only state is scoped to an account so it cannot leak between users. |
@@ -356,5 +378,5 @@ Track major technical decisions here so we remember why.
 ## Next Three Sessions
 
 1. **Seed the shared database**: run `npm run db:seed` so skills, questions and quests exist where the app is deployed.
-2. **Build the code runner (Section 3)**: real isolation behind the `Grader` interface, more languages, and a coding section in skill tests.
+2. **Host the code runner**: pick a free host for Piston, put a proxy that checks `PISTON_TOKEN` in front of it, set `PISTON_URL` in production, and write challenges for more skills.
 3. **Move events, the drift feed, the leaderboard page and the job market off static modules** onto the database, the way courses, progress and quests already are.

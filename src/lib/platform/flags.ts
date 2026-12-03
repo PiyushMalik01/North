@@ -1,11 +1,12 @@
 import { prisma } from '@/lib/prisma';
+import { badRequest } from '@/lib/api/errors';
 import { DEFAULT_FLAGS, ZONE_PATHS } from '@/lib/platform/flag-definitions';
 
 /**
  * Server-side feature flags.
  *
  * These used to live in each admin's localStorage, so "disable a zone for all
- * users" disabled it for exactly one browser and only in the nav — the routes
+ * users" disabled it for exactly one browser and only in the nav - the routes
  * stayed reachable by URL, and maintenance mode enforced nothing at all.
  *
  * Reads are cached briefly so gating a page render does not mean a database
@@ -47,7 +48,7 @@ export function zoneForPath(pathname: string): string | null {
 
 export async function setFlag(key: string, enabled: boolean): Promise<void> {
   const known = DEFAULT_FLAGS.find((f) => f.key === key);
-  if (!known) throw new Error(`Unknown feature flag: ${key}`);
+  if (!known) throw badRequest('Unknown feature flag');
 
   await prisma.featureFlag.upsert({
     where: { key },

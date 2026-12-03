@@ -18,7 +18,7 @@ const pollSchema = z.object({
  * Read the `chatgpt_account_id` claim out of an id_token.
  *
  * The token arrives over TLS as the direct response to our own token exchange,
- * so it is not attacker-supplied — but its signature is NOT verified here, and
+ * so it is not attacker-supplied - but its signature is NOT verified here, and
  * the value is used only to populate a request header. Nothing is authorized on
  * the strength of it. Do not extend this to read a claim that grants access.
  */

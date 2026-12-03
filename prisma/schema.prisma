@@ -466,7 +466,7 @@ model AssessmentSection {
   assessment    Assessment            @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
   kind          AssessmentSectionKind
   sortOrder     Int                   @default(0)
-  /// Percent of the total; a test's sections add up to 100
+  /// Relative weight: a test scores the sections it was dealt as a weighted average
   weight        Int
   questionCount Int
   timeLimitSec  Int?

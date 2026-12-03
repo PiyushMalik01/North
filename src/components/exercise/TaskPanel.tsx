@@ -4,15 +4,25 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ChevronLeft, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ROUTES } from '@/constants';
 import type { SkillExercise } from '@/lib/skills/types';
+
+export interface PracticeChallenge {
+  id: string;
+  title: string;
+}
+
+const linkClass =
+  'text-[var(--accent-text)] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent)] rounded';
 
 interface TaskPanelProps {
   skillName: string;
   skillSlug: string;
   exercise: SkillExercise;
+  challenges: PracticeChallenge[];
 }
 
-export function TaskPanel({ skillName, skillSlug, exercise }: TaskPanelProps) {
+export function TaskPanel({ skillName, skillSlug, exercise, challenges }: TaskPanelProps) {
   return (
     <motion.aside
       initial={{ opacity: 0, x: -8 }}
@@ -70,17 +80,22 @@ export function TaskPanel({ skillName, skillSlug, exercise }: TaskPanelProps) {
         </ul>
       </div>
 
-      {/* Anti-cheat reminder */}
-      <div
-        className={cn(
-          'rounded-lg p-3.5 border border-dashed',
-          'border-[var(--border-color)] bg-[var(--surface-1)]/50',
-        )}
-      >
+      {/* Where the graded work is */}
+      <div className="flex flex-col gap-2 text-sm">
         <p className="text-[11px] leading-relaxed text-[var(--text-muted)]">
-          <span className="text-[var(--text-secondary)] font-medium">No paste.</span>{' '}
-          Typing it is the point. The English block below your code is graded too — explain what you built, in your own words.
+          This is a practice space: nothing here is graded or saved.
         </p>
+        <Link href={`${ROUTES.PROVE_TEST}/${skillSlug}`} className={linkClass}>
+          Take the skill test
+        </Link>
+        {challenges.length > 0 && (
+          <Link
+            href={challenges.length === 1 ? `${ROUTES.PROVE_CODE}/${challenges[0].id}` : ROUTES.PROVE_CODE}
+            className={linkClass}
+          >
+            Solve a graded challenge
+          </Link>
+        )}
       </div>
 
       {/* Nor — placeholder */}

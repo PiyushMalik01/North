@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { questionBank } from '../../../prisma/seeds/data/questions';
 import { seedSkills } from '../../../prisma/seeds/skills';
 import { seedQuestions } from '../../../prisma/seeds/questions';
+import { DEFAULT_SECTIONS } from '@/lib/assessments/defaults';
 import { createSkillTree } from '@/test/db/helpers';
 
 vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -30,7 +31,7 @@ describe('question seed', () => {
     expect(first).toEqual({
       questions: expected,
       tests: questionBank.length,
-      sections: questionBank.length * 3,
+      sections: questionBank.length * DEFAULT_SECTIONS.length,
     });
 
     const tests = await prisma.assessment.findMany({
@@ -38,8 +39,10 @@ describe('question seed', () => {
       include: { sections: true },
     });
     for (const test of tests) {
-      expect(test.sections).toHaveLength(3);
-      expect(test.sections.reduce((n, s) => n + s.weight, 0)).toBe(100);
+      expect(test.sections).toHaveLength(DEFAULT_SECTIONS.length);
+      expect(test.sections.map((s) => s.weight).sort()).toEqual(
+        DEFAULT_SECTIONS.map((s) => s.weight).sort()
+      );
     }
 
     const rows = await prisma.question.findMany();

@@ -28,14 +28,34 @@ export const voteSchema = z
 
 export const sendMessageSchema = z.object({
   body: z.string().trim().min(1).max(4000),
-  clientId: z.string().max(64).optional(),
+  clientId: z.string().min(1).max(64).optional(),
 });
 
 export const readSchema = z.object({ messageId: id });
 
-export const membershipSchema = z.object({
-  communitySlug: z.string().min(1).max(64),
+export const createCommunitySchema = z.object({
+  name: z.string().trim().min(3).max(50),
+  description: z.string().trim().min(1).max(300),
+  forCollege: z.boolean().optional(),
 });
+
+export const communitySearchSchema = z.object({
+  q: z.string().trim().max(50).optional(),
+});
+
+/** Lower case letters and digits joined by hyphens; never empty. */
+export function slugify(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || 'community';
+}
+
+/** Two names with the same key differ only by case or spacing. */
+export function nameKey(name: string): string {
+  return name.toLowerCase().replace(/\s+/g, '');
+}
 
 export const reportSchema = z
   .object({
@@ -43,6 +63,16 @@ export const reportSchema = z
     commentId: id.optional(),
     reason: z.enum(['SPAM', 'HARASSMENT', 'HATE', 'SELF_PROMO', 'OFF_TOPIC', 'OTHER']),
     note: z.string().trim().max(500).optional(),
+  })
+  .refine((v) => !!v.postId !== !!v.commentId, {
+    message: 'Provide exactly one of postId or commentId',
+  });
+
+export const awardSchema = z
+  .object({
+    postId: id.optional(),
+    commentId: id.optional(),
+    kind: z.enum(['HELPFUL', 'CLEAR', 'KIND']),
   })
   .refine((v) => !!v.postId !== !!v.commentId, {
     message: 'Provide exactly one of postId or commentId',
@@ -82,3 +112,24 @@ export function olderThan(cursor: Cursor | null) {
     ],
   };
 }
+
+// --- Chats and blocks ---
+
+export const userSearchSchema = z.object({ q: z.string().trim().min(3).max(50) });
+
+export const startThreadSchema = z
+  .object({
+    userIds: z
+      .array(id)
+      .min(1)
+      .max(11)
+      .refine((ids) => new Set(ids).size === ids.length, { message: 'Pick each person once' }),
+    name: z.string().trim().min(1).max(60).optional(),
+  })
+  // One person is always a direct chat, so a name only belongs to a group of two or more.
+  .refine((v) => (v.userIds.length === 1 ? !v.name : !!v.name), {
+    message: 'A group needs two or more people and a name',
+    path: ['name'],
+  });
+
+export const blockSchema = z.object({ userId: id });

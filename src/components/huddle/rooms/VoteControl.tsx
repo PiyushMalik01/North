@@ -19,7 +19,8 @@ export function VoteControl({
   size?: 'sm' | 'md';
 }) {
   const vote = useVote(affected);
-  const set = (v: number) => vote.mutate({ ...target, value: myVote === v ? 0 : v });
+  // Ignore clicks while this target's vote is in flight so votes apply in order.
+  const set = (v: number) => !vote.isPending && vote.mutate({ ...target, value: myVote === v ? 0 : v });
   const s = size === 'sm' ? 15 : 18;
 
   return (

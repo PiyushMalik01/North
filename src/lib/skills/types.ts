@@ -94,7 +94,6 @@ export interface SkillExercise {
   brief: string;
   bullets: string[];
   starterCode?: { filename: string; content: string }[];
-  englishPromptHint?: string;
 }
 
 export interface SkillNodeRef {

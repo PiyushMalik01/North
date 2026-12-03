@@ -31,14 +31,15 @@ export async function apiGet<T>(url: string): Promise<T> {
 export async function apiSend<T>(
   url: string,
   method: 'POST' | 'PATCH' | 'DELETE',
-  body: unknown
+  body?: unknown
 ): Promise<T> {
   const res = await fetch(url, {
     method,
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) throw await toError(res, `Request failed (${res.status})`);
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 
@@ -46,7 +47,7 @@ export function apiPost<T>(url: string, body: unknown): Promise<T> {
   return apiSend<T>(url, 'POST', body);
 }
 
-/** Query-key factory — structured keys keep cache invalidation predictable. */
+/** Query-key factory - structured keys keep cache invalidation predictable. */
 export const qk = {
   me: ['huddle', 'me'] as QueryKey,
   communities: ['huddle', 'communities'] as QueryKey,
@@ -62,3 +63,8 @@ export function clientId(): string {
   counter += 1;
   return `c_${Date.now().toString(36)}_${counter}`;
 }
+
+export const qkChat = {
+  people: (q: string) => ['huddle', 'people', q] as QueryKey,
+  blocks: ['huddle', 'blocks'] as QueryKey,
+};

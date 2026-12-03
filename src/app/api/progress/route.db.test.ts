@@ -74,7 +74,20 @@ describe('POST /api/progress', () => {
     expect((await again.json()).xp).toBe(260);
   });
 
-  it('keeps one user from changing another user\'s progress', async () => {
+  it('pays course XP once when two completions race', async () => {
+    const user = await createUser();
+    signInAs(user);
+    const course = await createCourse({ materials: 1, xp: 250 });
+    await post({ op: 'toggleMaterial', materialId: course.materials[0].id });
+    const both = await Promise.all([
+      post({ op: 'completeCourse', courseId: course.id }),
+      post({ op: 'completeCourse', courseId: course.id }),
+    ]);
+    expect(both.map((r) => r.status)).toEqual([200, 200]);
+    expect((await (await get()).json()).xp).toBe(260);
+  });
+
+  it("keeps one user from changing another user's progress", async () => {
     const first = await createUser();
     const second = await createUser();
     const course = await createCourse({ materials: 1 });
@@ -103,5 +116,18 @@ describe('GET /api/progress', () => {
     const res = await get();
     expect(res.status).toBe(200);
     expect((await res.json()).xp).toBe(0);
+  });
+
+  it('answers a repeat completion with OK after the materials are deleted', async () => {
+    const user = await createUser();
+    signInAs(user);
+    const course = await createCourse({ materials: 1 });
+    await post({ op: 'toggleMaterial', materialId: course.materials[0].id });
+    await post({ op: 'completeCourse', courseId: course.id });
+    await prisma.material.deleteMany({ where: { courseId: course.id } });
+
+    const again = await post({ op: 'completeCourse', courseId: course.id });
+
+    expect(again.status).toBe(200);
   });
 });

@@ -19,7 +19,9 @@ const ADMIN_HOME = '/admin';
 export function safeInternalPath(value: string | null | undefined): string | null {
   if (!value) return null;
   if (!value.startsWith('/')) return null;
-  if (value.startsWith('//') || value.startsWith('/\\')) return null;
+  if (value.startsWith('//')) return null;
+  // Control characters, whitespace and backslashes are stripped or rewritten by URL parsers.
+  if (/[\x00-\x20\x7f\\]/.test(value)) return null;
   // Never bounce back into the resolver: that is how you build a redirect loop.
   if (value === '/after-login' || value.startsWith('/after-login?')) return null;
   return value;

@@ -10,12 +10,14 @@ export const SECTION_LABEL: Record<SectionKind, string> = {
   QUIZ: 'Quiz',
   RAPID_FIRE: 'Rapid fire',
   REASONING: 'Written explanation',
+  CODING: 'Coding challenge',
 };
 
 const SECTION_BLURB: Record<SectionKind, string> = {
   QUIZ: 'Untimed multiple choice. Take your time.',
   RAPID_FIRE: 'Multiple choice against the clock. It starts only when you press start.',
   REASONING: 'Explain the idea in your own words. A reviewer or the grader reads it.',
+  CODING: 'Write a short program. Run it on the sample tests as often as you like, then submit once.',
 };
 
 interface TestIntroProps {
@@ -31,6 +33,8 @@ interface TestIntroProps {
 export function TestIntro({ summary, blockers, checking, resuming, onStart }: TestIntroProps) {
   const [busy, setBusy] = useState(false);
   const locked = blockers !== null;
+  const hasCoding = summary.sections.some((s) => s.kind === 'CODING');
+  const total = summary.sections.reduce((sum, s) => sum + s.weight, 0);
 
   const start = async () => {
     setBusy(true);
@@ -41,7 +45,9 @@ export function TestIntro({ summary, blockers, checking, resuming, onStart }: Te
   return (
     <Panel className="space-y-5 p-5 sm:p-6">
       <div>
-        <PanelTitle>Three sections, one pass mark</PanelTitle>
+        <PanelTitle>
+          {hasCoding ? 'Four' : 'Three'} sections, one pass mark
+        </PanelTitle>
         <p className="mt-1 text-[13px] leading-[1.55] text-[var(--ink-2)]">
           You pass with {summary.passPercent}% or more overall. You can retake the test at any time,
           and your best score is kept.
@@ -62,11 +68,13 @@ export function TestIntro({ summary, blockers, checking, resuming, onStart }: Te
                   {s.timeLimitSec ? <Clock3 size={12} strokeWidth={2.2} /> : null}
                   {s.kind === 'REASONING'
                     ? 'One prompt, 200 to 4000 characters'
-                    : `${s.questionCount} questions${s.timeLimitSec ? `, ${s.timeLimitSec} seconds` : ''}`}
+                    : s.kind === 'CODING'
+                      ? 'One challenge, no clock. Paste is turned off'
+                      : `${s.questionCount} questions${s.timeLimitSec ? `, ${s.timeLimitSec} seconds` : ''}`}
                 </p>
               </div>
               <span className="shrink-0 text-[11.5px] font-bold tabular-nums text-[var(--ink-2)]">
-                {s.weight}% of score
+                {Math.round((s.weight / total) * 100)}% of score
               </span>
             </Panel>
           </li>
@@ -74,8 +82,9 @@ export function TestIntro({ summary, blockers, checking, resuming, onStart }: Te
       </ol>
 
       <p className="text-[13px] leading-[1.55] text-[var(--ink)]">
-        The written explanation counts for half of your score. It must be typed in your own words:
-        pasting into that box is turned off.
+        The written explanation counts for {hasCoding ? 'the largest part' : 'half'} of your score. It
+        must be typed in your own words: pasting into that box{hasCoding && ' and the code editor'} is
+        turned off.
       </p>
 
       {!summary.hasTest ? (

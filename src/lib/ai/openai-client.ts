@@ -1,6 +1,6 @@
 import OpenAI from 'openai';
 
-import { getAIConfig, getActiveProvider } from '@/lib/ai/config';
+import { getAIConfig, getActiveProvider, providerFor } from '@/lib/ai/config';
 import { OPENAI_CONSTANTS } from '@/lib/ai/constants';
 
 export interface ChatTurn {
@@ -77,7 +77,7 @@ export async function createChatStream(
   systemPrompt: string
 ): Promise<AsyncIterable<string>> {
   const cfg = await getAIConfig();
-  const provider = await getActiveProvider();
+  const provider = providerFor(cfg);
 
   if (provider === 'openai' && cfg.openaiApiKey) {
     const client = new OpenAI({ apiKey: cfg.openaiApiKey, maxRetries: 1 });
@@ -137,7 +137,7 @@ export async function createJsonCompletion(
   signal?: AbortSignal
 ): Promise<string> {
   const cfg = await getAIConfig();
-  if ((await getActiveProvider()) === 'openai' && cfg.openaiApiKey) {
+  if (providerFor(cfg) === 'openai' && cfg.openaiApiKey) {
     const client = new OpenAI({ apiKey: cfg.openaiApiKey, maxRetries: 0 });
     const res = await client.chat.completions.create(
       {

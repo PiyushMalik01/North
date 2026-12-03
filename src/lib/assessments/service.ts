@@ -19,7 +19,6 @@ import { scoreReasoning } from '@/lib/assessments/rubric';
 import { countCorrect, isLate, shuffle } from '@/lib/assessments/scoring';
 import type { CodingSectionBody, SectionBody } from '@/lib/assessments/schemas';
 import type {
-  AnySectionKind,
   AttemptDTO,
   CodeVerdict,
   OpenedSection,
@@ -134,7 +133,7 @@ function assertNotExpired(startedAt: Date): void {
 }
 
 /** The section a learner may still sit, or the reason they may not. */
-function sittable(attempt: Awaited<ReturnType<typeof loadOwned>>, kind: AnySectionKind) {
+function sittable(attempt: Awaited<ReturnType<typeof loadOwned>>, kind: SectionKind) {
   if (attempt.status !== 'IN_PROGRESS') throw conflict('This attempt is already finished.');
   assertNotExpired(attempt.startedAt);
   const section = attempt.sections.find((s) => s.kind === kind);
@@ -147,7 +146,7 @@ function sittable(attempt: Awaited<ReturnType<typeof loadOwned>>, kind: AnySecti
 export async function openSection(
   userId: string,
   attemptId: string,
-  kind: AnySectionKind
+  kind: SectionKind
 ): Promise<OpenedSection> {
   const attempt = await loadOwned(prisma, userId, attemptId);
   const section = sittable(attempt, kind);
@@ -209,7 +208,7 @@ async function gradeSubmission(
 export async function submitSection(
   userId: string,
   attemptId: string,
-  kind: AnySectionKind,
+  kind: SectionKind,
   body: SectionBody
 ): Promise<AttemptDTO> {
   const written: { id?: string; questionId?: string; answer?: string } = {};
@@ -290,7 +289,12 @@ export async function submitSection(
     }
   });
   // After the commit: the model call must not hold a transaction open.
-  if (written.id) await aiFirstPass(written.id, written.questionId, written.answer).catch(() => {});
+  if (written.id) await aiFirstPass(written.id, written.questionId, written.answer).catch((err: unknown) => {
+      // A failed AI mark leaves the answer for a human reviewer; log it, never return it.
+      // Name and message only: a database error can carry stored text.
+      const why = err instanceof Error ? `${err.name}: ${err.message}` : 'unknown error';
+      console.error('[assessments:ai-first-pass]', why);
+    });
   return readAttempt(userId, attemptId);
 }
 

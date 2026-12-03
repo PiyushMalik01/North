@@ -9,6 +9,11 @@ Sections 3 and 12 are history and are left as written.
 Updated 2026-12-03 for "Section 2 - Assessment engine" (pull requests #21 to #30).
 Sections 2, 4, 6, 7, 8, 9, 10, 11 and 13 reflect that work; section 15 summarises it.
 Section 14 is a snapshot of the end of section 1 and still describes the state at that time.
+Updated 2026-12-03 for "Section 3 - code runner and coding section" (pull requests #32 to #35, #40, #41, #45, #46 and #52).
+Sections 2, 4, 6, 7, 9, 10, 11 and 13 reflect that work; section 16 summarises it.
+Section 15 is a snapshot of the end of section 2 and still describes the state at that time.
+Updated 2026-12-03 for "Section 4 - profile, onboarding, recommender" (pull requests #36 to #39, #47, #48 and #50).
+Sections 4, 6, 7, 8, 10 and 11 reflect that work; section 17 summarises it.
 
 Companion documents: `GOALS.md` (roadmap), `audit/2026-08-22-audit-and-fix-plan.md` (the August audit), `demo/demo-script.md` (demo walkthrough), `brand/lexicon.md` (vocabulary).
 
@@ -62,13 +67,15 @@ There is no separate backend service; the API is Next.js route handlers under `s
 - **Client state**: Zustand stores, TanStack Query for huddle and activity.
 - **Styling**: Tailwind CSS 4 with CSS variables; shadcn components for the admin panel.
 - **AI**: the OpenAI SDK.
-- **Editor**: Monaco.
+- **Editor**: Monaco, through one shared component (`src/components/shared/CodeEditor.tsx`).
+- **Code runner**: Piston, a separate container that runs submitted code (section 7).
 - **Fonts**: self-hosted through `next/font/local` from `src/app/fonts`; the font variables are set on `<html>`.
-- **Tests**: Vitest for unit and database tests, Playwright for browser tests. CI runs two jobs, `Verify` and `Browser tests`, on GitHub Actions.
+- **Tests**: Vitest for unit and database tests, Playwright for browser tests.
+  CI runs three jobs, `Verify`, `Browser tests` and `Runner tests`, on GitHub Actions.
 - **Hosting target**: Vercel.
 
 ```
-prisma/            schema, 8 migrations, seed scripts, seed data (including the question bank)
+prisma/            schema, 11 migrations, seed scripts, seed data (including the question bank)
 src/app/           pages and API handlers
 src/components/    UI by feature; app/ is the shell and shared kit
 src/lib/           server logic and client helpers
@@ -77,6 +84,8 @@ src/data/          authored static content and the catalog seed
 e2e/               Playwright browser tests
 src/proxy.ts       route gate (Next 16's name for middleware)
 docs/              all documentation
+scripts/           dev tooling (the runner language installer)
+docker-compose.yml dev database and the Piston runner
 .claude/skills/    two design-workflow skills (moodforge, design-stack-coordinator)
 ```
 
@@ -100,7 +109,7 @@ There has been no commit since 22 August 2026.
 
 ## 4. Data model
 
-48 Prisma models.
+50 Prisma models.
 Grouped by domain:
 
 - **Auth**: `User` (role, status, bio, college, year), `Account`, `Session`, `VerificationToken`.
@@ -109,7 +118,11 @@ Grouped by domain:
 - **Catalog**: `Topic` to `Course` to `Material`; `Roadmap` to `RoadmapStep`; `Provider`, `CourseModule`, `SkillTag`, `CourseSkill`, `CoursePrerequisite`.
 - **Progress**: `UserMaterialProgress`, `UserCourseProgress`, `ActivityLog` (also the admin audit trail).
 - **Assessments**: `Assessment` (type `CODING`, `REASONING`, `QUIZ` or `SKILL`) and `AssessmentResult`.
-  Added 2026-12-04 by migration `20261204000000_assessment_engine`: `Question` (the bank), `AssessmentSection` (kind, weight, question count, time limit), `AssessmentAttempt`, `AttemptSection` and `CodeSubmission` (a token fingerprint of each passing code submission).
+  Added 2026-12-04 by migration `20261204000000_assessment_engine`: `Question` (the bank), `AssessmentSection` (kind, weight, question count, time limit), `AssessmentAttempt`, `AttemptSection` and `CodeSubmission`.
+  Since migration `20261205000100_code_submission_history`, `CodeSubmission` holds every graded code submission, passed or not: the source, `language`, `passed`, `passedCount` and `total`.
+  Only a pass carries a token fingerprint and the similarity score.
+  The latest 30 per learner and challenge are kept; older rows are deleted in the same transaction as the new write.
+  Rows from before history was kept have no language and are all passes.
   A skill's test is the `Assessment` with id `skill:<nodeId>`; coding challenges use `code:<challengeId>`.
 - **Community**: `Community`, `Membership`, `Post`, `Comment`, `PostVote`, `CommentVote`, `Report`, `Thread`, `ThreadParticipant`, `Message`.
 - **Platform**: `AIConfig` (a single row), `FeatureFlag`, `RateLimitWindow` (rate limit counters).
@@ -122,7 +135,10 @@ Grouped by domain:
 
 Migrations are versioned and written to be additive and idempotent, because the database is shared across working copies.
 Two add integrity checks (vote values, XP not negative, axes 0 to 100, URLs must be http or https) and the catalog tables.
-The newest three of this stretch, all additive, are `20261203000100_skill_tree_model` (the skill columns and tables above), `20261204000000_assessment_engine` (the assessment tables above, with row level security on the five new tables) and `20261205000000_profile_details` (columns only: the profile details and the placement columns above).
+Three of the later ones are `20261203000000_rate_limit_window` (the `RateLimitWindow` table), `20261203000100_skill_tree_model` (the skill columns and tables above) and `20261204000000_assessment_engine` (the assessment tables above, with row level security on the five new tables).
+`20261205000100_code_submission_history` adds the `CodeSubmission` columns and index described above and no new table.
+`20261205000000_profile_details` is columns only: the profile details and the placement columns above.
+`20261208000000_community_completion` came from other work and is not described here.
 Vercel deployments work again since 2026-12-03, so a merged migration is applied to the shared database when it deploys (taken from the maintainers' notes, not checked from the code).
 Row level security is enabled on every table with no policies: the app connects as the owner and bypasses it, so its only job is to block Supabase's public roles.
 All authorization is in application code.
@@ -163,10 +179,10 @@ Handler conventions: wrap in `route()` for one error envelope, validate with Zod
 | Area | Endpoints | Notes |
 |---|---|---|
 | Auth | `auth/[...nextauth]`, `auth/register` | Register is limited to 5 per hour per IP. |
-| Learner | `progress`, `activity`, `profile` (GET, PATCH), `onboarding`, `content` (GET), `grade` | `content` GET is public. `grade` answers 503 unless `PISTON_URL` is set. `PATCH profile` takes the optional details, the avatar and the weekly hours, each validated; writes are limited to 20 a minute. |
+| Learner | `progress`, `activity`, `profile` (GET, PATCH), `onboarding`, `content` (GET), `grade`, `grade/history` (GET), `grade/history/[id]` (GET) | `content` GET is public. `grade` takes a language, answers 503 unless `PISTON_URL` is set, and is limited to 20 a minute per learner. The two history routes return the caller's own rows only and work while the runner is off. `PATCH profile` takes the optional details, the avatar and the weekly hours, each validated; writes are limited to 20 a minute. |
 | Recommender | `recommendations` (GET), `recommendations/track` (PUT), `recommendations/plan` (GET) | All need a session. The track is the learner's own ordered list of skill ids; the server refuses a skill that is retired or not in a published tree. |
 | Known skills | `skills/known` (GET, PUT), `skills/[id]/placement` (POST) | All need a session. `PUT` replaces the whole set of claims. `placement` starts a check, or submits one with the signed token the start returned. |
-| Assessments | `assessments` (GET summary for a skill, POST start), `assessments/attempts/[id]` (GET), `assessments/attempts/[id]/sections` (POST open or submit) | All need a session. Starting an attempt is limited to 10 per hour. |
+| Assessments | `assessments` (GET summary for a skill, POST start), `assessments/attempts/[id]` (GET), `assessments/attempts/[id]/sections` (POST open, run or submit) | All need a session. Starting an attempt is limited to 10 per hour. |
 | Quests | `quests` (GET), `quests/[key]/claim` (POST) | Need a session. A claim carries no body. |
 | Skills | `skills/trees`, `skills/[id]` (id or slug), `skills/[id]/start`, `skills/[id]/lessons` | All need a session. `lessons` sets one lesson done or not done. |
 | Community | `huddle/me`, `communities`, `posts`, `posts/[id]`, `comments`, `vote`, `report`, `threads`, `threads/[id]/messages`, `threads/[id]/read` | All need a session. |
@@ -174,7 +190,8 @@ Handler conventions: wrap in `route()` for one error envelope, validate with Zod
 | Admin | `admin/stats`, `health`, `users`, `moderation`, `flags`, `skills` (GET, POST) and `assessments/reviews` (GET, POST) | All need `ADMIN`. Catalog writes go through `POST /api/content`, which checks for an admin itself. |
 | Unused | `leaderboard` | Built and working, but no page calls it. |
 
-There are 48 route handler files under `src/app/api`.
+There are 53 route handler files under `src/app/api`.
+The table does not list the routes added by other work after section 2, in huddle: `blocks`, `users`, `communities/[slug]/membership` and `threads/[id]/leave`.
 
 Unknown `/api/*` paths return a JSON 404.
 
@@ -240,30 +257,56 @@ All in `src/lib/recommend/` (pure, no database or clock) and `src/lib/skills/kno
 ### Code grader
 
 `src/lib/grader` holds three challenges (`sum-array`, `reverse-string`, `count-vowels`), each with two visible and three hidden tests and a starter program in JavaScript, Python, Java, C and C++ (`languages.ts` is the one language table).
+All three belong to one skill, `js-modern`; no other skill has a challenge.
 Every test is standard input in, standard output out; the server compares the output, and the runner never sees the expected value.
-A submission runs in Piston (`piston.ts`) with a 3 second per-test limit and a 256 MB memory cap.
-Hidden tests and their expected values never reach the browser.
-`POST /api/grade` answers 503 unless `PISTON_URL` points at a Piston runner (`src/lib/grader/enabled.ts`). Submitted code runs in that separate container, never in the Next.js process. `npm run runner:up` starts one locally.
-Each challenge names its skill; the route refuses with 503 if that skill is missing from the database.
-If the runner is down the route answers 503 and writes nothing.
+The comparison ignores carriage returns, trailing spaces on a line and trailing blank lines, and nothing else.
+A submission runs in Piston (`piston.ts`).
+Piston is a separate container that runs each program as a job with no network connection and with limits on time (3 seconds a test, 10 for compiling), memory (256 MB to run, 512 MB to compile), processes and output.
+Submitted code never runs in the Next.js process.
+The first test runs alone, so a compile error or a dead runner stops after one call; the rest run concurrently.
+Hidden tests and their expected values never reach the browser, and a hidden test reports only pass or fail with a generic reason.
+A source is at most 20,000 characters.
+The test bank is in `testbank.ts` and each challenge is worth 100 to 120 XP on the first pass.
 
-A passing submission also gets a token fingerprint, compared with the latest 200 earlier passes for the same challenge (`src/lib/assessments/similarity.ts`).
+`POST /api/grade` answers 503 unless `PISTON_URL` points at a Piston runner (`src/lib/grader/enabled.ts`).
+`PISTON_TOKEN` is optional and is sent as a bearer token to a runner behind a proxy that checks it; Piston does not check it itself.
+`GRADER_ENABLED` no longer exists.
+`npm run runner:up` starts the runner from `docker-compose.yml` on `127.0.0.1:2000` and installs the languages.
+Each challenge names its skill; the route refuses with 503 if that skill is missing from the database.
+If the runner is down, unreachable or times out, the route answers 503 and writes nothing.
+That is not a verdict: no result, no activity and no XP.
+
+Every graded submission, passed or not, is stored by `recordSubmission` in `src/lib/grader/submission.ts` and shared with the assessment engine's coding section.
+The latest 30 per learner and challenge are kept.
+`GET /api/grade/history?challengeId=` lists them and `GET /api/grade/history/[id]` returns one with its source; both are the caller's own rows only.
+On the challenge screen (`/prove/code/[id]`) a History panel lists them, Load puts one back in the editor for its language, and Download saves the editor's code as `<challenge-id>.<ext>` (built in the browser, no endpoint).
+The history is not offered inside a skill test.
+
+A passing submission also gets a token fingerprint, compared with the latest 200 earlier passes by other learners for the same challenge (`src/lib/assessments/similarity.ts`).
 The overlap score is stored in `CodeSubmission`.
 It is a signal for a reviewer only: it never changes the verdict, the XP or the response, and no screen shows it yet.
 
 ### Skill tests
 
 The engine is in `src/lib/assessments/`; the routes are under `src/app/api/assessments/`.
-Coding sections are not part of a test yet: the `CODING` kind exists in the schema and the engine ignores it until the code runner exists.
 
-- A test has three sections with weights that add up to 100 (`defaults.ts`, stored as `AssessmentSection` rows): quiz 25 (4 questions), rapid-fire 25 (4 questions, 60 seconds), reasoning 50 (1 written question).
+- A test has up to four sections (`defaults.ts`, stored as `AssessmentSection` rows): quiz 25 (4 questions), rapid-fire 25 (4 questions, 60 seconds), reasoning 50 (1 written question) and coding 40 (1 challenge).
+  Weights are relative: a test counts the sections it was dealt.
+  The coding section is dealt only when `PISTON_URL` is set and the skill has a challenge, which today is `js-modern` alone.
+  Without it a test is 25, 25 and 50; with it 25, 25, 50 and 40 out of 140, so the written explanation stays the largest part.
+  A test that already has three section rows gains the coding row on its next start; rows an admin changed are left alone.
 - `POST /api/assessments` starts an attempt for a skill and is refused while the node is locked.
   Questions are drawn at random per section and fixed for that attempt.
   An attempt started in the last two hours is resumed; after two hours it can no longer be opened or submitted.
 - Opening a section stamps its start once and returns prompts and options only.
   Answers, explanations and rubrics are never sent before the attempt is graded.
+  For the coding section it returns the challenge's prompt, starters and sample tests.
+  `run` grades the sample tests only, stores nothing and is limited to 20 a minute per learner.
+  `submit` grades every test, stores the code and the score, and is final.
+  A learner cannot submit the coding section while the runner is down: the route answers 503, writes nothing and the section stays open.
+  In the test screen the editor refuses paste and drop (`src/components/shared/pastePolicy.ts`); this is a deterrent, not a guarantee.
 - A timed section handed in more than 10 seconds after its limit scores zero.
-- The score is the weighted sum, rounded down, so 69.75 is not a pass at 70.
+- The score is the weighted average over the sections the attempt has, rounded down, so 69.75 is not a pass at 70.
   A pass is a score at or above `SkillNode.passPercent` (70 by default).
   The first pass completes the node.
   A recorded pass stays a pass if the pass mark is raised later.
@@ -363,7 +406,7 @@ This is the most important table in the document.
 | Course catalog, roadmaps (`/trace`, `/trace/courses`, `/trace/course/[id]`) | Real | 10 courses, 7 providers, from the database. |
 | Lesson and course progress, XP, level, rank, streak | Real | Server-owned. |
 | Activity history, dashboard chart, time studied | Real | A 35-day window. |
-| Coding challenges (`/prove/code`) | Real | Three challenges, graded on the server. |
+| Coding challenges (`/prove/code`) | Real where a runner is configured | Three challenges for one skill, in five languages, graded in the Piston runner. Without `PISTON_URL` grading answers 503. A History panel with Load and Download is on each challenge screen. |
 | Huddle rooms, posts, comments, votes, reports, chat | Real | But there is no way to start a new chat; only seeded threads exist. |
 | Nor assistant, onboarding chat | Real | Needs an AI provider connected. |
 | Settings: personal details, avatar builder, skills you know, retake personality | Real | Saved through `PATCH /api/profile` and `PUT /api/skills/known`. The avatar shows in the settings preview and the app rail only. |
@@ -373,12 +416,12 @@ This is the most important table in the document.
 | Admin: users, moderation, content, flags, AI, stats, health | Real | |
 | Halo profile, gleams (badges), ping personal items | Derived | Computed from real progress and activity. |
 | Skill tree, skill map (`/trace/map`), `/skills/[slug]` | Real | 25 skills from the database; state computed on the server. A skill is done when its test is passed. |
-| Skill tests (`/prove`, `/prove/test/[skill]`, `/prove/test/[skill]/result`) | Real | One test per skill, graded on the server; needs the question bank seeded. The skill page has a "Take the test" button. Quiz, rapid-fire and written sections only. |
+| Skill tests (`/prove`, `/prove/test/[skill]`, `/prove/test/[skill]/result`) | Real | One test per skill, graded on the server; needs the question bank seeded. The skill page has a "Take the test" button. Quiz, rapid-fire and written sections, plus a coding section when a runner is configured and the skill has a challenge. |
 | Spark quests (`/spark`) | Real | Seven quests counted and paid on the server. |
 | Perch leaderboard | Mock | Shows hardcoded people (`adminUsers`). The real `/api/leaderboard` and the opt-in setting are not connected to it. |
 | Drift feed, flare events, field jobs, chart, ping broadcasts | Static | Flare events are dated June. Chart shows every student the same grades. |
 | Dive playground | Real, browser only | Runs code on the page with no timeout; nothing is saved. |
-| Skill exercises (`/skills/[slug]/exercise`) | Mock submit | Submit always succeeds after 850 ms and claims "+120 XP"; nothing is sent. |
+| Skill exercises (`/skills/[slug]/exercise`) | Practice only | A practice space: editor tabs, paste allowed, and a live preview in a sandboxed frame for HTML, CSS, JavaScript and TypeScript files, rebuilt when the learner presses Run (Ctrl+Enter). Nothing is graded, awarded or sent to the server; a draft is kept in the browser tab. It links to the skill test and, when the skill has one, a graded challenge. |
 | `/codespaces` | Redirect | Sends the old address to the real practice list at `/prove/code`. |
 | `/diagnostic` | Redirect | Redirects to `/prove`, where each skill has a real server-graded test. The old skip checks are deleted. |
 | Teacher, college and recruiter features, public profiles, resume, crest | Not built | |
@@ -400,15 +443,18 @@ Coding challenges now name their skill, but a coding challenge does not complete
 ## 10. Tests and coverage
 
 The coverage and per-area figures below were measured on 2026-12-01 and have not been re-measured.
-Test counts were updated on 2026-12-03, after Section 4.
+Test counts were measured again on 2026-12-03, after section 3.
 
-- Unit tests: 36 files, 468 tests, all passing (checked by running `npm test` on 2026-12-03, after Section 4; the latest CI run on `main` before Section 4's last pull request showed 467).
-- Database tests (`npm run test:db`): 182 tests in 22 files, from the CI run on `485d667` (2026-12-03). CI runs them in the `Verify` job.
+- Unit tests: 40 files, 496 tests, all passing (`npm test`).
+- Database tests (`npm run test:db`): 31 files, 239 tests, all passing, run against a throwaway database.
   Several runs at once deadlock on the shared test database, so give each run its own `TEST_DATABASE_URL`.
-- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 26 as listed by `playwright test --list`: 2 sign-in setup steps plus 12 tests in 6 files, each run at a desktop width and at 400 px.
+- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 14 tests in 7 spec files, each run at a desktop width and at 400 px, so 28 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more.
   They only run against a local database.
   The Section 4 file is `e2e/profile-recommender.spec.ts` (details and avatar, a claimed skill, the recommender and the plan); the onboarding gate has `e2e/onboarding-gate.spec.ts`.
-- CI has two jobs, `Verify` and `Browser tests`.
+- Runner tests (`npm run test:runner`): 22 tests in `src/lib/grader/piston.runner.test.ts`, against a real Piston: each of the 3 challenges solved in all 5 languages, and 7 more (wrong answer, infinite loop, compile error, Java compile error, runtime error, no network, huge output).
+  They are skipped when `PISTON_URL` is not set.
+- CI has three jobs, `Verify`, `Browser tests` and `Runner tests`.
+  The browser job has no runner, so nothing there exercises the coding section of a skill test.
 - Lint: 0 errors, 2 warnings (`exhaustive-deps` in two GSAP hooks).
 - Type-check: clean.
 - Production build: succeeds.
@@ -443,12 +489,14 @@ Component tests do not exist; browser tests cover only the skill path and the ad
 Ordered by severity.
 Items marked *verified* were reproduced or read directly; others are noted as inferred.
 Fixed items keep their number and are marked "(Fixed)" so the numbering stays stable.
-Items 13 to 17, 19, 25 to 27 and 29 to 31 were not re-checked on 2026-12-03.
+Items 13 to 17, 19, 25 to 27, 30 and 31 were not re-checked on 2026-12-03.
 
 ### Security
 
-1. (Fixed) Submitted code no longer runs in the Next.js process; it runs in the Piston runner.
-   The production runner host, and the proxy that checks `PISTON_TOKEN`, are still to be set up.
+1. (Fixed) Submitted code no longer runs in the Next.js process; it runs in the Piston runner, a separate container.
+   Production has no runner configured, so grading and the coding section of a skill test are off there.
+   Where a runner would be hosted is undecided and it must cost nothing.
+   A hosted runner needs a proxy in front of it that checks `PISTON_TOKEN`, because Piston does not.
 2. **Login timing leaks which emails exist (verified in code).**
    The dummy hash used for unknown emails is 66 characters, and bcryptjs rejects any hash that is not 60 instantly.
    Registration also answers 409 for an existing email.
@@ -464,10 +512,10 @@ Items 13 to 17, 19, 25 to 27 and 29 to 31 were not re-checked on 2026-12-03.
 ### Misleading to users
 
 9. (Fixed) The toast container is mounted in the app shell and on `/skills/*`, so toasts show in the student app.
-10. (Fixed) No screen claims XP it did not award: the exercise runner says nothing is graded or added yet, the old practice quizzes are gone and a quest claim pays real XP.
+10. (Fixed) No screen claims XP it did not award: the exercise page is a practice space with no submit, the old practice quizzes are gone and a quest claim pays real XP.
 11. The leaderboard page is hardcoded and the opt-in switch has no visible effect.
 12. (Fixed) The debug "Test nav" bar on the onboarding screen is gone (no reference to it remains in `src`).
-13. (Fixed) Onboarding is enforced for the zones, settings, profile and diagnostic; the public cached skill and exercise pages are not behind the gate (item 40).
+13. (Fixed) Onboarding is enforced for the zones, settings, profile and diagnostic; the public cached skill and exercise pages are not behind the gate (item 46).
 14. The Google button always shows even when Google sign-in is not configured; the GitHub and "Forgot?" buttons do nothing.
 15. The landing navbar always shows "Log in / Sign up", even when signed in.
 16. `/intro` (the story) is not linked from anywhere.
@@ -490,27 +538,38 @@ Items 13 to 17, 19, 25 to 27 and 29 to 31 were not re-checked on 2026-12-03.
 
 28. Skills and the course catalog are separate models. Finishing a course does not clear a skill node; a node can link to courses (`SkillNodeCourse`) as material only.
     Links between skills use the slug alone, which is fine with one tree but must carry the tree once subject trees exist.
-29. Four code editor implementations and two chat UIs with separate stream parsers.
+29. (Fixed for the editor) One shared Monaco component, `src/components/shared/CodeEditor.tsx`, is the only component that mounts the editor; the exercise page's tab strip wraps it.
+    Two chat UIs remain; they share one stream reader.
 30. 31 components exceed the repo's own 200-line limit; the largest are `CoursesManager` (541) and `CourseDetail` (538).
 31. `src/constants/index.ts` `ROUTES` is maintained by rule but read by nothing.
 32. (Fixed) the unused `/api/dashboard` and `useDashboard` were deleted.
 33. The hardcoded hex colours on the public pages (landing components such as `PixelDivider`, `PixelTransition` and `Problem`) have not been moved to tokens.
 34. Skill test reviewers are admins only; teachers are not wired in.
 35. No screen shows the code similarity signal; it is stored in `CodeSubmission` only.
-36. Skill tests have no coding section until the code runner exists.
+36. (Fixed) Skill tests have a coding section, with the limits in items 39 to 44.
 37. The bank has 6 quiz and 6 rapid-fire questions per skill with 4 of each drawn, and 2 written prompts with 1 drawn, so a retake repeats questions.
     A learner can see the correct answers after the attempt is graded.
 38. The admin area has no navigation below the `md` breakpoint.
-39. The recommender's weights (interest 3, unlock value 1 capped at 6, claimed level 4, stretch 1.5) are first guesses, not tuned against real learners.
-40. The public cached skill and exercise pages (`/skills/*`) are not behind the onboarding gate; only the signed-in zones, settings, profile and diagnostic are.
-41. A placed skill can be tested without its prerequisites.
+39. Coding challenges exist for one skill only (`js-modern`), so every other skill's test has three sections.
+40. The paste block in a test (written answer and coding section) is a deterrent: it refuses paste and drop in the editor, and does not stop a determined learner.
+41. A learner's own endless loop in the exercise preview can freeze their browser tab.
+    The frame is sandboxed and cannot reach the page's cookies or storage, but it has no time limit.
+42. The browser CI job has no runner, so the coding section of a skill test has no browser test.
+    Its logic is covered by the database tests with the grader stubbed, and by the runner tests against a real Piston.
+43. Submission history keeps the latest 30 per learner and challenge.
+    Older submissions are deleted when a new one is stored.
+44. The coding section cannot be submitted while the runner is down.
+    The learner keeps the typed code and the section stays open.
+45. The recommender's weights (interest 3, unlock value 1 capped at 6, claimed level 4, stretch 1.5) are first guesses, not tuned against real learners.
+46. The public cached skill and exercise pages (`/skills/*`) are not behind the onboarding gate; only the signed-in zones, settings, profile and diagnostic are.
+47. A placed skill can be tested without its prerequisites.
     This is intended: the learner proved they know it.
-42. Interest matching uses a small hand-written map (`src/lib/recommend/interests.ts`), so a new domain needs a new row.
-43. Recommendations and the plan mix every published tree.
+48. Interest matching uses a small hand-written map (`src/lib/recommend/interests.ts`), so a new domain needs a new row.
+49. Recommendations and the plan mix every published tree.
     That is harmless with one tree and will matter once subject trees exist (Section 11 of the work plan).
-44. Placement limits use a rate-limit window, not a stored attempt, so there is no per-attempt history of placement checks.
-45. Other learners' avatars are not shown in the community; the avatar appears only in settings and the app rail.
-46. The quiz bank has 6 questions per skill and a placement check draws 5 of them, so a second check at the same skill repeats nearly everything.
+50. Placement limits use a rate-limit window, not a stored attempt, so there is no per-attempt history of placement checks.
+51. Other learners' avatars are not shown in the community; the avatar appears only in settings and the app rail.
+52. The quiz bank has 6 questions per skill and a placement check draws 5 of them, so a second check at the same skill repeats nearly everything.
 
 ---
 
@@ -559,20 +618,21 @@ That covers Milestones 0 to 3 and most of 5, 6, 7 and 8 in `GOALS.md`.
 The skill tree is a single database-backed model with server-computed state.
 The assessment engine (Milestone 4) is built: passing a skill's test marks the skill done and pays XP, and quests are counted on the server.
 
-The core promise, "prove a skill and it counts", is delivered for quiz, rapid-fire and written answers.
-There is no coding section yet, and courses and coding challenges still do not update skill nodes.
+The core promise, "prove a skill and it counts", is delivered for quiz, rapid-fire and written answers, and for code on the one skill that has a challenge, wherever a runner is configured.
+Production has no runner yet.
+Courses and standalone coding challenges still do not update skill nodes.
 Several zones are still static showcases (drift, flare, field, chart, ping broadcasts, perch).
 Teacher, college and recruiter features (Milestones 9 and 10) have not started beyond roles in the schema.
 
 Suggested order of work:
 
-1. Stand up the production code runner, then add a coding section to skill tests.
-2. Make the exercise runner grade the work, now that it no longer claims XP.
+1. Choose a free host for the production code runner and put a token-checking proxy in front of it.
+2. Write coding challenges for more skills.
 3. Wire perch to `/api/leaderboard`.
 4. Connect course completion and coding challenges to skill nodes.
 5. Add handler-level tests for the gate, the guards and the other untested handlers.
 6. Stop CI builds from migrating the shared database.
-(Done since the first version of this list: the one skill model, the assessment engine, the toast container, and quests and quiz passes on the server.)
+(Done since the first version of this list: the one skill model, the assessment engine, the coding section and the runner, the toast container, and quests and quiz passes on the server.)
 
 ---
 
@@ -653,7 +713,43 @@ The ChatGPT device sign-in and the legacy plaintext branch in `src/lib/crypto/se
 
 ---
 
-## 16. Section 4: profile, onboarding, recommender (2026-12-03)
+## 16. Section 3: code runner and coding section (2026-12-03)
+
+Merged to `main` on 2026-12-03 as pull requests #32 to #35, #40, #41, #45 and #46, with #52 (the history screen) documented here as part of the same work.
+#33 was a cleanup and added no feature.
+
+**Runner.**
+Code runs in Piston, a separate container, in JavaScript, Python, Java, C and C++ (section 7).
+`PISTON_URL` replaces `GRADER_ENABLED`; `PISTON_TOKEN` is optional.
+`npm run runner:up` starts it locally and `npm run test:runner` tests it.
+CI has a third job, `Runner tests`, that starts the same pinned image.
+
+**Coding section.**
+The assessment engine can deal, run and grade a coding section (pull request #34), and #46 switched it on with a relative weight of 40 (section 7).
+The test screen has a `CodingSection` with a language picker, "Run samples" and a final submit; the result screen shows the per-test results and the learner's own code.
+
+**Editors.**
+One shared Monaco component serves challenges, dive, the exercise tabs and the test.
+One paste policy: practice screens allow paste, the test refuses it.
+`/codespaces` redirects to `/prove/code`; the mock editor behind it is deleted.
+
+**Exercise page.**
+A practice space with a sandboxed live preview and no fake submit (section 9).
+
+**History.**
+Every graded submission is kept, 30 per learner and challenge, with a History panel, Load and Download on the challenge screen (section 7).
+
+**Deployment.**
+`vercel.json` turns off Vercel builds for branches starting `feat/`, `fix/`, `chore/` and `docs/`, because preview builds reached the Hobby limit of 100 deployments a day, which is shared with production.
+`main` still deploys.
+A pull request on one of those branches has no Vercel check; CI on GitHub Actions is what gates it.
+
+**Known gaps.**
+See section 11, items 1 and 39 to 44.
+
+---
+
+## 17. Section 4: profile, onboarding, recommender (2026-12-03)
 
 Merged to `main` on 2026-12-03 as pull requests #36 to #39, #47 and #48 (the browser tests and these notes close the section).
 
@@ -685,4 +781,4 @@ Unit tests for the ranker, the plan, the placement token, the avatar parts and t
 The placement check is not sat in the browser, because its daily limits would make a browser run flaky; it has handler tests.
 
 **Known gaps.**
-See section 11, items 39 to 46.
+See section 11, items 45 to 52.

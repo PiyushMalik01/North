@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/huddle/session';
 import { route, notFound } from '@/lib/api/errors';
+import { loadAwards } from '@/lib/huddle/awards';
 import type { CommentDTO, PostDTO } from '@/lib/huddle/types';
 
 /** Hard cap so one very large thread cannot pull an unbounded row set. */
@@ -14,7 +15,7 @@ export const GET = route(async (_req: Request, ctx: { params: Promise<{ id: stri
   const post = await prisma.post.findFirst({
     where: { id, removedAt: null },
     include: {
-      author: { select: { id: true, name: true } },
+      author: { select: { id: true, name: true, socialPoints: true } },
       community: { select: { slug: true, name: true } },
       _count: { select: { comments: { where: { removedAt: null } } } },
       votes: { where: { userId: me.id }, select: { value: true } },
@@ -27,10 +28,11 @@ export const GET = route(async (_req: Request, ctx: { params: Promise<{ id: stri
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     take: MAX_COMMENTS,
     include: {
-      author: { select: { id: true, name: true } },
+      author: { select: { id: true, name: true, socialPoints: true } },
       votes: { where: { userId: me.id }, select: { value: true } },
     },
   });
+  const awardOf = await loadAwards(me.id, { postIds: [id], commentIds: comments.map((c) => c.id) });
 
   // Flat → nested tree.
   const map = new Map<string, CommentDTO>();
@@ -42,9 +44,10 @@ export const GET = route(async (_req: Request, ctx: { params: Promise<{ id: stri
       score: c.score,
       myVote: c.votes[0]?.value ?? 0,
       createdAt: c.createdAt.toISOString(),
-      author: { id: c.author.id, name: c.author.name ?? 'anon' },
+      author: { id: c.author.id, name: c.author.name ?? 'anon', points: c.author.socialPoints },
       parentId: c.parentId,
       replies: [],
+      ...awardOf(c.id),
     });
   }
   for (const c of comments) {
@@ -62,9 +65,10 @@ export const GET = route(async (_req: Request, ctx: { params: Promise<{ id: stri
     score: post.score,
     myVote: post.votes[0]?.value ?? 0,
     createdAt: post.createdAt.toISOString(),
-    author: { id: post.author.id, name: post.author.name ?? 'anon' },
+    author: { id: post.author.id, name: post.author.name ?? 'anon', points: post.author.socialPoints },
     community: { slug: post.community.slug, name: post.community.name },
     commentCount: post._count.comments,
+    ...awardOf(post.id),
   };
 
   return NextResponse.json({ post: postDTO, comments: roots });

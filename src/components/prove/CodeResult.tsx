@@ -1,4 +1,5 @@
 import { CheckCircle2, XCircle, Lock, Sparkles } from 'lucide-react';
+import type { CodeVerdict } from '@/lib/assessments/types';
 
 /** The `/api/grade` answer, as the client sees it. */
 export interface GradeResponse {
@@ -16,6 +17,20 @@ export interface GradeResponse {
   }[];
   compileError?: string;
   xpAwarded: number;
+}
+
+/** A run or a stored verdict from a skill test, in the shape the result card reads. */
+export function asGrade(v: CodeVerdict): GradeResponse {
+  return {
+    passed: v.passedCount === v.total,
+    passedCount: v.passedCount,
+    total: v.total,
+    score: v.passedCount,
+    maxScore: v.total,
+    results: v.results,
+    compileError: v.compileError,
+    xpAwarded: 0,
+  };
 }
 
 const REASON = {

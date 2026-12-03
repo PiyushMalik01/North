@@ -48,7 +48,7 @@ export function ExerciseCta({ skillSlug, exercise }: ExerciseCtaProps) {
 
       <div className="mt-7 flex items-center justify-between flex-wrap gap-3">
         <p className="text-[11px] text-[var(--text-muted)]">
-          Opens a workspace inside this skill, with no copy-paste and an English block on submit.
+          Opens a practice workspace with a live preview. Nothing in it is graded.
         </p>
         <Link
           href={`/skills/${skillSlug}/exercise`}

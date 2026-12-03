@@ -6,6 +6,15 @@ import {
   voteSchema,
   reportSchema,
   createCommentSchema,
+  createCommunitySchema,
+  communitySearchSchema,
+  slugify,
+  nameKey,
+  userSearchSchema,
+  startThreadSchema,
+  blockSchema,
+  sendMessageSchema,
+  awardSchema,
 } from './schemas';
 
 describe('keyset cursor', () => {
@@ -88,5 +97,84 @@ describe('createCommentSchema', () => {
     expect(
       createCommentSchema.safeParse({ postId: 'p1', body: 'x'.repeat(2001) }).success
     ).toBe(false);
+  });
+});
+
+describe('slugify and nameKey', () => {
+  it('makes a hyphenated lower case slug', () => {
+    expect(slugify('  Web Dev & C++ !! ')).toBe('web-dev-c');
+    expect(slugify('Data 101')).toBe('data-101');
+  });
+
+  it('never returns an empty slug', () => {
+    expect(slugify('!!!')).toBe('community');
+  });
+
+  it('ignores case and spacing in a name key', () => {
+    expect(nameKey('Web  Dev')).toBe(nameKey('webdev'));
+    expect(nameKey('Web Dev')).not.toBe(nameKey('Web-Dev'));
+  });
+});
+
+describe('community schemas', () => {
+  it('trims and bounds name and description', () => {
+    const ok = createCommunitySchema.parse({ name: '  Rust  ', description: ' Borrowck ' });
+    expect(ok).toEqual({ name: 'Rust', description: 'Borrowck' });
+    expect(createCommunitySchema.safeParse({ name: 'ab', description: 'x' }).success).toBe(false);
+    expect(createCommunitySchema.safeParse({ name: 'a'.repeat(51), description: 'x' }).success).toBe(false);
+    expect(createCommunitySchema.safeParse({ name: 'Rust', description: '   ' }).success).toBe(false);
+    expect(createCommunitySchema.safeParse({ name: 'Rust', description: 'x'.repeat(301) }).success).toBe(false);
+  });
+
+  it('only takes a boolean forCollege', () => {
+    expect(createCommunitySchema.safeParse({ name: 'Rust', description: 'x', forCollege: 'yes' }).success).toBe(false);
+  });
+
+  it('trims and bounds the search term', () => {
+    expect(communitySearchSchema.parse({ q: '  go ' }).q).toBe('go');
+    expect(communitySearchSchema.safeParse({ q: 'a'.repeat(51) }).success).toBe(false);
+  });
+});
+
+describe('chat schemas', () => {
+  it('trims and bounds a people search', () => {
+    expect(userSearchSchema.parse({ q: '  abc ' }).q).toBe('abc');
+    expect(userSearchSchema.safeParse({ q: ' ab ' }).success).toBe(false);
+    expect(userSearchSchema.safeParse({ q: 'x'.repeat(51) }).success).toBe(false);
+  });
+
+  it('starts a direct chat from one id and a group only with a name', () => {
+    expect(startThreadSchema.safeParse({ userIds: ['a'] }).success).toBe(true);
+    expect(startThreadSchema.safeParse({ userIds: ['a', 'b'] }).success).toBe(false);
+    expect(startThreadSchema.safeParse({ userIds: ['a'], name: ' ' }).success).toBe(false);
+    expect(startThreadSchema.safeParse({ userIds: ['a'], name: 'Crew' }).success).toBe(false);
+    expect(startThreadSchema.safeParse({ userIds: ['a', 'b'], name: 'Crew' }).success).toBe(true);
+  });
+
+  it('rejects empty, repeated and oversized id lists', () => {
+    expect(startThreadSchema.safeParse({ userIds: [] }).success).toBe(false);
+    expect(startThreadSchema.safeParse({ userIds: ['a', 'a'], name: 'x' }).success).toBe(false);
+    const twelve = Array.from({ length: 12 }, (_, i) => `u${i}`);
+    expect(startThreadSchema.safeParse({ userIds: twelve, name: 'x' }).success).toBe(false);
+  });
+
+  it('rejects an empty clientId', () => {
+    expect(sendMessageSchema.safeParse({ body: 'hi', clientId: '' }).success).toBe(false);
+    expect(sendMessageSchema.safeParse({ body: 'hi', clientId: 'c1' }).success).toBe(true);
+  });
+
+  it('needs a user id to block', () => {
+    expect(blockSchema.safeParse({}).success).toBe(false);
+    expect(blockSchema.safeParse({ userId: 'u1' }).success).toBe(true);
+  });
+});
+
+describe('awardSchema', () => {
+  it('needs exactly one target and a known kind', () => {
+    expect(awardSchema.safeParse({ postId: 'p', kind: 'KIND' }).success).toBe(true);
+    expect(awardSchema.safeParse({ commentId: 'c', kind: 'CLEAR' }).success).toBe(true);
+    expect(awardSchema.safeParse({ kind: 'KIND' }).success).toBe(false);
+    expect(awardSchema.safeParse({ postId: 'p', commentId: 'c', kind: 'KIND' }).success).toBe(false);
+    expect(awardSchema.safeParse({ postId: 'p', kind: 'BEST' }).success).toBe(false);
   });
 });

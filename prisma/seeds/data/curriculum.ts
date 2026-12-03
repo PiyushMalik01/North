@@ -24,7 +24,6 @@ export interface ExerciseSpec {
   brief: string;
   bullets: string[];
   starterCode?: { filename: string; content: string }[];
-  englishPromptHint?: string;
 }
 
 export interface CurriculumSkill {
@@ -102,8 +101,6 @@ export const curriculum: CurriculumSkill[] = [
         'Quantify the TLS handshake cost.',
         'Pick one optimization the team could ship.',
       ],
-      englishPromptHint:
-        'Walk through the waterfall step by step. Why are certain assets render-blocking? What changes if the user is on the cache-warm second visit?',
     },
   },
 
@@ -462,8 +459,6 @@ export const curriculum: CurriculumSkill[] = [
             "'use server';\n\nimport { revalidatePath } from 'next/cache';\n\nexport async function addComment(formData: FormData) {\n  // TODO: validate, write to store, revalidatePath(`/post/${slug}`)\n}\n",
         },
       ],
-      englishPromptHint:
-        'Why is the static shell separate from the dynamic comments? When does `revalidatePath` actually re-render, and what triggers Suspense to re-suspend?',
     },
   },
 

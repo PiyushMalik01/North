@@ -1,5 +1,6 @@
 import type { NextAuthConfig } from 'next-auth';
 import type { Role } from '@prisma/client';
+import { isLoopbackUrl } from '@/lib/site-url';
 
 /**
  * Ignore an `AUTH_URL` that points at a developer's machine.
@@ -17,12 +18,10 @@ import type { Role } from '@prisma/client';
  *
  * Cleared on both keys because next-auth falls back to `NEXTAUTH_URL`.
  */
-const LOOPBACK = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
-
 if (process.env.NODE_ENV === 'production') {
   for (const key of ['AUTH_URL', 'NEXTAUTH_URL'] as const) {
     const value = process.env[key];
-    if (!value || !LOOPBACK.test(value.replace(/\/$/, ''))) continue;
+    if (!value || !isLoopbackUrl(value)) continue;
     console.error(
       `[auth] ${key} is set to ${value} in this deployment. A loopback address ` +
         'cannot be reached by users, so it is being ignored and the request host ' +

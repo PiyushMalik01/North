@@ -83,7 +83,7 @@ export function errorResponse(err: unknown): NextResponse<ErrorBody> {
     return NextResponse.json({ ok: false as const, error: message }, { status });
   }
 
-  // Anything else is ours to fix — log it with a ref, tell the client nothing.
+  // Anything else is ours to fix - log it with a ref, tell the client nothing.
   const ref = correlationId();
   console.error(`[api:${ref}]`, err);
   return NextResponse.json(

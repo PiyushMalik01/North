@@ -6,6 +6,7 @@ import { usePost } from '@/lib/huddle/hooks';
 import { qk } from '@/lib/huddle/client';
 import { timeAgo } from '@/lib/huddle/time';
 import { VoteControl } from './VoteControl';
+import { AwardButton, AwardChips } from './Awards';
 import { CommentComposer } from './CommentComposer';
 import { CommentTree } from './CommentTree';
 
@@ -38,10 +39,15 @@ export function PostView({ id }: { id: string }) {
           <div className="mb-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
             <span className="font-semibold text-[var(--text-secondary)]">{post.community.name}</span>
             <span>· {post.author.name}</span>
+            <span>· {post.author.points ?? 0} pts</span>
             <span>· {timeAgo(post.createdAt)}</span>
           </div>
           <h1 className="text-xl font-bold text-[var(--text-primary)]">{post.title}</h1>
           <p className="mt-2 whitespace-pre-wrap break-words text-sm text-[var(--text-secondary)]">{post.body}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <AwardButton target={{ postId: post.id }} authorId={post.author.id} myAward={post.myAward} affected={[qk.post(id)]} />
+            <AwardChips awards={post.awards} />
+          </div>
         </div>
       </article>
 
