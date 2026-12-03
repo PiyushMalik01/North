@@ -1,10 +1,20 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import type { NorMode } from '@prisma/client';
 
 import { createChatStream, isAIConnected, type ChatTurn } from '@/lib/ai/openai-client';
 import { NOR_SYSTEM_PROMPT } from '@/lib/ai/nor-system-prompt';
 import { buildNorSystemPrompt } from '@/lib/onboarding/norPrompt';
 import { buildNorContext, renderNorSystemPrompt } from '@/lib/ai/nor-context';
+import { norModeFor, cutLongCode } from '@/lib/ai/nor-mode';
+import {
+  clearHistory,
+  dropTurn,
+  readHistory,
+  storeReplyAndTrim,
+  storeUserTurn,
+  turnsForModel,
+} from '@/lib/ai/nor-history';
 import { requireUser } from '@/lib/api/guard';
 import { enforce } from '@/lib/api/rate-limit';
 import { route, readJson, HttpError } from '@/lib/api/errors';
@@ -47,11 +57,6 @@ const chatSchema = z.object({
   prompt: z
     .discriminatedUnion('id', [
       z.object({ id: z.literal('nor') }),
-      // The in-app assistant. It carries no payload on purpose: everything it
-      // knows is read from the database against the caller's own session, so a
-      // client cannot inflate its progress or invent a course and have Nor
-      // repeat it back as fact.
-      z.object({ id: z.literal('nor-assistant') }),
       z.object({
         id: z.literal('nor-onboarding'),
         name: z.string().max(80).default(''),
@@ -61,6 +66,120 @@ const chatSchema = z.object({
     .default({ id: 'nor' }),
 });
 
+/**
+ * The in-app assistant. The server owns the history, the mode and every fact:
+ * the browser sends one message, the page it is on (a hint, parsed and looked
+ * up server-side) and optionally its code.
+ */
+const assistantSchema = z.object({
+  prompt: z.object({ id: z.literal('nor-assistant') }),
+  // Length is checked by hand so an over-long message is a 413, not a 400.
+  message: z.string().trim().min(1),
+  context: z.object({
+    path: z.string().max(200).startsWith('/'),
+    code: z
+      .object({
+        language: z.string().regex(/^[A-Za-z0-9+#._-]{1,20}$/),
+        source: z.string().min(1).max(8_000),
+      })
+      .optional(),
+  }),
+});
+
+const DONE = '[DONE]';
+
+const SSE_HEADERS = {
+  'Content-Type': 'text/event-stream',
+  'Cache-Control': 'no-cache, no-transform',
+  Connection: 'keep-alive',
+  'X-Accel-Buffering': 'no',
+};
+
+const sse = (payload: unknown) =>
+  new TextEncoder().encode(`data: ${payload === DONE ? DONE : JSON.stringify(payload)}\n\n`);
+
+interface Stored {
+  userId: string;
+  questionId: string;
+  mode: NorMode;
+}
+
+/**
+ * Stream the provider's reply. In test mode nothing is sent raw: the whole
+ * reply is buffered, long code is cut, and the cut text is both sent and stored.
+ * Whatever text was produced is stored, even when the stream breaks or the
+ * client leaves.
+ */
+function streamReply(source: AsyncIterable<string>, stored: Stored | null): Response {
+  const buffered = stored?.mode === 'ASSESSMENT';
+  let cancelled = false;
+  const readable = new ReadableStream({
+    async start(controller) {
+      const send = (payload: unknown) => {
+        if (!cancelled) controller.enqueue(sse(payload));
+      };
+      let reply = '';
+      if (stored) send({ mode: stored.mode });
+      try {
+        for await (const delta of source) {
+          if (cancelled) break;
+          reply += delta;
+          if (!buffered) send({ content: delta });
+        }
+        if (buffered) {
+          reply = cutLongCode(reply);
+          if (reply) send({ content: reply });
+        }
+        send(DONE);
+      } catch (streamErr) {
+        console.error('[ai:chat] stream interrupted', streamErr);
+        if (buffered) reply = cutLongCode(reply);
+        send({ error: 'Stream interrupted.' });
+      } finally {
+        if (stored) {
+          await storeReplyAndTrim(stored.userId, stored.questionId, reply, stored.mode).catch((e) =>
+            console.error('[ai:chat] could not store reply', e)
+          );
+        }
+        if (!cancelled) controller.close();
+      }
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  return new Response(readable, { headers: SSE_HEADERS });
+}
+
+async function assistantReply(me: { id: string; name: string | null; role: string }, raw: unknown) {
+  const { message, context } = assistantSchema.parse(raw);
+  if (message.length > MAX_CHARS_PER_TURN) {
+    throw new HttpError(413, 'That message is too long. Shorten it.');
+  }
+
+  const mode = await norModeFor(me.id);
+  const history = await turnsForModel(me.id, message.length + (context.code?.source.length ?? 0), MAX_TOTAL_CHARS);
+  const systemPrompt = renderNorSystemPrompt(
+    await buildNorContext(me.id, me.name, me.role, {
+      mode,
+      path: context.path,
+      code: context.code ?? null,
+    })
+  );
+
+  const questionId = await storeUserTurn(me.id, message, mode);
+  let chatStream: AsyncIterable<string>;
+  try {
+    chatStream = await createChatStream([...history, { role: 'user', content: message }], systemPrompt);
+  } catch (apiErr) {
+    // Provider errors echo partial keys and request ids. Log, do not relay.
+    console.error('[ai:chat] provider call failed', apiErr);
+    await dropTurn(questionId).catch(() => undefined);
+    throw new HttpError(502, 'The AI provider is not responding right now.');
+  }
+  return streamReply(chatStream, { userId: me.id, questionId, mode });
+}
+
 export const POST = route(async (req: Request) => {
   const me = await requireUser();
   await enforce(`ai-chat:${me.id}`, RATE_LIMIT.requests, RATE_LIMIT.windowMs);
@@ -69,7 +188,12 @@ export const POST = route(async (req: Request) => {
     throw new HttpError(503, 'No AI provider is connected yet.');
   }
 
-  const { messages, prompt } = chatSchema.parse(await readJson(req));
+  const raw = await readJson(req);
+  if ((raw as { prompt?: { id?: unknown } } | null)?.prompt?.id === 'nor-assistant') {
+    return assistantReply(me, raw);
+  }
+
+  const { messages, prompt } = chatSchema.parse(raw);
 
   const totalChars = messages.reduce((sum, m) => sum + m.content.length, 0);
   if (totalChars > MAX_TOTAL_CHARS) {
@@ -79,8 +203,6 @@ export const POST = route(async (req: Request) => {
   let systemPrompt: string;
   if (prompt.id === 'nor-onboarding') {
     systemPrompt = buildNorSystemPrompt(prompt.profile, prompt.name);
-  } else if (prompt.id === 'nor-assistant') {
-    systemPrompt = renderNorSystemPrompt(await buildNorContext(me.id, me.name, me.role));
   } else {
     systemPrompt = NOR_SYSTEM_PROMPT;
   }
@@ -96,37 +218,23 @@ export const POST = route(async (req: Request) => {
     throw new HttpError(502, 'The AI provider is not responding right now.');
   }
 
-  const encoder = new TextEncoder();
-  const readable = new ReadableStream({
-    async start(controller) {
-      try {
-        for await (const delta of chatStream) {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ content: delta })}\n\n`));
-        }
-        controller.enqueue(encoder.encode('data: [DONE]\n\n'));
-      } catch (streamErr) {
-        console.error('[ai:chat] stream interrupted', streamErr);
-        controller.enqueue(
-          encoder.encode(`data: ${JSON.stringify({ error: 'Stream interrupted.' })}\n\n`)
-        );
-      } finally {
-        controller.close();
-      }
-    },
-  });
-
-  return new Response(readable, {
-    headers: {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache, no-transform',
-      Connection: 'keep-alive',
-      'X-Accel-Buffering': 'no',
-    },
-  });
+  return streamReply(chatStream, null);
 });
 
-/** Lets the client tell "AI is off" from "you are logged out" before streaming. */
+/** The connection state, the mode and the learner's own stored history. */
 export const GET = route(async () => {
-  await requireUser();
-  return NextResponse.json({ connected: await isAIConnected() });
+  const me = await requireUser();
+  const [connected, mode, messages] = await Promise.all([
+    isAIConnected(),
+    norModeFor(me.id),
+    readHistory(me.id),
+  ]);
+  return NextResponse.json({ connected, mode, messages });
+});
+
+/** "Clear my context": removes the caller's own rows only. */
+export const DELETE = route(async () => {
+  const me = await requireUser();
+  await clearHistory(me.id);
+  return new Response(null, { status: 204 });
 });
