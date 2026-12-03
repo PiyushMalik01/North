@@ -11,6 +11,7 @@ import { enforce } from '@/lib/api/rate-limit';
  * The whole read-modify-write runs inside one transaction. Reading the previous
  * vote outside it let two concurrent requests both see "no vote", both compute
  * a +1 delta, and inflate the cached score past the number of vote rows.
+ * The author's social points move by the same delta in that transaction.
  */
 export const POST = route(async (req: Request) => {
   const me = await getCurrentUser();
@@ -21,7 +22,7 @@ export const POST = route(async (req: Request) => {
   if (postId) {
     const post = await prisma.post.findFirst({
       where: { id: postId, removedAt: null },
-      select: { id: true },
+      select: { id: true, authorId: true },
     });
     if (!post) throw notFound('Post not found');
 
@@ -42,6 +43,10 @@ export const POST = route(async (req: Request) => {
           create: { userId: me.id, postId, value },
           update: { value },
         });
+      }
+
+      if (delta !== 0 && post.authorId !== me.id) {
+        await tx.user.update({ where: { id: post.authorId }, data: { socialPoints: { increment: delta } } });
       }
 
       if (delta === 0) {
@@ -65,7 +70,7 @@ export const POST = route(async (req: Request) => {
   const target = commentId!;
   const comment = await prisma.comment.findFirst({
     where: { id: target, removedAt: null },
-    select: { id: true },
+    select: { id: true, authorId: true },
   });
   if (!comment) throw notFound('Comment not found');
 
@@ -88,6 +93,10 @@ export const POST = route(async (req: Request) => {
         create: { userId: me.id, commentId: target, value },
         update: { value },
       });
+    }
+
+    if (delta !== 0 && comment.authorId !== me.id) {
+      await tx.user.update({ where: { id: comment.authorId }, data: { socialPoints: { increment: delta } } });
     }
 
     if (delta === 0) {
