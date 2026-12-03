@@ -90,7 +90,9 @@ export async function issuePrompt(
   const now = new Date();
   const candidates = await def.candidates(await learnerOf(userId, now, skillId));
   if (candidates.length === 0) {
-    throw conflict(kind === 'ECHO' ? 'Nothing is due for recall yet.' : 'Nothing to practise here yet.');
+    throw conflict(
+      kind === 'ECHO' ? 'Nothing is due for recall yet.' : 'Nothing to practise here yet.'
+    );
   }
   const { seen, missRate } = await history(userId, now);
   const pick = kind === 'ECHO' ? candidates[0] : rankCandidates(candidates, seen, missRate)[0];
@@ -114,15 +116,25 @@ export async function issuePrompt(
 
 /** Show a card. The clock starts on the first open only; calm mode is fixed then. */
 export async function openPrompt(userId: string, id: string): Promise<OpenedPrompt> {
-  const found = await prisma.playPrompt.findFirst({ where: { id, userId }, select: { issuedAt: true } });
+  const found = await prisma.playPrompt.findFirst({
+    where: { id, userId },
+    select: { issuedAt: true },
+  });
   if (!found) throw notFound('Card not found');
   if (!found.issuedAt) {
-    const profile = await prisma.userProfile.findUnique({ where: { userId }, select: { calmMode: true } });
+    const profile = await prisma.userProfile.findUnique({
+      where: { userId },
+      select: { calmMode: true },
+    });
     const calm = profile?.calmMode ?? false;
     // The issuedAt guard makes a second, racing open a no-op.
     await prisma.playPrompt.updateMany({
       where: { id, issuedAt: null },
-      data: { issuedAt: new Date(), calm, ...(calm ? { windowMs: { multiply: CALM_FACTOR } } : {}) },
+      data: {
+        issuedAt: new Date(),
+        calm,
+        ...(calm ? { windowMs: { multiply: CALM_FACTOR } } : {}),
+      },
     });
   }
   const p = await prisma.playPrompt.findUniqueOrThrow({
@@ -144,7 +156,11 @@ export async function openPrompt(userId: string, id: string): Promise<OpenedProm
  * move the echo schedule. A late answer is still marked and paid; it only breaks
  * the combo. A repeat call returns the stored result and pays nothing.
  */
-export async function answerPrompt(userId: string, id: string, raw: unknown): Promise<AnswerResult> {
+export async function answerPrompt(
+  userId: string,
+  id: string,
+  raw: unknown
+): Promise<AnswerResult> {
   return prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     const p = await tx.playPrompt.findFirst({ where: { id, userId } });
@@ -177,9 +193,16 @@ export async function answerPrompt(userId: string, id: string, raw: unknown): Pr
     });
     const saved = await tx.playPrompt.update({
       where: { id },
-      data: { answeredAt: now, response: response as Prisma.InputJsonValue, correct, late, xpAwarded: paid },
+      data: {
+        answeredAt: now,
+        response: response as Prisma.InputJsonValue,
+        correct,
+        late,
+        xpAwarded: paid,
+      },
     });
-    if (p.kind === 'ECHO' && p.skillId) await recordEcho(tx, userId, p.skillId, response, correct, now);
+    if (p.kind === 'ECHO' && p.skillId)
+      await recordEcho(tx, userId, p.skillId, response, correct, now);
     return resultOf(tx, saved, def);
   });
 }
@@ -209,7 +232,10 @@ async function resultOf(tx: Tx, p: PromptRow, def: CardDef): Promise<AnswerResul
   const answered = siblings.filter((s) => s.answeredAt).length;
   const finished = answered === siblings.length;
   if (finished) {
-    await tx.stackDeal.updateMany({ where: { id: p.dealId, finishedAt: null }, data: { finishedAt: now } });
+    await tx.stackDeal.updateMany({
+      where: { id: p.dealId, finishedAt: null },
+      data: { finishedAt: now },
+    });
   }
   result.deal = {
     answered,
@@ -222,7 +248,12 @@ async function resultOf(tx: Tx, p: PromptRow, def: CardDef): Promise<AnswerResul
 
 async function recapOf(
   db: Tx | PrismaClient,
-  rows: { answeredAt: Date | null; correct: boolean | null; late: boolean | null; skillId: string | null }[]
+  rows: {
+    answeredAt: Date | null;
+    correct: boolean | null;
+    late: boolean | null;
+    skillId: string | null;
+  }[]
 ): Promise<StackRecap> {
   const misses = new Map<string, number>();
   for (const r of rows) {
@@ -260,7 +291,9 @@ async function planDeal(userId: string, now: Date) {
     ? (await CARDS.ECHO.candidates(learner)).slice(0, STACK_ECHOES).map((c) => take('ECHO', c))
     : [];
   const waitPick = CARDS.WAIT_FOR_IT
-    ? rankCandidates(await CARDS.WAIT_FOR_IT.candidates(learner), seen, missRate).find((c) => !used.has(c.ref))
+    ? rankCandidates(await CARDS.WAIT_FOR_IT.candidates(learner), seen, missRate).find(
+        (c) => !used.has(c.ref)
+      )
     : undefined;
   const wait = waitPick ? take('WAIT_FOR_IT', waitPick) : null;
 
@@ -291,7 +324,16 @@ async function readStack(id: string): Promise<StackDTO> {
     include: {
       prompts: {
         orderBy: { position: 'asc' },
-        select: { id: true, kind: true, position: true, issuedAt: true, answeredAt: true, correct: true, late: true, skillId: true },
+        select: {
+          id: true,
+          kind: true,
+          position: true,
+          issuedAt: true,
+          answeredAt: true,
+          correct: true,
+          late: true,
+          skillId: true,
+        },
       },
     },
   });

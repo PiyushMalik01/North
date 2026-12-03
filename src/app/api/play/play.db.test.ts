@@ -17,11 +17,14 @@ import type { PlacementStart } from '@/lib/skills/types';
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
-const today = async () => (await getToday(getRequest('/api/play/today'), NO_PARAMS)).json() as Promise<PlayToday>;
+const today = async () =>
+  (await getToday(getRequest('/api/play/today'), NO_PARAMS)).json() as Promise<PlayToday>;
 const deal = () => postStack(jsonRequest('/api/play/stack', {}), NO_PARAMS);
 const issue = (body: unknown) => postIssue(jsonRequest('/api/play/prompts', body), NO_PARAMS);
-const act = (id: string, body: unknown) => postPrompt(jsonRequest(`/api/play/prompts/${id}`, body), ctx(id));
-const open = async (id: string) => (await act(id, { action: 'open' })).json() as Promise<OpenedPrompt>;
+const act = (id: string, body: unknown) =>
+  postPrompt(jsonRequest(`/api/play/prompts/${id}`, body), ctx(id));
+const open = async (id: string) =>
+  (await act(id, { action: 'open' })).json() as Promise<OpenedPrompt>;
 const answer = (id: string, response: unknown) => act(id, { action: 'answer', response });
 const patch = (body: unknown) =>
   patchProfile(
@@ -89,7 +92,12 @@ describe('play routes', () => {
 
   it('work for a new learner with nothing passed and no practice pool', async () => {
     await learner();
-    expect(await today()).toMatchObject({ calm: false, practiceXp: { earned: 0, cap: 150 }, stack: null, echoesDue: 0 });
+    expect(await today()).toMatchObject({
+      calm: false,
+      practiceXp: { earned: 0, cap: 150 },
+      stack: null,
+      echoesDue: 0,
+    });
     const stack = (await (await deal()).json()) as StackDTO;
     expect(stack.cards).toEqual([]);
     expect((await issue({ kind: 'QUIZ' })).status).toBe(409);
@@ -151,10 +159,19 @@ describe('the Stack', () => {
 
     await open(c1);
     const r1 = (await (await answer(c1, { choice: await rightChoice(c1) })).json()) as AnswerResult;
-    expect(r1).toMatchObject({ correct: true, late: false, xp: 2, combo: 1, deal: { answered: 1, total: 3, finished: false } });
+    expect(r1).toMatchObject({
+      correct: true,
+      late: false,
+      xp: 2,
+      combo: 1,
+      deal: { answered: 1, total: 3, finished: false },
+    });
 
     await open(c2);
-    await prisma.playPrompt.update({ where: { id: c2 }, data: { issuedAt: new Date(Date.now() - 34_000) } });
+    await prisma.playPrompt.update({
+      where: { id: c2 },
+      data: { issuedAt: new Date(Date.now() - 34_000) },
+    });
     const r2 = (await (await answer(c2, { choice: await rightChoice(c2) })).json()) as AnswerResult;
     expect(r2).toMatchObject({ correct: true, late: true, xp: 2, combo: 0 });
     expect(r2.reveal).toMatchObject({ explanation: 'SECRET-EXPLANATION' });
@@ -210,7 +227,10 @@ describe('a prompt', () => {
     await open(id);
     expect((await answer(id, { choice: 'b' })).status).toBe(400);
     const right = await rightChoice(id);
-    const [a, b] = await Promise.all([answer(id, { choice: right }), answer(id, { choice: (right + 1) % 4 })]);
+    const [a, b] = await Promise.all([
+      answer(id, { choice: right }),
+      answer(id, { choice: (right + 1) % 4 }),
+    ]);
     const results = [(await a.json()) as AnswerResult, (await b.json()) as AnswerResult];
     // Whichever landed first decides; the other gets the same stored result.
     expect(results[0]).toEqual(results[1]);
@@ -227,11 +247,15 @@ describe('a prompt', () => {
     for (let i = 0; i < 2; i++) {
       const id = await issued({ kind: 'QUIZ' });
       await open(id);
-      xps.push(((await (await answer(id, { choice: await rightChoice(id) })).json()) as AnswerResult).xp);
+      xps.push(
+        ((await (await answer(id, { choice: await rightChoice(id) })).json()) as AnswerResult).xp
+      );
     }
     expect(xps).toEqual([2, 0]);
     // The unpaid answer still counts as activity.
-    expect(await prisma.activityLog.count({ where: { userId: user.id, action: 'play.quiz' } })).toBe(2);
+    expect(
+      await prisma.activityLog.count({ where: { userId: user.id, action: 'play.quiz' } })
+    ).toBe(2);
   });
 
   it('triples the window in calm mode, fixed when the card opens', async () => {
@@ -240,7 +264,9 @@ describe('a prompt', () => {
     await bank(first.id, 1);
     const id = await issued({ kind: 'QUIZ' });
     expect((await patch({ calmMode: true })).status).toBe(200);
-    expect((await (await getProfile(getRequest('/api/profile'), NO_PARAMS)).json()).calmMode).toBe(true);
+    expect((await (await getProfile(getRequest('/api/profile'), NO_PARAMS)).json()).calmMode).toBe(
+      true
+    );
     expect((await today()).calm).toBe(true);
     expect(await open(id)).toMatchObject({ windowMs: 90_000, calm: true });
     await patch({ calmMode: false });
@@ -253,10 +279,15 @@ describe('practice XP', () => {
   it('clamps at 150 a play day: at 149 a 3 XP card pays 1, then nothing', async () => {
     const user = await createUser();
     await prisma.userProfile.create({ data: { userId: user.id } });
-    await prisma.activityLog.create({ data: { userId: user.id, action: 'play.quiz', xpEarned: 149 } });
+    await prisma.activityLog.create({
+      data: { userId: user.id, action: 'play.quiz', xpEarned: 149 },
+    });
     // Earned outside play: not counted against the cap.
-    await prisma.activityLog.create({ data: { userId: user.id, action: 'skill.pass', xpEarned: 100 } });
-    const pay = () => prisma.$transaction((tx) => awardPractice(tx, user.id, { action: 'play.echo', xp: 3 }));
+    await prisma.activityLog.create({
+      data: { userId: user.id, action: 'skill.pass', xpEarned: 100 },
+    });
+    const pay = () =>
+      prisma.$transaction((tx) => awardPractice(tx, user.id, { action: 'play.echo', xp: 3 }));
     expect(await pay()).toEqual({ paid: 1, earned: 150, cap: 150 });
     expect(await pay()).toEqual({ paid: 0, earned: 150, cap: 150 });
     const profile = await prisma.userProfile.findUniqueOrThrow({ where: { userId: user.id } });
@@ -282,7 +313,9 @@ describe('echo', () => {
     const id = await issued({ kind: 'ECHO' });
     await open(id);
     const before = Date.now();
-    const res = (await (await answer(id, { choice: await rightChoice(id), confidence: 'think' })).json()) as AnswerResult;
+    const res = (await (
+      await answer(id, { choice: await rightChoice(id), confidence: 'think' })
+    ).json()) as AnswerResult;
     expect(res).toMatchObject({ correct: true, xp: 3 });
     const after = await prisma.nodeMemory.findFirstOrThrow({ where: { userId: user.id } });
     expect(after.box).toBe(1);
@@ -307,7 +340,9 @@ describe('echo', () => {
     await pass(user.id, first.id, new Date(Date.now() - 10 * DAY));
     await bank(first.id, 2);
     await today();
-    await prisma.nodeMemory.updateMany({ data: { box: 2, lapses: 0, dueAt: new Date(Date.now() - HOUR) } });
+    await prisma.nodeMemory.updateMany({
+      data: { box: 2, lapses: 0, dueAt: new Date(Date.now() - HOUR) },
+    });
     const id = await issued({ kind: 'ECHO' });
     await open(id);
     const before = Date.now();
@@ -350,10 +385,19 @@ describe('tests stay unseen', () => {
           options: ['a', 'b'],
           answerIndex: 0,
         })),
-        { key: 'w0', skillId: first.id, kind: 'REASONING' as const, prompt: 'w', options: [], rubric: ['x'] },
+        {
+          key: 'w0',
+          skillId: first.id,
+          kind: 'REASONING' as const,
+          prompt: 'w',
+          options: [],
+          rubric: ['x'],
+        },
       ],
     });
-    expect((await postStart(jsonRequest('/api/assessments', { skill: first.id }), NO_PARAMS)).status).toBe(200);
+    expect(
+      (await postStart(jsonRequest('/api/assessments', { skill: first.id }), NO_PARAMS)).status
+    ).toBe(200);
     const drawn = (await prisma.attemptSection.findMany()).flatMap((s) => s.questionIds);
     expect(drawn.length).toBeGreaterThan(0);
     expect(drawn.some((id) => practice.has(id))).toBe(false);
@@ -364,7 +408,10 @@ describe('tests stay unseen', () => {
       body: JSON.stringify({ skills: [{ nodeId: first.id, level: 'advanced' }] }),
     });
     expect((await putKnown(known, NO_PARAMS)).status).toBe(200);
-    const res = await postPlacement(jsonRequest(`/api/skills/${first.id}/placement`, { action: 'start' }), ctx(first.id));
+    const res = await postPlacement(
+      jsonRequest(`/api/skills/${first.id}/placement`, { action: 'start' }),
+      ctx(first.id)
+    );
     expect(res.status).toBe(200);
     const started = (await res.json()) as PlacementStart;
     expect(started.questions.some((q) => practice.has(q.id))).toBe(false);

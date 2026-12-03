@@ -18,7 +18,13 @@ export const PLAY_KINDS = [
 ] as const;
 export type PlayKind = (typeof PLAY_KINDS)[number];
 
-export type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue };
+export type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue };
 
 export interface PracticeXp {
   earned: number;

@@ -64,7 +64,8 @@ describe('echo schedule', () => {
 
   it('climbs the boxes 1, 3, 7, 21, 60 days and stays at the top', () => {
     const days = [0, 1, 2, 3, 4].map(
-      (box) => (echoAfter({ box, lapses: 0 }, true, 'think', now).dueAt.getTime() - now.getTime()) / DAY
+      (box) =>
+        (echoAfter({ box, lapses: 0 }, true, 'think', now).dueAt.getTime() - now.getTime()) / DAY
     );
     expect(days).toEqual([3, 7, 21, 60, 60]);
     expect(echoAfter({ box: 2, lapses: 1 }, true, 'guess', now)).toMatchObject({
@@ -79,7 +80,9 @@ describe('echo schedule', () => {
     expect(miss).toMatchObject({ box: 0, lapses: 2 });
     expect(miss.dueAt.getTime() - now.getTime()).toBe(DAY);
     expect(miss.lastRecalledAt).toBeUndefined();
-    expect(echoAfter({ box: 3, lapses: 0 }, false, 'sure', now).dueAt.getTime() - now.getTime()).toBe(12 * HOUR);
+    expect(
+      echoAfter({ box: 3, lapses: 0 }, false, 'sure', now).dueAt.getTime() - now.getTime()
+    ).toBe(12 * HOUR);
   });
 });
 
@@ -109,7 +112,8 @@ describe('runs and ranking', () => {
     const random = seeded(7);
     let weakFirst = 0;
     for (let i = 0; i < 1000; i++) {
-      if (rankCandidates(items, new Set(), new Map([['w', 1]]), random)[0].ref === 'weak') weakFirst++;
+      if (rankCandidates(items, new Set(), new Map([['w', 1]]), random)[0].ref === 'weak')
+        weakFirst++;
     }
     expect(weakFirst).toBeGreaterThan(700);
   });

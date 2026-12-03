@@ -5,7 +5,11 @@ import { capPay, playDayStart, PRACTICE_XP_CAP } from '@/lib/play/rules';
 type Tx = Prisma.TransactionClient;
 
 /** Practice XP paid so far in the play day of `now`. */
-export async function practiceEarned(db: Tx | PrismaClient, userId: string, now: Date): Promise<number> {
+export async function practiceEarned(
+  db: Tx | PrismaClient,
+  userId: string,
+  now: Date
+): Promise<number> {
   const { _sum } = await db.activityLog.aggregate({
     where: { userId, action: { startsWith: 'play.' }, createdAt: { gte: playDayStart(now) } },
     _sum: { xpEarned: true },

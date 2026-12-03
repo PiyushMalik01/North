@@ -35,7 +35,13 @@ const echoResponse: z.ZodType<EchoResponse> = z.object({
 async function build(ref: string, variant: number) {
   const q = await prisma.question.findFirst({
     where: { id: ref, ...choiceWhere },
-    select: { prompt: true, options: true, answerIndex: true, explanation: true, skill: { select: { name: true } } },
+    select: {
+      prompt: true,
+      options: true,
+      answerIndex: true,
+      explanation: true,
+      skill: { select: { name: true } },
+    },
   });
   if (!q || q.answerIndex === null) throw notFound('Question not found');
   const order = shuffle(
@@ -119,7 +125,11 @@ async function dueEchoes(learner: Learner) {
   });
   const shown = await prisma.playPrompt.groupBy({
     by: ['ref'],
-    where: { userId: learner.userId, ref: { in: questions.map((q) => q.id) }, issuedAt: { not: null } },
+    where: {
+      userId: learner.userId,
+      ref: { in: questions.map((q) => q.id) },
+      issuedAt: { not: null },
+    },
     _max: { issuedAt: true },
   });
   const lastShown = new Map(shown.map((s) => [s.ref, s._max.issuedAt?.getTime() ?? 0]));
@@ -153,5 +163,8 @@ export async function recordEcho(
   const mem = await tx.nodeMemory.findUnique({ where: { userId_skillId: { userId, skillId } } });
   if (!mem || mem.dueAt > now) return;
   const { confidence } = echoResponse.parse(response);
-  await tx.nodeMemory.update({ where: { id: mem.id }, data: echoAfter(mem, correct, confidence, now) });
+  await tx.nodeMemory.update({
+    where: { id: mem.id },
+    data: echoAfter(mem, correct, confidence, now),
+  });
 }
