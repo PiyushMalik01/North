@@ -17,14 +17,17 @@ import type { AttemptDTO, CodeVerdict, OpenedSection } from '@/lib/assessments/t
 import { CodePrompt } from './CodePrompt';
 import { asGrade, CodeResult } from './CodeResult';
 import { PrimaryButton } from './PrimaryButton';
-import { OWN_WORDS } from './ReasoningSection';
 import { answersKey, clearStoredAnswers, useStoredState } from './useStoredState';
+
+const NO_PASTE = 'Pasting is switched off in a test. Type your code here.';
 
 interface CodingSectionProps {
   attemptId: string;
   section: OpenedSection;
   onSettle: (attempt: AttemptDTO, message: string) => void;
   onRecover: (attemptId: string, kind: FailKind) => Promise<void>;
+  /** The attempt ran out of time: show the same panel the other sections do. */
+  onExpired: () => void;
 }
 
 /** What survives a refresh: the language in use and what was typed in each. */
@@ -50,7 +53,7 @@ export function codingFault(status: number): string {
   return 'That did not go through. Your code is kept: try again.';
 }
 
-export function CodingSection({ attemptId, section, onSettle, onRecover }: CodingSectionProps) {
+export function CodingSection({ attemptId, section, onSettle, onRecover, onExpired }: CodingSectionProps) {
   const challenge = section.challenge;
   const offered = LANGUAGE_IDS.filter((l) => challenge?.starters[l] !== undefined);
   const [draft, setDraft] = useStoredState<Draft>(
@@ -75,8 +78,11 @@ export function CodingSection({ attemptId, section, onSettle, onRecover }: Codin
   const source = draft.edits[language] ?? challenge.starters[language] ?? '';
 
   const fail = async (out: Extract<Outcome<unknown>, { ok: false }>) => {
+    // Timed out: the code can no longer be sent, so offer a new attempt.
+    if (out.kind === 'expired') return onExpired();
     setFault(codingFault(out.status));
     // The attempt moved on without this screen (a second submit, a lost session): ask where it is.
+    // 429, 503 and a lost connection keep the code and the screen, and say why.
     if (out.kind === 'conflict' || out.kind === 'unauthorized') await onRecover(attemptId, out.kind);
   };
 
@@ -132,7 +138,7 @@ export function CodingSection({ attemptId, section, onSettle, onRecover }: Codin
           path={`test/${LANGUAGES[language].file}`}
           value={source}
           blockPaste
-          onPasteAttempt={() => toast.message(OWN_WORDS)}
+          onPasteAttempt={() => toast.message(NO_PASTE)}
           onChange={(v) => setDraft({ ...draft, language, edits: { ...draft.edits, [language]: v } })}
         />
         <p className="text-[12px] leading-[1.5] text-[var(--ink-2)]">
