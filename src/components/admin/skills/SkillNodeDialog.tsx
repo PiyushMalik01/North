@@ -74,7 +74,16 @@ export function SkillNodeDialog({ open, onOpenChange, tree, node, mutate }: Skil
           })) !== null;
 
     setSaving(false);
-    if (!id || !edgesOk) return;
+    if (!id) return;
+    if (!edgesOk) {
+      // The skill itself was saved. When it was just created, retrying this
+      // form would try to create it a second time, so close and say what is left.
+      if (!node) {
+        toast.warning('Skill added without prerequisites. Edit it to set them.');
+        onOpenChange(false);
+      }
+      return;
+    }
     toast.success(node ? 'Skill updated' : 'Skill added');
     onOpenChange(false);
   }

@@ -45,7 +45,7 @@ export function SkillNodeTable({
     if (
       retiring &&
       !window.confirm(
-        `Retire "${node.name}"? It disappears for learners and stops gating other skills. ${node.learners} learner${node.learners === 1 ? ' has' : 's have'} progress on it, which is kept.`
+        `Retire "${node.name}"? It disappears for learners and stops gating other skills. Its prerequisite links are removed and do not come back if you restore it. ${node.learners} learner${node.learners === 1 ? ' has' : 's have'} progress on it, which is kept.`
       )
     ) {
       return;

@@ -174,6 +174,20 @@ describe('admin skills: prerequisites', () => {
     expect(await prisma.skillPrerequisite.count()).toBe(2);
   });
 
+  it('will not give prerequisites to a retired skill', async () => {
+    await asAdmin();
+    const { first, third } = await createSkillTree();
+    await post({ op: 'node.retire', id: third.id, retired: true });
+
+    const res = await post({
+      op: 'node.setPrerequisites',
+      id: third.id,
+      prerequisiteIds: [first.id],
+    });
+    expect(res.status).toBe(400);
+    expect(await prisma.skillPrerequisite.count({ where: { skillId: third.id } })).toBe(0);
+  });
+
   it('refuses a prerequisite from another tree or one that is retired', async () => {
     await asAdmin();
     const { first, third } = await createSkillTree();
@@ -215,13 +229,25 @@ describe('admin skills: lessons', () => {
     expect(await prisma.learningContent.findUnique({ where: { id } })).toBeNull();
   });
 
-  it('refuses a lesson whose link is not a URL', async () => {
+  it('refuses a lesson link that is not a web address', async () => {
     await asAdmin();
     const { third } = await createSkillTree();
-    const res = await post({
-      op: 'lesson.create',
-      data: { nodeId: third.id, ...LESSON, url: '#' },
-    });
-    expect(res.status).toBe(400);
+    for (const url of ['#', 'javascript:alert(1)', 'data:text/html,hi', 'ftp://example.com/a']) {
+      const res = await post({ op: 'lesson.create', data: { nodeId: third.id, ...LESSON, url } });
+      expect(res.status).toBe(400);
+    }
+    expect(await prisma.learningContent.count({ where: { skillId: third.id } })).toBe(1);
+  });
+
+  it('keeps lesson order unique after a delete', async () => {
+    await asAdmin();
+    const { first } = await createSkillTree();
+    await post({ op: 'lesson.delete', id: first.content[0].id });
+    await post({ op: 'lesson.create', data: { nodeId: first.id, ...LESSON } });
+
+    const orders = (await prisma.learningContent.findMany({ where: { skillId: first.id } })).map(
+      (l) => l.sortOrder
+    );
+    expect(new Set(orders).size).toBe(orders.length);
   });
 });

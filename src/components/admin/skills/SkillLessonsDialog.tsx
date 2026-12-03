@@ -88,7 +88,11 @@ export function SkillLessonsDialog({ open, onOpenChange, node, mutate }: SkillLe
   }
 
   async function remove(lesson: AdminLesson) {
-    if (!window.confirm(`Delete "${lesson.title}"? Learners who finished it lose that tick.`))
+    if (
+      !window.confirm(
+        `Delete "${lesson.title}"? Learners who finished it lose that tick, and a skill after this one can lock again for anyone who had not finished the remaining lessons.`
+      )
+    )
       return;
     if (await mutate({ op: 'lesson.delete', id: lesson.id })) toast.success('Lesson deleted');
   }
