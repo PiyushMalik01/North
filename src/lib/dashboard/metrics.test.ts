@@ -1,16 +1,71 @@
 import { describe, it, expect } from 'vitest';
 import { buildSnapshot, formatMinutes, availableNodes, shortestStarter } from './metrics';
-import { traceNodes } from '@/data/platform/trace';
+import type { NodeState, SkillNodeSummary, SkillTreeDTO } from '@/lib/skills/types';
 import { contentSeed } from '@/data/platform/content';
 import type { ActivityLog } from '@/lib/platform/activity';
 
 const TODAY = '2026-08-20';
 
+/**
+ * A tree as the server would send it. State is given, not derived: working it
+ * out is the server's job, and the snapshot only reads it.
+ */
+function tree(states: Record<string, NodeState> = {}): SkillTreeDTO {
+  const node = (
+    slug: string,
+    branchId: string,
+    tier: number,
+    prerequisiteIds: string[],
+    fallback: NodeState
+  ): SkillNodeSummary => {
+    const state = states[slug] ?? fallback;
+    return {
+      id: slug,
+      slug,
+      name: slug.toUpperCase(),
+      description: `About ${slug}`,
+      branchId,
+      difficulty: 'beginner',
+      estimatedHours: 4,
+      xp: 100 + tier * 50,
+      tier,
+      prerequisiteIds,
+      state,
+      cleared: state === 'done',
+      lessonsDone: state === 'in-progress' ? 1 : 0,
+      lessonsTotal: 3,
+    };
+  };
+  const nodes = [
+    node('html', 'b-core', 0, [], 'open'),
+    node('css', 'b-core', 1, ['html'], 'locked'),
+    node('js', 'b-core', 1, ['html'], 'locked'),
+    node('react', 'b-front', 2, ['js', 'css'], 'locked'),
+  ];
+  return {
+    id: 't1',
+    slug: 'web-development',
+    name: 'Web Development',
+    description: 'Test tree',
+    kind: 'skill',
+    branches: [
+      { id: 'b-core', slug: 'core', name: 'Core', description: 'Fundamentals' },
+      { id: 'b-front', slug: 'frontend-stack', name: 'Frontend Stack', description: 'React' },
+    ],
+    nodes,
+    totals: {
+      nodes: nodes.length,
+      done: nodes.filter((n) => n.state === 'done').length,
+      cleared: nodes.filter((n) => n.cleared).length,
+    },
+  };
+}
+
 function snap(overrides: Partial<Parameters<typeof buildSnapshot>[0]> = {}) {
   return buildSnapshot({
     xp: 0,
     activity: {},
-    completedNodeIds: [],
+    tree: tree(),
     completedMaterialIds: [],
     completedCourseIds: [],
     passedAssessmentIds: [],
@@ -40,7 +95,7 @@ describe('a brand new learner', () => {
   });
 
   it('still knows the size of the path, so the ask is concrete', () => {
-    expect(s.nodes.total).toBe(traceNodes.length);
+    expect(s.nodes.total).toBe(4);
     expect(s.courses.all.length).toBe(contentSeed.courses.length);
   });
 
@@ -51,20 +106,32 @@ describe('a brand new learner', () => {
 });
 
 describe('node availability', () => {
-  it('opens only the roots when nothing is done', () => {
-    const open = availableNodes([]);
-    expect(open.every((n) => n.deps.length === 0)).toBe(true);
-    expect(open.length).toBeGreaterThan(0);
+  it('offers only what the server says is unlocked', () => {
+    expect(availableNodes(tree()).map((n) => n.slug)).toEqual(['html']);
   });
 
-  it('opens a node once every prerequisite is complete', () => {
-    const css = traceNodes.find((n) => n.id === 'css')!;
-    expect(availableNodes([]).map((n) => n.id)).not.toContain('css');
-    expect(availableNodes(css.deps).map((n) => n.id)).toContain('css');
+  it('offers a node that is in progress alongside the open ones', () => {
+    const open = availableNodes(tree({ html: 'in-progress', css: 'open' }));
+    expect(open.map((n) => n.slug)).toEqual(['html', 'css']);
   });
 
-  it('never re-offers a node that is already done', () => {
-    expect(availableNodes(['html']).map((n) => n.id)).not.toContain('html');
+  it('does not offer a node whose lessons are all finished', () => {
+    const t = tree({ html: 'in-progress', css: 'open' });
+    t.nodes[0] = { ...t.nodes[0], cleared: true, lessonsDone: 3 };
+    expect(availableNodes(t).map((n) => n.slug)).toEqual(['css']);
+    expect(snap({ tree: t }).nextNode?.slug).toBe('css');
+  });
+
+  it('never re-offers a node that is already proven', () => {
+    expect(availableNodes(tree({ html: 'done' })).map((n) => n.slug)).not.toContain('html');
+  });
+
+  it('offers nothing, and counts nothing, before the tree has loaded', () => {
+    expect(availableNodes(null)).toEqual([]);
+    const s = snap({ tree: null });
+    expect(s.nodes).toMatchObject({ done: 0, total: 0, pct: 0 });
+    expect(s.branches).toEqual([]);
+    expect(s.nextNode).toBeUndefined();
   });
 });
 
@@ -78,7 +145,7 @@ describe('a learner mid-way through', () => {
     xp: 1230,
     activity,
     streak: 3,
-    completedNodeIds: ['html', 'css'],
+    tree: tree({ html: 'done', css: 'done', js: 'in-progress', react: 'locked' }),
     passedAssessmentIds: ['quiz-html'],
     completedMaterialIds: ['m-html-1', 'm-html-2'],
   });
@@ -112,7 +179,15 @@ describe('a learner mid-way through', () => {
   it('marks today as active and offers the next open node', () => {
     expect(s.activeToday).toBe(true);
     expect(s.nextNode).toBeDefined();
-    expect(['js', 'react-basics']).toContain(s.nextNode!.id);
+    expect(s.nextNode!.slug).toBe('js');
+  });
+
+  it('names branches by slug and counts only proven nodes in them', () => {
+    expect(s.branches.map((b) => [b.id, b.done, b.total])).toEqual([
+      ['core', 2, 3],
+      ['frontend-stack', 0, 1],
+    ]);
+    expect(s.nodes.pct).toBe(50);
   });
 
   it('compares against the previous seven days, not an overlapping window', () => {
@@ -127,7 +202,7 @@ describe('course progress', () => {
   it('splits the library into started, finished and untouched', () => {
     const all = s.courses.all.length;
     expect(
-      s.courses.inProgress.length + s.courses.completed.length + s.courses.notStarted.length,
+      s.courses.inProgress.length + s.courses.completed.length + s.courses.notStarted.length
     ).toBe(all);
   });
 

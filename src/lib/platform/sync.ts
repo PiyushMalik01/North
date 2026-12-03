@@ -9,6 +9,7 @@ import type {
   Roadmap,
 } from '@/data/platform/content';
 import type { ProgressSnapshot } from '@/lib/progress/shared';
+import type { SkillNodeDetail, SkillTreeDTO } from '@/lib/skills/types';
 
 // ─── Response shapes ──────────────────────────────────────────────────────────
 
@@ -154,4 +155,58 @@ export async function progressMutate(
     toast.error('Could not save your progress — you may be offline.');
     return null;
   }
+}
+
+// ─── Skill tree ───────────────────────────────────────────────────────────────
+
+/** Every published tree, with the signed-in learner's state on each node. */
+export async function fetchSkillTrees(): Promise<SkillTreeDTO[] | null> {
+  const body = await getJson<{ trees: SkillTreeDTO[] }>(`${BASE}/skills/trees`);
+  return body?.trees ?? null;
+}
+
+/** One node by id or slug, with its lessons and neighbours. */
+export async function fetchSkillNode(ref: string): Promise<SkillNodeDetail | null> {
+  const body = await getJson<{ node: SkillNodeDetail }>(
+    `${BASE}/skills/${encodeURIComponent(ref)}`
+  );
+  return body?.node ?? null;
+}
+
+export interface SkillWriteResult {
+  node: SkillNodeDetail;
+  /** Present when the write could have changed XP. */
+  progress?: ProgressResponse;
+}
+
+async function skillWrite(path: string, body: unknown): Promise<SkillWriteResult | null> {
+  try {
+    const res = await fetch(`${BASE}/skills/${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      toast.error(await messageFrom(res, 'Could not save your progress.'));
+      return null;
+    }
+    return (await res.json()) as SkillWriteResult;
+  } catch {
+    toast.error('Could not save your progress. You may be offline.');
+    return null;
+  }
+}
+
+/** Mark a node started. The server refuses while it is still locked. */
+export function startSkill(ref: string): Promise<SkillWriteResult | null> {
+  return skillWrite(`${encodeURIComponent(ref)}/start`, {});
+}
+
+/** Tick or un-tick one lesson. No XP field: the server decides the amount. */
+export function setSkillLesson(
+  ref: string,
+  contentId: string,
+  done: boolean
+): Promise<SkillWriteResult | null> {
+  return skillWrite(`${encodeURIComponent(ref)}/lessons`, { contentId, done });
 }

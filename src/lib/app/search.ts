@@ -8,7 +8,7 @@
  * and tags each hit with the place it lives so the result is self-explaining.
  */
 import { NAV_ITEMS } from '@/components/app/nav';
-import { traceNodes } from '@/data/platform/trace';
+import type { SkillNodeSummary } from '@/lib/skills/types';
 import { assessments } from '@/data/platform/prove';
 import { quests } from '@/data/platform/spark';
 import { jobs, companies } from '@/data/platform/field';
@@ -39,7 +39,11 @@ export const SCOPES: { value: SearchScope; label: string }[] = [
 ];
 
 /** Build the index. Content comes from the store so admin edits are searchable. */
-export function buildIndex(courses: Course[], roadmaps: Roadmap[]): SearchHit[] {
+export function buildIndex(
+  courses: Course[],
+  roadmaps: Roadmap[],
+  nodes: SkillNodeSummary[] = []
+): SearchHit[] {
   const hits: SearchHit[] = [];
 
   for (const z of NAV_ITEMS) {
@@ -78,15 +82,15 @@ export function buildIndex(courses: Course[], roadmaps: Roadmap[]): SearchHit[] 
     });
   }
 
-  for (const n of traceNodes) {
+  for (const n of nodes) {
     hits.push({
       id: `node-${n.id}`,
-      title: n.title,
+      title: n.name,
       context: `Skill on your path · +${n.xp} xp`,
-      href: '/trace/map',
+      href: `/skills/${n.slug}`,
       scope: 'learn',
       hue: 'mint',
-      keywords: n.summary,
+      keywords: n.description,
     });
   }
 

@@ -72,7 +72,7 @@ export const gleams: GleamDef[] = [
     name: 'Foundation laid',
     desc: 'The whole web foundations branch is proven.',
     how: 'Prove every skill in the web foundations branch.',
-    rule: { kind: 'branch', branchId: 'web' },
+    rule: { kind: 'branch', branchId: 'core' },
   },
   {
     id: 'examined',
