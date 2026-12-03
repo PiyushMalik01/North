@@ -66,6 +66,7 @@ export const ZONES: NavZone[] = [
     subs: [
       { label: 'quests', href: '/spark' },
       { label: 'stack', href: '/spark/stack' },
+      { label: 'arcade', href: '/spark/arcade' },
     ],
   },
   {

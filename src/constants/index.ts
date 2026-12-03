@@ -25,6 +25,7 @@ export const ROUTES = {
   PROVE_CODE: '/prove/code',
   SPARK: '/spark',
   SPARK_STACK: '/spark/stack',
+  SPARK_ARCADE: '/spark/arcade',
   SKILL_MAP: '/trace/map',
 
   // admin
