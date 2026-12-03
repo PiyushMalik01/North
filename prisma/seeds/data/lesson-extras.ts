@@ -835,7 +835,7 @@ packages:
     explain: {
       prompt: 'In one sentence, why does Vite start fast in development?',
       modelAnswer: 'Vite serves your source as native ES modules on demand and pre-bundles only dependencies, so it never bundles the whole app before starting.',
-      rubric: ['Says Vite serves source files as native ES modules instead of bundling everything first', 'Says it only transforms files when the browser requests them', 'Says dependencies are pre-bundled once'],
+      rubric: ['Says Vite serves source files as native ES modules instead of bundling everything first', 'Says it only transforms files when the browser requests them'],
     },
     checkpoints: {
       l1: {
@@ -1469,7 +1469,7 @@ A Server Action is a public POST endpoint, so authenticate and validate inside i
     explain: {
       prompt: 'In one sentence, when does a component need to be a Client Component?',
       modelAnswer: 'When it needs interactivity or browser-only features: state, effects, event handlers or APIs like window. Everything else can stay a Server Component.',
-      rubric: ['Says it needs interactivity, such as state, effects or event handlers', 'Says it may need browser-only APIs such as window', 'Says otherwise it can stay a Server Component'],
+      rubric: ['Says it needs interactivity or browser-only features, such as state, effects, event handlers or window', 'Says otherwise it can stay a Server Component'],
     },
     checkpoints: {
       l1: {
@@ -1975,7 +1975,7 @@ Newer Prisma versions use driver adapters for this; Drizzle supports those drive
     explain: {
       prompt: 'In one sentence, what is the N+1 query problem?',
       modelAnswer: 'N+1 is fetching a list with one query and then running one more query per item for related data, instead of loading it all with a join or include.',
-      rubric: ['Says N+1 means one query for a list followed by one extra query per item', 'Says this causes many unnecessary database round trips', 'Says the fix is to load related data together, such as with a join or include'],
+      rubric: ['Says N+1 means one query for a list followed by one extra query per item', 'Says this causes many unnecessary database round trips'],
     },
     checkpoints: {
       l1: {
@@ -2080,7 +2080,7 @@ if (saved) return Response.json(saved.body, { status: saved.status });
     explain: {
       prompt: 'In one sentence, what is an idempotency key for?',
       modelAnswer: 'An idempotency key lets a client safely retry a request: the server recognises the repeated key and returns the first result instead of doing the work twice.',
-      rubric: ['Says an idempotency key makes retrying a request safe', 'Says repeating the same key does not repeat the action, such as a double charge', 'Says the server returns the original result for a repeated key'],
+      rubric: ['Says an idempotency key makes retrying a request safe', 'Says repeating the same key does not repeat the action, such as a double charge'],
     },
     checkpoints: {
       l1: {
@@ -2773,7 +2773,7 @@ jobs:
     explain: {
       prompt: 'In one sentence, what is a preview deployment?',
       modelAnswer: 'A preview deployment is a full, separate copy of your app built from a branch or pull request, with its own URL, so changes can be checked before production.',
-      rubric: ['Says a preview deployment is a separate deployment of a branch or pull request', 'Says it has its own URL and does not touch production', 'Says it lets you test changes before merging'],
+      rubric: ['Says a preview deployment is a separate deployment of a branch or pull request', 'Says it lets you test changes before merging or going to production'],
     },
     checkpoints: {
       l1: {
@@ -2993,7 +2993,7 @@ Blameless means looking at systems and processes, not at who made the mistake.
     explain: {
       prompt: 'In one sentence, what should the first release of your capstone include?',
       modelAnswer: 'The smallest version that completes one core user loop end to end in production, with auth, monitoring and a real domain, for a real person\'s real problem.',
-      rubric: ['Says it should be the smallest version that works end to end', 'Says it should complete one core user loop for a real user', 'Says it should be released to production, not stay local'],
+      rubric: ['Says the first release should be the smallest version that works end to end', 'Says it should complete one core user loop for a real user'],
     },
     checkpoints: {
       l1: {
