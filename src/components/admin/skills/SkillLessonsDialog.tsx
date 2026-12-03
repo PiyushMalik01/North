@@ -147,7 +147,7 @@ export function SkillLessonsDialog({ open, onOpenChange, node, mutate }: SkillLe
             </Field>
           </div>
           <Field id="l-body" label="Text" hint="Optional. Markdown, up to 20000 characters.">
-            <TextArea id="l-body" value={form.body} onChange={(e) => set('body', e.target.value)} />
+            <TextArea id="l-body" maxLength={20000} value={form.body} onChange={(e) => set('body', e.target.value)} />
           </Field>
           <LessonExtraFields form={form} set={set} />
           <div className="flex justify-end gap-2">
