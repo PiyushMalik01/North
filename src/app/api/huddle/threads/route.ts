@@ -4,7 +4,7 @@ import { getCurrentUser } from '@/lib/huddle/session';
 import { route, readJson, badRequest } from '@/lib/api/errors';
 import { enforce } from '@/lib/api/rate-limit';
 import { startThreadSchema } from '@/lib/huddle/schemas';
-import { assertCanChatWith } from '@/lib/huddle/blocks';
+import { assertCanChatWith, pairOther } from '@/lib/huddle/blocks';
 import { toThreadDTO, threadInclude } from '@/lib/huddle/threads';
 import type { ThreadDTO } from '@/lib/huddle/types';
 
@@ -19,23 +19,26 @@ export const GET = route(async () => {
 
   // shortcut: the 100 most recent chats, no paging, move to a cursor when someone has more.
   const threads = await prisma.thread.findMany({
-    where: {
-      participants: { some: { userId: me.id } },
-      // A direct chat with someone the caller blocked drops out of the list.
-      NOT: { type: 'DM', participants: { some: { userId: { in: blockedIds } } } },
-    },
+    where: { participants: { some: { userId: me.id } } },
     include: threadInclude,
     orderBy: { lastMessageAt: 'desc' },
     take: 100,
   });
 
-  const data: ThreadDTO[] = threads.map((t) => toThreadDTO(t, me.id));
+  // A two-person thread (a DM, or a group down to two) with someone the caller blocked drops out.
+  // shortcut: filtered after the 100-row cut, so a blocked pair can leave the page short; fix with a cursor.
+  const data: ThreadDTO[] = threads
+    .filter((t) => {
+      const other = pairOther(t.participants, me.id);
+      return !other || !blockedIds.includes(other);
+    })
+    .map((t) => toThreadDTO(t, me.id));
   return NextResponse.json(data);
 });
 
 export const POST = route(async (req: Request) => {
   const me = await getCurrentUser();
-  const { userIds, name, group } = startThreadSchema.parse(await readJson(req));
+  const { userIds, name, group, share } = startThreadSchema.parse(await readJson(req));
   if (userIds.includes(me.id)) throw badRequest('Pick someone other than yourself');
   const isGroup = !!group || userIds.length > 1;
   const { thread, created } = await prisma.$transaction(async (tx) => {
@@ -67,10 +70,10 @@ export const POST = route(async (req: Request) => {
         name: isGroup ? name : null,
         ownerId: isGroup ? me.id : null,
         participants: {
-          // The creator made the hub, so their numbers are on the board; everyone else decides for themselves.
+          // Sharing is the creator's explicit choice; everyone else decides for themselves.
           create: [me.id, ...userIds].map((userId) => ({
             userId,
-            ...(isGroup && userId === me.id ? { sharesProgress: true } : {}),
+            ...(isGroup && share && userId === me.id ? { sharesProgress: true } : {}),
           })),
         },
       },

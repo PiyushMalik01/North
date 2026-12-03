@@ -288,7 +288,7 @@ export function usePeopleSearch(q: string) {
 export function useStartThread() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { userIds: string[]; name?: string; group?: boolean }) =>
+    mutationFn: (vars: { userIds: string[]; name?: string; group?: boolean; share?: boolean }) =>
       apiPost<ThreadDTO>('/api/huddle/threads', vars),
     onSuccess: (thread) => {
       // Put it in the list now so the screen can open it before the refetch lands.

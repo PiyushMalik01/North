@@ -132,6 +132,8 @@ export const startThreadSchema = z
     name: z.string().trim().min(1).max(60).optional(),
     /** Make a group even for one other person (a hub of two). */
     group: z.boolean().optional(),
+    /** Group only: the creator shares their week with the hub from the start. */
+    share: z.boolean().optional(),
   })
   // One person is a direct chat unless `group` is set, so a name only belongs to a group.
   .refine((v) => (v.group || v.userIds.length > 1 ? !!v.name : !v.name), {
