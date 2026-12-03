@@ -27,9 +27,8 @@ const bodySchema = z.discriminatedUnion('action', [
  * `startPlacement`. The reply carries prompts and options, or a score: never
  * an answer.
  *
- * shortcut: a token replayed inside its 15 minutes is bounded only by the
- * start limit and by the fact that a second submit of the same token can only
- * overwrite the score with one for the same questions; upgrade to a stored
+ * shortcut: a token can be handed in again inside its 15 minutes, bounded only
+ * by the 3-hand-ins-per-day limit in `submitPlacement`; upgrade to a stored
  * attempt row if placement ever pays anything.
  */
 export const POST = route(async (req: Request, ctx: SkillRouteContext) => {

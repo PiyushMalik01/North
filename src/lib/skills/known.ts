@@ -125,6 +125,9 @@ export async function submitPlacement(
   const node = await requireEligible(userId, ref, treeSlug);
   const ids = verifyPlacement(token, userId, node.id);
   if (!ids || ids.length !== answers.length) throw badRequest('This check has expired. Start again.');
+  // One hand-in per start: the score is feedback, so replaying a token with other
+  // answers would read the right ones out of it.
+  await enforce(`placement-submit:${userId}:${node.id}`, 3, 24 * 60 * 60_000);
 
   const [questions, skill] = await Promise.all([
     prisma.question.findMany({
