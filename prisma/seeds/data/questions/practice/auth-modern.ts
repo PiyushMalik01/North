@@ -43,15 +43,21 @@ export const practice: PracticeQuestionSet = {
       ],
       answer: 2,
       explanation:
-        'Data held on the client can be changed by the user, so permissions must come from a trusted server side record.',
+        'A cookie is only text held by the browser, so the user can change what it says.',
     },
     {
       key: 'auth-modern:p04',
       kind: 'RAPID_FIRE',
-      prompt: 'Which status code fits a signed in user who lacks permission for an action?',
-      options: ['403', '401', '404', '200'],
+      prompt: 'What does multi factor authentication add to a password?',
+      options: [
+        'A second proof of identity, such as a code',
+        'A longer minimum length for every password',
+        'A faster redirect right after you sign in',
+        'A second copy of the user table for safety',
+      ],
       answer: 0,
-      explanation: '403 Forbidden means the server knows who you are and still refuses the action.',
+      explanation:
+        'MFA asks for more than one kind of proof, like something you know plus something you have.',
     },
     {
       key: 'auth-modern:p05',
@@ -69,15 +75,15 @@ export const practice: PracticeQuestionSet = {
     {
       key: 'auth-modern:p06',
       kind: 'RAPID_FIRE',
-      prompt: 'Can anyone holding a JWT read its payload?',
+      prompt: 'Can anyone holding a normal signed JWT read its payload?',
       options: [
-        'No, the payload is encrypted with the server key',
+        'No, the signature hides the payload from readers',
         'No, only the holder of the server key can read it',
         'Yes, it is only encoded and not encrypted',
-        'Yes, but only after the user has signed in first',
+        'Yes, but only if they also know the signing key',
       ],
       answer: 2,
-      explanation: 'A normal JWT is signed, not hidden, so you must not put secrets in it.',
+      explanation: 'A signed JWT is only base64 encoded, so you must not put secrets in it.',
     },
   ],
 };

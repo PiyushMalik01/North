@@ -37,7 +37,7 @@ export const practice: PracticeQuestionSet = {
       key: 'api-design:p03',
       kind: 'QUIZ',
       prompt:
-        'A mobile app in the wild reads the field `name`, and you want to rename it to `fullName`. What is the safest plan?',
+        'A mobile app in the wild reads the field `name`, and you want every client to move to `fullName` without breaking old apps. What is the safest plan?',
       options: [
         'Rename `name` now, since users will update the app',
         'Add `fullName` beside `name`, and retire `name` later',

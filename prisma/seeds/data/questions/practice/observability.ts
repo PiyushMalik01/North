@@ -7,16 +7,15 @@ export const practice: PracticeQuestionSet = {
       key: 'observability:p01',
       kind: 'QUIZ',
       prompt:
-        'Your alert fires 40 times a night and the team starts to ignore it. What is the best fix?',
+        'A Sentry issue shows 5000 events, all with the same stack trace, instead of 5000 separate issues. What makes that possible?',
       options: [
-        'Mute the alert channel at night',
-        'Alert only when a person must take action',
-        'Add more alerts so nothing is missed',
-        'Send each alert to the whole team',
+        'Sentry deletes every error after the first one',
+        'It groups events with the same stack trace into one issue',
+        'Sentry only records errors from one user at a time',
+        'Sentry merges errors that happened on the same day',
       ],
       answer: 1,
-      explanation:
-        'Noisy alerts get ignored, so alerts should be rare and tied to something a person must act on.',
+      explanation: 'Grouping by stack trace turns repeated errors into one issue with a count.',
     },
     {
       key: 'observability:p02',
@@ -36,15 +35,16 @@ export const practice: PracticeQuestionSet = {
       key: 'observability:p03',
       kind: 'QUIZ',
       prompt:
-        'Sentry shows that a new error first appeared in release 1.4.2. What does this help you find?',
+        'Your site went down at night and you only learned of it from a customer email. Which tool would have told you first?',
       options: [
-        'Which user first caused the bug',
-        'Which browser is the oldest in use',
-        'Which deploy introduced the bug',
-        'How many servers you are running',
+        'A Web Vitals report that was sent last week',
+        'Source maps that were uploaded for each release',
+        'An uptime monitor that checks the site and alerts you',
+        'A longer retention period for the old log files',
       ],
       answer: 2,
-      explanation: 'Tagging errors with the release tells you which change started the problem.',
+      explanation:
+        'An uptime monitor probes the site from outside on a schedule and alerts you when it stops answering.',
     },
     {
       key: 'observability:p04',
@@ -78,8 +78,7 @@ export const practice: PracticeQuestionSet = {
         'One single error message from the logs',
       ],
       answer: 2,
-      explanation:
-        'A trace ties together the spans of a single request as it moves through a system.',
+      explanation: 'A trace is the whole story of one request from start to finish.',
     },
   ],
 };

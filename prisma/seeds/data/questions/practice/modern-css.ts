@@ -65,11 +65,11 @@ export const practice: PracticeQuestionSet = {
       key: 'modern-css:p05',
       kind: 'RAPID_FIRE',
       prompt:
-        'Which function gives `animation-timeline` the scroll progress of a scrolling container?',
-      options: ['`view()`', '`timeline()`', '`scroll()`', '`progress()`'],
+        'Which at-rule registers a custom property with a type, so it can be animated smoothly?',
+      options: ['`@register`', '`@variable`', '`@property`', '`@custom`'],
       answer: 2,
       explanation:
-        'scroll() makes the animation progress as the container scrolls, while view() tracks an element moving through view.',
+        '@property gives a custom property a syntax, an initial value and inheritance, so the browser can animate it.',
     },
     {
       key: 'modern-css:p06',

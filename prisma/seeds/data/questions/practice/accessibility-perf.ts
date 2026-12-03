@@ -41,7 +41,7 @@ export const practice: PracticeQuestionSet = {
         'Make the red border thicker and brighter',
         'Use a darker shade of red for the border',
         'Add an error message in text next to the field',
-        'Move all errors into one box at the top of the page',
+        'Remove the error text and keep only the border colour',
       ],
       answer: 2,
       explanation:

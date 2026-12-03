@@ -19,16 +19,17 @@ export const practice: PracticeQuestionSet = {
     {
       key: 'nextjs-app-router:p02',
       kind: 'QUIZ',
-      prompt: 'A Client Component needs rows from the database. What is the best pattern?',
+      prompt:
+        'A page at `/shop?q=shoes` must show results for the search text. How does a Server Component page read `q`?',
       options: [
-        'Import the database client directly in the Client Component',
-        'Fetch in a parent Server Component and pass the rows down as props',
-        'Copy the database password into a `NEXT_PUBLIC_` variable for the client',
-        'Mark the whole app with `"use client"` so it can query',
+        'Call `useSearchParams()` in the page body',
+        'Await the `searchParams` prop that the page receives',
+        'Read `window.location.search` in the page',
+        'Import `searchParams` from `next/navigation`',
       ],
       answer: 1,
       explanation:
-        'Server Components can reach the database safely, and props carry the result into client code.',
+        'Pages receive searchParams as a prop, and it is a Promise that must be awaited in current Next.js.',
     },
     {
       key: 'nextjs-app-router:p03',

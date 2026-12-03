@@ -68,15 +68,11 @@ export const practice: PracticeQuestionSet = {
     {
       key: 'git-github-flow:p06',
       kind: 'RAPID_FIRE',
-      prompt: 'What does `git pull` do?',
-      options: [
-        'Uploads your local commits to the remote repository',
-        'Only lists the branches on the remote',
-        'Fetches new remote commits and merges them in',
-        'Deletes the remote branch you are on',
-      ],
+      prompt: 'Which command puts your unfinished changes aside without committing them?',
+      options: ['`git pause`', '`git shelve`', '`git stash`', '`git hold`'],
       answer: 2,
-      explanation: 'A pull is a fetch followed by a merge or rebase of the new commits.',
+      explanation:
+        'git stash saves your working changes and leaves a clean tree, and git stash pop brings them back.',
     },
   ],
 };

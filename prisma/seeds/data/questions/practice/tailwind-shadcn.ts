@@ -6,17 +6,15 @@ export const practice: PracticeQuestionSet = {
     {
       key: 'tailwind-shadcn:p01',
       kind: 'QUIZ',
-      prompt:
-        'You write `<div className={`text-${color}-500`}>` and set `color` at runtime, but the colour never appears. Why?',
+      prompt: 'In a Tailwind 4 project, which line in your main CSS file loads Tailwind?',
       options: [
-        'The `-500` shades are removed from production builds',
-        'Template strings are not allowed inside a className attribute in JSX',
-        'Classes are fixed after the first render and cannot change later',
-        'Tailwind only finds full class names, and never sees `text-red-500`',
+        '`@tailwind all;`',
+        '`@use "tailwindcss";`',
+        '`@include tailwindcss;`',
+        '`@import "tailwindcss";`',
       ],
       answer: 3,
-      explanation:
-        'Tailwind finds classes by reading your source text, so class names must appear in full and not be built from pieces.',
+      explanation: 'Tailwind 4 is loaded with a normal CSS import of the tailwindcss package.',
     },
     {
       key: 'tailwind-shadcn:p02',

@@ -7,30 +7,31 @@ export const practice: PracticeQuestionSet = {
       key: 'rag-embeddings:p01',
       kind: 'QUIZ',
       prompt:
-        'A user asks "how do I cancel?" but the docs say "terminate your subscription". Why can embeddings still find the page?',
+        'A pgvector table holds 5 million embeddings and nearest neighbour queries are slow. What helps most?',
       options: [
-        'Embeddings spell check and rewrite the question before searching',
-        'Embeddings only match the exact words found in the page text',
-        'Embeddings translate every word of the page into English first',
-        'Embeddings capture meaning, so similar ideas end up close together',
+        'Add an ordinary B-tree index on the embedding column',
+        'Delete every second number in each stored vector',
+        'Sort the whole table by id before each query runs',
+        'Add an approximate nearest neighbour index such as HNSW',
       ],
       answer: 3,
       explanation:
-        'Embedding models place texts with a similar meaning near each other in vector space.',
+        'An HNSW or IVFFlat index lets pgvector find close vectors without comparing every row.',
     },
     {
       key: 'rag-embeddings:p02',
       kind: 'QUIZ',
       prompt:
-        'The right answer is in the 7th retrieved chunk, but you only send the top 3 to the model. What helps most without changing the model?',
+        'Users of product A should only get answers from product A docs. What helps retrieval do that?',
       options: [
-        'Send only the top 1 chunk to the model to be sure',
-        'Retrieve the top 20, rerank them, and keep the best 3',
-        'Increase the temperature of the model a lot',
-        'Use much longer chunks and still keep only the top 3',
+        'Add the product name to the question and hope the vectors match',
+        'Store a product id with each chunk and filter by it in the query',
+        'Train a separate embedding model for every product',
+        'Ask the user to type the product name every time',
       ],
       answer: 1,
-      explanation: 'A wider first search plus reranking moves the best chunk into the final few.',
+      explanation:
+        'A metadata filter limits the search to the right rows, so other products cannot appear.',
     },
     {
       key: 'rag-embeddings:p03',
@@ -48,15 +49,15 @@ export const practice: PracticeQuestionSet = {
     {
       key: 'rag-embeddings:p04',
       kind: 'RAPID_FIRE',
-      prompt: 'What is a vector index used for?',
+      prompt: 'In vector search, what does top-k with k = 5 mean?',
       options: [
-        'Storing salted user passwords safely',
-        'Compressing images before upload',
-        'Finding the nearest vectors quickly',
-        'Running SQL joins across tables',
+        'Use 5 different embedding models',
+        'Search only 5 documents in total',
+        'Return the 5 closest matches',
+        'Keep every vector under 5 digits',
       ],
       answer: 2,
-      explanation: 'A vector index speeds up nearest neighbour search over embeddings.',
+      explanation: 'Top-k returns the k nearest results to the query vector.',
     },
     {
       key: 'rag-embeddings:p05',

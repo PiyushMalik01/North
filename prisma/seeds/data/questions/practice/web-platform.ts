@@ -30,8 +30,7 @@ export const practice: PracticeQuestionSet = {
         'Cache-Control: private',
       ],
       answer: 2,
-      explanation:
-        'no-store tells caches not to keep the response at all, while no-cache still stores it and only forces a check before reuse.',
+      explanation: 'no-store tells caches not to keep the response at all.',
     },
     {
       key: 'web-platform:p03',

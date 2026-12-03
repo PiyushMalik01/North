@@ -6,17 +6,16 @@ export const practice: PracticeQuestionSet = {
     {
       key: 'capstone-saas:p01',
       kind: 'QUIZ',
-      prompt:
-        'Your beta users keep asking for dark mode, but most of them quit during onboarding. What should you work on first?',
+      prompt: 'Why try to take a first small payment during the beta instead of keeping it free?',
       options: [
-        'The onboarding drop off',
-        'Dark mode, since users asked for it',
-        'A new pricing page',
-        'More colour themes',
+        'Paying shows real demand, while free users may be polite',
+        'Payments make the app run faster for every user on it',
+        'Stripe will not let you go live before the first payment',
+        'Free products can never have their bugs fixed properly',
       ],
       answer: 0,
       explanation:
-        'Fixing the step where users leave helps the core workflow, and requests that do not block it can wait.',
+        'Someone who pays has shown the product is worth money, which free sign ups do not prove.',
     },
     {
       key: 'capstone-saas:p02',

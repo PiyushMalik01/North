@@ -10,7 +10,7 @@ export const practice: PracticeQuestionSet = {
         'Your code calls `prisma.user.findUnique({ where: { email } })` and TypeScript complains that `email` is not allowed there. What is the fix?',
       options: [
         'Cast the argument with `as any` to silence it',
-        'Use `findMany` and then take the first row',
+        'Switch to `findUniqueOrThrow`, which accepts any field',
         'Rename the `email` field to `id` in the schema',
         'Mark `email` as `@unique` and run a migration',
       ],

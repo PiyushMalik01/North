@@ -65,15 +65,11 @@ export const practice: PracticeQuestionSet = {
     {
       key: 'tooling-vite:p06',
       kind: 'RAPID_FIRE',
-      prompt: 'What does a minifier do to your code?',
-      options: [
-        'Splits it into one separate file for each route',
-        'Drops the exports that nothing in the app imports',
-        'Maps it back to the original source for debugging',
-        'Shortens it by removing spaces and shrinking names',
-      ],
+      prompt: 'Which file holds the settings of a Vite project?',
+      options: ['`vite.settings.json`', '`.viterc`', '`vite.rc.ts`', '`vite.config.ts`'],
       answer: 3,
-      explanation: 'Minifying makes files smaller without changing what the code does.',
+      explanation:
+        'Vite reads its options from vite.config.ts or vite.config.js in the project root.',
     },
   ],
 };

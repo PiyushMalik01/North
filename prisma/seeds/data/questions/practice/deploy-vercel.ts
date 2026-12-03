@@ -21,31 +21,32 @@ export const practice: PracticeQuestionSet = {
     {
       key: 'deploy-vercel:p02',
       kind: 'QUIZ',
-      prompt: 'A bad release breaks production. What is the fastest safe way to recover on Vercel?',
+      prompt:
+        'A build works on your Windows laptop but fails on Vercel with "Module not found" for `./Button`, while the file is named `button.tsx`. What is the likely cause?',
       options: [
-        'Promote the previous good deployment back to production',
-        'Delete the whole project and create it again from scratch',
-        'Wait for the users to clear their browser cache by hand',
-        'Edit the files on the live server by hand',
+        'Letter case differs, and the Linux build is case sensitive',
+        'Vercel does not support `.tsx` files in the components folder',
+        'Windows keeps a cache that Vercel deletes during deploy',
+        'The name `Button` is reserved by the build platform',
       ],
       answer: 0,
       explanation:
-        'Previous deployments are kept, so you can point production back to a working one at once.',
+        'Windows ignores letter case in file names, but the Linux build machine treats Button and button as different files.',
     },
     {
       key: 'deploy-vercel:p03',
       kind: 'QUIZ',
       prompt:
-        'You change `NEXT_PUBLIC_API_URL` in Vercel. Why must you build again before the browser sees the new value?',
+        'A route that takes 20 minutes works locally but fails on Vercel with a timeout. What is the best fix?',
       options: [
-        'Browsers refresh environment variables only each week',
-        'Public variables are read from a database at each request',
-        'Vercel hides changes until you clear the CDN by hand',
-        'Its value is inlined into the JavaScript at build time',
+        'Add more `console.log` lines so that it runs faster',
+        'Rename the route file to use a `.js` extension',
+        'Ask users to clear their browser cache first',
+        'Run the long work in a background job and return quickly',
       ],
       answer: 3,
       explanation:
-        'NEXT_PUBLIC_ values are written into the bundle during the build, so a new build is needed.',
+        'Serverless functions have a maximum run time, so slow work belongs in a background job.',
     },
     {
       key: 'deploy-vercel:p04',
@@ -66,15 +67,10 @@ export const practice: PracticeQuestionSet = {
     {
       key: 'deploy-vercel:p06',
       kind: 'RAPID_FIRE',
-      prompt: 'What creates a preview deployment on Vercel?',
-      options: [
-        'A manual upload of your files only',
-        'Only a merge into the main branch',
-        'A scheduled nightly job at midnight',
-        'Each push to a pull request branch',
-      ],
+      prompt: 'Which file tells the Vercel CLI which files not to upload?',
+      options: ['`.deployignore`', '`.buildignore`', '`.uploadskip`', '`.vercelignore`'],
       answer: 3,
-      explanation: 'The Git integration builds every pushed branch and gives it a preview URL.',
+      explanation: 'A .vercelignore file lists paths that the CLI leaves out of a deployment.',
     },
   ],
 };

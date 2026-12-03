@@ -35,7 +35,7 @@ export const practice: PracticeQuestionSet = {
       key: 'caching-rendering:p03',
       kind: 'QUIZ',
       prompt:
-        'A page uses ISR with `revalidate = 60`. In the minute after a build, 1000 visitors arrive. How many times is the page rebuilt?',
+        'A page uses ISR with `revalidate = 60`. It was built 20 seconds ago, and 1000 visitors arrive within the next few seconds. How many times is the page rebuilt?',
       options: [
         'Once for every visitor',
         'None, because they all get the cached page',
@@ -48,16 +48,16 @@ export const practice: PracticeQuestionSet = {
     {
       key: 'caching-rendering:p04',
       kind: 'RAPID_FIRE',
-      prompt: 'What does `cacheLife` set for a cache entry?',
+      prompt: 'What does the response header `Vary: Accept-Language` tell a cache?',
       options: [
-        'Which runtime the entry runs on',
-        'Which users are allowed to read the entry',
-        'The name used as the cache key for the entry',
-        'How long the entry stays fresh',
+        'Never store this response in any cache',
+        'Translate the page for each visitor itself',
+        'Keep a single copy and ignore the language',
+        'Keep a separate copy for each language value',
       ],
       answer: 3,
       explanation:
-        'cacheLife picks a lifetime profile that decides how long cached data counts as fresh.',
+        'Vary lists request headers that change the response, so caches store one copy per value.',
     },
     {
       key: 'caching-rendering:p05',

@@ -21,16 +21,16 @@ export const practice: PracticeQuestionSet = {
       key: 'data-fetching:p02',
       kind: 'QUIZ',
       prompt:
-        'A user leaves a page and returns a few seconds later. The query uses the default `staleTime`. What does the user see?',
+        'A paginated table goes blank for a moment every time the user clicks Next page. Which `useQuery` option keeps the old page on screen until the new one arrives?',
       options: [
-        'The cached data at once, while a refetch runs in the background',
-        'A loading spinner until the background refetch has finished',
-        'Nothing at all, because leaving the page deletes the cache',
-        'The cached data, and no refetch is ever started for it',
+        '`placeholderData: keepPreviousData`',
+        '`refetchOnReconnect: false`',
+        '`structuralSharing: false`',
+        '`notifyOnChangeProps: "all"`',
       ],
       answer: 0,
       explanation:
-        'With the default staleTime of zero the cached data is shown first and then refreshed.',
+        'keepPreviousData shows the last result as placeholder data while the next page loads.',
     },
     {
       key: 'data-fetching:p03',
@@ -49,16 +49,15 @@ export const practice: PracticeQuestionSet = {
     {
       key: 'data-fetching:p04',
       kind: 'RAPID_FIRE',
-      prompt: 'Which `useQuery` option stops a refetch every time the window regains focus?',
+      prompt: 'How do you read the current Zustand state outside a React component?',
       options: [
-        '`retryOnMount: false`',
-        '`refetchOnWindowFocus: false`',
-        '`refetchOnMount: true`',
-        '`networkMode: "always"`',
+        '`useStore.get()`',
+        '`useStore.getState()`',
+        '`useStore.read()`',
+        '`useStore.current()`',
       ],
       answer: 1,
-      explanation:
-        'refetchOnWindowFocus controls whether stale queries refresh when the user returns to the tab.',
+      explanation: 'getState returns the store state without needing a hook.',
     },
     {
       key: 'data-fetching:p05',
