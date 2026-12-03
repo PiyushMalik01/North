@@ -6,8 +6,10 @@ import { Play, Lock, Loader2, Sparkles } from 'lucide-react';
 import { CodeEditor } from '@/components/shared/CodeEditor';
 import { PASTEL } from '@/components/app/ui/palette';
 import { Pills } from '@/components/app/ui/Pills';
+import { downloadFileName, saveText } from '@/lib/grader/download';
 import { LANGUAGES, LANGUAGE_IDS, type Language } from '@/lib/grader/languages';
 import type { PublicChallenge } from '@/lib/grader';
+import { CodeHistory } from './CodeHistory';
 import { CodeResult, type GradeResponse } from './CodeResult';
 
 export function CodeChallenge({
@@ -25,7 +27,17 @@ export function CodeChallenge({
   const [result, setResult] = useState<GradeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [historyKey, setHistoryKey] = useState(0);
+
   const source = edits[language] ?? challenge.starters[language] ?? '';
+
+  function loadFromHistory(next: Language, loaded: string) {
+    const current = edits[next] ?? challenge.starters[next] ?? '';
+    const untouched = current === (challenge.starters[next] ?? '') || current === loaded;
+    if (!untouched && !window.confirm(`Replace your current ${LANGUAGES[next].label} code?`)) return;
+    setEdits((e) => ({ ...e, [next]: loaded }));
+    pick(next);
+  }
 
   function pick(next: string) {
     setLanguage(next as Language);
@@ -53,6 +65,7 @@ export function CodeChallenge({
       setError('Could not reach the grader. Check your connection and retry.');
     } finally {
       setRunning(false);
+      setHistoryKey((k) => k + 1);
     }
   }
 
@@ -118,6 +131,13 @@ export function CodeChallenge({
                 {LANGUAGES[language].file}
               </span>
               <button
+                type="button"
+                onClick={() => saveText(downloadFileName(challenge.id, language), source)}
+                className="rounded-full border border-[var(--line)] px-3 py-1.5 text-[13px] font-semibold text-[var(--ink)] transition hover:bg-[var(--panel-2)]"
+              >
+                Download
+              </button>
+              <button
                 onClick={submit}
                 disabled={running || !gradingEnabled}
                 className="inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-[13px] font-semibold transition hover:opacity-90 disabled:opacity-50"
@@ -157,6 +177,14 @@ export function CodeChallenge({
         )}
 
         {result && <CodeResult r={result} />}
+
+        {/* Practice screen only: history and download must never appear in a skill test (CodingSection). */}
+        <CodeHistory
+          challengeId={challenge.id}
+          offered={offered}
+          refreshKey={historyKey}
+          onLoad={loadFromHistory}
+        />
       </div>
     </div>
   );
