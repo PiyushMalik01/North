@@ -20,11 +20,14 @@ export function ReviewList({ sections }: { sections: AttemptSectionDTO[] }) {
                   <li key={i} className="space-y-2">
                     <p className="flex items-start gap-2 break-words text-[14px] font-bold leading-[1.45] text-[var(--ink)]">
                       {right ? (
-                        <Check size={16} strokeWidth={2.6} className="mt-[2px] shrink-0" aria-label="Correct" />
+                        <Check size={16} strokeWidth={2.6} className="mt-[2px] shrink-0" aria-hidden />
                       ) : (
-                        <X size={16} strokeWidth={2.6} className="mt-[2px] shrink-0" aria-label="Incorrect" />
+                        <X size={16} strokeWidth={2.6} className="mt-[2px] shrink-0" aria-hidden />
                       )}
-                      <span>{item.prompt}</span>
+                      <span>
+                        <span className="sr-only">{right ? 'Correct. ' : 'Incorrect. '}</span>
+                        {item.prompt}
+                      </span>
                     </p>
                     <ul className="space-y-1.5">
                       {item.options.map((option, j) => (

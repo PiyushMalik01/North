@@ -7,7 +7,7 @@ import type { OpenedSection } from '@/lib/assessments/types';
 import { Panel } from '@/components/app/ui/Panel';
 import { cn } from '@/lib/utils';
 import { PrimaryButton } from './PrimaryButton';
-import { useStoredState } from './useStoredState';
+import { answersKey, useStoredState } from './useStoredState';
 
 /** The same limits the server enforces. */
 const MIN = 200;
@@ -23,7 +23,7 @@ interface ReasoningSectionProps {
 
 export function ReasoningSection({ attemptId, section, onSubmit }: ReasoningSectionProps) {
   const [text, setText] = useStoredState<string>(
-    `north-test:${attemptId}:REASONING`,
+    answersKey(attemptId, 'REASONING'),
     '',
     (v): v is string => typeof v === 'string'
   );

@@ -22,11 +22,13 @@ interface TestIntroProps {
   summary: AssessmentSummary;
   /** Names of the skills still to finish, or null when the skill is open. */
   blockers: string[] | null;
+  /** The skill tree has not arrived, so whether the skill is open is not known yet. */
+  checking: boolean;
   resuming: boolean;
   onStart: () => Promise<boolean>;
 }
 
-export function TestIntro({ summary, blockers, resuming, onStart }: TestIntroProps) {
+export function TestIntro({ summary, blockers, checking, resuming, onStart }: TestIntroProps) {
   const [busy, setBusy] = useState(false);
   const locked = blockers !== null;
 
@@ -85,8 +87,8 @@ export function TestIntro({ summary, blockers, resuming, onStart }: TestIntroPro
           {blockers.length > 0 ? `Finish ${blockers.join(', ')} first.` : 'Finish the skills before it first.'}
         </p>
       ) : (
-        <PrimaryButton onClick={() => void start()} disabled={busy}>
-          {busy ? 'Starting' : resuming ? 'Resume test' : 'Start test'}
+        <PrimaryButton onClick={() => void start()} disabled={busy || checking}>
+          {busy ? 'Starting' : checking ? 'Checking your skills' : resuming ? 'Resume test' : 'Start test'}
         </PrimaryButton>
       )}
     </Panel>

@@ -243,62 +243,83 @@ export async function claimQuestReward(key: string): Promise<ProgressResponse | 
 
 // ─── Skill tests ──────────────────────────────────────────────────────────────
 
-/** What the learner can do with a skill's test: its shape, best score and any attempt. */
-export async function fetchAssessmentSummary(ref: string): Promise<AssessmentSummary | null> {
-  const body = await getJson<{ summary: AssessmentSummary }>(
-    `${BASE}/assessments?skill=${encodeURIComponent(ref)}`
-  );
-  return body?.summary ?? null;
-}
+/**
+ * Why a test call failed, in the terms a screen acts on: `expired` and
+ * `conflict` mean the attempt moved on, `locked` and `notfound` are about the
+ * skill, `unauthorized` is a lost session, `error` is a network or server fault.
+ */
+export type FailKind = 'expired' | 'conflict' | 'locked' | 'notfound' | 'unauthorized' | 'error';
 
-/** One attempt, with scores and the review once it is graded. */
-export async function fetchAttempt(id: string): Promise<AttemptDTO | null> {
-  const body = await getJson<{ attempt: AttemptDTO }>(
-    `${BASE}/assessments/attempts/${encodeURIComponent(id)}`
-  );
-  return body?.attempt ?? null;
-}
+export type Outcome<T> = { ok: true; value: T } | { ok: false; kind: FailKind; message: string };
 
-/** The server's answer when an attempt is older than its window: the screen offers a new one instead of a toast. */
-export const EXPIRED = 'expired' as const;
-
-async function assessmentWrite<T>(path: string, body: unknown): Promise<T | typeof EXPIRED | null> {
+async function assessmentCall<T>(url: string, init?: RequestInit): Promise<Outcome<T>> {
   try {
-    const res = await fetch(`${BASE}/assessments${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    if (!res.ok) {
-      const message = await messageFrom(res, 'Could not save your test.');
-      if (res.status === 409 && message.includes('expired')) return EXPIRED;
-      toast.error(message);
-      return null;
+    const res = await fetch(`${BASE}/assessments${url}`, init);
+    if (res.ok) return { ok: true, value: (await res.json()) as T };
+    const message = await messageFrom(res, 'Could not reach your test.');
+    let kind: FailKind = 'error';
+    if (res.status === 401) kind = 'unauthorized';
+    else if (res.status === 404) kind = 'notfound';
+    else if (res.status === 409) {
+      kind = message.includes('expired')
+        ? 'expired'
+        : message.includes('depends on')
+          ? 'locked'
+          : 'conflict';
     }
-    return (await res.json()) as T;
+    return { ok: false, kind, message };
   } catch {
-    toast.error('Could not save your test. You may be offline.');
-    return null;
+    return { ok: false, kind: 'error', message: 'You may be offline.' };
   }
 }
 
+/** Writes toast only the faults a screen cannot explain better itself. */
+async function assessmentWrite<T>(path: string, body: unknown): Promise<Outcome<T>> {
+  const out = await assessmentCall<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!out.ok && out.kind === 'error') toast.error(out.message);
+  return out;
+}
+
+/** What the learner can do with a skill's test: its shape, best score and any attempt. */
+export async function readAssessmentSummary(ref: string): Promise<Outcome<AssessmentSummary>> {
+  const out = await assessmentCall<{ summary: AssessmentSummary }>(
+    `?skill=${encodeURIComponent(ref)}`
+  );
+  return out.ok ? { ok: true, value: out.value.summary } : out;
+}
+
+/** The same, for a list or a button that only needs to know whether it worked. */
+export async function fetchAssessmentSummary(ref: string): Promise<AssessmentSummary | null> {
+  const out = await readAssessmentSummary(ref);
+  return out.ok ? out.value : null;
+}
+
+/** One attempt, with scores and the review once it is graded. */
+export async function readAttempt(id: string): Promise<Outcome<AttemptDTO>> {
+  const out = await assessmentCall<{ attempt: AttemptDTO }>(`/attempts/${encodeURIComponent(id)}`);
+  return out.ok ? { ok: true, value: out.value.attempt } : out;
+}
+
 /** Begin a test, or pick up the one already running. */
-export async function startAssessment(ref: string): Promise<AttemptDTO | null> {
-  const body = await assessmentWrite<{ attempt: AttemptDTO }>('', { skill: ref });
-  return body && body !== EXPIRED ? body.attempt : null;
+export async function startAssessment(ref: string): Promise<Outcome<AttemptDTO>> {
+  const out = await assessmentWrite<{ attempt: AttemptDTO }>('', { skill: ref });
+  return out.ok ? { ok: true, value: out.value.attempt } : out;
 }
 
 /** Open a section. The server starts its clock the first time only. */
 export async function openAssessmentSection(
   attemptId: string,
   kind: SectionKind
-): Promise<OpenedSection | typeof EXPIRED | null> {
-  const body = await assessmentWrite<{ section: OpenedSection }>(
+): Promise<Outcome<OpenedSection>> {
+  const out = await assessmentWrite<{ section: OpenedSection }>(
     `/attempts/${encodeURIComponent(attemptId)}/sections`,
     { kind, action: 'open' }
   );
-  if (body === EXPIRED) return EXPIRED;
-  return body?.section ?? null;
+  return out.ok ? { ok: true, value: out.value.section } : out;
 }
 
 /** Hand in a section: chosen option indexes for quizzes, text for the written answer. */
@@ -306,11 +327,10 @@ export async function submitAssessmentSection(
   attemptId: string,
   kind: SectionKind,
   answers: (number | null)[] | string
-): Promise<AttemptDTO | typeof EXPIRED | null> {
-  const body = await assessmentWrite<{ attempt: AttemptDTO }>(
+): Promise<Outcome<AttemptDTO>> {
+  const out = await assessmentWrite<{ attempt: AttemptDTO }>(
     `/attempts/${encodeURIComponent(attemptId)}/sections`,
     { kind, action: 'submit', answers }
   );
-  if (body === EXPIRED) return EXPIRED;
-  return body?.attempt ?? null;
+  return out.ok ? { ok: true, value: out.value.attempt } : out;
 }

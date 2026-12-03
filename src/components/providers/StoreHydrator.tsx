@@ -1,5 +1,6 @@
 'use client';
 
+import { clearStoredAnswers } from '@/components/prove/useStoredState';
 import { useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { useContentStore } from '@/store/contentStore';
@@ -33,6 +34,7 @@ export function StoreHydrator() {
       useProgressStore.getState().clear();
       useSkillStore.getState().clear();
       useQuestStore.getState().clear();
+      clearStoredAnswers();
     }
   }, [status, userId]);
 

@@ -6,21 +6,25 @@ import { ROUTES } from '@/constants';
 import { useSkillStore, primaryTree } from '@/store/skillStore';
 import { Page } from '@/components/app/ui/Page';
 import { PageHeader } from '@/components/app/ui/PageHeader';
-import { Panel } from '@/components/app/ui/Panel';
 import { SectionRunner } from './SectionRunner';
-import { PrimaryButton } from './PrimaryButton';
+import { TestFailure } from './TestFailure';
 import { SECTION_LABEL, TestIntro } from './TestIntro';
 import { TestResult } from './TestResult';
 import { useTestRunner } from './useTestRunner';
 
 /** One skill's test, from the intro to the result. Every refresh rebuilds its place from the server. */
 export default function TestRunner({ skill, last = false }: { skill: string; last?: boolean }) {
-  const { phase, announce, passPercent, reload, settle, start } = useTestRunner(skill, last);
+  const { phase, announce, passPercent, locked, reload, settle, recover, start } = useTestRunner(
+    skill,
+    last
+  );
   const tree = useSkillStore((s) => primaryTree(s.trees));
   const node = tree?.nodes.find((n) => n.slug === skill || n.id === skill);
+  const hydrated = useSkillStore((s) => s.hydrated || s.loadFailed);
+  // The server's refusal counts as locked even when the tree could not name what is missing.
   const blockers =
-    node?.state === 'locked'
-      ? node.prerequisiteIds.flatMap((id) => {
+    node?.state === 'locked' || locked
+      ? (node?.prerequisiteIds ?? []).flatMap((id) => {
           const pre = tree?.nodes.find((n) => n.id === id);
           return pre && pre.state !== 'done' ? [pre.name] : [];
         })
@@ -56,18 +60,12 @@ export default function TestRunner({ skill, last = false }: { skill: string; las
         {phase.name === 'loading' && (
           <p className="text-[13px] font-semibold text-[var(--ink-2)]">Loading your test</p>
         )}
-        {phase.name === 'error' && (
-          <Panel className="space-y-3 p-5">
-            <p className="text-[13px] font-semibold text-[var(--ink)]">
-              The test did not load. Your answers so far are saved.
-            </p>
-            <PrimaryButton onClick={reload}>Try again</PrimaryButton>
-          </Panel>
-        )}
+        {phase.name === 'fail' && <TestFailure why={phase.why} onRetry={reload} />}
         {phase.name === 'intro' && (
           <TestIntro
             summary={phase.summary}
             blockers={blockers}
+            checking={!hydrated}
             resuming={phase.summary.attempt !== null}
             onStart={start}
           />
@@ -79,6 +77,7 @@ export default function TestRunner({ skill, last = false }: { skill: string; las
             spec={current}
             onSettle={settle}
             onRestart={start}
+            onRecover={recover}
           />
         )}
         {phase.name === 'result' && (

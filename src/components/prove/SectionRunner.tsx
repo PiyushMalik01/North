@@ -1,8 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { Clock3 } from 'lucide-react';
-import { EXPIRED, openAssessmentSection, submitAssessmentSection } from '@/lib/platform/sync';
+import {
+  openAssessmentSection,
+  submitAssessmentSection,
+  type FailKind,
+} from '@/lib/platform/sync';
 import type {
   AttemptDTO,
   AttemptSectionDTO,
@@ -12,7 +16,9 @@ import { Panel, PanelTitle } from '@/components/app/ui/Panel';
 import { PrimaryButton } from './PrimaryButton';
 import { QuestionSection } from './QuestionSection';
 import { ReasoningSection } from './ReasoningSection';
+import { clockOffsetMs } from './deadline';
 import { SECTION_LABEL } from './TestIntro';
+import { clearStoredAnswers } from './useStoredState';
 
 interface SectionRunnerProps {
   attempt: AttemptDTO;
@@ -20,27 +26,38 @@ interface SectionRunnerProps {
   onSettle: (attempt: AttemptDTO, message: string) => void;
   /** Begin a fresh attempt, for when this one has run out of time. */
   onRestart: () => Promise<boolean>;
+  /** The attempt moved on without this screen: ask the server where it is now. */
+  onRecover: (attemptId: string, kind: FailKind) => Promise<void>;
 }
 
-type Load = { name: 'loading' } | { name: 'expired' } | { name: 'error' } | { name: 'ready'; section: OpenedSection };
+type Load =
+  | { name: 'loading' }
+  | { name: 'expired' }
+  | { name: 'error' }
+  | { name: 'ready'; section: OpenedSection; offsetMs: number };
 
 /**
  * The section being sat. The quiz and the written answer open as soon as they
  * are reached. Rapid fire waits for a press, because opening it starts the
  * clock: unless it was already open, in which case the clock is already running.
  */
-export function SectionRunner({ attempt, spec, onSettle, onRestart }: SectionRunnerProps) {
+export function SectionRunner({ attempt, spec, onSettle, onRestart, onRecover }: SectionRunnerProps) {
   const [load, setLoad] = useState<Load>({ name: 'loading' });
   const [armed, setArmed] = useState(spec.kind !== 'RAPID_FIRE' || spec.opened);
   const [nonce, setNonce] = useState(0);
 
+  const recover = useEffectEvent((kind: FailKind) => void onRecover(attempt.id, kind));
+
   useEffect(() => {
     if (!armed) return;
     let live = true;
-    void openAssessmentSection(attempt.id, spec.kind).then((section) => {
+    void openAssessmentSection(attempt.id, spec.kind).then((out) => {
       if (!live) return;
-      if (section === EXPIRED) setLoad({ name: 'expired' });
-      else setLoad(section ? { name: 'ready', section } : { name: 'error' });
+      if (out.ok) {
+        setLoad({ name: 'ready', section: out.value, offsetMs: clockOffsetMs(out.value.now, Date.now()) });
+      } else if (out.kind === 'expired') setLoad({ name: 'expired' });
+      else if (out.kind === 'error') setLoad({ name: 'error' });
+      else recover(out.kind);
     });
     return () => {
       live = false;
@@ -48,13 +65,16 @@ export function SectionRunner({ attempt, spec, onSettle, onRestart }: SectionRun
   }, [armed, attempt.id, spec.kind, nonce]);
 
   const submit = async (answers: (number | null)[] | string) => {
-    const next = await submitAssessmentSection(attempt.id, spec.kind, answers);
-    if (next === EXPIRED) {
-      setLoad({ name: 'expired' });
+    const out = await submitAssessmentSection(attempt.id, spec.kind, answers);
+    if (out.ok) {
+      clearStoredAnswers(attempt.id, spec.kind);
+      onSettle(out.value, `${SECTION_LABEL[spec.kind]} submitted`);
       return true;
     }
-    if (next) onSettle(next, `${SECTION_LABEL[spec.kind]} submitted`);
-    return next !== null;
+    if (out.kind === 'expired') setLoad({ name: 'expired' });
+    else if (out.kind !== 'error') void onRecover(attempt.id, out.kind);
+    // A plain fault leaves the answers on screen and in storage, and the toast says so.
+    return out.kind !== 'error';
   };
 
   if (!armed) {
@@ -104,6 +124,11 @@ export function SectionRunner({ attempt, spec, onSettle, onRestart }: SectionRun
   return spec.kind === 'REASONING' ? (
     <ReasoningSection attemptId={attempt.id} section={load.section} onSubmit={submit} />
   ) : (
-    <QuestionSection attemptId={attempt.id} section={load.section} onSubmit={submit} />
+    <QuestionSection
+      attemptId={attempt.id}
+      section={load.section}
+      offsetMs={load.offsetMs}
+      onSubmit={submit}
+    />
   );
 }

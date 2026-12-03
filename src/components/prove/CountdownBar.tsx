@@ -6,7 +6,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 
 /** Said aloud only at a few moments, so a screen reader is not read the clock every second. */
 function spoken(left: number): string {
-  if (left === 0) return 'Time is up. Submitting your answers.';
+  if (left <= 1) return 'Time is up. Submitting your answers.';
   if (left <= 10) return '10 seconds left';
   if (left <= 30) return '30 seconds left';
   return 'The clock is running';

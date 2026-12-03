@@ -1,14 +1,18 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { secondsLeft } from './deadline';
 
 /**
- * Whole seconds left, worked out from when the server started the clock, so a
- * refresh or a second tab shows the same time and a local timer cannot drift.
- * Null for an untimed section.
- * shortcut: it trusts this device's clock to match the server's within a second or two.
+ * Whole seconds left, worked out from when the server started the clock and
+ * corrected by `offsetMs` (server time minus device time), so a refresh shows
+ * the same time and a wrong device clock changes nothing. Null when untimed.
  */
-export function useCountdown(startedAt: string, limitSec: number | null): number | null {
+export function useCountdown(
+  startedAt: string,
+  limitSec: number | null,
+  offsetMs: number
+): number | null {
   const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -17,6 +21,5 @@ export function useCountdown(startedAt: string, limitSec: number | null): number
     return () => window.clearInterval(id);
   }, [limitSec]);
 
-  if (limitSec === null) return null;
-  return Math.max(0, Math.ceil((new Date(startedAt).getTime() + limitSec * 1000 - now) / 1000));
+  return limitSec === null ? null : secondsLeft(startedAt, limitSec, offsetMs, now);
 }
