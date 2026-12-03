@@ -29,7 +29,7 @@ import { MAINTENANCE_FLAG } from '@/lib/platform/flag-definitions';
  * nav of the browser that clicked the switch. Maintenance mode likewise blocks
  * non-admins for real, which is what its own description always claimed.
  *
- * The zone descriptions come from `components/nest/zones.ts`, so they cannot
+ * The zone descriptions come from `constants/zones.ts`, so they cannot
  * drift from the product again.
  */
 export default function SystemPanel() {

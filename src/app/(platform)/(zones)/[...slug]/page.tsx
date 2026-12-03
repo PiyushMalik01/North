@@ -1,5 +1,5 @@
 import { notFound } from 'next/navigation';
-import { activeZone } from '@/components/nest/zones';
+import { activeZone } from '@/constants/zones';
 import { ZoneStub } from '@/components/nest/ZoneStub';
 
 /**
