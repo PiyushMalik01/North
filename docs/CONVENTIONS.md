@@ -7,7 +7,7 @@
 | Components | PascalCase | `SkillTree.tsx`, `UserProfile.tsx` |
 | Pages | lowercase directories | `src/app/dashboard/page.tsx` |
 | Hooks | camelCase with `use` prefix | `useMediaQuery.ts` |
-| Stores | camelCase with `Store` suffix | `authStore.ts`, `skillStore.ts` |
+| Stores | camelCase with `Store` suffix | `progressStore.ts`, `contentStore.ts` |
 | Utils | camelCase | `formatDate.ts` |
 | Constants | UPPER_SNAKE_CASE for values | `API_BASE_URL`, `ROUTES` |
 | Config | camelCase with `.config` suffix | `theme.config.ts` |
@@ -68,25 +68,24 @@ export default function SkillCard({ skill, className, onSelect }: SkillCardProps
    - `xl` (1280px): Large desktops
    - `2xl` (1536px): Ultra-wide
 6. **No new global CSS** — add utilities to `globals.css` only if genuinely reusable across the entire app
-7. **Brutalist card pattern** — use the `.brutalist-card` class for card components
+7. **Use the shared kit** — signed-in screens are built from `src/components/app/ui` (`Panel`, `Stat`, `Chip`, ...), not one-off card styles
 
 ## State Management
 
 - **Zustand** is the only state management library
-- Stores live in `src/store/`
+- Stores live in `src/store/` (`progressStore`, `contentStore`, `onboardingStore`, `themeStore`)
 - Use `devtools` middleware for debugging
 - Use `persist` middleware only when data must survive page refreshes
-- Store naming: `use<Domain>Store` (e.g., `useAuthStore`, `useSkillStore`)
+- Store naming: `use<Domain>Store` (e.g., `useProgressStore`, `useContentStore`)
 - Keep stores flat — avoid deeply nested objects
 - One store per data domain — don't create overlapping stores
 
 ## API Calls
 
-- All requests go through `src/lib/api/client.ts`
-- Never call `fetch` or `axios` directly in components
-- Use the typed methods: `apiClient.get<T>()`, `apiClient.post<T>()`
-- Handle loading/error states in the component, not the API client
-- Backend responses follow `ApiResponse<T>` shape from `src/types`
+- Content and progress go through `src/lib/platform/sync.ts`; huddle and activity go through their TanStack Query hooks
+- Do not call `fetch` directly in a component when one of those already covers the endpoint
+- Handle loading/error states in the component
+- Every handler answers through `route()` in `src/lib/api/errors.ts`; failures have the shape `{ ok: false, error, fields?, ref? }`
 
 ## TypeScript
 
