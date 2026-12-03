@@ -89,13 +89,12 @@ export const POST = route(async (req: Request) => {
   if (alreadyDone) return NextResponse.json({ ok: true, ...(await readProgress(user.id)) });
 
   const materialIds = course.materials.map((m) => m.id);
-  if (materialIds.length > 0) {
-    const done = await prisma.userMaterialProgress.count({
-      where: { userId: user.id, materialId: { in: materialIds } },
-    });
-    if (done < materialIds.length) {
-      throw badRequest('Finish every material in this course first.');
-    }
+  if (materialIds.length === 0) throw badRequest('This course has no material to finish yet.');
+  const done = await prisma.userMaterialProgress.count({
+    where: { userId: user.id, materialId: { in: materialIds } },
+  });
+  if (done < materialIds.length) {
+    throw badRequest('Finish every material in this course first.');
   }
 
   await prisma.$transaction(async (tx) => {

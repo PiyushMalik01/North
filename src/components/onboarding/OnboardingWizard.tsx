@@ -10,7 +10,7 @@ import { FindYourLoveStep } from './steps/FindYourLoveStep';
 import { TheChoicesStep } from './steps/TheChoicesStep';
 import { NorStep } from './steps/NorStep';
 import { cn } from '@/lib/utils';
-import { FiArrowLeft } from 'react-icons/fi';
+import { ArrowLeft } from 'lucide-react';
 
 const TOTAL_STEPS = 5;
 
@@ -49,7 +49,7 @@ export function OnboardingWizard() {
             className="p-2 -ml-2 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors"
             aria-label="Go back"
           >
-            <FiArrowLeft size={18} />
+            <ArrowLeft size={18} />
           </button>
         ) : (
           <div className="w-[34px]" />

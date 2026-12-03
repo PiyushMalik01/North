@@ -86,11 +86,6 @@ export function decrypt(stored: string | null): string | null {
   }
 }
 
-/** True when the stored value is already in encrypted form. */
-export function isEncrypted(stored: string | null): boolean {
-  return !!stored?.startsWith(`${PREFIX}.`);
-}
-
 /** Test seam — forget the cached key so a changed env var is picked up. */
 export function resetKeyCache(): void {
   cachedKey = null;

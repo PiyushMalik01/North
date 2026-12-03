@@ -4,7 +4,6 @@ import {
   dayKey,
   lastDays,
   longestStreak,
-  record,
   relativeTime,
   shiftDay,
   streakFrom,
@@ -30,27 +29,6 @@ describe('lastDays', () => {
   it('returns `count` keys, oldest first, ending on today', () => {
     const keys = lastDays(3, D);
     expect(keys).toEqual(['2026-08-18', '2026-08-19', '2026-08-20']);
-  });
-});
-
-describe('record', () => {
-  it('accumulates onto an existing day without mutating the log', () => {
-    const before: ActivityLog = { [D]: day(10) };
-    const after = record(before, { xp: 5, materials: 1, minutes: 3 }, D);
-    expect(after[D].xp).toBe(15);
-    expect(after[D].materials).toBe(2);
-    expect(after[D].minutes).toBe(15);
-    expect(before[D].xp).toBe(10);
-  });
-
-  it('creates the day when it is the first activity', () => {
-    expect(record({}, { xp: 7 }, D)[D]).toEqual({
-      xp: 7,
-      materials: 0,
-      proves: 0,
-      quests: 0,
-      minutes: 0,
-    });
   });
 });
 

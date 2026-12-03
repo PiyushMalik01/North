@@ -85,6 +85,17 @@ describe('POST /api/progress', () => {
     const res = await get();
     expect((await res.json()).xp).toBe(0);
   });
+
+  it('refuses a course with no materials and pays nothing', async () => {
+    const user = await createUser();
+    signInAs(user);
+    const course = await createCourse({ materials: 0, xp: 100 });
+
+    const res = await post({ op: 'completeCourse', courseId: course.id });
+
+    expect(res.status).toBe(400);
+    expect(await prisma.userCourseProgress.count({ where: { userId: user.id } })).toBe(0);
+  });
 });
 
 describe('GET /api/progress', () => {

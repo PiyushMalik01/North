@@ -102,7 +102,6 @@ interface ProgressState extends ServerProgress, LocalProgress {
   claimQuest: (questId: string) => void;
   toggleSavedDrift: (id: string) => void;
   toggleEventRegistration: (id: string) => void;
-  earnGleam: (id: string) => void;
 }
 
 function applySnapshot(snapshot: ProgressResponse): ServerProgress {
@@ -199,10 +198,6 @@ export const useProgressStore = create<ProgressState>()(
               : [...s.registeredEventIds, id],
           })),
 
-        earnGleam: (id) =>
-          set((s) =>
-            s.earnedGleamIds.includes(id) ? {} : { earnedGleamIds: [...s.earnedGleamIds, id] }
-          ),
       }),
       {
         name: 'north-progress',

@@ -4,7 +4,7 @@ import type { Prisma, ReportStatus } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/api/guard';
-import { route, readJson, badRequest, notFound } from '@/lib/api/errors';
+import { route, readJson, notFound } from '@/lib/api/errors';
 
 export const dynamic = 'force-dynamic';
 
@@ -191,9 +191,4 @@ export const PATCH = route(async (req: Request) => {
   });
 
   return NextResponse.json({ ok: true });
-});
-
-/** Guard against a caller sending an unknown action through a stale client. */
-export const POST = route(async () => {
-  throw badRequest('Use PATCH to resolve a report');
 });

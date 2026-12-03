@@ -7,7 +7,7 @@ import { route, readJson } from '@/lib/api/errors';
 import { enforce } from '@/lib/api/rate-limit';
 import { computeProfile } from '@/lib/onboarding/profile';
 import { deriveProfile } from '@/lib/onboarding/derive';
-import { applyActivity, ensureProfile, readProgress } from '@/lib/progress/service';
+import { applyActivity, ensureProfile, lockUser, readProgress } from '@/lib/progress/service';
 
 export const dynamic = 'force-dynamic';
 
@@ -60,12 +60,15 @@ export const POST = route(async (req: Request) => {
   });
   const derived = deriveProfile(inferred, answers.name, answers.norAnswers);
 
-  const alreadyCompleted = await prisma.userProfile.findUnique({
-    where: { userId: user.id },
-    select: { onboardingCompleted: true },
-  });
-
   await prisma.$transaction(async (tx) => {
+    // Decide "first completion" under the per-user lock so two submits cannot both pay.
+    await ensureProfile(tx, user.id);
+    await lockUser(tx, user.id);
+    const { onboardingCompleted } = await tx.userProfile.findUniqueOrThrow({
+      where: { userId: user.id },
+      select: { onboardingCompleted: true },
+    });
+
     // Keep the display name and college on the user record, which is what the
     // rest of the app reads.
     await tx.user.update({
@@ -77,15 +80,13 @@ export const POST = route(async (req: Request) => {
       },
     });
 
-    await tx.userProfile.upsert({
+    await tx.userProfile.update({
       where: { userId: user.id },
-      create: { userId: user.id, ...derived, onboardingCompleted: true },
-      update: { ...derived, onboardingCompleted: true },
+      data: { ...derived, onboardingCompleted: true },
     });
 
     // Re-running onboarding must not award the bonus twice.
-    if (!alreadyCompleted?.onboardingCompleted) {
-      await ensureProfile(tx, user.id);
+    if (!onboardingCompleted) {
       await applyActivity(tx, user.id, {
         action: 'onboarding.completed',
         xp: 50,

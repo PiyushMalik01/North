@@ -91,17 +91,22 @@ export const PATCH = route(async (req: Request) => {
 
   const losingAdmin =
     target.role === 'ADMIN' && ((role && role !== 'ADMIN') || status === 'SUSPENDED');
-  if (losingAdmin) {
-    const remaining = await prisma.user.count({
-      where: { role: 'ADMIN', status: 'ACTIVE', id: { not: target.id } },
-    });
-    if (remaining === 0) throw forbidden('That is the last active admin account');
-  }
 
-  const updated = await prisma.user.update({
-    where: { id: userId },
-    data: { ...(role ? { role } : {}), ...(status ? { status } : {}) },
-    select: { id: true, role: true, status: true, name: true, email: true },
+  // The count and the write share one lock, so two admins cannot both pass the check.
+  const updated = await prisma.$transaction(async (tx) => {
+    if (losingAdmin) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('admin:last-admin'))`;
+      const remaining = await tx.user.count({
+        where: { role: 'ADMIN', status: 'ACTIVE', id: { not: target.id } },
+      });
+      if (remaining === 0) throw forbidden('That is the last active admin account');
+    }
+
+    return tx.user.update({
+      where: { id: userId },
+      data: { ...(role ? { role } : {}), ...(status ? { status } : {}) },
+      select: { id: true, role: true, status: true, name: true, email: true },
+    });
   });
 
   // An audit trail for privilege changes. `ActivityLog` existed and nothing

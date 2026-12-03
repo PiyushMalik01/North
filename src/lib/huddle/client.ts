@@ -1,4 +1,5 @@
 import type { QueryKey } from '@tanstack/react-query';
+import { messageFrom } from '@/lib/platform/sync';
 
 /**
  * Typed fetch helpers.
@@ -18,16 +19,7 @@ export class ApiError extends Error {
 }
 
 async function toError(res: Response, fallback: string): Promise<ApiError> {
-  try {
-    const body = (await res.json()) as {
-      error?: string;
-      fields?: Record<string, string[]>;
-    };
-    const field = body.fields && Object.values(body.fields)[0]?.[0];
-    return new ApiError(res.status, field ?? body.error ?? fallback);
-  } catch {
-    return new ApiError(res.status, fallback);
-  }
+  return new ApiError(res.status, await messageFrom(res, fallback));
 }
 
 export async function apiGet<T>(url: string): Promise<T> {

@@ -50,25 +50,4 @@ export function Chip({
   );
 }
 
-/** A dot + text status, for states that are not tags (locked, passed, live). */
-export function StatusDot({
-  color,
-  children,
-  className,
-}: {
-  color: string;
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return (
-    <span
-      className={cn('inline-flex items-center gap-1.5 text-[11.5px] font-semibold', className)}
-      style={{ color: 'var(--ink-2)' }}
-    >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
-      {children}
-    </span>
-  );
-}
-
 export { inkAlpha };

@@ -11,7 +11,6 @@ const patchSchema = z
   .object({
     model: z.enum(ALLOWED_MODELS).optional(),
     temperature: z.number().min(0).max(2).optional(),
-    systemPrompt: z.string().max(8000).nullable().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
 

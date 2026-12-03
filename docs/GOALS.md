@@ -151,7 +151,6 @@ Remaining work:
 - [x] Quick stats: skills completed, streak, time spent, XP
 
 ### 3.2 - Dashboard API
-- [x] `GET /api/dashboard` - the aggregated snapshot
 - [x] `GET /api/activity` - per-day XP, minutes, materials, proves and quests
 - [x] Recommendations engine (unlocked skills, ordered)
 

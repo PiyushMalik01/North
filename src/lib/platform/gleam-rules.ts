@@ -13,8 +13,7 @@ export interface GleamState {
 /**
  * Evaluate every gleam against real progress.
  *
- * `earnGleam()` existed on the store but nothing ever called it, so badges were
- * permanently locked. Deriving them means the trophy case is always correct,
+ * Badges are derived, not stored. Deriving them means the trophy case is always correct,
  * including retroactively, and a locked badge can honestly show how close it is.
  */
 export function earnedGleams(snap: Snapshot): GleamState[] {

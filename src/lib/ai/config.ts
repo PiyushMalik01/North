@@ -1,6 +1,5 @@
 import { prisma } from '@/lib/prisma';
 import { decrypt, encrypt, isEncryptionConfigured } from '@/lib/crypto/secrets';
-import { NOR_SYSTEM_PROMPT } from '@/lib/ai/nor-system-prompt';
 
 /**
  * AI connection config lives in the `AIConfig` table as a single `singleton`
@@ -46,7 +45,6 @@ export interface AIConnectionConfig {
   chatgptExpiresAt: Date | null;
   model: string;
   temperature: number;
-  systemPrompt: string;
 }
 
 const FALLBACK: AIConnectionConfig = {
@@ -59,7 +57,6 @@ const FALLBACK: AIConnectionConfig = {
   chatgptExpiresAt: null,
   model: DEFAULT_MODEL,
   temperature: DEFAULT_TEMPERATURE,
-  systemPrompt: NOR_SYSTEM_PROMPT,
 };
 
 type WritablePatch = Partial<{
@@ -71,7 +68,6 @@ type WritablePatch = Partial<{
   chatgptExpiresAt: Date | null;
   model: string;
   temperature: number;
-  systemPrompt: string | null;
 }>;
 
 /**
@@ -115,7 +111,6 @@ async function readConfig(): Promise<AIConnectionConfig> {
     chatgptExpiresAt: row.chatgptExpiresAt,
     model: row.model,
     temperature: row.temperature,
-    systemPrompt: row.systemPrompt?.trim() || NOR_SYSTEM_PROMPT,
   };
 }
 
@@ -179,7 +174,6 @@ export async function clearChatGPTConnection(): Promise<void> {
 export async function setGenerationSettings(patch: {
   model?: string;
   temperature?: number;
-  systemPrompt?: string | null;
 }): Promise<void> {
   const update: WritablePatch = {};
   if (patch.model !== undefined) {
@@ -192,9 +186,6 @@ export async function setGenerationSettings(patch: {
     }
     update.temperature = patch.temperature;
   }
-  if (patch.systemPrompt !== undefined) {
-    update.systemPrompt = patch.systemPrompt?.trim() ? patch.systemPrompt.trim() : null;
-  }
   if (Object.keys(update).length > 0) await writeConfig(update);
 }
 
@@ -205,7 +196,6 @@ export interface ConnectionStatus {
   apiKey: { connected: boolean; hint: string | null; source: KeySource };
   model: string;
   temperature: number;
-  systemPrompt: string;
   allowedModels: readonly string[];
   encryptionConfigured: boolean;
 }
@@ -225,7 +215,6 @@ export async function getConnectionStatus(): Promise<ConnectionStatus> {
     },
     model: cfg.model,
     temperature: cfg.temperature,
-    systemPrompt: cfg.systemPrompt,
     allowedModels: ALLOWED_MODELS,
     encryptionConfigured: isEncryptionConfigured(),
   };

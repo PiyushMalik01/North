@@ -6,6 +6,7 @@ import { fetchSkillNode, setSkillLesson, startSkill } from '@/lib/platform/sync'
 import { useProgressStore } from '@/store/progressStore';
 import { useSkillStore } from '@/store/skillStore';
 import type { SkillLessonDTO, SkillNodeDetail } from '@/lib/skills/types';
+import { Toaster } from '@/components/ui/sonner';
 import { SkillHero } from './SkillHero';
 import { LessonList } from './LessonList';
 import { PrereqRail } from './PrereqRail';
@@ -76,6 +77,8 @@ export function SkillDetail({ initial }: SkillDetailProps) {
 
   return (
     <div className="mx-auto w-full max-w-6xl px-5 py-8 lg:px-10 lg:py-12">
+      {/* This page sits outside the app shell, so it needs its own toast container. */}
+      <Toaster position="top-right" />
       <SkillHero node={node} personal={personal} starting={starting} onStart={start} />
 
       <div className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-[minmax(0,1fr)_240px] lg:gap-14">

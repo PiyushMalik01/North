@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { DEFAULT_FLAGS, MAINTENANCE_FLAG, ZONE_PATHS } from '@/lib/platform/flag-definitions';
+import { DEFAULT_FLAGS, ZONE_PATHS } from '@/lib/platform/flag-definitions';
 
 /**
  * Server-side feature flags.
@@ -37,14 +37,6 @@ export async function getFlags(): Promise<Record<string, boolean>> {
   }
 }
 
-export async function isEnabled(key: string): Promise<boolean> {
-  return (await getFlags())[key] ?? true;
-}
-
-export async function isMaintenanceMode(): Promise<boolean> {
-  return (await getFlags())[MAINTENANCE_FLAG] === true;
-}
-
 /** The zone that owns a path, or null when the path is not zone-gated. */
 export function zoneForPath(pathname: string): string | null {
   for (const [zone, href] of Object.entries(ZONE_PATHS)) {
@@ -75,10 +67,5 @@ export async function resetFlags(): Promise<void> {
       })
     )
   );
-  cache = null;
-}
-
-/** Test seam. */
-export function invalidateFlagCache(): void {
   cache = null;
 }

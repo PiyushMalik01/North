@@ -1,6 +1,7 @@
 'use client';
 
 import { toast } from 'sonner';
+import { messageFrom } from '@/lib/platform/sync';
 
 /**
  * Typed fetch helpers for the admin panel.
@@ -10,23 +11,9 @@ import { toast } from 'sonner';
  * toast, so "Promote to admin" and "Suspend" did nothing at all.
  */
 
-interface ErrorBody {
-  error?: string;
-  fields?: Record<string, string[]>;
-}
-
-async function message(res: Response, fallback: string): Promise<string> {
-  try {
-    const body = (await res.json()) as ErrorBody;
-    return Object.values(body.fields ?? {})[0]?.[0] ?? body.error ?? fallback;
-  } catch {
-    return fallback;
-  }
-}
-
 export async function adminGet<T>(path: string): Promise<T> {
   const res = await fetch(path, { cache: 'no-store' });
-  if (!res.ok) throw new Error(await message(res, `Request failed (${res.status})`));
+  if (!res.ok) throw new Error(await messageFrom(res, `Request failed (${res.status})`));
   return (await res.json()) as T;
 }
 
@@ -42,7 +29,7 @@ export async function adminWrite<T>(
       body: JSON.stringify(body),
     });
     if (!res.ok) {
-      toast.error(await message(res, 'That change could not be saved.'));
+      toast.error(await messageFrom(res, 'That change could not be saved.'));
       return null;
     }
     return (await res.json()) as T;
@@ -148,7 +135,6 @@ export interface AiStatus {
   apiKey: { connected: boolean; hint: string | null; source: 'database' | 'environment' | null };
   model: string;
   temperature: number;
-  systemPrompt: string;
   allowedModels: string[];
   encryptionConfigured: boolean;
 }

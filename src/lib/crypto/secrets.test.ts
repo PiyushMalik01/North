@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import crypto from 'node:crypto';
-import { decrypt, encrypt, isEncrypted, isEncryptionConfigured, resetKeyCache } from './secrets';
+import { decrypt, encrypt, isEncryptionConfigured, resetKeyCache } from './secrets';
 
 const KEY = crypto.randomBytes(32).toString('base64');
 
@@ -23,7 +23,6 @@ describe('secrets', () => {
   it('never stores the plaintext', () => {
     const cipher = encrypt('sk-proj-abc123DEF456ghi789');
     expect(cipher).not.toContain('sk-proj');
-    expect(isEncrypted(cipher)).toBe(true);
   });
 
   it('produces a different ciphertext each time, so equal keys are not linkable', () => {
@@ -32,12 +31,10 @@ describe('secrets', () => {
 
   it('passes through legacy plaintext that predates encryption', () => {
     expect(decrypt('sk-legacy-plaintext')).toBe('sk-legacy-plaintext');
-    expect(isEncrypted('sk-legacy-plaintext')).toBe(false);
   });
 
   it('handles null', () => {
     expect(decrypt(null)).toBeNull();
-    expect(isEncrypted(null)).toBe(false);
   });
 
   it('returns null rather than throwing when a row cannot be decrypted', () => {

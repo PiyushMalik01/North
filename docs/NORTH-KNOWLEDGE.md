@@ -156,7 +156,7 @@ Handler conventions: wrap in `route()` for one error envelope, validate with Zod
 | Community | `huddle/me`, `communities`, `posts`, `posts/[id]`, `comments`, `vote`, `report`, `threads`, `threads/[id]/messages`, `threads/[id]/read` | All need a session. |
 | AI | `ai/chat` (any user), `ai/status`, `ai/connect`, `ai/poll`, `ai/disconnect` (admin) | Chat streams server-sent events. |
 | Admin | `admin/stats`, `health`, `users`, `moderation`, `flags`, `skills` (GET, POST), and `content` (POST) | All need `ADMIN`. |
-| Unused | `dashboard`, `leaderboard` | Built and working, but no page calls them. |
+| Unused | `leaderboard` | Built and working, but no page calls it. |
 
 Unknown `/api/*` paths return a JSON 404.
 
@@ -392,7 +392,7 @@ Items marked *verified* were reproduced or read directly; others are noted as in
 29. Four code editor implementations and two chat UIs with separate stream parsers.
 30. 32 components exceed the repo's own 200-line limit; the largest are `CoursesManager` (541) and `CourseDetail` (538).
 31. `src/constants/index.ts` `ROUTES` is maintained by rule but read by nothing.
-32. `/api/dashboard` and its hook `useDashboard` duplicate what the client computes and are unused.
+32. (Fixed) the unused `/api/dashboard` and `useDashboard` were deleted.
 
 ---
 
@@ -426,7 +426,7 @@ Lint, type-check, tests and the production build all pass afterwards.
 
 **Deliberately left alone:**
 
-- `/api/dashboard`, `/api/leaderboard` and `useDashboard`: unused but working, and the leaderboard endpoint is what perch should be wired to.
+- `/api/leaderboard`: unused but working, and it is what perch should be wired to.
 - `src/constants/index.ts`: unread, but `CLAUDE.md` tells contributors to maintain it.
 - `/codespaces`, the exercise runner, the diagnostic and `OnboardingTestNav`: fake or debug, but they are visible product surfaces, so removing them is a product decision.
 - `.claude/skills/moodforge`: a design-workflow skill with content from another project (a fintech example); not North code, but part of the team's tooling.

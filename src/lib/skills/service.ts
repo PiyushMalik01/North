@@ -2,7 +2,7 @@ import type { ContentType, Difficulty, Prisma, TreeKind } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { conflict, notFound } from '@/lib/api/errors';
-import { applyActivity, ensureProfile } from '@/lib/progress/service';
+import { applyActivity, ensureProfile, lockUser } from '@/lib/progress/service';
 import {
   computeStandings,
   computeTiers,
@@ -331,15 +331,6 @@ async function requireNode(ref: string, treeSlug?: string) {
   return found;
 }
 
-/**
- * Hold this learner's skill writes in a queue for the length of a transaction.
- * The lock check and the write that depends on it then see the same rows, so
- * two requests racing each other cannot pay for a lesson on a locked node.
- */
-async function serialise(tx: Prisma.TransactionClient, userId: string): Promise<void> {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`skills:${userId}`}))`;
-}
-
 /** A 409 while the node's prerequisites are still in the way. */
 async function assertUnlocked(
   tx: Prisma.TransactionClient,
@@ -383,7 +374,7 @@ async function markStarted(tx: Prisma.TransactionClient, userId: string, skillId
 export async function startNode(userId: string, ref: string, treeSlug?: string): Promise<string> {
   const node = await requireNode(ref, treeSlug);
   await prisma.$transaction(async (tx) => {
-    await serialise(tx, userId);
+    await lockUser(tx, userId);
     await assertUnlocked(tx, userId, node);
     await markStarted(tx, userId, node.id);
   });
@@ -412,7 +403,7 @@ export async function setLesson(
   if (!lesson) throw notFound('Lesson not found');
 
   await prisma.$transaction(async (tx) => {
-    await serialise(tx, userId);
+    await lockUser(tx, userId);
     await ensureProfile(tx, userId);
     const details = { skillId: node.id, contentId: lesson.id };
 
