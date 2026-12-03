@@ -57,18 +57,18 @@ export function FlockView() {
           <ul className="grid gap-3.5 sm:grid-cols-2">
             {hubs.map((h) => (
               <li key={h.id}>
-                <button
-                  type="button"
-                  onClick={() => setSelected(h.id)}
-                  className="block w-full rounded-[22px] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
-                >
-                  <Panel interactive radius={24}>
+                <Panel interactive radius={24} padded={false}>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(h.id)}
+                    className="block w-full rounded-[24px] p-[18px] text-left focus-visible:-outline-offset-2 focus-visible:outline-2 focus-visible:outline-[var(--ink)]"
+                  >
                     <span className="block truncate text-[14px] font-bold text-[var(--ink)]">{h.title}</span>
                     <span className="mt-1 block text-[11.5px] font-semibold text-[var(--ink-3)]">
                       {h.participants.length + 1} members · active {timeAgo(h.lastMessageAt)}
                     </span>
-                  </Panel>
-                </button>
+                  </button>
+                </Panel>
               </li>
             ))}
           </ul>
