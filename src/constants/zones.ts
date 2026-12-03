@@ -124,6 +124,7 @@ export const ZONES: NavZone[] = [
     subs: [
       { label: 'subjects', href: '/chart' },
       { label: 'timetable', href: '/chart/timetable' },
+      { label: 'life planner', href: '/chart/planner' },
       { label: 'past papers', href: '/chart/pyqs' },
       { label: 'mock exams', href: '/chart/mock' },
     ],

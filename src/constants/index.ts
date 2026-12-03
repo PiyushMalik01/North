@@ -39,6 +39,8 @@ export const ROUTES = {
   ADMIN_SYSTEM: '/admin/system',
   ADMIN_AI: '/admin/ai',
   ADMIN_ANNOUNCEMENTS: '/admin/announcements',
+  CHART_TIMETABLE: '/chart/timetable',
+  CHART_PLANNER: '/chart/planner',
 } as const;
 
 export type Route = (typeof ROUTES)[keyof typeof ROUTES];
