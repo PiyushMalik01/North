@@ -64,13 +64,6 @@ const emptyDay = (day: string): ActivityDay => ({
   quests: 0,
 });
 
-/** Read a string field out of the loosely typed `details` JSON. */
-function detailString(details: unknown, key: string): string | null {
-  if (typeof details !== 'object' || details === null) return null;
-  const value = (details as Record<string, unknown>)[key];
-  return typeof value === 'string' ? value : null;
-}
-
 /**
  * The signed-in user's own activity, from `ActivityLog`.
  *
@@ -97,11 +90,18 @@ export const GET = route(async () => {
 
   const since = new Date(`${days[0]}T00:00:00.000Z`);
 
+  // Grouped in the database: a heavy user logs thousands of rows in the window.
+  // Minutes are joined from `Material.minutes` for the ticked and un-ticked materials.
   const [rows, trail, totalEvents] = await Promise.all([
-    prisma.activityLog.findMany({
-      where: { userId: user.id, createdAt: { gte: since } },
-      select: { action: true, xpEarned: true, details: true, createdAt: true },
-    }),
+    prisma.$queryRaw<{ day: string; action: string; n: number; xp: number; minutes: number }[]>`
+      SELECT to_char(date_trunc('day', l."createdAt"), 'YYYY-MM-DD') AS day, l.action,
+        COUNT(*)::int AS n, COALESCE(SUM(l."xpEarned"), 0)::int AS xp,
+        COALESCE(SUM(m.minutes), 0)::int AS minutes
+      FROM "ActivityLog" l
+      LEFT JOIN "Material" m ON m.id = l.details->>'materialId'
+        AND l.action IN ('material.completed', 'material.uncompleted')
+      WHERE l."userId" = ${user.id} AND l."createdAt" >= ${since}
+      GROUP BY 1, 2`,
     prisma.activityLog.findMany({
       where: { userId: user.id },
       orderBy: { createdAt: 'desc' },
@@ -111,50 +111,27 @@ export const GET = route(async () => {
     prisma.activityLog.count({ where: { userId: user.id } }),
   ]);
 
-  // Look up the length of every material completed in the window, in one query.
-  const materialIds = [
-    ...new Set(
-      rows
-        .filter((r) => r.action === 'material.completed')
-        .map((r) => detailString(r.details, 'materialId'))
-        .filter((id): id is string => id !== null)
-    ),
-  ];
-  const minutesById = new Map<string, number>(
-    materialIds.length === 0
-      ? []
-      : (
-          await prisma.material.findMany({
-            where: { id: { in: materialIds } },
-            select: { id: true, minutes: true },
-          })
-        ).map((m) => [m.id, m.minutes])
-  );
-
   const byDay = new Map<string, ActivityDay>(days.map((day) => [day, emptyDay(day)]));
   const counts = new Map<string, number>(days.map((day) => [day, 0]));
 
   for (const row of rows) {
-    const key = row.createdAt.toISOString().slice(0, 10);
-    const day = byDay.get(key);
+    const day = byDay.get(row.day);
     if (!day) continue;
 
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-    day.xp += row.xpEarned;
+    counts.set(row.day, (counts.get(row.day) ?? 0) + row.n);
+    day.xp += row.xp;
 
     if (row.action === 'material.completed') {
-      day.materials += 1;
-      const materialId = detailString(row.details, 'materialId');
-      day.minutes += (materialId && minutesById.get(materialId)) || 0;
+      day.materials += row.n;
+      day.minutes += row.minutes;
     } else if (row.action === 'material.uncompleted') {
       // Un-ticking gives the minutes back, so the total stays honest.
-      day.materials -= 1;
-      const materialId = detailString(row.details, 'materialId');
-      day.minutes -= (materialId && minutesById.get(materialId)) || 0;
+      day.materials -= row.n;
+      day.minutes -= row.minutes;
     } else if (row.action.startsWith('assessment.')) {
-      day.proves += 1;
+      day.proves += row.n;
     } else if (row.action.startsWith('quest.')) {
-      day.quests += 1;
+      day.quests += row.n;
     }
   }
 
