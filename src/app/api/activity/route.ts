@@ -69,7 +69,7 @@ const emptyDay = (day: string): ActivityDay => ({
  *
  * The streak heatmap and the "trail" list on /halo were a 35-cell array of
  * invented numbers and five fabricated entries ("Passed JavaScript Core prove ·
- * +140 xp — 2h ago") shown identically to every user.
+ * +140 xp - 2h ago") shown identically to every user.
  *
  * Minutes are joined from `Material.minutes` rather than stored on the log
  * row, so the figure stays correct for history written before this endpoint

@@ -6,7 +6,7 @@
  * The inbox used to ship a fixed list that told every account it was on a
  * seven-day streak and had earned a badge for binary search. These are built
  * from the activity log and the current progress, so an empty account has an
- * empty personal feed — which is the truth, and is a far better prompt than a
+ * empty personal feed - which is the truth, and is a far better prompt than a
  * fake congratulation.
  */
 import { useMemo } from 'react';

@@ -73,7 +73,7 @@ type WritablePatch = Partial<{
 
 /**
  * A key supplied by the environment. `.env.example` has always documented
- * `OPENAI_API_KEY`, but nothing read it — the only way to configure AI was
+ * `OPENAI_API_KEY`, but nothing read it - the only way to configure AI was
  * through the admin UI, which is unavailable during a fresh deploy. The
  * database always wins when both are present.
  */
@@ -123,7 +123,7 @@ async function writeConfig(patch: WritablePatch): Promise<void> {
   });
 }
 
-/** Server-only. Returns decrypted credentials — never send this to a client. */
+/** Server-only. Returns decrypted credentials - never send this to a client. */
 export async function getAIConfig(): Promise<Readonly<AIConnectionConfig>> {
   return readConfig();
 }
@@ -192,7 +192,7 @@ export async function setGenerationSettings(patch: {
 
 export interface ConnectionStatus {
   oauth: { connected: boolean; accountId: string | null; expiresAt: string | null };
-  /** `hint` is the last four characters only — enough to tell two keys apart,
+  /** `hint` is the last four characters only - enough to tell two keys apart,
    *  not enough to be useful on its own. Admin-only, like the rest of this. */
   apiKey: { connected: boolean; hint: string | null; source: KeySource };
   model: string;

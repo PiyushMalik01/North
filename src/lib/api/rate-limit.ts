@@ -119,7 +119,7 @@ export function callerKey(req: Request, userId?: string | null): string {
   return `ip:${ip}`;
 }
 
-/** Test seam — clears all windows. */
+/** Test seam - clears all windows. */
 export function reset(): void {
   hits.clear();
 }
