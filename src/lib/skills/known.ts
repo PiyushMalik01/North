@@ -97,7 +97,8 @@ export async function startPlacement(
 ): Promise<PlacementStart> {
   const node = await requireEligible(userId, ref, treeSlug);
   const pool = await prisma.question.findMany({
-    where: { skillId: node.id, kind: 'QUIZ', retiredAt: null },
+    // Practice questions can be seen in play first, so placement never draws them.
+    where: { skillId: node.id, kind: 'QUIZ', retiredAt: null, practice: false },
     select: { id: true, prompt: true, options: true },
   });
   if (pool.length < PLACEMENT_QUESTIONS) {

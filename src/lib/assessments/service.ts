@@ -103,7 +103,8 @@ export async function startAttempt(userId: string, ref: string): Promise<Attempt
         continue;
       }
       const pool = await tx.question.findMany({
-        where: { skillId: node.id, kind: spec.kind, retiredAt: null },
+        // Practice questions are served in play before a pass, so a test never draws them.
+        where: { skillId: node.id, kind: spec.kind, retiredAt: null, practice: false },
         select: { id: true },
       });
       if (pool.length < spec.questionCount) {
