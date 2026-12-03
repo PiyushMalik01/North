@@ -29,5 +29,6 @@ export const GET = route(async (req: Request) => {
     select: { id: true, language: true, passed: true, passedCount: true, total: true, elapsedMs: true, createdAt: true },
   });
   // language is null for rows written before history was kept; it was not recorded then.
-  return NextResponse.json({ submissions });
+  // `now` lets the client place its own sitting on the server clock, so skew cannot hide or invent a ghost.
+  return NextResponse.json({ submissions, now: Date.now() });
 });

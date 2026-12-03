@@ -2,55 +2,81 @@ import { describe, expect, it } from 'vitest';
 
 import { ghostOf, type GhostRow } from './ghost';
 
-let n = 0;
-/** Newest first, like the history endpoint: list the rows oldest first and they are reversed. */
-function rows(...specs: Array<[passed: number | null, ms: number | null]>): GhostRow[] {
-  return specs
-    .map(([passedCount, elapsedMs]) => ({
-      passedCount,
-      total: 5,
-      elapsedMs,
-      createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, n++)).toISOString(),
-    }))
-    .reverse();
+const T0 = Date.UTC(2026, 0, 1);
+const HOUR = 3_600_000;
+
+/** A sitting that began at `start` (ms after T0): each spec is [tests passed, elapsed ms]. */
+function sitting(start: number, ...specs: Array<[passed: number | null, ms: number | null]>): GhostRow[] {
+  return specs.map(([passedCount, elapsedMs]) => ({
+    passedCount,
+    total: 5,
+    elapsedMs,
+    createdAt: new Date(T0 + start + (elapsedMs ?? 0)).toISOString(),
+  }));
 }
-const LONG_AGO = Date.UTC(2030, 0, 1);
-const BEFORE_ALL = 0;
+/** The endpoint's order: newest first. */
+const history = (...rows: GhostRow[][]) =>
+  rows.flat().sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
 
 describe('ghostOf', () => {
   it('gives no ghost without rows, without times, or when nothing passed', () => {
-    expect(ghostOf([], BEFORE_ALL)).toBeNull();
-    expect(ghostOf(rows([3, null], [4, null]), LONG_AGO)).toBeNull();
-    expect(ghostOf(rows([0, 1000], [0, 2000]), LONG_AGO)).toBeNull();
+    expect(ghostOf([], null)).toBeNull();
+    expect(ghostOf(history(sitting(0, [3, null], [4, null])), null)).toBeNull();
+    expect(ghostOf(history(sitting(0, [0, 1000], [0, 2000])), null)).toBeNull();
   });
 
   it('records the first moment each higher pass count was reached', () => {
-    const g = ghostOf(rows([1, 1000], [1, 2000], [3, 5000], [2, 6000], [4, 9000]), LONG_AGO);
-    expect(g).toEqual({ marks: [{ passed: 1, atMs: 1000 }, { passed: 3, atMs: 5000 }, { passed: 4, atMs: 9000 }], total: 5 });
-  });
-
-  it('never makes the sitting in progress its own ghost', () => {
-    const history = rows([2, 1000], [4, 3000], [1, 500], [2, 900]);
-    const sittingStart = Date.parse(history[0].createdAt) - 1;
-    expect(ghostOf(history, sittingStart)?.marks.at(-1)).toEqual({ passed: 4, atMs: 3000 });
-  });
-
-  it('keeps the newest sitting as the ghost when this sitting has not submitted yet', () => {
-    const history = rows([1, 100], [3, 400]);
-    expect(ghostOf(history, Date.parse(history[0].createdAt) + 1)?.marks).toEqual([
-      { passed: 1, atMs: 100 },
-      { passed: 3, atMs: 400 },
+    const g = ghostOf(history(sitting(0, [1, 1000], [1, 2000], [3, 5000], [2, 6000], [4, 9000])), null);
+    expect(g?.marks).toEqual([
+      { passed: 1, total: 5, atMs: 1000 },
+      { passed: 3, total: 5, atMs: 5000 },
+      { passed: 4, total: 5, atMs: 9000 },
     ]);
   });
 
+  it('never makes the sitting in progress its own ghost', () => {
+    const rows = history(sitting(0, [2, 1000], [4, 3000]), sitting(HOUR, [1, 500], [2, 900]));
+    expect(ghostOf(rows, T0 + HOUR)?.marks.at(-1)).toEqual({ passed: 4, total: 5, atMs: 3000 });
+    expect(ghostOf(history(sitting(0, [2, 1000])), T0)).toBeNull();
+  });
+
+  it('keeps the newest stored sitting as the ghost when this sitting has not submitted yet', () => {
+    const rows = history(sitting(0, [1, 100], [3, 400]));
+    expect(ghostOf(rows, T0 + HOUR)?.marks.map((m) => m.passed)).toEqual([1, 3]);
+  });
+
+  it('does not merge a later sitting whose first submit comes at a higher time', () => {
+    const rows = history(sitting(0, [1, 1000], [2, 2000]), sitting(HOUR, [3, 90_000]));
+    expect(ghostOf(rows, null)?.marks).toEqual([{ passed: 3, total: 5, atMs: 90_000 }]);
+    expect(ghostOf(rows, T0 + HOUR)?.marks.at(-1)?.passed).toBe(2);
+  });
+
+  it('keeps two tabs open at once apart', () => {
+    const rows = history(sitting(0, [1, 10_000], [2, 600_000]), sitting(300_000, [4, 20_000], [4, 30_000]));
+    expect(ghostOf(rows, null)?.marks).toEqual([{ passed: 4, total: 5, atMs: 20_000 }]);
+  });
+
+  it('treats rows whose derived starts are within two minutes as one sitting', () => {
+    const rows = history(sitting(0, [1, 1000]), sitting(60_000, [3, 5000]));
+    expect(ghostOf(rows, null)?.marks.map((m) => m.passed)).toEqual([1, 3]);
+  });
+
   it('picks the sitting with the most passes, the fastest on a tie', () => {
-    const sittings = rows([3, 9000], [1, 100], [3, 5000], [1, 50], [2, 60]);
-    const g = ghostOf(sittings, Date.parse(sittings[0].createdAt) - 1);
-    expect(g?.marks.at(-1)).toEqual({ passed: 3, atMs: 5000 });
+    const rows = history(sitting(0, [3, 9000]), sitting(HOUR, [3, 5000]), sitting(2 * HOUR, [2, 100]));
+    expect(ghostOf(rows, T0 + 2 * HOUR)?.marks.at(-1)).toEqual({ passed: 3, total: 5, atMs: 5000 });
+  });
+
+  it('breaks an equal-time tie by keeping the first found, and uses each row own total', () => {
+    const a = sitting(0, [2, 1000]);
+    const b = sitting(HOUR, [2, 1000]);
+    b[0].total = 7;
+    const g = ghostOf(history(a, b), null);
+    expect(g?.marks).toHaveLength(1);
+    expect(g?.marks[0].total).toBe(5);
   });
 
   it('ignores rows from before times were kept', () => {
-    const history = rows([5, null], [2, 1000]);
-    expect(ghostOf(history, LONG_AGO)?.marks).toEqual([{ passed: 2, atMs: 1000 }]);
+    const rows = history(sitting(0, [5, null], [2, 1000]));
+    expect(ghostOf(rows, null)?.marks).toEqual([{ passed: 2, total: 5, atMs: 1000 }]);
   });
 });

@@ -60,7 +60,8 @@ describe('code history', () => {
     signInAs(me);
     const res = await listFor('sum-array');
     expect(res.status).toBe(200);
-    const { submissions } = await res.json();
+    const { submissions, now } = await res.json();
+    expect(Math.abs(now - Date.now())).toBeLessThan(60_000);
     expect(submissions.map((s: { id: string }) => s.id)).toEqual([newer.id, older.id]);
     expect(Object.keys(submissions[0]).sort()).toEqual(
       ['createdAt', 'elapsedMs', 'id', 'language', 'passed', 'passedCount', 'total'].sort()

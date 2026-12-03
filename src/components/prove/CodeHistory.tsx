@@ -52,7 +52,7 @@ export function CodeHistory({
     void fetchCodeHistory(challengeId).then((out) => {
       if (!live) return;
       setError(out.ok ? null : out.message);
-      if (out.ok) setRows(out.value);
+      if (out.ok) setRows(out.value.submissions);
     });
     return () => {
       live = false;

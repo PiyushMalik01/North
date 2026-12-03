@@ -1,5 +1,6 @@
 'use client';
 
+import { clearSittings } from '@/lib/grader/sitting';
 import { clearStoredAnswers } from '@/components/prove/useStoredState';
 import { clearPlayStored } from '@/components/play/stored';
 import { useEffect, useRef } from 'react';
@@ -48,6 +49,8 @@ export function StoreHydrator() {
       clearPlayStored();
       // A draft left by the account that signed out must not greet the next one.
       useOnboardingStore.getState().reset();
+
+      clearSittings();
     }
   }, [status, userId, queryClient]);
 

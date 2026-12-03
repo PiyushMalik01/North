@@ -453,12 +453,11 @@ async function gradeRead<T>(url: string): Promise<Outcome<T>> {
   }
 }
 
-/** The learner's own earlier submissions for a challenge, newest first. */
-export async function fetchCodeHistory(challengeId: string): Promise<Outcome<CodeSubmissionRow[]>> {
-  const out = await gradeRead<{ submissions: CodeSubmissionRow[] }>(
-    `/api/grade/history?challengeId=${encodeURIComponent(challengeId)}`
-  );
-  return out.ok ? { ok: true, value: out.value.submissions } : out;
+/** The learner's own earlier submissions for a challenge, newest first, and the server's clock. */
+export function fetchCodeHistory(
+  challengeId: string
+): Promise<Outcome<{ submissions: CodeSubmissionRow[]; now: number }>> {
+  return gradeRead(`/api/grade/history?challengeId=${encodeURIComponent(challengeId)}`);
 }
 
 /** One earlier submission with its source. */

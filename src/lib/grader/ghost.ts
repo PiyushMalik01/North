@@ -7,50 +7,60 @@ export interface GhostRow {
 }
 
 export interface GhostMark {
-  /** How many tests the ghost had passed by `atMs`. */
+  /** How many tests the ghost had passed by `atMs`, and how many the challenge had then. */
   passed: number;
+  total: number | null;
   atMs: number;
 }
 
 export interface Ghost {
   marks: GhostMark[];
-  total: number | null;
 }
 
-/** Oldest first; a sitting ends where the time drops back. Rows without a time are skipped. */
-function sittings(history: GhostRow[]): GhostRow[][] {
-  const out: GhostRow[][] = [];
-  let last = -1;
+/** Two rows are one sitting when the server-clock moments it began, derived from them, are this close. */
+const SAME_SITTING_MS = 2 * 60_000;
+
+interface Sitting {
+  start: number;
+  rows: GhostRow[];
+}
+
+/** Rows grouped by when their sitting began (createdAt minus elapsedMs). Rows without a time are skipped. */
+function sittings(history: GhostRow[]): Sitting[] {
+  const out: Sitting[] = [];
   for (const row of [...history].reverse()) {
     if (row.elapsedMs === null || row.passedCount === null) continue;
-    if (row.elapsedMs < last || out.length === 0) out.push([]);
-    out[out.length - 1].push(row);
-    last = row.elapsedMs;
+    const start = Date.parse(row.createdAt) - row.elapsedMs;
+    const own = out.find((s) => Math.abs(s.start - start) <= SAME_SITTING_MS);
+    if (own) own.rows.push(row);
+    else out.push({ start, rows: [row] });
   }
   return out;
 }
 
 /**
  * The learner's own best earlier sitting, as the moments each higher pass count was first
- * reached. `history` is newest first, as the history endpoint returns it. `sittingStart` is
- * when this sitting began (epoch ms): the newest stored sitting is this one, and never its
- * own ghost, only if it has a row from then on. Null when no earlier sitting passed a test.
+ * reached. `history` is newest first, as the history endpoint returns it. `currentStart` is when
+ * this sitting began on the server clock, or null; the sitting that began then is never its own
+ * ghost. Null when no earlier sitting passed a test.
  */
-export function ghostOf(history: GhostRow[], sittingStart: number): Ghost | null {
-  const all = sittings(history);
-  const newest = all[all.length - 1];
-  const current = newest && Date.parse(newest[newest.length - 1].createdAt) >= sittingStart;
-  let best: { top: number; end: number; marks: GhostMark[]; total: number | null } | null = null;
-  for (const sitting of current ? all.slice(0, -1) : all) {
+export function ghostOf(history: GhostRow[], currentStart: number | null): Ghost | null {
+  let best: GhostMark[] | null = null;
+  for (const sitting of sittings(history)) {
+    if (currentStart !== null && Math.abs(sitting.start - currentStart) <= SAME_SITTING_MS) continue;
     const marks: GhostMark[] = [];
-    for (const row of sitting) {
-      const n = row.passedCount ?? 0;
-      if (n > (marks.at(-1)?.passed ?? 0)) marks.push({ passed: n, atMs: row.elapsedMs ?? 0 });
+    for (const row of sitting.rows) {
+      const passed = row.passedCount ?? 0;
+      if (passed > (marks.at(-1)?.passed ?? 0)) {
+        marks.push({ passed, total: row.total, atMs: row.elapsedMs ?? 0 });
+      }
     }
     const last = marks.at(-1);
     if (!last) continue;
-    const better = !best || last.passed > best.top || (last.passed === best.top && last.atMs < best.end);
-    if (better) best = { top: last.passed, end: last.atMs, marks, total: sitting[0].total };
+    const top = best?.at(-1);
+    if (!top || last.passed > top.passed || (last.passed === top.passed && last.atMs < top.atMs)) {
+      best = marks;
+    }
   }
-  return best && { marks: best.marks, total: best.total };
+  return best && { marks: best };
 }
