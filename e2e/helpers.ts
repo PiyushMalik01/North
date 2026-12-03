@@ -42,3 +42,19 @@ export function watchErrors(page: Page): string[] {
   });
   return errors;
 }
+
+/**
+ * Forget the student's skill test attempts, so a test can start one from
+ * nothing. Safe to call before and after: the suite only ever runs against a
+ * local database (see playwright.config.ts).
+ */
+export async function forgetStudentAttempts(): Promise<void> {
+  const { prisma } = await import('@/lib/prisma');
+  const user = await prisma.user.findUniqueOrThrow({
+    where: { email: STUDENT_EMAIL },
+    select: { id: true },
+  });
+  await prisma.assessmentAttempt.deleteMany({ where: { userId: user.id } });
+  // Starting a test is rate limited per learner; a re-run must not spend that budget.
+  await prisma.rateLimitWindow.deleteMany({ where: { key: { startsWith: `assessments:start:${user.id}` } } });
+}
