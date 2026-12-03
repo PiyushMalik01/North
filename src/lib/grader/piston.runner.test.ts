@@ -61,9 +61,14 @@ describe.skipIf(!process.env.PISTON_URL)('the Piston runner', () => {
   beforeAll(async () => {
     const hello = 'public class Main { public static void main(String[] a) { System.out.println("ok"); } }';
     // Each try that hits the limit still leaves the JVM and its files cached for the next.
+    // An error here is swallowed: if Java never warms up, only the Java tests fail.
     for (let attempt = 0; attempt < 6; attempt++) {
-      const r = await pistonGrader.grade(hello, 'java', single('ok'));
-      if (r.passed) return;
+      try {
+        const r = await pistonGrader.grade(hello, 'java', single('ok'));
+        if (r.passed) return;
+      } catch {
+        // try again
+      }
     }
   }, 60_000);
 

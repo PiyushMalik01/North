@@ -168,6 +168,38 @@ describe('the Parsons retry', () => {
     expect((await issue({ kind: 'PARSONS', retryOf: miss })).status).toBe(409);
   });
 
+  it('is paid by the missed card it points to: a normal repeat pays nothing, a retry across midnight pays 2', async () => {
+    const { user } = await learner();
+    const id = await missed();
+    const original = await stored(id);
+
+    // The same item dealt again as a normal card is not a retry.
+    const repeat = await prisma.playPrompt.create({
+      data: {
+        userId: user.id,
+        kind: 'PARSONS',
+        ref: original.ref,
+        variant: 1,
+        day: original.day,
+        payload: original.payload as object,
+        answer: original.answer as object,
+        issuedAt: new Date(),
+        windowMs: null,
+      },
+    });
+    const rightOrder = ((original.answer as { accepted: string[][] }).accepted[0]);
+    const paid = (await (await answer(repeat.id, { order: rightOrder })).json()) as AnswerResult;
+    expect(paid).toMatchObject({ correct: true, xp: 0 });
+
+    // A retry issued today and answered after IST midnight still pays 2, once.
+    await prisma.playPrompt.delete({ where: { id: repeat.id } });
+    const retry = await issued({ kind: 'PARSONS', retryOf: id });
+    await act(retry, { action: 'open' });
+    vi.setSystemTime(Date.now() + 14 * HOUR);
+    const res = (await (await answer(retry, { order: await right(retry) })).json()) as AnswerResult;
+    expect(res).toMatchObject({ correct: true, xp: 2 });
+  });
+
   it('is issued once under two quick taps', async () => {
     await learner();
     const id = await missed();
@@ -292,7 +324,7 @@ describe('the Daily One-Shot', () => {
     const start = (await readOne()) as OneShotDTO;
     await guess('wrong');
     await guess('wrong again');
-    const res = (await (await guess(`  "${outputOf(start)}"  `)).json()) as OneShotDTO;
+    const res = (await (await guess(`  "${outputOf(start).toUpperCase()}"  `)).json()) as OneShotDTO;
     expect(res).toMatchObject({ state: 'solved', tries: 3, xp: 5, explanation: item(start).explanation });
     expect(res.share).toBe(`North #${start.number} 3/4\n\u{1F7E5}\u{1F7E5}\u{1F7E9}`);
     expect((await guess(outputOf(start))).status).toBe(409);
@@ -300,6 +332,20 @@ describe('the Daily One-Shot', () => {
     expect(logs.map((l) => l.xpEarned)).toEqual([5]);
     expect(((await readOne()) as OneShotDTO).state).toBe('solved');
     expect((await today()).oneShot).toMatchObject({ state: 'solved', tries: 3 });
+  });
+
+  it('writes the attempt on the puzzle of the day the guess was made', async () => {
+    await learner();
+    vi.setSystemTime(playDayStart(new Date()).getTime() + DAY - 1_000);
+    const before = (await readOne()) as OneShotDTO;
+    await guess('first');
+    vi.setSystemTime(Date.now() + 2_000);
+    const after = (await readOne()) as OneShotDTO;
+    expect(after.number).toBe(before.number + 1);
+    expect(after.state).toBe('new');
+    const rows = await prisma.dailyPuzzleAttempt.findMany({ include: { puzzle: true } });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].puzzle.number).toBe(before.number);
   });
 
   it('keeps two tabs honest: two guesses use two tries, and two solves pay once', async () => {

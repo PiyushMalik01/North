@@ -310,6 +310,25 @@ describe('one-shot rules', () => {
     expect(normalise('""ab""')).toBe('"ab"');
     expect(normalise("'ab")).toBe("'ab");
     expect(normalise('true  false')).toBe('true false');
+    expect(normalise(' "TRUE  False" ')).toBe('true false');
+  });
+
+  it('keeps every one-shot output within what a guess may hold', () => {
+    for (const item of PREDICT_ITEMS.filter((i) => i.oneShot)) {
+      for (const v of item.variants) expect(v.output.length, item.key).toBeLessThanOrEqual(24);
+    }
+  });
+
+  it('bounds the entries of a swipe, lane and regex response to its round', () => {
+    const many = (n: number, value: unknown) =>
+      Object.fromEntries(Array.from({ length: n }, (_, i) => [`k${i}`, value]));
+    expect(swipeSortCard.response.safeParse({ valid: many(8, true) }).success).toBe(true);
+    expect(swipeSortCard.response.safeParse({ valid: many(9, true) }).success).toBe(false);
+    expect(eventLoopCard.response.safeParse({ lanes: many(5, 'sync') }).success).toBe(true);
+    expect(eventLoopCard.response.safeParse({ lanes: many(6, 'sync') }).success).toBe(false);
+    const ids = (n: number) => Array.from({ length: n }, (_, i) => String(i));
+    expect(regexCard.response.safeParse({ matches: ids(8) }).success).toBe(true);
+    expect(regexCard.response.safeParse({ matches: ids(9) }).success).toBe(false);
   });
 
   it('counts days from 2026-12-01 IST and rotates without repeating', () => {

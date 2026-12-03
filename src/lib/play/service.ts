@@ -268,19 +268,23 @@ export async function answerPrompt(
     const { correct } = def.grade(p.answer, response);
     const late = isLate(p.issuedAt, p.windowMs, now);
 
-    // An item pays once a play day under any kind (refs are unique across kinds);
-    // a kind with retry XP pays one retry after a miss.
-    const earlier = await tx.playPrompt.findMany({
-      where: { userId, ref: p.ref, answeredAt: { gte: playDayStart(now) } },
-      select: { correct: true },
-    });
-    const xp = !correct
-      ? 0
-      : earlier.length === 0
-        ? def.xp
-        : earlier.length === 1 && earlier[0].correct === false
-          ? (def.retryXp ?? 0)
-          : 0;
+    // An item pays once a play day under any kind (refs are unique across kinds).
+    // A retry pays the retry XP once, judged by the missed card it points to, not by
+    // the day it is answered on. A normal card dealt again after a miss pays nothing.
+    const retryOf = (p.answer as { retryOf?: unknown }).retryOf;
+    let xp = 0;
+    if (correct && typeof retryOf === 'string') {
+      const original = await tx.playPrompt.findFirst({
+        where: { id: retryOf, userId, correct: false },
+        select: { id: true },
+      });
+      xp = original ? (def.retryXp ?? 0) : 0;
+    } else if (correct) {
+      const earlier = await tx.playPrompt.count({
+        where: { userId, ref: p.ref, answeredAt: { gte: playDayStart(now) } },
+      });
+      xp = earlier === 0 ? def.xp : 0;
+    }
     const { paid } = await awardPractice(tx, userId, {
       action: `play.${p.kind.toLowerCase()}`,
       xp,

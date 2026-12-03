@@ -40,16 +40,15 @@ function hash(text: string): number {
 /** Each learner's own variant, so a forwarded answer fails. */
 export const variantFor = (userId: string, puzzleId: string) => hash(`${userId}:${puzzleId}`);
 
-/** What a guess is compared as: trimmed, spaces collapsed, one pair of surrounding quotes dropped. */
+/** What a guess is compared as: trimmed, spaces collapsed, one pair of surrounding quotes dropped, lower case. */
 export function normalise(text: string): string {
   const t = text.trim().replace(/\s+/g, ' ');
   const quoted = t.length >= 2 && '\'"`'.includes(t[0]) && t[t.length - 1] === t[0];
-  return quoted ? t.slice(1, -1).trim() : t;
+  return (quoted ? t.slice(1, -1).trim() : t).toLowerCase();
 }
 
 /** Today's puzzle, created on the first request. Two requests at once still make one row. */
-async function todaysPuzzle(now: Date): Promise<DailyPuzzle> {
-  const day = playDay(now);
+async function todaysPuzzle(day: Date): Promise<DailyPuzzle> {
   const where = { kind_day: { kind: 'PREDICT' as const, day } };
   const found = await prisma.dailyPuzzle.findUnique({ where });
   if (found) return found;
@@ -99,13 +98,13 @@ const attemptOf = (puzzleId: string, userId: string) =>
 
 /** Today's puzzle for this learner. Never writes an attempt. */
 export async function readOneShot(userId: string): Promise<OneShotDTO> {
-  const puzzle = await todaysPuzzle(new Date());
+  const puzzle = await todaysPuzzle(playDay(new Date()));
   return view(puzzle, userId, await attemptOf(puzzle.id, userId));
 }
 
 /** The line the play home shows. */
 export async function readOneShotSummary(userId: string) {
-  const puzzle = await todaysPuzzle(new Date());
+  const puzzle = await todaysPuzzle(playDay(new Date()));
   const a = await attemptOf(puzzle.id, userId);
   return { number: puzzle.number, state: stateOf(a), tries: a?.tries ?? 0 };
 }
@@ -115,7 +114,9 @@ export async function readOneShotSummary(userId: string) {
  * solve pays once whatever the number of tries. A finished puzzle is a 409.
  */
 export async function guessOneShot(userId: string, text: string): Promise<OneShotDTO> {
-  const puzzle = await todaysPuzzle(new Date());
+  // The clock is read once: the puzzle looked up and the attempt written belong to the same day.
+  const now = new Date();
+  const puzzle = await todaysPuzzle(playDay(now));
   return prisma.$transaction(async (tx) => {
     await lockUser(tx, userId); // two tabs cannot both spend the same try
     const before = await tx.dailyPuzzleAttempt.findUnique({
@@ -141,7 +142,7 @@ export async function guessOneShot(userId: string, text: string): Promise<OneSho
       guesses,
       tries: guesses.length,
       solved: correct,
-      finishedAt: done ? new Date() : null,
+      finishedAt: done ? now : null,
       xpAwarded: paid,
     };
     const saved = await tx.dailyPuzzleAttempt.upsert({

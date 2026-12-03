@@ -28,7 +28,7 @@ export const swipeSortCard: CardDef<SwipeSortResponse> = {
   response: z.object({
     valid: z
       .record(z.string().max(8), z.boolean())
-      .refine((r) => Object.keys(r).length <= SWIPE_LINES.length),
+      .refine((r) => Object.keys(r).length <= SWIPE_ROUND),
   }),
   candidates: (learner) => openCandidates([{ key: SWIPE_REF, skill: POOL_SKILL }], learner),
   async build(items) {
@@ -56,10 +56,13 @@ export const swipeSortCard: CardDef<SwipeSortResponse> = {
 const loopItem = finder(EVENT_LOOP_ITEMS);
 const lane = z.enum(['sync', 'microtask', 'macrotask']);
 const CALL_MS = 4_000;
+const MAX_CALLS = Math.max(...EVENT_LOOP_ITEMS.map((i) => i.calls.length));
 
 export const eventLoopCard: CardDef<EventLoopResponse> = {
   xp: 3,
-  response: z.object({ lanes: z.record(z.string().max(8), lane) }),
+  response: z.object({
+    lanes: z.record(z.string().max(8), lane).refine((r) => Object.keys(r).length <= MAX_CALLS),
+  }),
   candidates: (learner) => openCandidates(EVENT_LOOP_ITEMS, learner),
   async build(items) {
     return items.map(({ ref }) => {
