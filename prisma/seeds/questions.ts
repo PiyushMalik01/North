@@ -1,6 +1,11 @@
 import type { PrismaClient } from '@prisma/client';
 import { DEFAULT_SECTIONS } from '../../src/lib/assessments/defaults';
-import { practiceBank, questionBank, type SeedReasoningQuestion } from './data/questions';
+import {
+  practiceBank,
+  questionBank,
+  type SeedChoiceQuestion,
+  type SeedReasoningQuestion,
+} from './data/questions';
 import { TREE_SLUG } from './skills';
 import { log } from './context';
 
@@ -22,7 +27,12 @@ export async function seedQuestions(prisma: PrismaClient): Promise<void> {
   const skillIds = new Map(nodes.map((n) => [n.slug, n.id]));
 
   let questionCount = 0;
-  const sets = [
+  type PoolSet = {
+    skill: string;
+    choice: SeedChoiceQuestion[];
+    reasoning?: SeedReasoningQuestion[];
+  };
+  const sets: { set: PoolSet; practice: boolean }[] = [
     ...questionBank.map((set) => ({ set, practice: false })),
     ...practiceBank.map((set) => ({ set, practice: true })),
   ];
@@ -30,7 +40,7 @@ export async function seedQuestions(prisma: PrismaClient): Promise<void> {
     const skillId = skillIds.get(set.skill);
     if (!skillId) throw new Error(`Question skill "${set.skill}" is not in the ${TREE_SLUG} tree`);
 
-    const reasoning: SeedReasoningQuestion[] = 'reasoning' in set ? set.reasoning : [];
+    const reasoning = set.reasoning ?? [];
     const items = [
       ...set.choice.map((q) => ({
         key: q.key,
