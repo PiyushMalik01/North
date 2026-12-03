@@ -407,13 +407,29 @@ export async function answerCard(page: Page): Promise<void> {
   } else await press('1', 1);
 }
 
-/** The IST day key `back` days before today, the way the server names days. */
-export function istDay(back = 0): string {
-  return new Date(Date.now() + 5.5 * 3_600_000 - back * 86_400_000).toISOString().slice(0, 10);
+/** Forgets the sign-in counters of these accounts, and of this machine's address: only ever a local database. */
+export async function clearSignInLimits(emails: string[]): Promise<void> {
+  await withDb((db) =>
+    db.query('DELETE FROM "RateLimitWindow" WHERE key = ANY($1) OR key LIKE $2', [
+      emails.map((e) => `signin:e:${e}`),
+      'signin:ip:%',
+    ])
+  );
+}
+
+/** The database's IST today and yesterday, asked once, so every expectation and row in a test agrees. */
+export async function istDays(): Promise<{ today: string; yesterday: string }> {
+  return withDb(async (db) => {
+    const { rows } = await db.query<{ today: string; yesterday: string }>(
+      `SELECT d::text AS today, (d - 1)::text AS yesterday
+         FROM (SELECT ((now() AT TIME ZONE 'UTC') + interval '5 hours 30 minutes')::date AS d) t`
+    );
+    return rows[0];
+  });
 }
 
 /**
- * Gives a learner a streak state, active today, and one `streak.freeze` row for `frozenDay` when
+ * Gives a learner a streak state, active now, and one `streak.freeze` row for `frozenDay` when
  * given. The learner is deleted by `forgetLearners`, which removes these rows with it.
  */
 export async function giveStreak(
@@ -435,12 +451,23 @@ export async function giveStreak(
   });
 }
 
-/** Forgets the sign-in counters of these accounts, and of this machine's address: only ever a local database. */
-export async function clearSignInLimits(emails: string[]): Promise<void> {
-  await withDb((db) =>
-    db.query('DELETE FROM "RateLimitWindow" WHERE key = ANY($1) OR key LIKE $2', [
-      emails.map((e) => `signin:e:${e}`),
-      'signin:ip:%',
-    ])
-  );
+/** Marks one skill proven for a learner: a completed node and a passed skill test scored 80 of 100 (Aura 8). */
+export async function giveProof(learner: Learner): Promise<void> {
+  await withDb(async (db) => {
+    const { rows } = await db.query<{ skillId: string; id: string }>(
+      `SELECT a."skillId", a.id FROM "Assessment" a JOIN "SkillNode" n ON n.id = a."skillId"
+        WHERE a.type = 'SKILL' AND n."retiredAt" IS NULL ORDER BY a.id LIMIT 1`
+    );
+    if (!rows[0]) throw new Error('No seeded skill test to prove');
+    await db.query(
+      `INSERT INTO "UserSkillProgress" (id, "userId", "skillId", status, "completedAt", "updatedAt")
+       VALUES ($1, $2, $3, 'COMPLETED', now(), now())`,
+      [`${learner.id}-proof`, learner.id, rows[0].skillId]
+    );
+    await db.query(
+      `INSERT INTO "AssessmentResult" (id, "userId", "assessmentId", score, "maxScore", "timeSpent", passed)
+       VALUES ($1, $2, $3, 80, 100, 60, true)`,
+      [`${learner.id}-result`, learner.id, rows[0].id]
+    );
+  });
 }

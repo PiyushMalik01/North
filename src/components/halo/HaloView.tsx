@@ -5,7 +5,7 @@ import { useProgressStore } from '@/store/progressStore';
 import { useSnapshot } from '@/lib/dashboard/metrics';
 import { earnedGleams } from '@/lib/platform/gleam-rules';
 import { activeCount, lastDays } from '@/lib/platform/activity';
-import { useActivityLog } from '@/lib/activity/useActivity';
+import { useActivityLog, useActivityStatus } from '@/lib/activity/useActivity';
 import { Page } from '@/components/app/ui/Page';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { GleamGrid } from './GleamGrid';
@@ -25,6 +25,7 @@ import { HaloRail } from './HaloRail';
  */
 export function HaloView() {
   const snap = useSnapshot();
+  const activityStatus = useActivityStatus();
   const freezes = useProgressStore((s) => s.streakFreezes);
   const { events, activity, today } = useActivityLog();
 
@@ -40,7 +41,7 @@ export function HaloView() {
         lead="Everything North can vouch for: skills proven, time put in, and the badges that came out of it. This is what a crest will export."
       />
 
-      <HaloHero snap={snap} gleams={earned} />
+      <HaloHero snap={snap} gleams={activityStatus === 'ready' ? earned : null} />
 
       <div className="mt-4 grid grid-cols-1 gap-3.5 lg:grid-cols-2 lg:items-start">
         <StreakPanel
@@ -57,11 +58,11 @@ export function HaloView() {
       </div>
 
       <div className="mt-3.5">
-        <GleamGrid states={gleamStates} />
+        <GleamGrid states={gleamStates} ready={snap.status === 'ready' && activityStatus === 'ready'} />
       </div>
 
       <div className="mt-3.5">
-        <TrailList events={events} />
+        <TrailList events={events} status={activityStatus} />
       </div>
 
       <section

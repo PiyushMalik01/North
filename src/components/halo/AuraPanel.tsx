@@ -26,11 +26,9 @@ export function AuraPanel() {
       <PanelTitle>Aura and titles</PanelTitle>
 
       <div className="mt-3">
-        <Stat
-          on="theme"
-          value={today ? today.aura : '-'}
-          label="Aura"
-        />
+        <div role="group" aria-label="Aura">
+          <Stat on="theme" value={today ? today.aura : '-'} label="Aura" />
+        </div>
         <p className="mt-2 text-[12.5px] leading-[1.5] text-[var(--ink-2)]">
           {today && today.aura === 0
             ? 'Aura starts when you prove your first skill. It then grows with every skill you prove and with how well you remember it.'

@@ -5,7 +5,8 @@ import {
   expectNoSidewaysScroll,
   forgetLearners,
   giveStreak,
-  istDay,
+  giveProof,
+  istDays,
   signIn,
   watchErrors,
   type Learner,
@@ -34,7 +35,7 @@ async function shoot(page: Page, info: TestInfo, state: string): Promise<void> {
 
 /** The value printed above a stat's label. */
 const valueOf = (page: Page, label: string) =>
-  page.getByText(label, { exact: true }).locator('xpath=../preceding-sibling::p');
+  page.getByRole('group', { name: label }).locator('p').first();
 
 test.describe('halo with the seeded student', () => {
   test.use({ storageState: STUDENT_SESSION });
@@ -62,7 +63,9 @@ test.describe('halo with the seeded student', () => {
     const real = (await (await page.request.get('/api/progress')).json()) as { streakDays: number };
     await expect(page.getByText('Streak loading')).toHaveCount(0);
     await expect(
-      page.locator('dl dt', { hasText: 'day streak' }).locator('xpath=preceding-sibling::dd')
+      page
+        .locator('dl > div', { has: page.getByRole('term').filter({ hasText: 'day streak' }) })
+        .getByRole('definition')
     ).toHaveText(String(real.streakDays));
     await expect(page.getByRole('heading', { name: 'Attributes' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Aura and titles' })).toBeVisible();
@@ -75,14 +78,14 @@ test.describe('halo with the seeded student', () => {
 
 test('a streak with a frozen day shows the freeze, the count and the longest streak', async ({ page }, info) => {
   const l = await learner(page);
-  const frozen = istDay(1);
+  const { yesterday: frozen } = await istDays();
   await giveStreak(l, { streak: 9, longest: 12, freezes: 1, frozenDay: frozen });
   await page.goto('/halo');
 
   await expect(valueOf(page, 'Current streak')).toHaveText(/^9\s*days$/);
   await expect(valueOf(page, 'Longest streak')).toHaveText(/^12\s*days$/);
   await expect(valueOf(page, 'Freezes held')).toHaveText('1 of 2');
-  await expect(page.getByText('A freeze covers one missed day. You earn one for every 7 days of streak, and can hold 2.')).toBeVisible();
+  await expect(page.getByText('A freeze covers one missed day. You earn one for every 7 days of streak, up to 2 held at a time.')).toBeVisible();
   await expect(page.getByText('A freeze covered yesterday, so your streak kept going.')).toBeVisible();
   await expect(page.getByRole('img', { name: new RegExp(`covered by a streak freeze \\(${frozen}\\)`) })).toBeVisible();
   await expect(page.locator(`[title="${frozen}: covered by a streak freeze"]`)).toHaveCount(1);
@@ -132,4 +135,43 @@ test('a failed activity read and a failed play read leave the rest of halo worki
   await expect(page.getByText('0 day streak')).toHaveCount(0);
   await expectNoSidewaysScroll(page);
   await shoot(page, info, 'failed-reads');
+});
+
+test('a failed activity read shows no zero counts on halo', async ({ page }) => {
+  await page.route('**/api/activity', (route) => route.abort());
+  await learner(page);
+  await page.goto('/halo');
+
+  await expect(page.getByText('Could not load your activity.')).toBeVisible();
+  await expect(page.getByText('Your trail is not available right now.')).toBeVisible();
+  await expect(page.getByText(/\b0 of\b/)).toHaveCount(0);
+  await expect(page.getByText(/Active on \d+ of the last 30 days/)).toHaveCount(0);
+  await expect(page.getByText('0m', { exact: true })).toHaveCount(0);
+  // No grid, and no count of active days beside the error.
+  await expect(page.getByRole('img', { name: /active day/ })).toHaveCount(0);
+});
+
+test.describe('dashboard when only the activity read fails', () => {
+  test.use({ storageState: STUDENT_SESSION });
+
+  test('the week tiles show dashes and a notice, not 0/7', async ({ page }) => {
+    await page.route('**/api/activity', (route) => route.abort());
+    await page.goto('/dashboard');
+    await expect(page.getByText('Your activity is not available yet.').first()).toBeVisible();
+    await expect(page.getByText(/\b\d+\/7\b/)).toHaveCount(0);
+  });
+});
+
+test('a proven skill gives Aura above zero and an earned title', async ({ page }, info) => {
+  const l = await learner(page);
+  await giveProof(l);
+  await page.goto('/halo');
+
+  await expect(valueOf(page, 'Aura')).toHaveText('8');
+  await expect(page.getByText('Aura starts when you prove your first skill.')).toHaveCount(0);
+  const first = page.getByRole('listitem').filter({ hasText: 'First proof' });
+  await expect(first).toContainText('Earned');
+  await expect(first).not.toContainText('To earn it');
+  await expectNoSidewaysScroll(page);
+  await shoot(page, info, 'proven');
 });

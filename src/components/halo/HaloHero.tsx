@@ -12,7 +12,7 @@ import { Pending } from './StreakPanel';
 type Snap = ReturnType<typeof useSnapshot>;
 
 /** The profile banner: who you are, your level, and three headline figures. */
-export function HaloHero({ snap, gleams }: { snap: Snap; gleams: number }) {
+export function HaloHero({ snap, gleams }: { snap: Snap; gleams: number | null }) {
   const { name, initial, signedIn } = useIdentity();
   const avatar = useMyAvatar(signedIn);
   const ready = snap.status === 'ready';
@@ -53,9 +53,9 @@ export function HaloHero({ snap, gleams }: { snap: Snap; gleams: number }) {
       </div>
 
       <dl className="flex shrink-0 gap-6">
-        <HeroStat value={snap.nodes.done} label={`of ${snap.nodes.total} skills`} />
+        <HeroStat value={ready ? snap.nodes.done : <Pending status={snap.status} />} label={`of ${snap.nodes.total} skills`} />
         <HeroStat value={ready ? snap.streak : <Pending status={snap.status} />} label="day streak" />
-        <HeroStat value={gleams} label="gleams" />
+        <HeroStat value={gleams ?? <Pending status={snap.status === 'failed' ? 'failed' : 'loading'} />} label="gleams" />
       </dl>
     </motion.section>
   );
