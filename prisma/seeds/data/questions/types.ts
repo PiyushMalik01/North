@@ -27,3 +27,11 @@ export interface SkillQuestionSet {
   choice: SeedChoiceQuestion[];
   reasoning: SeedReasoningQuestion[];
 }
+
+/** Practice-only questions for daily cards. Never part of the graded test bank. */
+export interface PracticeQuestionSet {
+  /** SkillNode slug from the curriculum. */
+  skill: string;
+  /** Keys are `<skill-slug>:p01` ... `p06`: three QUIZ and three RAPID_FIRE. */
+  choice: SeedChoiceQuestion[];
+}
