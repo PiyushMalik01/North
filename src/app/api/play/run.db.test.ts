@@ -62,13 +62,18 @@ describe('GET /api/play/run', () => {
     expect(run.steps[1]).toMatchObject({ state: 'todo', href: `/skills/${first.slug}` });
   });
 
-  it('ticks echoes from an answer, and keeps todo while one is due', async () => {
+  it('ticks echoes from an answer', async () => {
     const { first } = await createSkillTree();
     await prisma.nodeMemory.create({ data: { userId, skillId: first.id, dueAt: new Date('2026-12-09T00:00:00Z') } });
     await echo(new Date('2026-12-09T01:00:00Z'));
-    expect(stateOf(await readRun(userId, WED)).echoes).toBe('todo');
+    expect(stateOf(await readRun(userId, WED)).echoes).toBe('done');
     await prisma.nodeMemory.update({ where: { userId_skillId: { userId, skillId: first.id } }, data: { dueAt: new Date('2026-12-20T00:00:00Z') } });
     expect(stateOf(await readRun(userId, WED)).echoes).toBe('done');
+  });
+
+  it('does not tick echoes from a Sunday relight card', async () => {
+    await echo(WED, { relight: true });
+    expect(stateOf(await readRun(userId, WED)).echoes).toBe('skipped');
   });
 
   it('ticks the lesson only from finished material and a checkpoint together', async () => {
@@ -112,11 +117,14 @@ describe('GET /api/play/run', () => {
     await fullDay(new Date('2026-12-06T18:30:00Z'), 1); // Monday IST, first instant
     await fullDay(new Date('2026-12-08T05:00:00Z'), 2); // Tuesday
     await code(new Date('2026-12-09T05:00:00Z')); // Wednesday, one step only
-    const run = await readRun(userId, WED);
-    expect(run.runsThisWeek).toBe(2);
-    expect(run.done).toBe(false);
     await log('lesson.explain', WED);
+    const run = await readRun(userId, WED);
+    expect([run.done, run.runsThisWeek]).toEqual([false, 2]);
+    await echo(WED);
     const done = await readRun(userId, WED);
     expect([done.done, done.runsThisWeek]).toEqual([true, 3]);
+    // A recommendation appearing later does not uncount a past day.
+    await createSkillTree();
+    expect((await readRun(userId, WED)).runsThisWeek).toBe(3);
   });
 });

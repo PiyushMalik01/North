@@ -32,8 +32,8 @@ export const quests = [
   },
   {
     key: 'weekly-runs',
-    title: 'Finish the run on 3 days',
-    description: 'Finish the daily run on three different days this week.',
+    title: 'Do a run on 3 days',
+    description: 'Finish three of the four run steps on three different days this week.',
     reward: 200,
   },
   {

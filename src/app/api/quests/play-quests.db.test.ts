@@ -1,10 +1,10 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { seedQuests } from '../../../../prisma/seeds/quests';
 import { POST as postClaim } from './[key]/claim/route';
 import { listQuests } from '@/lib/quests/service';
 import { playDay } from '@/lib/play/rules';
-import { createCourse, createUser } from '@/test/db/helpers';
+import { createUser } from '@/test/db/helpers';
 import { signInAs } from '@/test/db/session';
 
 const WED = new Date('2026-12-09T06:00:00Z');
@@ -61,26 +61,47 @@ describe('weekly-one-shots', () => {
         data: { puzzleId: puzzle.id, userId, variant: 0, guesses: [], solved: i !== 3 },
       });
     }
+    const other = await prisma.dailyPuzzle.create({
+      data: { kind: 'BUG_HUNT', day: new Date('2026-12-08'), number: 9, ref: 'k' },
+    });
+    await prisma.dailyPuzzleAttempt.create({
+      data: { puzzleId: other.id, userId, variant: 0, guesses: [], solved: true },
+    });
     const q = await progress(userId, 'weekly-one-shots');
     expect([q.progress, q.target]).toEqual([2, 3]);
   });
 });
 
 describe('weekly-runs', () => {
-  it('counts run days of this IST week, not last week, and is claimable at three', async () => {
-    const course = await createCourse({ materials: 4 });
-    const days = ['2026-12-06T18:29:59Z', '2026-12-06T18:30:00Z', '2026-12-08T05:00:00Z', '2026-12-09T05:00:00Z'];
-    for (const [i, m] of course.materials.entries()) {
-      const at = new Date(days[i]);
-      await prisma.userMaterialProgress.create({ data: { userId, materialId: m.id, completedAt: at } });
-      for (const action of ['lesson.checkpoint', 'lesson.explain'])
-        await prisma.activityLog.create({ data: { userId, action, createdAt: at } });
+  const days = ['2026-12-06T18:29:59Z', '2026-12-06T18:30:00Z', '2026-12-08T05:00:00Z', '2026-12-09T05:00:00Z'];
+  /** Three of four steps (echo, code, explain) on each given instant. */
+  async function threeSteps(instants: string[]) {
+    for (const i of instants) {
+      const at = new Date(i);
+      await echo(at);
+      await prisma.activityLog.create({ data: { userId, action: 'lesson.explain', createdAt: at } });
       await prisma.codeSubmission.create({ data: { userId, challengeId: 'c', source: 'x', passed: true, createdAt: at } });
     }
-    // Sunday IST (last week) is not counted: Monday, Tuesday and Wednesday are.
+  }
+
+  it('counts days with three done steps in this IST week, not last week', async () => {
+    await threeSteps(days);
     const q = await progress(userId, 'weekly-runs');
+    // Sunday IST (last week) is not counted: Monday, Tuesday and Wednesday are.
     expect([q.progress, q.target, q.reward, q.state]).toEqual([3, 3, 200, 'claimable']);
     await prisma.codeSubmission.deleteMany({ where: { createdAt: new Date(days[1]) } });
     expect((await progress(userId, 'weekly-runs')).state).toBe('open');
+  });
+
+  it('pays a claim once at target', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: WED });
+    try {
+      await threeSteps(days.slice(1));
+      const statuses = (await Promise.all([claim('weekly-runs'), claim('weekly-runs')])).map((r) => r.status);
+      expect(statuses.sort()).toEqual([200, 409]);
+      expect((await prisma.userProfile.findUnique({ where: { userId } }))?.xp).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

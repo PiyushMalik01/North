@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { conflict, notFound } from '@/lib/api/errors';
 import { applyActivity, ensureProfile, lockUser } from '@/lib/progress/service';
 import { playDay } from '@/lib/play/rules';
-import { readRun } from '@/lib/play/run';
+import { runDays } from '@/lib/play/run';
 import {
   QUEST_RULES,
   periodBounds,
@@ -34,7 +34,7 @@ async function measure(
   period: QuestPeriod,
   now: Date
 ): Promise<number> {
-  const since = periodBounds(period, now).start;
+  const { start: since, end } = periodBounds(period, now);
   switch (metric) {
     case 'lessons': {
       // Ticks still standing, not events: un-ticking an old lesson must not cancel a new one.
@@ -59,7 +59,7 @@ async function measure(
     case 'skillsProven':
       return tx.userSkillProgress.count({ where: { userId, completedAt: { not: null } } });
     case 'runs':
-      return (await readRun(userId, now)).runsThisWeek;
+      return runDays(tx, userId, now);
     case 'echoesRight': {
       // Sunday relight cards were not due, so they do not count. Raw, because a JSON NOT filter drops rows without the key.
       const rows = await tx.$queryRaw<{ n: bigint }[]>`
@@ -70,7 +70,11 @@ async function measure(
     }
     case 'oneShotsSolved':
       return tx.dailyPuzzleAttempt.count({
-        where: { userId, solved: true, puzzle: { kind: 'PREDICT', day: { gte: playDay(since!) } } },
+        where: {
+          userId,
+          solved: true,
+          puzzle: { kind: 'PREDICT', day: { gte: playDay(since!), lt: playDay(end!) } },
+        },
       });
   }
 }

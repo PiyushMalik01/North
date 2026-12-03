@@ -17,9 +17,9 @@ describe('runOf', () => {
     expect(states({})).toEqual(['skipped', 'skipped', 'todo', 'todo']);
   });
 
-  it('echoes: todo while one is due, done once answered, skipped when none was due', () => {
+  it('echoes: done once answered, todo while one is due, skipped when none was due', () => {
     expect(states({ echoDue: true })[0]).toBe('todo');
-    expect(states({ echoDue: true, echoAnswered: true })[0]).toBe('todo');
+    expect(states({ echoDue: true, echoAnswered: true })[0]).toBe('done');
     expect(states({ echoAnswered: true })[0]).toBe('done');
   });
 
@@ -37,13 +37,19 @@ describe('runOf', () => {
     expect(states({ explained: true })).toEqual(['skipped', 'skipped', 'todo', 'done']);
   });
 
-  it('is done only when nothing is todo and at least two steps are done', () => {
-    expect(runOf({ ...none, codePassed: true, explained: true }).done).toBe(true);
-    expect(runOf({ ...none, codePassed: true }).done).toBe(false);
+  it('is done at three done steps; skipped steps never count', () => {
+    const three = { ...none, echoAnswered: true, codePassed: true, explained: true };
+    expect(runOf(three).done).toBe(true);
+    expect(runOf({ ...none, codePassed: true, explained: true }).done).toBe(false); // 2 done + 2 skipped
     expect(runOf({ ...none, echoAnswered: true, codePassed: true }).done).toBe(false);
-    const all = runOf({ ...none, echoAnswered: true, materialDone: true, checkpointDone: true, codePassed: true, explained: true });
-    expect(all.done).toBe(true);
-    expect(all.next).toBeNull();
+    const all = runOf({ ...three, materialDone: true, checkpointDone: true });
+    expect([all.done, all.next]).toEqual([true, null]);
+  });
+
+  it('does not depend on the recommendation', () => {
+    const base = { ...none, echoAnswered: true, codePassed: true, explained: true };
+    expect(runOf({ ...base, lessonHref: '/skills/x' }).done).toBe(true);
+    expect(runOf(base).done).toBe(true);
   });
 
   it('next is the first todo step', () => {
