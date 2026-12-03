@@ -115,6 +115,14 @@ Promise.resolve().then(() => ${call}).then((v) => console.log(String(v)), (e) =>
     'bug:max-of-negatives': ['largest([-5, -2, -9])', '0', '-2'],
     'bug:var-in-closure-loop': ["makeAdders([1, 2, 3]).map((f) => f(10)).join(',')", 'NaN,NaN,NaN', '11,12,13'],
     'bug:and-for-or': ["isWeekend('Sun')", 'false', 'true'],
+    'bug:splice-peek': ["(() => { const q = ['Asha', 'Ben', 'Chitra']; const s = peekTwo(q); return s + '|' + q.length; })()", 'Next: Asha, Ben|1', 'Next: Asha, Ben|3'],
+    'bug:map-for-filter': ["passedMarks([35, 60, 40]).join(',')", 'false,true,true', '60,40'],
+    'bug:reduce-no-initial': ['sumOfSquares([2, 3])', '11', '13'],
+    'bug:loose-equals-empty': ['isEmptyText(0)', 'true', 'false'],
+    'bug:typeof-null': ['kindOf(null)', 'object', 'not an object'],
+    'bug:nan-compare': ["parseMarks('abc')", 'NaN', '0'],
+    'bug:float-money': ['isPaidInFull([0.1, 0.2], 0.3)', 'false', 'true'],
+    'bug:parseint-map': ["toNumbers('10,10,10').join(',')", '10,NaN,2', '10,10,10'],
   };
 
   it('bug hunt functions go wrong with the bug and right with the fix', async () => {
