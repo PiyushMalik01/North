@@ -10,15 +10,12 @@ import { grader } from '@/lib/grader';
 import { LANGUAGE_IDS } from '@/lib/grader/languages';
 import { findChallenge } from '@/lib/grader/testbank';
 import { RunnerError, type GraderResult } from '@/lib/grader/types';
-import { fingerprint, similarity } from '@/lib/assessments/similarity';
+import { MAX_SOURCE, similaritySignal } from '@/lib/grader/submission';
 import { graderEnabled } from '@/lib/grader/enabled';
 
 // Submitted code runs in the Piston runner, never here; this route only talks to it.
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-/** Submissions are capped well below anything a real answer needs. */
-const MAX_SOURCE = 20_000;
 
 const bodySchema = z.object({
   challengeId: z.string().min(1),
@@ -79,34 +76,9 @@ export const POST = route(async (request: Request) => {
     throw new HttpError(503, 'The code runner is unavailable right now. Try again in a moment.');
   }
 
-  // Overlap with other learners' earlier passes. A signal for a reviewer only:
-  // it never touches the verdict, the XP or the response, and a failure here
-  // leaves the grade intact. Looked up before the transaction so a failed query
-  // cannot abort it.
-  let prints: number[] = [];
-  let match: { similarity: number; similarToId: string } | null = null;
-  if (result.passed) {
-    try {
-      prints = fingerprint(parsed.data.source);
-      // Starter code is shared by everyone, so it is taken out of both sides.
-      const boilerplate = new Set(fingerprint(starter));
-      const strip = (p: number[]) => p.filter((h) => !boilerplate.has(h));
-      const mine = strip(prints);
-      // shortcut: compares against the latest 200 passes in memory, move to an indexed lookup when a challenge has thousands of passes
-      const others = await prisma.codeSubmission.findMany({
-        where: { challengeId: challenge.id, userId: { not: user.id } },
-        orderBy: { createdAt: 'desc' },
-        take: 200,
-        select: { id: true, fingerprint: true },
-      });
-      for (const other of others) {
-        const score = similarity(mine, strip(other.fingerprint));
-        if (score > (match?.similarity ?? 0)) match = { similarity: score, similarToId: other.id };
-      }
-    } catch {
-      match = null;
-    }
-  }
+  const signal = result.passed
+    ? await similaritySignal(user.id, challenge.id, parsed.data.source, starter)
+    : null;
 
   // Every attempt is logged; the latest verdict is upserted; XP is awarded only
   // the first time the challenge is passed.
@@ -156,9 +128,7 @@ export const POST = route(async (request: Request) => {
           userId: user.id,
           challengeId: challenge.id,
           source: parsed.data.source,
-          fingerprint: prints,
-          similarity: match?.similarity ?? 0,
-          similarToId: match?.similarToId ?? null,
+          ...signal,
         },
       });
     }
