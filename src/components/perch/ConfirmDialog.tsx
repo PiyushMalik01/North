@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import {
   Dialog,
   DialogContent,
@@ -32,15 +32,15 @@ export function ConfirmDialog({
   fallback: RefObject<HTMLElement | null>;
 }) {
   // The last question stays while the dialog fades out, so it never empties mid-animation.
-  const held = useRef<Confirm | null>(null);
+  const [held, setHeld] = useState<Confirm | null>(confirm);
+  if (confirm && confirm !== held) setHeld(confirm);
   const trigger = useRef<Element | null>(null);
   useLayoutEffect(() => {
     if (confirm) {
-      held.current = confirm;
       trigger.current = document.activeElement;
     }
   }, [confirm]);
-  const shown = confirm ?? held.current;
+  const shown = confirm ?? held;
   return (
     <Dialog open={!!confirm} onOpenChange={(open) => !open && !busy && onClose()}>
       <DialogContent showCloseButton={false}
