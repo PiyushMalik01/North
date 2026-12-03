@@ -88,8 +88,9 @@ export function isActive(day: DayActivity): boolean {
   return day.xp > 0 || day.materials > 0 || day.proves > 0 || day.quests > 0;
 }
 
-/** The longest run of active days anywhere in the log. */
-export function longestStreak(log: ActivityLog): number {
+/** The longest run of active days anywhere in the log. A frozen day keeps the run going and adds nothing. */
+export function longestStreak(log: ActivityLog, frozen: string[] = []): number {
+  const held = new Set(frozen);
   const keys = Object.keys(log)
     .filter((k) => isActive(log[k]))
     .sort();
@@ -97,7 +98,9 @@ export function longestStreak(log: ActivityLog): number {
   let run = 0;
   let prev: string | null = null;
   for (const key of keys) {
-    run = prev && shiftDay(prev, 1) === key ? run + 1 : 1;
+    let next = prev ? shiftDay(prev, 1) : null;
+    while (next && held.has(next)) next = shiftDay(next, 1);
+    run = prev && next === key ? run + 1 : 1;
     best = Math.max(best, run);
     prev = key;
   }

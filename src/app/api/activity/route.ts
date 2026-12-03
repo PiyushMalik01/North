@@ -10,6 +10,7 @@ export const dynamic = 'force-dynamic';
 /** Five weeks, to match the heatmap grid. */
 const CALENDAR_DAYS = 35;
 const TRAIL_LIMIT = 20;
+const FREEZE = 'streak.freeze';
 
 export interface ActivityEntry {
   id: string;
@@ -48,6 +49,8 @@ export interface ActivityResponse {
   totalEvents: number;
   /** Quests ever claimed, so the quests badge does not un-earn at a period reset. */
   questsClaimed: number;
+  /** IST days a streak freeze covered inside the window. */
+  frozen: string[];
 }
 
 function windowDays(now: Date): string[] {
@@ -89,6 +92,7 @@ export const GET = route(async () => {
       today,
       totalEvents: 0,
       questsClaimed: 0,
+      frozen: [],
     });
   }
 
@@ -98,7 +102,9 @@ export const GET = route(async () => {
   // Grouped in the database: a heavy user logs thousands of rows in the window.
   // Minutes are joined from `Material.minutes` for completed materials, and for un-ticked ones only when
   // their completion is also inside the window.
-  const [rows, trail, totalEvents, questsClaimed] = await Promise.all([
+  // A `streak.freeze` row marks a day a freeze covered, never activity, so every count here leaves it out.
+  const real = { not: FREEZE };
+  const [rows, trail, totalEvents, questsClaimed, freezes] = await Promise.all([
     prisma.$queryRaw<{ day: string; action: string; n: number; xp: number; minutes: number }[]>`
       SELECT to_char(date_trunc('day', l."createdAt" + interval '5 hours 30 minutes'), 'YYYY-MM-DD') AS day, l.action,
         COUNT(*)::int AS n, COALESCE(SUM(l."xpEarned"), 0)::int AS xp,
@@ -110,16 +116,20 @@ export const GET = route(async () => {
           WHERE c."userId" = l."userId" AND c.action = 'material.completed'
             AND c.details->>'materialId' = l.details->>'materialId'
             AND c."createdAt" >= ${since})))
-      WHERE l."userId" = ${user.id} AND l."createdAt" >= ${since}
+      WHERE l."userId" = ${user.id} AND l."createdAt" >= ${since} AND l.action <> ${FREEZE}
       GROUP BY 1, 2`,
     prisma.activityLog.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, action: real },
       orderBy: { createdAt: 'desc' },
       take: TRAIL_LIMIT,
       select: { id: true, action: true, xpEarned: true, details: true, createdAt: true },
     }),
-    prisma.activityLog.count({ where: { userId: user.id } }),
+    prisma.activityLog.count({ where: { userId: user.id, action: real } }),
     prisma.activityLog.count({ where: { userId: user.id, action: 'quest.claimed' } }),
+    prisma.activityLog.findMany({
+      where: { userId: user.id, action: FREEZE, createdAt: { gte: since } },
+      select: { details: true },
+    }),
   ]);
 
   const byDay = new Map<string, ActivityDay>(days.map((day) => [day, emptyDay(day)]));
@@ -163,5 +173,8 @@ export const GET = route(async () => {
     today,
     totalEvents,
     questsClaimed,
+    frozen: freezes
+      .map((f) => (f.details as { day?: unknown } | null)?.day)
+      .filter((d): d is string => typeof d === 'string' && days.includes(d)),
   });
 });

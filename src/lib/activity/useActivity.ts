@@ -24,6 +24,8 @@ async function getActivity(): Promise<ActivityResponse | null> {
  * render as an empty state; it never becomes a fabricated zero-filled week
  * presented as fact.
  */
+const NO_DAYS: string[] = [];
+
 function useActivityQuery() {
   return useQuery({
     queryKey: ['activity'],
@@ -56,6 +58,8 @@ export function useActivityLog(): {
   today: string;
   /** Quests ever claimed. */
   questsClaimed: number;
+  /** IST days a streak freeze covered, for the calendar. */
+  frozen: string[];
   events: ActivityEvent[];
   loading: boolean;
   /** The request failed, so the empty log is not a real zero. */
@@ -74,6 +78,7 @@ export function useActivityLog(): {
     events,
     today,
     questsClaimed: data?.questsClaimed ?? 0,
+    frozen: data?.frozen ?? NO_DAYS,
     loading: isPending,
     failed: !isPending && data == null,
   };

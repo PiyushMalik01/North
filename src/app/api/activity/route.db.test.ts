@@ -34,6 +34,25 @@ describe('GET /api/activity', () => {
     expect([xp('2026-12-06'), xp('2026-12-07')]).toEqual([1, 2]);
   });
 
+  it('lists freeze days as frozen without counting them as activity', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-07T10:00:00Z') });
+    const user = await createUser();
+    const other = await createUser();
+    await prisma.activityLog.createMany({
+      data: [
+        { userId: user.id, action: 'streak.freeze', xpEarned: 0, details: { day: '2026-12-06' } },
+        { userId: user.id, action: 'streak.freeze', xpEarned: 0, details: { day: '2026-10-01' } },
+        { userId: other.id, action: 'streak.freeze', xpEarned: 0, details: { day: '2026-12-05' } },
+      ],
+    });
+    signInAs(user);
+    const body = await (await GET(getRequest('/api/activity'), NO_PARAMS)).json();
+    expect(body.frozen).toEqual(['2026-12-06']);
+    expect(body.totalEvents).toBe(0);
+    expect(body.trail).toEqual([]);
+    expect(body.calendar.every((c: { count: number }) => c.count === 0)).toBe(true);
+  });
+
   it('sums each IST day from the log, with minutes from the material', async () => {
     const today = dayKey(playDay(new Date()));
     const user = await createUser();
