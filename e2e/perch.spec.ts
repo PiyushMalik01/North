@@ -193,7 +193,8 @@ test('a refused duo shows the server message, and the next write clears it', asy
   await page.getByRole('button', { name: `Decline the duo with ${b.name}` }).click();
   await expect(page.getByText('This streak cannot start right now')).toHaveCount(0);
   await expectNoSidewaysScroll(page);
-  expect(errors).toEqual([]);
+  // The refused accept is a 409 the browser logs on purpose.
+  expect(errors.filter((e) => !e.includes('409'))).toEqual([]);
 });
 
 test('college and everyone boards list two opted-in learners from one college in order', async ({ page }, info) => {

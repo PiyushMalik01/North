@@ -104,6 +104,7 @@ export default function DuosPanel({ duos, onChange, me }: { duos: Duos; onChange
                   <span className="font-semibold">{d.friend.name}</span>{' '}
                   {d.state === 'incoming' ? 'asked you to start a duo streak.' : 'has been asked to a duo streak.'}
                 </p>
+                <div className="flex w-full flex-wrap gap-2">
                 {d.state === 'incoming' && (
                   <button type="button" disabled={write.busy} onClick={() => void post(d)} className={BTN_SOLID} aria-label={`Accept the duo with ${d.friend.name}`}>
                     Accept
@@ -118,6 +119,7 @@ export default function DuosPanel({ duos, onChange, me }: { duos: Duos; onChange
                 >
                   {d.state === 'incoming' ? 'Decline' : 'Cancel'}
                 </button>
+                </div>
               </li>
             )
           )}
