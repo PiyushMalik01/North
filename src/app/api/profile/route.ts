@@ -34,7 +34,7 @@ export const GET = route(async () => {
 
 export const PATCH = route(async (req: Request) => {
   const user = await requireUser();
-  enforce(`profile:${user.id}`, 20, 60_000);
+  await enforce(`profile:${user.id}`, 20, 60_000);
 
   const patch = patchSchema.parse(await readJson(req));
 

@@ -56,7 +56,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ id: stri
   const me = await getCurrentUser();
   const { id } = await ctx.params;
   await requireThreadMember(id, me.id);
-  enforce(`msg:${me.id}`, 60, 60_000);
+  await enforce(`msg:${me.id}`, 60, 60_000);
 
   const { body, clientId } = sendMessageSchema.parse(await readJson(req));
 

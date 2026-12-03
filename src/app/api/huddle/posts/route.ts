@@ -60,7 +60,7 @@ export const GET = route(async (req: Request) => {
 
 export const POST = route(async (req: Request) => {
   const me = await getCurrentUser();
-  enforce(`post:${me.id}`, 10, 60_000);
+  await enforce(`post:${me.id}`, 10, 60_000);
 
   const { communitySlug, title, body } = createPostSchema.parse(await readJson(req));
 

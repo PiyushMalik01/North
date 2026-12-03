@@ -8,7 +8,7 @@ import type { CommentDTO } from '@/lib/huddle/types';
 
 export const POST = route(async (req: Request) => {
   const me = await getCurrentUser();
-  enforce(`comment:${me.id}`, 30, 60_000);
+  await enforce(`comment:${me.id}`, 30, 60_000);
 
   const { postId, parentId, body } = createCommentSchema.parse(await readJson(req));
 

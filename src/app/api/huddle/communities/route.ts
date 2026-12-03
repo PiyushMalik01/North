@@ -34,7 +34,7 @@ export const GET = route(async () => {
 /** Join a community. `joined` was computed but there was no way to become one. */
 export const POST = route(async (req: Request) => {
   const me = await getCurrentUser();
-  enforce(`join:${me.id}`, 30, 60_000);
+  await enforce(`join:${me.id}`, 30, 60_000);
 
   const { communitySlug } = membershipSchema.parse(await readJson(req));
   const community = await prisma.community.findUnique({

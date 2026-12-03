@@ -387,6 +387,18 @@ model LearningContent {
   updatedAt DateTime @updatedAt
 }
 
+// ─── Rate limiting ────────────────────────────────────────
+
+/// One row per limited key holding the count for its current window.
+/// Written only by `src/lib/api/rate-limit.ts`.
+model RateLimitWindow {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
+}
+
 // ─── Activity Log ─────────────────────────────────────────
 
 model ActivityLog {

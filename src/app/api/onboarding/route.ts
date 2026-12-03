@@ -46,7 +46,7 @@ const YEAR_TO_INT: Record<(typeof YEARS)[number], number> = {
 
 export const POST = route(async (req: Request) => {
   const user = await requireUser();
-  enforce(`onboarding:${user.id}`, 10, 60_000);
+  await enforce(`onboarding:${user.id}`, 10, 60_000);
 
   const answers = onboardingSchema.parse(await readJson(req));
 

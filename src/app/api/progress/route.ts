@@ -34,7 +34,7 @@ export const GET = route(async () => {
 
 export const POST = route(async (req: Request) => {
   const user = await requireUser();
-  enforce(`progress:${user.id}`, 120, 60_000);
+  await enforce(`progress:${user.id}`, 120, 60_000);
 
   const body = mutateSchema.parse(await readJson(req));
 

@@ -17,7 +17,7 @@ const registerSchema = z.object({
 export const POST = route(async (request: Request) => {
   // Account creation is the one unauthenticated write in the app; without a
   // limit it is a free way to fill the users table.
-  enforce(callerKey(request), 5, 60 * 60_000);
+  await enforce(callerKey(request), 5, 60 * 60_000);
 
   const { name, email, password } = registerSchema.parse(await readJson(request));
   const normalized = normalizeEmail(email);
