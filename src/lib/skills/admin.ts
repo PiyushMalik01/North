@@ -1,4 +1,4 @@
-import type { ContentType, Difficulty } from '@prisma/client';
+import type { ContentType, Difficulty, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { badRequest, notFound } from '@/lib/api/errors';
 import { wouldCreateCycle } from '@/lib/skills/state';
@@ -138,6 +138,16 @@ async function assertBranchInTree(branchId: string | null | undefined, treeId: s
 }
 
 /**
+ * One structural edit at a time per tree. Setting prerequisites and retiring
+ * both take this, so neither can act on a tree the other is half way through
+ * changing: two admins cannot each add half of a loop, or link to a skill in
+ * the moment it is retired.
+ */
+async function lockTree(tx: Prisma.TransactionClient, treeId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`skill-tree:${treeId}`}))`;
+}
+
+/**
  * Replace a node's prerequisites. Every prerequisite must be a live node of
  * the same tree, and the result must still be a tree: no node may end up
  * depending on itself, however long the chain.
@@ -148,14 +158,16 @@ async function setPrerequisites(nodeId: string, prerequisiteIds: string[]): Prom
   await prisma.$transaction(async (tx) => {
     const node = await tx.skillNode.findUnique({ where: { id: nodeId }, select: { treeId: true } });
     if (!node) throw notFound('Skill not found');
-    // One edit at a time per tree, so two admins cannot each add half of a loop.
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`skill-tree:${node.treeId}`}))`;
+    await lockTree(tx, node.treeId);
 
     const siblings = await tx.skillNode.findMany({
       where: { treeId: node.treeId },
       select: { id: true, retiredAt: true, prerequisites: { select: { prerequisiteId: true } } },
     });
     const byId = new Map(siblings.map((s) => [s.id, s]));
+    if (byId.get(nodeId)?.retiredAt) {
+      throw badRequest('Restore this skill before giving it prerequisites.');
+    }
     for (const id of wanted) {
       const other = byId.get(id);
       if (!other) throw badRequest('A prerequisite must be a skill in the same tree.');
@@ -189,8 +201,12 @@ export async function mutateSkills(m: AdminSkillMutation): Promise<string> {
       return (await prisma.skillTree.update({ where: { id: m.id }, data: m.data })).id;
 
     case 'branch.create': {
-      const last = await prisma.skillBranch.count({ where: { treeId: m.data.treeId } });
-      return (await prisma.skillBranch.create({ data: { ...m.data, sortOrder: last } })).id;
+      const last = await prisma.skillBranch.aggregate({
+        where: { treeId: m.data.treeId },
+        _max: { sortOrder: true },
+      });
+      const sortOrder = (last._max.sortOrder ?? -1) + 1;
+      return (await prisma.skillBranch.create({ data: { ...m.data, sortOrder } })).id;
     }
     case 'branch.update':
       return (await prisma.skillBranch.update({ where: { id: m.id }, data: m.data })).id;
@@ -198,9 +214,16 @@ export async function mutateSkills(m: AdminSkillMutation): Promise<string> {
     case 'node.create': {
       const { difficulty, ...rest } = m.data;
       await assertBranchInTree(rest.branchId, rest.treeId);
-      const last = await prisma.skillNode.count({ where: { treeId: rest.treeId } });
+      const last = await prisma.skillNode.aggregate({
+        where: { treeId: rest.treeId },
+        _max: { sortOrder: true },
+      });
       const node = await prisma.skillNode.create({
-        data: { ...rest, difficulty: TO_DIFFICULTY[difficulty], sortOrder: last },
+        data: {
+          ...rest,
+          difficulty: TO_DIFFICULTY[difficulty],
+          sortOrder: (last._max.sortOrder ?? -1) + 1,
+        },
       });
       return node.id;
     }
@@ -220,6 +243,12 @@ export async function mutateSkills(m: AdminSkillMutation): Promise<string> {
     }
     case 'node.retire': {
       await prisma.$transaction(async (tx) => {
+        const node = await tx.skillNode.findUnique({
+          where: { id: m.id },
+          select: { treeId: true },
+        });
+        if (!node) throw notFound('Skill not found');
+        await lockTree(tx, node.treeId);
         await tx.skillNode.update({
           where: { id: m.id },
           data: { retiredAt: m.retired ? new Date() : null },
@@ -240,9 +269,17 @@ export async function mutateSkills(m: AdminSkillMutation): Promise<string> {
 
     case 'lesson.create': {
       const { nodeId, type, ...rest } = m.data;
-      const last = await prisma.learningContent.count({ where: { skillId: nodeId } });
+      const last = await prisma.learningContent.aggregate({
+        where: { skillId: nodeId },
+        _max: { sortOrder: true },
+      });
       const lesson = await prisma.learningContent.create({
-        data: { ...rest, type: TO_CONTENT[type], skillId: nodeId, sortOrder: last },
+        data: {
+          ...rest,
+          type: TO_CONTENT[type],
+          skillId: nodeId,
+          sortOrder: (last._max.sortOrder ?? -1) + 1,
+        },
       });
       return lesson.id;
     }
