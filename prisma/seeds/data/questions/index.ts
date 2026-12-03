@@ -25,7 +25,13 @@ import { questions as deployVercel } from './deploy-vercel';
 import { questions as webSecurity } from './web-security';
 import { questions as capstoneSaas } from './capstone-saas';
 
-export type { SeedChoiceQuestion, SeedReasoningQuestion, SkillQuestionSet } from './types';
+export type {
+  PracticeQuestionSet,
+  SeedChoiceQuestion,
+  SeedReasoningQuestion,
+  SkillQuestionSet,
+} from './types';
+export { practiceBank } from './practice';
 
 /** All 25 skill question sets, in curriculum order. */
 export const questionBank: SkillQuestionSet[] = [
