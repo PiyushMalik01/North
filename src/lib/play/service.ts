@@ -48,6 +48,8 @@ const STACK_ECHOES = 3;
 const WAIT_POSITION = 11;
 /** How far back the free-play combo looks: a run longer than this reads as this. */
 const COMBO_LOOKBACK = 100;
+/** Relight cards per node per play day: two full tries at three in a row. */
+const RELIGHT_CARDS_PER_DAY = 6;
 
 const randomVariant = () => Math.floor(Math.random() * 2 ** 31);
 
@@ -217,18 +219,30 @@ async function issueFirstWin(userId: string): Promise<IssuedPrompt> {
 async function issueRelight(userId: string, skillId: string): Promise<IssuedPrompt> {
   const now = new Date();
   if (!isRelightDay(now)) throw conflict('Relight rounds are open on Sundays.');
+  const mem = await prisma.nodeMemory.findFirst({
+    where: {
+      userId,
+      skillId,
+      dimmedAt: { not: null },
+      skill: { retiredAt: null, progress: { some: { userId, completedAt: { not: null } } } },
+    },
+    select: { dueAt: true },
+  });
+  if (!mem) throw conflict('That node is not dim.');
+  // A node still due gets its scheduled echo, so a relight can never skip it.
+  if (mem.dueAt <= now) return issuePrompt(userId, 'ECHO', { skill: skillId });
   return prisma.$transaction(async (tx) => {
     await lockUser(tx, userId); // two quick asks cannot both make a card
-    const mem = await tx.nodeMemory.findUnique({
-      where: { userId_skillId: { userId, skillId } },
-      select: { dimmedAt: true },
-    });
-    if (!mem?.dimmedAt) throw conflict('That node is not dim.');
     const open = await tx.playPrompt.findFirst({
       where: { userId, skillId, kind: 'ECHO', answeredAt: null, day: playDay(now), answer: { path: ['relight'], equals: true } },
       select: { id: true },
     });
     if (open) return { promptId: open.id };
+    // Each answered card shows its explanation, so the day's cards per node are capped.
+    const made = await tx.playPrompt.count({
+      where: { userId, skillId, kind: 'ECHO', day: playDay(now), answer: { path: ['relight'], equals: true } },
+    });
+    if (made >= RELIGHT_CARDS_PER_DAY) throw conflict('That is enough relight rounds for today.');
     const [pick] = await leastRecent(userId, [skillId]);
     if (!pick) throw conflict('Nothing to practise here yet.');
     const variant = randomVariant();
