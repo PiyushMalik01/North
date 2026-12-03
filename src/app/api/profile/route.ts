@@ -36,6 +36,7 @@ const patchSchema = z
     year: z.number().int().min(1).max(8).nullable().optional(),
     goal: z.string().trim().max(200).nullable().optional(),
     leaderboardOptIn: z.boolean().optional(),
+    calmMode: z.boolean().optional(),
     location: optionalText(120),
     gender: z
       .enum(['woman', 'man', 'non_binary', 'self_described', 'prefer_not_to_say'])
@@ -74,6 +75,7 @@ export const PATCH = route(async (req: Request) => {
       ...(patch.leaderboardOptIn !== undefined
         ? { leaderboardOptIn: patch.leaderboardOptIn }
         : {}),
+      ...(patch.calmMode !== undefined ? { calmMode: patch.calmMode } : {}),
       ...(patch.location !== undefined ? { location: patch.location } : {}),
       ...(patch.gender !== undefined ? { gender: patch.gender } : {}),
       ...(patch.pronouns !== undefined ? { pronouns: patch.pronouns } : {}),

@@ -26,6 +26,8 @@ export interface UserProfileView {
   personalitySummary: string | null;
   onboardingCompleted: boolean;
   leaderboardOptIn: boolean;
+  /** Play answer windows are tripled. */
+  calmMode: boolean;
   location: string | null;
   gender: string | null;
   pronouns: string | null;
@@ -67,6 +69,7 @@ export async function loadProfile(userId: string): Promise<UserProfileView> {
           personalitySummary: true,
           onboardingCompleted: true,
           leaderboardOptIn: true,
+          calmMode: true,
           location: true,
           gender: true,
           pronouns: true,
@@ -107,6 +110,7 @@ export async function loadProfile(userId: string): Promise<UserProfileView> {
     personalitySummary: user.profile?.personalitySummary ?? null,
     onboardingCompleted: user.profile?.onboardingCompleted ?? false,
     leaderboardOptIn: user.profile?.leaderboardOptIn ?? false,
+    calmMode: user.profile?.calmMode ?? false,
     location: user.profile?.location ?? null,
     gender: user.profile?.gender ?? null,
     pronouns: user.profile?.pronouns ?? null,
