@@ -47,6 +47,26 @@ describe('longestStreak', () => {
   it('is 0 for an empty log', () => {
     expect(longestStreak({})).toBe(0);
   });
+
+  it('lets a frozen day bridge two runs without adding to the count', () => {
+    const log: ActivityLog = {
+      '2026-08-01': day(),
+      '2026-08-02': day(),
+      '2026-08-04': day(),
+    };
+    expect(longestStreak(log)).toBe(2);
+    expect(longestStreak(log, ['2026-08-03'])).toBe(3);
+  });
+
+  it('adds nothing for a frozen day at the start or the end of a run', () => {
+    const log: ActivityLog = { '2026-08-02': day(), '2026-08-03': day() };
+    expect(longestStreak(log, ['2026-08-01', '2026-08-04'])).toBe(2);
+  });
+
+  it('counts a frozen day that is also active once', () => {
+    const log: ActivityLog = { '2026-08-01': day(), '2026-08-02': day(), '2026-08-03': day() };
+    expect(longestStreak(log, ['2026-08-02'])).toBe(3);
+  });
 });
 
 describe('total and activeCount', () => {

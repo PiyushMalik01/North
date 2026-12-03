@@ -87,6 +87,14 @@ function snap(overrides: Partial<Parameters<typeof buildSnapshot>[0]> = {}) {
   });
 }
 
+describe('bestStreak', () => {
+  it('takes the server longest streak over a shorter log-derived run', () => {
+    const activity = { [TODAY]: { xp: 10, minutes: 0, materials: 1, proves: 0, quests: 0 } };
+    expect(snap({ activity, streak: 1, longestStreak: 12 }).bestStreak).toBe(12);
+    expect(snap({ activity, streak: 1 }).bestStreak).toBe(1);
+  });
+});
+
 describe('the week of day keys', () => {
   afterEach(() => vi.restoreAllMocks());
 

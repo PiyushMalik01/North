@@ -98,8 +98,8 @@ export function longestStreak(log: ActivityLog, frozen: string[] = []): number {
   let run = 0;
   let prev: string | null = null;
   for (const key of keys) {
-    let next = prev ? shiftDay(prev, 1) : null;
-    while (next && held.has(next)) next = shiftDay(next, 1);
+    let next: string | null = prev ? shiftDay(prev, 1) : null;
+    while (next && next !== key && held.has(next)) next = shiftDay(next, 1);
     run = prev && next === key ? run + 1 : 1;
     best = Math.max(best, run);
     prev = key;

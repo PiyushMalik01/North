@@ -16,6 +16,8 @@ async function getActivity(): Promise<ActivityResponse | null> {
   }
 }
 
+const NO_DAYS: string[] = [];
+
 /**
  * The signed-in user's activity.
  *
@@ -24,8 +26,6 @@ async function getActivity(): Promise<ActivityResponse | null> {
  * render as an empty state; it never becomes a fabricated zero-filled week
  * presented as fact.
  */
-const NO_DAYS: string[] = [];
-
 function useActivityQuery() {
   return useQuery({
     queryKey: ['activity'],

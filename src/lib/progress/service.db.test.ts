@@ -137,9 +137,13 @@ describe('applyActivity', () => {
     });
 
     it('leaves the streak, freezes and longest alone on an un-tick', async () => {
-      const user = await seed({ dayStreak: 4, streakFreezes: 1, lastActiveDate: daysAgo(2) });
+      const user = await seed({ dayStreak: 4, streakFreezes: 1, longestStreak: 4, lastActiveDate: daysAgo(2) });
       await apply(user.id, -10);
-      expect(await profileOf(user.id)).toMatchObject({ dayStreak: 4, streakFreezes: 1 });
+      expect(await profileOf(user.id)).toMatchObject({
+        dayStreak: 4,
+        streakFreezes: 1,
+        longestStreak: 4,
+      });
       expect(await freezeRows(user.id)).toHaveLength(0);
     });
 

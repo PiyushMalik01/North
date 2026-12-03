@@ -10,8 +10,10 @@ export const dynamic = 'force-dynamic';
 
 const TOP_N = 25;
 
-const shownStreak = (p: { dayStreak: number; streakFreezes: number; lastActiveDate: Date | null }) =>
-  displayStreak({ streak: p.dayStreak, freezes: p.streakFreezes, lastActive: p.lastActiveDate }, new Date());
+const shownStreak = (
+  p: { dayStreak: number; streakFreezes: number; lastActiveDate: Date | null },
+  now: Date
+) => displayStreak({ streak: p.dayStreak, freezes: p.streakFreezes, lastActive: p.lastActiveDate }, now);
 
 export interface StandingRow {
   id: string;
@@ -42,6 +44,7 @@ export interface LeaderboardResponse {
 export const GET = route(async (req: Request) => {
   // Standings carry names, so they are for signed-in users only.
   const viewer = await requireUser();
+  const now = new Date();
   const range =
     new URL(req.url).searchParams.get('range') === 'this-week' ? 'this-week' : 'all-time';
 
@@ -71,7 +74,7 @@ export const GET = route(async (req: Request) => {
       name: r.user.name ?? r.user.email.split('@')[0],
       xp: r.xp,
       level: levelFromXp(r.xp),
-      streak: shownStreak(r),
+      streak: shownStreak(r, now),
       rank: i + 1,
       you: r.userId === viewer.id,
     }));
@@ -79,13 +82,13 @@ export const GET = route(async (req: Request) => {
     return NextResponse.json<LeaderboardResponse>({
       range,
       standings,
-      me: await meRow(viewer.id, optedIn, standings, null),
+      me: await meRow(viewer.id, optedIn, standings, null, now),
       optedIn,
     });
   }
 
   // This week: rank by XP actually earned since Monday 00:00 IST, the quests' week.
-  const since = periodBounds('weekly', new Date()).start as Date;
+  const since = periodBounds('weekly', now).start as Date;
   const grouped = await prisma.activityLog.groupBy({
     by: ['userId'],
     where: {
@@ -118,7 +121,7 @@ export const GET = route(async (req: Request) => {
       name: profile.user.name ?? profile.user.email.split('@')[0],
       xp,
       level: levelFromXp(xp),
-      streak: shownStreak(profile),
+      streak: shownStreak(profile, now),
       rank: i + 1,
       you: g.userId === viewer.id,
     };
@@ -127,7 +130,7 @@ export const GET = route(async (req: Request) => {
   return NextResponse.json<LeaderboardResponse>({
     range,
     standings,
-    me: await meRow(viewer.id, optedIn, standings, since),
+    me: await meRow(viewer.id, optedIn, standings, since, now),
     optedIn,
   });
 });
@@ -141,7 +144,8 @@ async function meRow(
   userId: string,
   optedIn: boolean,
   standings: StandingRow[],
-  since: Date | null
+  since: Date | null,
+  now: Date
 ): Promise<StandingRow | null> {
   if (!optedIn || standings.some((s) => s.you)) return null;
 
@@ -187,7 +191,7 @@ async function meRow(
     name: profile.user.name ?? profile.user.email.split('@')[0],
     xp,
     level: levelFromXp(xp),
-    streak: shownStreak(profile),
+    streak: shownStreak(profile, now),
     rank: ahead + 1,
     you: true,
   };

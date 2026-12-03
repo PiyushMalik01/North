@@ -46,6 +46,7 @@ export const GET = route(async (req: Request) => {
     },
   });
 
+  const now = new Date();
   const hasMore = rows.length > PAGE;
   const slice = hasMore ? rows.slice(0, PAGE) : rows;
 
@@ -62,7 +63,7 @@ export const GET = route(async (req: Request) => {
       streak: u.profile
         ? displayStreak(
             { streak: u.profile.dayStreak, freezes: u.profile.streakFreezes, lastActive: u.profile.lastActiveDate },
-            new Date()
+            now
           )
         : 0,
       joined: u.createdAt.toISOString(),
