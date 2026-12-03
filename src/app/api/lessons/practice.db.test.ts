@@ -1,0 +1,172 @@
+import { describe, expect, it } from 'vitest';
+import { prisma } from '@/lib/prisma';
+import { readNode } from '@/lib/skills/service';
+import { createSkillTree, createUser } from '@/test/db/helpers';
+import { signInAs, signOut } from '@/test/db/session';
+import * as checkpointRoute from './[id]/checkpoint/route';
+import * as explainRoute from './[id]/explain/route';
+
+const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
+const post = (handler: typeof checkpointRoute.POST, id: string, body: unknown) =>
+  handler(
+    new Request(`http://localhost/api/lessons/${id}/x`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }),
+    ctx(id)
+  );
+const answer = (id: string, choice: unknown) => post(checkpointRoute.POST, id, { choice });
+const explain = (id: string, body: unknown) => post(explainRoute.POST, id, body);
+const xpOf = async (userId: string) =>
+  (await prisma.userProfile.findUnique({ where: { userId } }))?.xp ?? 0;
+
+async function setup() {
+  const user = await createUser();
+  signInAs(user);
+  const tree = await createSkillTree();
+  const lesson = tree.first.content[0];
+  await prisma.lessonCheckpoint.create({
+    data: {
+      contentId: lesson.id,
+      prompt: 'Q?',
+      options: ['a', 'b', 'c', 'd'],
+      answerIndex: 2,
+      explanation: 'Because c.',
+    },
+  });
+  await prisma.learningContent.update({
+    where: { id: lesson.id },
+    data: { explainPrompt: 'Explain it', modelAnswer: 'The model answer' },
+  });
+  return { user, tree, id: lesson.id };
+}
+
+describe('POST /api/lessons/[id]/checkpoint', () => {
+  it('refuses a signed-out caller and a bad body', async () => {
+    const { id } = await setup();
+    expect((await answer(id, -1)).status).toBe(400);
+    expect((await answer(id, 1.5)).status).toBe(400);
+    expect((await answer(id, 4)).status).toBe(400);
+    expect((await post(checkpointRoute.POST, id, { choice: 1, xp: 99 })).status).toBe(400);
+    signOut();
+    expect((await answer(id, 1)).status).toBe(401);
+  });
+
+  it('answers 404 for a draft lesson, a lesson without a checkpoint and an unknown id', async () => {
+    const { tree, id } = await setup();
+    expect((await answer(tree.first.content[1].id, 0)).status).toBe(404);
+    expect((await answer('nope', 0)).status).toBe(404);
+    await prisma.learningContent.update({ where: { id }, data: { status: 'DRAFT' } });
+    expect((await answer(id, 0)).status).toBe(404);
+  });
+
+  it('refuses a locked skill with 409', async () => {
+    const { tree } = await setup();
+    const locked = tree.second.content[0];
+    await prisma.lessonCheckpoint.create({
+      data: { contentId: locked.id, prompt: 'Q?', options: ['a', 'b', 'c', 'd'], answerIndex: 0 },
+    });
+    expect((await answer(locked.id, 0)).status).toBe(409);
+  });
+
+  it('pays 2 XP once for a correct first answer and grades the rest for free', async () => {
+    const { user, id } = await setup();
+    const res = await answer(id, 2);
+    expect(await res.json()).toMatchObject({ correct: true, answerIndex: 2, explanation: 'Because c.', xp: 2 });
+    expect((await (await answer(id, 2)).json()).xp).toBe(0);
+    expect((await (await answer(id, 0)).json()).correct).toBe(false);
+    expect(await xpOf(user.id)).toBe(2);
+    const stored = await prisma.checkpointAnswer.findMany({ where: { userId: user.id } });
+    expect(stored).toHaveLength(1);
+    expect(stored[0].chosenIndex).toBe(2);
+  });
+
+  it('pays nothing for a wrong first answer, and a later correct one still pays nothing', async () => {
+    const { user, id } = await setup();
+    expect((await (await answer(id, 0)).json()).xp).toBe(0);
+    expect(await (await answer(id, 2)).json()).toMatchObject({ correct: true, xp: 0 });
+    expect(await xpOf(user.id)).toBe(0);
+  });
+
+  it('pays once when first answers arrive together', async () => {
+    const { user, id } = await setup();
+    const results = await Promise.all([answer(id, 2), answer(id, 2), answer(id, 2)]);
+    const paid = (await Promise.all(results.map((r) => r.json()))).map((b) => b.xp);
+    expect(paid.filter((x) => x === 2)).toHaveLength(1);
+    expect(await xpOf(user.id)).toBe(2);
+  });
+
+  it('serves the stored answer back, and only to its owner', async () => {
+    const { id } = await setup();
+    await answer(id, 1);
+    const get = () => checkpointRoute.GET(new Request('http://localhost/x'), ctx(id));
+    expect(await (await get()).json()).toMatchObject({
+      answer: { chosenIndex: 1, correct: false, answerIndex: 2 },
+    });
+    signInAs(await createUser());
+    expect(await (await get()).json()).toEqual({ answer: null });
+  });
+
+  it('keeps the answer out of the page payload', async () => {
+    const { tree } = await setup();
+    const node = await readNode(null, tree.first.slug, tree.tree.slug);
+    const json = JSON.stringify(node.lessons);
+    expect(json).toContain('Q?');
+    expect(json).not.toContain('answerIndex');
+    expect(json).not.toContain('Because c.');
+    expect(json).not.toContain('The model answer');
+    expect(node.lessons[0].explainPrompt).toBe('Explain it');
+  });
+});
+
+describe('POST /api/lessons/[id]/explain', () => {
+  it('refuses a signed-out caller and a bad body', async () => {
+    const { id } = await setup();
+    expect((await explain(id, { text: '', gotIt: true })).status).toBe(400);
+    expect((await explain(id, { text: '   ', gotIt: true })).status).toBe(400);
+    expect((await explain(id, { text: 'x'.repeat(201), gotIt: true })).status).toBe(400);
+    expect((await explain(id, { text: 'x', gotIt: 'yes' })).status).toBe(400);
+    expect((await explain(id, { text: 'x', gotIt: true, xp: 5 })).status).toBe(400);
+    signOut();
+    expect((await explain(id, { text: 'x', gotIt: true })).status).toBe(401);
+  });
+
+  it('answers 404 for a draft, a lesson without a model answer and an unknown id', async () => {
+    const { tree, id } = await setup();
+    expect((await explain(tree.first.content[1].id, { text: 'x', gotIt: true })).status).toBe(404);
+    expect((await explain('nope', { text: 'x', gotIt: true })).status).toBe(404);
+    await prisma.learningContent.update({ where: { id }, data: { status: 'DRAFT' } });
+    expect((await explain(id, { text: 'x', gotIt: true })).status).toBe(404);
+  });
+
+  it('refuses a locked skill with 409', async () => {
+    const { tree } = await setup();
+    const locked = tree.second.content[0];
+    await prisma.learningContent.update({ where: { id: locked.id }, data: { modelAnswer: 'm' } });
+    expect((await explain(locked.id, { text: 'x', gotIt: true })).status).toBe(409);
+  });
+
+  it('reveals the model answer and pays 2 XP once, even when posted twice', async () => {
+    const { user, id } = await setup();
+    const first = await explain(id, { text: '  my words ', gotIt: true });
+    expect(await first.json()).toMatchObject({ modelAnswer: 'The model answer', xp: 2 });
+    expect((await (await explain(id, { text: 'again', gotIt: true })).json()).xp).toBe(0);
+    expect(await xpOf(user.id)).toBe(2);
+    const saved = await prisma.lessonExplanation.findFirstOrThrow({ where: { userId: user.id } });
+    expect(saved.text).toBe('again');
+  });
+
+  it('pays once for parallel posts', async () => {
+    const { user, id } = await setup();
+    await Promise.all([1, 2, 3].map(() => explain(id, { text: 'x', gotIt: true })));
+    expect(await xpOf(user.id)).toBe(2);
+  });
+
+  it('pays nothing for "not yet", then 2 for a later "I got it"', async () => {
+    const { user, id } = await setup();
+    expect((await (await explain(id, { text: 'x', gotIt: false })).json()).xp).toBe(0);
+    expect(await xpOf(user.id)).toBe(0);
+    expect((await (await explain(id, { text: 'x', gotIt: true })).json()).xp).toBe(2);
+  });
+});

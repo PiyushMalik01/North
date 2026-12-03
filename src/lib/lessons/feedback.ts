@@ -12,12 +12,14 @@ export interface LessonFeedbackDTO {
  * read can see (findNode, the same rule readNode uses). A locked node still
  * counts, because learners may read ahead.
  */
-async function requireVisibleLesson(contentId: string): Promise<void> {
+export async function requireVisibleLesson(contentId: string) {
   const lesson = await prisma.learningContent.findFirst({
     where: { id: contentId, status: 'PUBLISHED' },
-    select: { skillId: true },
+    select: { id: true, skillId: true, modelAnswer: true },
   });
-  if (!lesson || !(await findNode(lesson.skillId))) throw notFound('Lesson not found');
+  const skill = lesson ? await findNode(lesson.skillId) : null;
+  if (!lesson || !skill) throw notFound('Lesson not found');
+  return { ...lesson, skill };
 }
 
 export async function readFeedback(
