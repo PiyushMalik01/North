@@ -55,7 +55,7 @@ describe('question bank', () => {
     });
 
     it('contains no em dash', () => {
-      expect(JSON.stringify(set)).not.toContain('—');
+      expect(JSON.stringify(set)).not.toContain(String.fromCharCode(8212));
     });
   });
 });
