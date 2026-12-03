@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { getConnectionStatus, setGenerationSettings, ALLOWED_MODELS } from '@/lib/ai/config';
 import { requireAdmin } from '@/lib/api/guard';
-import { route, readJson, badRequest } from '@/lib/api/errors';
+import { route, readJson } from '@/lib/api/errors';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,12 +24,7 @@ export const PATCH = route(async (req: Request) => {
   await requireAdmin();
   const patch = patchSchema.parse(await readJson(req));
 
-  try {
-    await setGenerationSettings(patch);
-  } catch (err) {
-    // setGenerationSettings only throws on validation it owns.
-    throw badRequest(err instanceof Error ? err.message : 'Invalid settings');
-  }
+  await setGenerationSettings(patch);
 
   return NextResponse.json(await getConnectionStatus());
 });

@@ -1,3 +1,4 @@
+import { badRequest } from '@/lib/api/errors';
 import { prisma } from '@/lib/prisma';
 import { decrypt, encrypt, isEncryptionConfigured } from '@/lib/crypto/secrets';
 
@@ -177,12 +178,12 @@ export async function setGenerationSettings(patch: {
 }): Promise<void> {
   const update: WritablePatch = {};
   if (patch.model !== undefined) {
-    if (!isAllowedModel(patch.model)) throw new Error(`Unsupported model: ${patch.model}`);
+    if (!isAllowedModel(patch.model)) throw badRequest(`Unsupported model: ${patch.model}`);
     update.model = patch.model;
   }
   if (patch.temperature !== undefined) {
     if (!Number.isFinite(patch.temperature) || patch.temperature < 0 || patch.temperature > 2) {
-      throw new Error('temperature must be between 0 and 2');
+      throw badRequest('temperature must be between 0 and 2');
     }
     update.temperature = patch.temperature;
   }
