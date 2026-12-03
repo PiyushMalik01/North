@@ -131,8 +131,7 @@ export async function reviewSection(
   attemptSectionId: string,
   review: { scorePercent: number; feedback: string; confidence?: number }
 ): Promise<void> {
-  let graded: string | null = null;
-  await prisma.$transaction(async (tx) => {
+  const graded = await prisma.$transaction(async (tx) => {
     const found = await tx.attemptSection.findUnique({
       where: { id: attemptSectionId },
       select: { attempt: { select: { userId: true } } },
@@ -164,8 +163,9 @@ export async function reviewSection(
     });
     if (waiting === 0 && status === 'PENDING_REVIEW') {
       await gradeAttempt(tx, section.attemptId);
-      graded = found.attempt.userId;
+      return found.attempt.userId;
     }
+    return null;
   });
   // After the commit. Never throws.
   if (graded) await refreshAttributes(graded, new Date(), { force: true });

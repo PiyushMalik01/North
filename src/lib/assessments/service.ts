@@ -214,10 +214,9 @@ export async function submitSection(
   body: SectionBody
 ): Promise<AttemptDTO> {
   const written: { id?: string; questionId?: string; answer?: string } = {};
-  let graded = false;
   if (body.kind === 'CODING' && body.action !== 'submit') throw badRequest('Not a submission.');
   const coded = body.kind === 'CODING' ? await gradeSubmission(userId, attemptId, body) : null;
-  await prisma.$transaction(async (tx) => {
+  const graded = await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     const attempt = await loadOwned(tx, userId, attemptId);
     const section = sittable(attempt, kind);
@@ -279,17 +278,18 @@ export async function submitSection(
     const left = await tx.attemptSection.count({
       where: { attemptId, submittedAt: null },
     });
-    if (left > 0) return;
+    if (left > 0) return false;
     const waiting = await tx.attemptSection.count({ where: { attemptId, needsReview: true } });
     if (waiting > 0) {
       await tx.assessmentAttempt.update({
         where: { id: attemptId },
         data: { status: 'PENDING_REVIEW', submittedAt: now },
       });
+      return false;
     } else {
       await tx.assessmentAttempt.update({ where: { id: attemptId }, data: { submittedAt: now } });
       await gradeAttempt(tx, attemptId);
-      graded = true;
+      return true;
     }
   });
   // After the commit, so the reads do not hold the learner lock. Never throws.
