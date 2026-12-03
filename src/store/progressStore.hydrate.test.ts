@@ -29,6 +29,19 @@ describe('progress store account switch', () => {
   });
 });
 
+describe('progress store failed refresh', () => {
+  it('keeps the loaded values when a later refresh fails', async () => {
+    const first = useProgressStore.getState().hydrate('c');
+    pending[pending.length - 1](snap(70));
+    await first;
+    const again = useProgressStore.getState().hydrate('c');
+    pending[pending.length - 1](null);
+    await again;
+    const s = useProgressStore.getState();
+    expect([s.xp, s.hydrated, s.loadFailed]).toEqual([70, true, false]);
+  });
+});
+
 describe('progress store in-flight guard', () => {
   it('sends one request for a double-clicked tick', async () => {
     const { progressMutate } = await import('@/lib/platform/sync');

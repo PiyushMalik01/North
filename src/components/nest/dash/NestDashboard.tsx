@@ -84,7 +84,7 @@ function summarise(snap: ReturnType<typeof useSnapshot>): string {
   parts.push(
     snap.streak > 0
       ? `You are ${snap.streak} day${snap.streak === 1 ? '' : 's'} into a streak`
-      : 'Your streak is at zero',
+      : 'No streak running yet',
   );
   parts.push(
     `${snap.nodes.done} of ${snap.nodes.total} skills proven`,

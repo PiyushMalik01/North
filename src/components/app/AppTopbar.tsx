@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Search, CornerDownLeft, Flame, Zap } from 'lucide-react';
 import { useContentStore } from '@/store/contentStore';
 import { useProgressStore } from '@/store/progressStore';
+import { useLoadStatus } from '@/lib/dashboard/metrics';
 import { useSkillStore, primaryTree } from '@/store/skillStore';
 import { buildIndex, search, SCOPES, type SearchScope } from '@/lib/app/search';
 import { INK, PASTEL } from './ui/palette';
@@ -25,6 +26,7 @@ export function AppTopbar() {
   const courses = useContentStore((s) => s.courses);
   const roadmaps = useContentStore((s) => s.roadmaps);
   const streak = useProgressStore((s) => s.streakDays);
+  const status = useLoadStatus();
   const xp = useProgressStore((s) => s.xp);
 
   const [query, setQuery] = useState('');
@@ -202,8 +204,14 @@ export function AppTopbar() {
       <div className="hidden shrink-0 items-center gap-2 sm:flex">
         <StatusPill
           href="/halo"
-          label={`${streak} day streak`}
-          short={`${streak}`}
+          label={
+            status === 'ready'
+              ? `${streak} day streak`
+              : status === 'failed'
+                ? 'Streak not available'
+                : 'Streak loading'
+          }
+          short={status === 'ready' ? `${streak}` : '-'}
           fill={PASTEL.gold.fill}
           icon={<Flame size={14} strokeWidth={2.2} />}
         />

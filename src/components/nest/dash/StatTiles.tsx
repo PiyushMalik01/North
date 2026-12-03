@@ -79,7 +79,7 @@ function StreakTile({ snap }: { snap: Snapshot }) {
     <Tile
       fill={PASTEL.gold.fill}
       title="Streak"
-      hint="A day counts once you finish a lesson, pass an assessment or claim a quest. Miss a whole day and the streak resets to zero."
+      hint="A day counts once you finish a lesson, pass an assessment or claim a quest. A freeze covers one missed day: you earn one for every 7 days of streak and can hold 2."
       glyph={
         <svg
           className="pointer-events-none absolute -right-8 -top-7 rotate-[18deg]"
