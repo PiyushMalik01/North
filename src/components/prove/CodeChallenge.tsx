@@ -1,13 +1,15 @@
 'use client';
 
-import { useState } from 'react';
-import { Play, Lock, Loader2, Sparkles } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Play, Loader2 } from 'lucide-react';
 
 import { CodeEditor } from '@/components/shared/CodeEditor';
-import { PASTEL } from '@/components/app/ui/palette';
 import { Pills } from '@/components/app/ui/Pills';
+import { downloadFileName, saveText } from '@/lib/grader/download';
 import { LANGUAGES, LANGUAGE_IDS, type Language } from '@/lib/grader/languages';
 import type { PublicChallenge } from '@/lib/grader';
+import { CodeHistory } from './CodeHistory';
+import { CodePrompt } from './CodePrompt';
 import { CodeResult, type GradeResponse } from './CodeResult';
 
 export function CodeChallenge({
@@ -25,7 +27,31 @@ export function CodeChallenge({
   const [result, setResult] = useState<GradeResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [historyKey, setHistoryKey] = useState(0);
+  // The buffers as they are now, so a Load that resolves later checks what is there then.
+  const editsRef = useRef(edits);
+  const runningRef = useRef(false);
+
   const source = edits[language] ?? challenge.starters[language] ?? '';
+
+  function edit(lang: Language, value: string) {
+    editsRef.current = { ...editsRef.current, [lang]: value };
+    setEdits(editsRef.current);
+  }
+
+  function loadFromHistory(next: Language, loaded: string) {
+    const starter = challenge.starters[next] ?? '';
+    const current = editsRef.current[next] ?? starter;
+    const untouched = current === starter || current === loaded;
+    if (!untouched && !window.confirm(`Replace your current ${LANGUAGES[next].label} code?`)) return;
+    edit(next, loaded);
+    setLanguage(next);
+    // A result on screen may belong to a run still in flight: leave it alone.
+    if (!runningRef.current) {
+      setResult(null);
+      setError(null);
+    }
+  }
 
   function pick(next: string) {
     setLanguage(next as Language);
@@ -34,6 +60,7 @@ export function CodeChallenge({
   }
 
   async function submit() {
+    runningRef.current = true;
     setRunning(true);
     setError(null);
     setResult(null);
@@ -52,54 +79,16 @@ export function CodeChallenge({
     } catch {
       setError('Could not reach the grader. Check your connection and retry.');
     } finally {
+      runningRef.current = false;
       setRunning(false);
+      setHistoryKey((k) => k + 1);
     }
   }
 
   return (
     <div className="mx-auto flex max-w-[1180px] flex-col gap-4 p-4 lg:flex-row">
       {/* left: prompt + sample tests */}
-      <div className="lg:w-[38%] lg:min-w-[320px]">
-        <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-2)]">
-            Prove / Coding challenge
-          </p>
-          <h1 className="mt-1 text-[22px] font-bold text-[var(--ink)]">{challenge.title}</h1>
-          <p className="mt-3 whitespace-pre-line text-[13.5px] leading-[1.65] text-[var(--ink-2)]">
-            {challenge.prompt}
-          </p>
-          <div className="mt-4 flex items-center gap-2 text-[12px] text-[var(--ink-2)]">
-            <Sparkles size={14} style={{ color: PASTEL.gold.deco }} />
-            <span>{challenge.xp} XP on a full pass</span>
-          </div>
-
-          <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-2)]">
-            Sample tests
-          </p>
-          <div className="mt-2 space-y-1.5">
-            {challenge.sampleTests.map((t) => (
-              <div
-                key={t.name}
-                className="grid grid-cols-2 gap-3 rounded-lg border border-[var(--line)] bg-[var(--panel-2)] px-3 py-2 font-mono text-[12px] text-[var(--ink)]"
-              >
-                <div className="min-w-0">
-                  <p className="text-[10.5px] uppercase tracking-[0.1em] text-[var(--ink-2)]">Input</p>
-                  <pre className="whitespace-pre-wrap break-words">{t.stdin || ' '}</pre>
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[10.5px] uppercase tracking-[0.1em] text-[var(--ink-2)]">Output</p>
-                  <pre className="whitespace-pre-wrap break-words font-semibold">{t.expected || ' '}</pre>
-                </div>
-              </div>
-            ))}
-            <div className="pt-1 text-[12px] text-[var(--ink-2)]">
-              <Lock size={11} className="mb-0.5 mr-1 inline" />
-              {challenge.hiddenTestCount} hidden test
-              {challenge.hiddenTestCount === 1 ? '' : 's'} run on the server.
-            </div>
-          </div>
-        </div>
-      </div>
+      <CodePrompt challenge={challenge} />
 
       {/* right: editor + run + results */}
       <div className="min-w-0 flex-1">
@@ -117,6 +106,13 @@ export function CodeChallenge({
               <span className="font-mono text-[12px] text-[var(--ink-2)]">
                 {LANGUAGES[language].file}
               </span>
+              <button
+                type="button"
+                onClick={() => saveText(downloadFileName(challenge.id, language), source)}
+                className="rounded-full border border-[var(--line)] px-3 py-1.5 text-[13px] font-semibold text-[var(--ink)] transition hover:bg-[var(--panel-2)]"
+              >
+                Download
+              </button>
               <button
                 onClick={submit}
                 disabled={running || !gradingEnabled}
@@ -143,7 +139,7 @@ export function CodeChallenge({
             language={LANGUAGES[language].monaco}
             path={`solution/${LANGUAGES[language].file}`}
             value={source}
-            onChange={(v) => setEdits((e) => ({ ...e, [language]: v }))}
+            onChange={(v) => edit(language, v)}
           />
         </div>
 
@@ -157,6 +153,15 @@ export function CodeChallenge({
         )}
 
         {result && <CodeResult r={result} />}
+
+        {/* Practice screen only: history and download must never appear in a skill test (CodingSection). */}
+        <CodeHistory
+          challengeId={challenge.id}
+          offered={offered}
+          refreshKey={historyKey}
+          grading={running}
+          onLoad={loadFromHistory}
+        />
       </div>
     </div>
   );

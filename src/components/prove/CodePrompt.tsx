@@ -1,19 +1,29 @@
-import { Lock } from 'lucide-react';
-import { Panel, PanelTitle } from '@/components/app/ui/Panel';
+import { Lock, Sparkles } from 'lucide-react';
+
+import { PASTEL } from '@/components/app/ui/palette';
 import type { PublicChallenge } from '@/lib/grader';
 
-/** The challenge as a learner reads it: the task, then the sample tests it will be run against. */
+/** The prompt and sample tests of a coding challenge. */
 export function CodePrompt({ challenge }: { challenge: PublicChallenge }) {
   return (
-    <Panel className="space-y-3 p-5">
-      <PanelTitle>{challenge.title}</PanelTitle>
-      <p className="whitespace-pre-line break-words text-[13.5px] leading-[1.65] text-[var(--ink-2)]">
+  <div className="lg:w-[38%] lg:min-w-[320px]">
+    <div className="rounded-2xl border border-[var(--line)] bg-[var(--panel)] p-5">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--ink-2)]">
+        Prove / Coding challenge
+      </p>
+      <h1 className="mt-1 text-[22px] font-bold text-[var(--ink)]">{challenge.title}</h1>
+      <p className="mt-3 whitespace-pre-line text-[13.5px] leading-[1.65] text-[var(--ink-2)]">
         {challenge.prompt}
       </p>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-2)]">
+      <div className="mt-4 flex items-center gap-2 text-[12px] text-[var(--ink-2)]">
+        <Sparkles size={14} style={{ color: PASTEL.gold.deco }} />
+        <span>{challenge.xp} XP on a full pass</span>
+      </div>
+
+      <p className="mt-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-2)]">
         Sample tests
       </p>
-      <div className="space-y-1.5">
+      <div className="mt-2 space-y-1.5">
         {challenge.sampleTests.map((t) => (
           <div
             key={t.name}
@@ -29,12 +39,13 @@ export function CodePrompt({ challenge }: { challenge: PublicChallenge }) {
             </div>
           </div>
         ))}
+        <div className="pt-1 text-[12px] text-[var(--ink-2)]">
+          <Lock size={11} className="mb-0.5 mr-1 inline" />
+          {challenge.hiddenTestCount} hidden test
+          {challenge.hiddenTestCount === 1 ? '' : 's'} run on the server.
+        </div>
       </div>
-      <p className="text-[12px] text-[var(--ink-2)]">
-        <Lock size={11} className="mb-0.5 mr-1 inline" aria-hidden />
-        {challenge.hiddenTestCount} hidden test{challenge.hiddenTestCount === 1 ? '' : 's'} run when
-        you submit.
-      </p>
-    </Panel>
+    </div>
+  </div>
   );
 }

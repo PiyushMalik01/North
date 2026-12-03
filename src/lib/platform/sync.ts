@@ -425,3 +425,43 @@ const codeRequest = (action: 'run' | 'submit', language: Language, source: strin
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({ kind: 'CODING', action, language, source }),
 });
+
+export interface CodeSubmissionRow {
+  id: string;
+  /** Null for rows written before the language was recorded. */
+  language: string | null;
+  passed: boolean;
+  passedCount: number | null;
+  total: number | null;
+  createdAt: string;
+}
+
+async function gradeRead<T>(url: string): Promise<Outcome<T>> {
+  try {
+    const res = await fetch(url);
+    if (res.ok) return { ok: true, value: (await res.json()) as T };
+    return {
+      ok: false,
+      kind: res.status === 401 ? 'unauthorized' : res.status === 404 ? 'notfound' : 'error',
+      message: await messageFrom(res, 'Could not load your submissions.'),
+      status: res.status,
+    };
+  } catch {
+    return { ok: false, kind: 'error', message: 'You may be offline.', status: 0 };
+  }
+}
+
+/** The learner's own earlier submissions for a challenge, newest first. */
+export async function fetchCodeHistory(challengeId: string): Promise<Outcome<CodeSubmissionRow[]>> {
+  const out = await gradeRead<{ submissions: CodeSubmissionRow[] }>(
+    `/api/grade/history?challengeId=${encodeURIComponent(challengeId)}`
+  );
+  return out.ok ? { ok: true, value: out.value.submissions } : out;
+}
+
+/** One earlier submission with its source. */
+export function fetchCodeSubmission(
+  id: string
+): Promise<Outcome<CodeSubmissionRow & { source: string }>> {
+  return gradeRead(`/api/grade/history/${encodeURIComponent(id)}`);
+}
