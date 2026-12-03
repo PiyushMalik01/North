@@ -369,3 +369,34 @@ export async function newestPrompt(learner: Learner, kind: string): Promise<{ pa
     return rows[0];
   });
 }
+
+/**
+ * Gives some answer to the practice card on screen, by keyboard, whatever its kind.
+ * It stops at sending the answer: a confidence (echo) or the verdict comes after.
+ */
+export async function answerCard(page: Page): Promise<void> {
+  const group = page.getByRole('group', { name: 'Current card', exact: true });
+  const text = await group.innerText();
+  const press = async (key: string, times: number) => {
+    for (let i = 0; i < times; i++) await page.keyboard.press(key);
+  };
+  if (/Valid or error\?/.test(text)) await press('ArrowRight', 8);
+  else if (/Does this break\?/.test(text)) {
+    await group.getByRole('button', { name: /^Fine/ }).waitFor();
+    await press('f', 1);
+  } else if (/One line has a bug/.test(text)) {
+    await press('ArrowDown', 1);
+    await press('Enter', 1);
+  } else if (/Use \d+ of these/.test(text)) {
+    const use = Number(/Use (\d+) of these/.exec(text)?.[1]);
+    await group.getByRole('list', { name: 'Lines to place' }).getByRole('button').first().focus();
+    await press('Enter', use);
+    await group.getByRole('button', { name: 'Check my order' }).click();
+  } else if (/Call \d+ of|Choose a lane/.test(text)) {
+    await press('1', 5);
+    if (/Choose a lane/.test(text)) await group.getByRole('button', { name: 'Check my answers' }).click();
+  } else if (/pattern match it|Tick every/.test(text)) {
+    if (/Tick every/.test(text)) await group.getByRole('button', { name: 'Check my answers' }).click();
+    else await press('m', 16);
+  } else await press('1', 1);
+}

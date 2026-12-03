@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
+  answerCard,
   createLearners,
   expectNoSidewaysScroll,
   forgetLearners,
@@ -26,14 +27,13 @@ async function learnerWithPractice(page: Page, count = 3): Promise<Learner> {
 }
 
 const card = (page: Page) => page.getByRole('group', { name: 'Current card', exact: true });
-const options = (page: Page) => card(page).getByRole('list').getByRole('button');
 const sureGroup = (page: Page) => card(page).getByRole('group', { name: 'How sure are you?' });
 const verdict = (page: Page) => page.getByRole('status').filter({ hasText: /^(Right|Not quite)/ });
 
 /** Answer the card on screen by keyboard alone, then move on with Enter. */
 async function playCard(page: Page): Promise<void> {
-  await expect(options(page).first()).toBeVisible();
-  await page.keyboard.press('1');
+  await expect(card(page)).toBeVisible();
+  await answerCard(page);
   // An echo asks for a confidence first; a quiz goes straight to the verdict.
   await sureGroup(page).or(verdict(page)).first().waitFor();
   if ((await verdict(page).count()) === 0) await page.keyboard.press('s');
@@ -49,7 +49,7 @@ test('a learner plays a short Stack to the recap by keyboard', async ({ page }) 
 
   const recap = page.getByText('aaj ka ho gaya');
   for (;;) {
-    await options(page).first().or(recap).first().waitFor();
+    await card(page).or(recap).first().waitFor();
     if ((await recap.count()) > 0) break;
     await playCard(page);
   }
@@ -60,7 +60,7 @@ test('a learner plays a short Stack to the recap by keyboard', async ({ page }) 
   // A finished Stack shows its recap again, and no card.
   await page.reload();
   await expect(page.getByText('aaj ka ho gaya')).toBeVisible();
-  await expect(options(page)).toHaveCount(0);
+  await expect(card(page)).toHaveCount(0);
 });
 
 test('a reload in the middle resumes at the same card and the dashboard shows the progress', async ({ page }) => {
@@ -74,7 +74,7 @@ test('a reload in the middle resumes at the same card and the dashboard shows th
   await expect(page.getByText(/Card 2 of \d+/)).toBeVisible();
   await page.reload();
   await expect(page.getByText(/Card 2 of \d+/)).toBeVisible();
-  await expect(options(page).first()).toBeVisible();
+  await expect(card(page)).toBeVisible();
 
   await page.goto('/dashboard');
   await expect(page.getByText(/^1 of \d+$/)).toBeVisible();
@@ -94,19 +94,19 @@ test('calm mode hides the clock', async ({ page }) => {
   await expect(page.getByRole('switch', { name: 'Calm mode' })).toBeChecked();
 
   await page.goto('/spark/stack');
-  await expect(options(page).first()).toBeVisible();
+  await expect(card(page)).toBeVisible();
   await expect(page.getByTestId('clock')).toHaveCount(0);
 });
 
 test('a failed answer keeps the choice and offers a retry', async ({ page }) => {
   await learnerWithPractice(page);
   await page.goto('/spark/stack');
-  await expect(options(page).first()).toBeVisible();
+  await expect(card(page)).toBeVisible();
   let fail = true;
   await page.route('**/api/play/prompts/*', (route) =>
     fail && route.request().postData()?.includes('answer') ? route.abort() : route.continue()
   );
-  await page.keyboard.press('1');
+  await answerCard(page);
   await sureGroup(page).or(page.getByRole('alert').filter({ hasText: 'Could not' })).first().waitFor();
   if (await sureGroup(page).count()) await page.keyboard.press('s');
   await expect(page.getByRole('alert').filter({ hasText: 'no answer from the server' })).toBeVisible();
