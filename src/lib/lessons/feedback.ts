@@ -1,5 +1,6 @@
 import { notFound } from '@/lib/api/errors';
 import { prisma } from '@/lib/prisma';
+import { findNode } from '@/lib/skills/service';
 
 export interface LessonFeedbackDTO {
   helpful: boolean;
@@ -7,20 +8,16 @@ export interface LessonFeedbackDTO {
 }
 
 /**
- * A lesson the user may react to: published, on a live skill in a published
- * tree. The same visibility the skill page uses. A locked skill still counts,
- * because learners may read ahead.
+ * A lesson the user may react to: published, on a node the signed-in skill
+ * read can see (findNode, the same rule readNode uses). A locked node still
+ * counts, because learners may read ahead.
  */
 async function requireVisibleLesson(contentId: string): Promise<void> {
   const lesson = await prisma.learningContent.findFirst({
-    where: {
-      id: contentId,
-      status: 'PUBLISHED',
-      skill: { retiredAt: null, tree: { published: true } },
-    },
-    select: { id: true },
+    where: { id: contentId, status: 'PUBLISHED' },
+    select: { skillId: true },
   });
-  if (!lesson) throw notFound('Lesson not found');
+  if (!lesson || !(await findNode(lesson.skillId))) throw notFound('Lesson not found');
 }
 
 export async function readFeedback(
