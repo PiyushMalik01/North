@@ -16,6 +16,7 @@ import { EmptyState } from '@/components/app/ui/EmptyState';
 import { CourseTile, topicHue } from './CourseTile';
 import { SkillMap } from './SkillMap';
 import { TraceRail } from './TraceRail';
+import { RecommendedPanel } from './RecommendedPanel';
 import type { Roadmap } from '@/data/platform/content';
 
 /**
@@ -48,6 +49,7 @@ export function TraceView() {
       <PageHeader zone="trace" title="Your skill path" lead={lead} />
       <ZoneTabs />
 
+      {tab !== 'courses' && <RecommendedPanel />}
       {tab === 'roadmaps' && <Roadmaps />}
       {tab === 'courses' && <Library snap={snap} />}
       {tab === 'map' && <SkillMap />}

@@ -3,7 +3,9 @@
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Clock3 } from 'lucide-react';
-import type { Snapshot } from '@/lib/dashboard/metrics';
+import type { NextStep as Step, Snapshot } from '@/lib/dashboard/metrics';
+import { cn } from '@/lib/utils';
+import { useRecommendations } from '@/lib/recommend/useRecommendations';
 import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
 
 /**
@@ -14,7 +16,17 @@ import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
  */
 export function NextStep({ snap }: { snap: Snapshot }) {
   const reduce = useReducedMotion();
-  const step = snap.nextStep;
+  const { data, loaded } = useRecommendations();
+  const top = data?.recommendations[0];
+  // The server's pick wins; the browser's guess is only the fallback.
+  const step: Step = top
+    ? {
+        title: `${top.state === 'in-progress' ? 'Continue' : 'Start'} ${top.name}`,
+        why: top.reason,
+        href: `/skills/${top.slug}`,
+        cta: top.state === 'in-progress' ? 'Continue' : 'Open the skill',
+      }
+    : snap.nextStep;
 
   return (
     <motion.div
@@ -36,7 +48,13 @@ export function NextStep({ snap }: { snap: Snapshot }) {
         <path d="M50 0 L58 42 L100 50 L58 58 L50 100 L42 58 L0 50 L42 42 Z" />
       </svg>
 
-      <div className="relative flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      {/* Hidden, not removed, until the server answers: the card keeps its size and never shows one step then another. */}
+      <div
+        className={cn(
+          'relative flex flex-wrap items-end justify-between gap-x-6 gap-y-4',
+          !loaded && 'invisible'
+        )}
+      >
         <div className="min-w-0 max-w-[46ch]">
           <p
             className="text-[10px] font-bold uppercase tracking-[0.14em]"
