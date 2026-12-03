@@ -23,11 +23,13 @@ export const GET = route(async (req: Request) => {
   return NextResponse.json(await listCommunities(me.id, q || undefined));
 });
 
+type Tx = Prisma.TransactionClient;
+
 /** A free slug for `name`: the plain one, or with a short random suffix. */
-async function freeSlug(name: string): Promise<string> {
+async function freeSlug(tx: Tx, name: string): Promise<string> {
   const base = slugify(name).slice(0, 50);
   let slug = base;
-  while (await prisma.community.findUnique({ where: { slug }, select: { id: true } })) {
+  while (await tx.community.findUnique({ where: { slug }, select: { id: true } })) {
     slug = `${base}-${Math.random().toString(36).slice(2, 6)}`;
   }
   return slug;
@@ -45,18 +47,24 @@ export const POST = route(async (req: Request) => {
     if (!college) throw badRequest('Add your college to your profile first');
   }
 
-  const taken = await prisma.$queryRaw<{ id: string }[]>(
-    Prisma.sql`SELECT id FROM "Community" WHERE lower(regexp_replace(name, '[[:space:]]+', '', 'g')) = ${nameKey(input.name)} LIMIT 1`
-  );
-  if (taken.length > 0) throw conflict('A community with that name already exists');
+  // The locks serialise creates of the same name (and of names that share a
+  // slug), so the duplicate check, the slug lookup and the insert cannot
+  // interleave. Sorted, so two creates always take them in the same order.
+  const created = await prisma.$transaction(async (tx) => {
+    for (const key of [nameKey(input.name), slugify(input.name)].sort()) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`community:${key}`}))`;
+    }
+    const taken = await tx.$queryRaw<{ id: string }[]>(
+      Prisma.sql`SELECT id FROM "Community" WHERE lower(regexp_replace(name, '[[:space:]]+', '', 'g')) = ${nameKey(input.name)} LIMIT 1`
+    );
+    if (taken.length > 0) throw conflict('A community with that name already exists');
+    // Counted once the request is valid and the name is free, so a typo or a
+    // duplicate does not spend the quota.
+    await enforce(`community:${me.id}`, 3, DAY_MS);
 
-  // Counted only once the request is valid, so a typo does not spend the quota.
-  await enforce(`community:${me.id}`, 3, DAY_MS);
-
-  try {
-    const created = await prisma.community.create({
+    return tx.community.create({
       data: {
-        slug: await freeSlug(input.name),
+        slug: await freeSlug(tx, input.name),
         name: input.name,
         description: input.description,
         college,
@@ -64,22 +72,18 @@ export const POST = route(async (req: Request) => {
         members: { create: { userId: me.id } },
       },
     });
-    const dto: CommunityDTO = {
-      id: created.id,
-      slug: created.slug,
-      name: created.name,
-      description: created.description,
-      college: created.college,
-      owned: true,
-      memberCount: 1,
-      postCount: 0,
-      joined: true,
-    };
-    return NextResponse.json(dto, { status: 201 });
-  } catch (err) {
-    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-      throw conflict('That community was just created, try again');
-    }
-    throw err;
-  }
+  });
+
+  const dto: CommunityDTO = {
+    id: created.id,
+    slug: created.slug,
+    name: created.name,
+    description: created.description,
+    college: created.college,
+    owned: true,
+    memberCount: 1,
+    postCount: 0,
+    joined: true,
+  };
+  return NextResponse.json(dto, { status: 201 });
 });
