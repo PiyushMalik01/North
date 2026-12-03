@@ -40,6 +40,15 @@ describe('skill tree seed', () => {
     expect(capstone.prerequisites).toHaveLength(7);
   });
 
+  it('labels note lessons with a body as North and everything else as curated', async () => {
+    await seedSkills(prisma);
+    const notes = curriculum
+      .flatMap((s) => s.lessons)
+      .filter((l) => l.kind === 'note' && l.body).length;
+    expect(await prisma.learningContent.count({ where: { origin: 'NORTH' } })).toBe(notes);
+    expect(await prisma.learningContent.count({ where: { status: 'DRAFT' } })).toBe(0);
+  });
+
   it('changes nothing when it runs a second time', async () => {
     await seedSkills(prisma);
     const first = await counts();
