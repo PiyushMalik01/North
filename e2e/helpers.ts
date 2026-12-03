@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Browser, type Page } from '@playwright/test';
 import { Client } from 'pg';
 
 /** Seeded accounts. See `prisma/seeds/users.ts` and the SEED_ variables. */
@@ -105,4 +105,77 @@ export async function forgetStudentAttempts(): Promise<void> {
   } finally {
     await client.end();
   }
+}
+
+export interface Learner {
+  id: string;
+  email: string;
+  name: string;
+}
+
+async function withDb<T>(run: (db: Client) => Promise<T>): Promise<T> {
+  const db = new Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  try {
+    return await run(db);
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * Fresh, onboarded learners with the seeded student's password. `tag` makes the
+ * ids, emails and names unique to one test, so a crashed or repeated run never
+ * touches another's rows. Each name is one distinct word plus the tag, so a
+ * search for the whole name finds exactly that learner.
+ */
+export async function createLearners(tag: string, words: string[]): Promise<Learner[]> {
+  const learners = words.map((word) => ({
+    id: `e2e-${word.toLowerCase()}-${tag}`,
+    email: `e2e-${word.toLowerCase()}-${tag}@north.dev`,
+    name: `${word} ${tag}`,
+  }));
+  await withDb(async (db) => {
+    for (const l of learners) {
+      await db.query(
+        `INSERT INTO "User" (id, email, name, password, "updatedAt")
+         SELECT $1, $2, $3, password, now() FROM "User" WHERE email = $4`,
+        [l.id, l.email, l.name, STUDENT_EMAIL]
+      );
+      await db.query(
+        `INSERT INTO "UserProfile" (id, "userId", "onboardingCompleted", "updatedAt") VALUES ($1, $1, true, now())`,
+        [l.id]
+      );
+    }
+  });
+  return learners;
+}
+
+/** Removes the learners, everything of theirs the huddle keeps, and their rate limit windows. */
+export async function forgetLearners(learners: Learner[]): Promise<void> {
+  const ids = learners.map((l) => l.id);
+  await withDb(async (db) => {
+    // A community or group outlives its owner (the owner is set to null), so delete them first.
+    await db.query('DELETE FROM "Community" WHERE "ownerId" = ANY($1)', [ids]);
+    await db.query(
+      `DELETE FROM "Thread" WHERE "ownerId" = ANY($1)
+         OR id IN (SELECT "threadId" FROM "ThreadParticipant" WHERE "userId" = ANY($1))`,
+      [ids]
+    );
+    await db.query('DELETE FROM "User" WHERE id = ANY($1)', [ids]);
+    for (const id of ids) await db.query('DELETE FROM "RateLimitWindow" WHERE key LIKE $1', [`%:${id}`]);
+    // Sign-ins are counted per email and per caller address; every test signs in a few times from this one address.
+    await db.query('DELETE FROM "RateLimitWindow" WHERE key = ANY($1) OR key LIKE $2', [
+      learners.map((l) => `signin:e:${l.email}`),
+      'signin:ip:%',
+    ]);
+  });
+}
+
+/** A second browser session for another learner, at the same width as the test's page. */
+export async function learnerPage(browser: Browser, like: Page, email: string): Promise<Page> {
+  const context = await browser.newContext({ viewport: like.viewportSize() });
+  const page = await context.newPage();
+  await signIn(page, email);
+  return page;
 }
