@@ -180,3 +180,72 @@ export async function learnerPage(browser: Browser, like: Page, email: string): 
   await signIn(page, email);
   return page;
 }
+
+/**
+ * A community owned by `owner` that every learner in `members` has joined.
+ * `forgetLearners` removes it with its posts, comments and reports.
+ */
+export async function seedCommunity(owner: Learner, members: Learner[], name: string): Promise<string> {
+  const id = `e2e-community-${owner.id}`;
+  await withDb(async (db) => {
+    await db.query(
+      `INSERT INTO "Community" (id, slug, name, description, "ownerId") VALUES ($1, $2, $3, 'A community made by a browser test.', $4)`,
+      [id, name.toLowerCase().replace(/\s+/g, '-'), name, owner.id]
+    );
+    for (const m of members) {
+      await db.query(`INSERT INTO "Membership" (id, "userId", "communityId") VALUES ($1, $2, $3)`, [
+        `e2e-member-${m.id}`,
+        m.id,
+        id,
+      ]);
+    }
+  });
+  return id;
+}
+
+/** A post by `author` in a community made by `seedCommunity`. Returns its id. */
+export async function seedPost(communityId: string, author: Learner, title: string, body: string): Promise<string> {
+  const id = `e2e-post-${author.id}-${Math.random().toString(36).slice(2, 8)}`;
+  await withDb((db) =>
+    db.query(`INSERT INTO "Post" (id, "communityId", "authorId", title, body) VALUES ($1, $2, $3, $4, $5)`, [
+      id,
+      communityId,
+      author.id,
+      title,
+      body,
+    ])
+  );
+  return id;
+}
+
+export async function seedComment(postId: string, author: Learner, body: string): Promise<string> {
+  const id = `e2e-comment-${author.id}-${Math.random().toString(36).slice(2, 8)}`;
+  await withDb((db) =>
+    db.query(`INSERT INTO "Comment" (id, "postId", "authorId", body) VALUES ($1, $2, $3, $4)`, [
+      id,
+      postId,
+      author.id,
+      body,
+    ])
+  );
+  return id;
+}
+
+/** An automatic report, as the first pass files it: no reporter, and a note. */
+export async function seedAutoReport(postId: string, note: string): Promise<void> {
+  await withDb((db) =>
+    db.query(
+      `INSERT INTO "Report" (id, "postId", reason, note) VALUES ($1, $2, 'SPAM', $3)`,
+      [`e2e-report-${postId}`, postId, note]
+    )
+  );
+}
+
+export async function socialPoints(learner: Learner): Promise<number> {
+  return withDb(async (db) => {
+    const { rows } = await db.query<{ socialPoints: number }>(`SELECT "socialPoints" FROM "User" WHERE id = $1`, [
+      learner.id,
+    ]);
+    return rows[0].socialPoints;
+  });
+}
