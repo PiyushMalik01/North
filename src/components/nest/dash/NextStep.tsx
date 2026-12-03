@@ -9,7 +9,7 @@ import { useRecommendations } from '@/lib/recommend/useRecommendations';
 import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
 
 /**
- * "Your next move" — the one card that answers the question a student actually
+ * "Your next move" - the one card that answers the question a student actually
  * arrives with. It replaced a decorative sentence ("about 40 minutes from your
  * next unlock") that was true of nobody; the target, the reason and the time
  * cost are all computed from where this learner actually is.

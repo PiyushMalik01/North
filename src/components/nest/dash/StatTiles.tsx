@@ -7,20 +7,26 @@ import { Stat } from '@/components/app/ui/Stat';
 import { Meter } from '@/components/app/ui/Meter';
 import { Explain } from '@/components/app/ui/Explain';
 import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
-import { formatMinutes, type Snapshot } from '@/lib/dashboard/metrics';
+import { formatMinutes, useLoadStatus, type Snapshot } from '@/lib/dashboard/metrics';
 
 /**
  * The four dashboard tiles, each answering one question and nothing else:
  *
- *   consistency — am I showing up?        (streak)
- *   volume      — how much did I do?      (this week, vs last week)
- *   progress    — how far along am I?     (skill path)
- *   standing    — what have I earned?     (level)
+ *   consistency - am I showing up?        (streak)
+ *   volume      - how much did I do?      (this week, vs last week)
+ *   progress    - how far along am I?     (skill path)
+ *   standing    - what have I earned?     (level)
  *
  * The old tiles were four hardcoded groups of three figures. Every number here
  * comes from the snapshot, and anything a first-time reader could misread
  * carries a one-sentence explanation.
  */
+/** A figure, or a dash until the learner's progress has actually loaded. */
+function useFigure() {
+  const ready = useLoadStatus() === 'ready';
+  return <T,>(value: T): T | '-' => (ready ? value : '-');
+}
+
 export function StatTiles({ snap }: { snap: Snapshot }) {
   return (
     <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -65,6 +71,7 @@ function Tile({
 /* ── consistency ──────────────────────────────────────────────────────────── */
 
 function StreakTile({ snap }: { snap: Snapshot }) {
+  const fig = useFigure();
   const reduce = useReducedMotion();
   const max = Math.max(1, ...snap.week.map((d) => d.day.xp));
 
@@ -88,12 +95,12 @@ function StreakTile({ snap }: { snap: Snapshot }) {
     >
       <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
         <Stat
-          value={snap.streak}
+          value={fig(snap.streak)}
           unit={snap.streak === 1 ? 'day' : 'days'}
           label="Running now"
         />
-        <Stat value={snap.bestStreak} unit="days" label="Your best" />
-        <Stat value={`${snap.weekActiveDays}/7`} label="Days this week" />
+        <Stat value={fig(snap.bestStreak)} unit="days" label="Your best" />
+        <Stat value={fig(`${snap.weekActiveDays}/7`)} label="Days this week" />
       </div>
 
       {/* one bar per day of the last seven, today last */}
@@ -113,7 +120,7 @@ function StreakTile({ snap }: { snap: Snapshot }) {
                 initial={reduce ? false : { height: 6 }}
                 animate={{ height: h }}
                 transition={{ type: 'spring', stiffness: 260, damping: 26, delay: i * 0.03 }}
-                title={`${label} — ${day.xp} xp`}
+                title={`${label} - ${day.xp} xp`}
               />
               <span
                 className="text-[10px] font-bold"
@@ -128,7 +135,7 @@ function StreakTile({ snap }: { snap: Snapshot }) {
       <p className="mt-2 text-[11px] font-medium" style={{ color: inkAlpha(0.5) }}>
         {snap.activeToday
           ? 'Today is logged. The streak holds.'
-          : 'Nothing logged today yet — bar height is XP earned.'}
+          : 'Nothing logged today yet - bar height is XP earned.'}
       </p>
     </Tile>
   );
@@ -144,6 +151,7 @@ function delta(now: number, before: number): { text: string; up: boolean } | nul
 }
 
 function WeekTile({ snap }: { snap: Snapshot }) {
+  const fig = useFigure();
   const reduce = useReducedMotion();
   const d = delta(snap.weekTotal.xp, snap.prevWeekTotal.xp);
   const points = snap.week.map((w) => w.day.xp);
@@ -177,9 +185,9 @@ function WeekTile({ snap }: { snap: Snapshot }) {
       }
     >
       <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
-        <Stat value={snap.weekTotal.xp} unit="xp" label="Earned" />
-        <Stat value={snap.weekTotal.materials} label="Lessons done" />
-        <Stat value={formatMinutes(snap.weekTotal.minutes)} label="Time studied" />
+        <Stat value={fig(snap.weekTotal.xp)} unit="xp" label="Earned" />
+        <Stat value={fig(snap.weekTotal.materials)} label="Lessons done" />
+        <Stat value={fig(formatMinutes(snap.weekTotal.minutes))} label="Time studied" />
       </div>
 
       <div className="relative mt-4">
@@ -216,6 +224,7 @@ function WeekTile({ snap }: { snap: Snapshot }) {
 /* ── progress ─────────────────────────────────────────────────────────────── */
 
 function PathTile({ snap }: { snap: Snapshot }) {
+  const fig = useFigure();
   return (
     <Tile
       fill={PASTEL.mint.fill}
@@ -235,9 +244,9 @@ function PathTile({ snap }: { snap: Snapshot }) {
       }
     >
       <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
-        <Stat value={snap.nodes.done} unit={`of ${snap.nodes.total}`} label="Skills proven" />
-        <Stat value={snap.nodes.available.length} label="Open to you now" />
-        <Stat value={snap.branches.length} label="Branches" />
+        <Stat value={fig(snap.nodes.done)} unit={`of ${fig(snap.nodes.total)}`} label="Skills proven" />
+        <Stat value={fig(snap.nodes.available.length)} label="Open to you now" />
+        <Stat value={fig(snap.branches.length)} label="Branches" />
       </div>
 
       <div className="mt-4">
@@ -245,7 +254,7 @@ function PathTile({ snap }: { snap: Snapshot }) {
           value={snap.nodes.pct}
           on="ink"
           label="Whole path"
-          caption={`${snap.nodes.pct}% complete`}
+          caption={fig(`${snap.nodes.pct}% complete`)}
         />
       </div>
 
@@ -277,11 +286,12 @@ function PathTile({ snap }: { snap: Snapshot }) {
 /* ── standing ─────────────────────────────────────────────────────────────── */
 
 function LevelTile({ snap }: { snap: Snapshot }) {
+  const fig = useFigure();
   return (
     <Tile
       fill={PASTEL.blue.fill}
       title="Level"
-      hint="Every 500 XP is one level. XP comes from lessons, assessments and quests — there is no way to earn it without finishing something."
+      hint="Every 500 XP is one level. XP comes from lessons, assessments and quests - there is no way to earn it without finishing something."
       glyph={
         <svg
           className="pointer-events-none absolute -bottom-10 -right-7 rotate-[14deg]"
@@ -296,9 +306,9 @@ function LevelTile({ snap }: { snap: Snapshot }) {
       }
     >
       <div className="mt-4 flex flex-wrap gap-x-6 gap-y-3">
-        <Stat value={snap.level} label="Level" />
-        <Stat value={snap.xp.toLocaleString()} unit="xp" label="Earned in total" />
-        <Stat value={snap.proves.passed} unit={`of ${snap.proves.total}`} label="Skill tests passed" />
+        <Stat value={fig(snap.level)} label="Level" />
+        <Stat value={fig(snap.xp.toLocaleString())} unit="xp" label="Earned in total" />
+        <Stat value={fig(snap.proves.passed)} unit={`of ${fig(snap.proves.total)}`} label="Skill tests passed" />
       </div>
 
       <div className="mt-4">
@@ -306,15 +316,17 @@ function LevelTile({ snap }: { snap: Snapshot }) {
           value={snap.levelPct}
           on="ink"
           label={`Level ${snap.level} → ${snap.level + 1}`}
-          caption={`${snap.xpToNext} xp to go`}
+          caption={fig(`${snap.xpToNext} xp to go`)}
         />
       </div>
 
       <p className="mt-3 flex items-center gap-1.5 text-[11.5px] font-semibold" style={{ color: inkAlpha(0.62) }}>
         <Flame size={12} strokeWidth={2.3} />
-        {snap.questsReady > 0
-          ? `${snap.questsReady} quest${snap.questsReady > 1 ? 's' : ''} ready to claim`
-          : `${snap.questXpAvailable} xp sitting in open quests`}
+        {fig(
+          snap.questsReady > 0
+            ? `${snap.questsReady} quest${snap.questsReady > 1 ? 's' : ''} ready to claim`
+            : `${snap.questXpAvailable} xp sitting in open quests`,
+        )}
       </p>
     </Tile>
   );

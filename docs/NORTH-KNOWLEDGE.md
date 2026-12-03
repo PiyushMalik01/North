@@ -13,7 +13,7 @@ Updated 2026-12-03 for "Section 3 - code runner and coding section" (pull reques
 Sections 2, 4, 6, 7, 9, 10, 11 and 13 reflect that work; section 16 summarises it.
 Section 15 is a snapshot of the end of section 2 and still describes the state at that time.
 Updated 2026-12-03 for "Section 4 - profile, onboarding, recommender" (pull requests #36 to #39, #47, #48 and #50).
-Sections 4, 6, 7, 8, 10 and 11 reflect that work; section 17 summarises it.
+Sections 4, 6, 7, 8, 10 and 11 reflect that work, and items 45 to 52 of section 11 are its known gaps.
 
 Companion documents: `GOALS.md` (roadmap), `audit/2026-08-22-audit-and-fix-plan.md` (the August audit), `demo/demo-script.md` (demo walkthrough), `brand/lexicon.md` (vocabulary).
 
@@ -445,10 +445,10 @@ Coding challenges now name their skill, but a coding challenge does not complete
 The coverage and per-area figures below were measured on 2026-12-01 and have not been re-measured.
 Test counts were measured again on 2026-12-03, after section 3.
 
-- Unit tests: 40 files, 496 tests, all passing (`npm test`).
+- Unit tests: 42 files, 502 tests, all passing (`npm test`).
 - Database tests (`npm run test:db`): 31 files, 239 tests, all passing, run against a throwaway database.
   Several runs at once deadlock on the shared test database, so give each run its own `TEST_DATABASE_URL`.
-- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 14 tests in 7 spec files, each run at a desktop width and at 400 px, so 28 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more.
+- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 15 tests in 8 spec files, each run at a desktop width and at 400 px, so 30 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more.
   They only run against a local database.
   The Section 4 file is `e2e/profile-recommender.spec.ts` (details and avatar, a claimed skill, the recommender and the plan); the onboarding gate has `e2e/onboarding-gate.spec.ts`.
 - Runner tests (`npm run test:runner`): 22 tests in `src/lib/grader/piston.runner.test.ts`, against a real Piston: each of the 3 challenges solved in all 5 languages, and 7 more (wrong answer, infinite loop, compile error, Java compile error, runtime error, no network, huge output).
@@ -747,38 +747,3 @@ A pull request on one of those branches has no Vercel check; CI on GitHub Action
 **Known gaps.**
 See section 11, items 1 and 39 to 44.
 
----
-
-## 17. Section 4: profile, onboarding, recommender (2026-12-03)
-
-Merged to `main` on 2026-12-03 as pull requests #36 to #39, #47 and #48 (the browser tests and these notes close the section).
-
-**Profile details.**
-Migration `20261205000000_profile_details` adds the optional personal details, the avatar, the weekly hours, the saved track and the placement columns (section 4).
-`PATCH /api/profile` validates each field, and the "Personal details" panel in Settings saves them on their own.
-
-**Avatar builder.**
-`src/lib/avatar/parts.ts` is the list of parts and options; the server validates against it, and the profile stores a description, never an image.
-`src/components/avatar/BuiltAvatar.tsx` draws it as an SVG, in the Settings panel and the app rail.
-
-**Recommender and saved track.**
-Rules in section 7 ("Recommender, plan and placement"); endpoints in section 6.
-The dashboard "Your next move" card shows the top pick, and `/trace` has the "Recommended for you" and "My track" panels.
-
-**Known skills and placement check.**
-Learners can say which skills they know and at what level, in onboarding and in Settings.
-For a claimed skill the skill page offers a five-question check; a pass clears the skill as a prerequisite and pays no XP (sections 4 and 7).
-
-**The plan.**
-"Your plan" on `/trace` cuts what is left into 1, 3 and 6 month columns from the learner's weekly hours, and changing the hours updates the sentence above the columns.
-
-**Onboarding.**
-The personality steps are optional, each part is written only when answered, answers are prefilled on a retake, and `?step=` opens a step.
-The gate sends an unfinished learner to onboarding (section 8).
-
-**Tests.**
-Unit tests for the ranker, the plan, the placement token, the avatar parts and the onboarding derivation; database tests for each handler; browser tests in `e2e/profile-recommender.spec.ts` (details and avatar saved and shown after a reload, a claimed skill and the "prove it" offer, a recommendation added to the track and shown as the next move, the plan following the hours) and `e2e/onboarding-gate.spec.ts`.
-The placement check is not sat in the browser, because its daily limits would make a browser run flaky; it has handler tests.
-
-**Known gaps.**
-See section 11, items 45 to 52.

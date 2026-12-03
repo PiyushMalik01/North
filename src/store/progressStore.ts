@@ -72,6 +72,8 @@ interface ProgressState extends ServerProgress, LocalProgress {
   ownerId: string | null;
   loading: boolean;
   hydrated: boolean;
+  /** The last load came back empty-handed; cleared when a retry starts. */
+  loadFailed: boolean;
 
   /** Pull the server snapshot for `userId`. Clears local state first if the
    *  persisted data belongs to a different account - otherwise one person's
@@ -133,6 +135,7 @@ export const useProgressStore = create<ProgressState>()(
         ownerId: null,
         loading: false,
         hydrated: false,
+        loadFailed: false,
 
         hydrate: async (userId) => {
           const { ownerId, loading } = get();
@@ -143,6 +146,7 @@ export const useProgressStore = create<ProgressState>()(
 
           set({
             loading: true,
+            loadFailed: false,
             // A different account is signing in on this browser - neither the
             // persisted local-only state nor the old server values are theirs.
             ...(ownerId && ownerId !== userId ? { ...EMPTY_SERVER, ...EMPTY_LOCAL, hydrated: false } : {}),
@@ -155,6 +159,7 @@ export const useProgressStore = create<ProgressState>()(
             ...(snapshot ? applySnapshot(snapshot) : {}),
             loading: false,
             hydrated: !!snapshot,
+            loadFailed: !snapshot,
           });
         },
 
@@ -162,7 +167,7 @@ export const useProgressStore = create<ProgressState>()(
 
         clear: () => {
           epoch++;
-          set({ ...EMPTY_SERVER, ...EMPTY_LOCAL, ownerId: null, loading: false, hydrated: false });
+          set({ ...EMPTY_SERVER, ...EMPTY_LOCAL, ownerId: null, loading: false, hydrated: false, loadFailed: false });
         },
 
         toggleMaterial: async (materialId) => {
