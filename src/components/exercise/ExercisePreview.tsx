@@ -64,8 +64,9 @@ export function ExercisePreview({ slug, files, className }: ExercisePreviewProps
         void rebuild();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    // Capture phase: the editor handles Ctrl+Enter itself and would otherwise swallow it.
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [rebuild]);
 
   // Only the preview's own window is listened to; the sandbox gives it an opaque origin, so the window is the check.
