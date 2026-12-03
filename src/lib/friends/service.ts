@@ -37,10 +37,10 @@ export async function lockPair(tx: Db, a: string, b: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`friend:${lowId}:${highId}`}))`;
 }
 
-const personSelect = { id: true, name: true, profile: { select: { avatar: true } } } as const;
+export const personSelect = { id: true, name: true, profile: { select: { avatar: true } } } as const;
 type PersonRow = Prisma.UserGetPayload<{ select: typeof personSelect }>;
 
-const person = (u: PersonRow): FriendPerson => ({
+export const person = (u: PersonRow): FriendPerson => ({
   id: u.id,
   name: u.name?.trim() || 'Learner',
   avatar: u.profile?.avatar ? resolveAvatar(u.profile.avatar) : null,
