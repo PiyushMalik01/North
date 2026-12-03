@@ -27,16 +27,13 @@ const RANGES: PillOption[] = [
 ];
 
 /** What a board's number counts, true for that metric and range. */
-function unit(metric: BoardMetric, range: BoardRange, n: number): string {
-  if (metric === 'mastery') return range === 'all' ? 'Aura' : 'points this week';
-  if (metric === 'consistency') {
-    const days = n === 1 ? 'day' : 'days';
-    return range === 'all' ? `${days} best streak` : `${days} active this week`;
-  }
-  return range === 'all' ? 'contribution points' : 'points this week';
+function unit(metric: BoardMetric, range: BoardRange): string {
+  if (metric === 'mastery') return range === 'all' ? 'Aura' : 'Points this week';
+  if (metric === 'consistency') return range === 'all' ? 'Longest streak, in days' : 'Days active this week';
+  return range === 'all' ? 'Contribution points' : 'Points this week';
 }
 
-function Row({ row, metric, range }: { row: BoardRow; metric: BoardMetric; range: BoardRange }) {
+function Row({ row, unitLabel }: { row: BoardRow; unitLabel: string }) {
   return (
     <li
       className={cn(
@@ -53,9 +50,8 @@ function Row({ row, metric, range }: { row: BoardRow; metric: BoardMetric; range
           <span aria-label={`${row.streak} day streak`}>{row.streak}</span>
         </span>
       )}
-      <span className="shrink-0 text-right text-[13px] font-bold tabular-nums text-[var(--ink)]">
+      <span className="shrink-0 text-right text-[13px] font-bold tabular-nums text-[var(--ink)]" aria-label={`${row.value} ${unitLabel}`}>
         {row.value}
-        <span className="block text-[10.5px] font-medium text-[var(--ink-2)]">{unit(metric, range, row.value)}</span>
       </span>
     </li>
   );
@@ -83,6 +79,7 @@ function Notice({ board }: { board: BoardResponse }) {
 function BoardList({ board }: { board: BoardResponse }) {
   const { scope, metric, range, rows, me } = board;
   const noCollege = scope === 'college' && board.college === null;
+  const label = unit(metric, range);
   const alone = scope === 'friends' && rows.length === 1 && rows[0].you;
   return (
     <div className="flex flex-col gap-3">
@@ -93,17 +90,18 @@ function BoardList({ board }: { board: BoardResponse }) {
       {!noCollege && rows.length === 0 && (
         <p className="py-6 text-center text-[13px] text-[var(--ink-2)]">Nobody is on this board yet.</p>
       )}
+      {(rows.length > 0 || me) && <p className="px-3 text-right text-[11px] font-medium text-[var(--ink-2)]">{label}</p>}
       {rows.length > 0 && (
         <ol className="flex flex-col gap-1">
           {rows.map((r) => (
-            <Row key={r.id} row={r} metric={metric} range={range} />
+            <Row key={r.id} row={r} unitLabel={label} />
           ))}
         </ol>
       )}
       {me && (
         <div className="border-t border-[var(--line)] pt-2">
           <ol>
-            <Row row={me} metric={metric} range={range} />
+            <Row row={me} unitLabel={label} />
           </ol>
         </div>
       )}
@@ -128,7 +126,7 @@ export default function BoardsPanel({ refreshKey }: { refreshKey: number }) {
 
   return (
     <Panel as="section">
-      <PanelTitle>Leaderboard</PanelTitle>
+      <PanelTitle>Standings</PanelTitle>
       <div className="mt-3 flex flex-col gap-2">
         <Pills options={SCOPES} value={scope} onChange={(v) => setScope(v as BoardScope)} layoutId="perch-scope" ariaLabel="Who to compare with" />
         <Pills options={METRICS} value={metric} onChange={(v) => setMetric(v as BoardMetric)} layoutId="perch-metric" ariaLabel="What to compare" />

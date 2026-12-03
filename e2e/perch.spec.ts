@@ -1,5 +1,5 @@
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import { createLearners, expectNoSidewaysScroll, forgetLearners, learnerPage, signIn, watchErrors, type Learner } from './helpers';
+import { createLearners, expectNoSidewaysScroll, forgetLearners, learnerPage, signIn, STUDENT_EMAIL, watchErrors, type Learner } from './helpers';
 
 const tag = () => Math.random().toString(36).slice(2, 8);
 
@@ -15,21 +15,22 @@ async function shot(page: Page, info: TestInfo, state: string): Promise<void> {
 }
 
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
-const board = (page: Page) => page.getByRole('heading', { name: 'Leaderboard' }).locator('xpath=ancestor::section[1]');
+const board = (page: Page) => page.getByRole('heading', { name: 'Standings' }).locator('xpath=ancestor::section[1]');
 const sure = (page: Page, name: string) => page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
 
 test('the three boards load for the seeded student, and the pills switch the board', async ({ page }, info) => {
   const errors = watchErrors(page);
+  await signIn(page, STUDENT_EMAIL);
   await page.goto('/perch');
   await expect(board(page).getByText('You', { exact: true }).first()).toBeVisible();
-  await expect(board(page).getByText('points this week').first()).toBeVisible();
+  await expect(board(page).getByText('Points this week').first()).toBeVisible();
   await shot(page, info, 'friends');
 
   await tab(page, 'Consistency').click();
   await tab(page, 'All time').click();
-  await expect(board(page).getByText(/best streak/).first()).toBeVisible();
+  await expect(board(page).getByText(/Longest streak/).first()).toBeVisible();
   await tab(page, 'Contribution').click();
-  await expect(board(page).getByText('contribution points').first()).toBeVisible();
+  await expect(board(page).getByText('Contribution points').first()).toBeVisible();
   await tab(page, 'Mastery').click();
   await expect(board(page).getByText('Aura').first()).toBeVisible();
 

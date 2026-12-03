@@ -1,6 +1,5 @@
 'use client';
 
-import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -9,6 +8,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { BTN_QUIET, BTN_SOLID } from './parts';
 
 export interface Confirm {
   title: string;
@@ -29,22 +29,23 @@ export function ConfirmDialog({
 }) {
   return (
     <Dialog open={!!confirm} onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent showCloseButton={false}>
+      <DialogContent showCloseButton={false} className="napp bg-[var(--panel)] text-[var(--ink)] ring-[var(--line-2)]">
         <DialogHeader>
           <DialogTitle>{confirm?.title}</DialogTitle>
           <DialogDescription>{confirm?.body}</DialogDescription>
         </DialogHeader>
-        <DialogFooter>
-          <Button variant="outline" className="h-10" disabled={busy} onClick={onClose}>
+        <DialogFooter className="border-[var(--line)] bg-[var(--panel-2)]">
+          <button type="button" className={BTN_QUIET} disabled={busy} onClick={onClose}>
             Cancel
-          </Button>
-          <Button
-            className="h-10"
+          </button>
+          <button
+            type="button"
+            className={BTN_SOLID}
             disabled={busy}
             onClick={() => void confirm?.run().then(onClose)}
           >
             {confirm?.label}
-          </Button>
+          </button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
