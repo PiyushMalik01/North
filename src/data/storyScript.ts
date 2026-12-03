@@ -4,7 +4,7 @@
  * Images are the optimized WebP exports in /public/images/story.
  */
 
-export interface KenBurns {
+interface KenBurns {
   scale: number; // end scale (starts at 1)
   x: number; // end x drift, % of frame
   y: number; // end y drift, % of frame

@@ -17,7 +17,7 @@ import type { SkillTreeDTO } from '@/lib/skills/types';
  */
 
 /** The tree every learner follows today. Subject trees join it later. */
-export const PRIMARY_TREE_SLUG = 'web-development';
+const PRIMARY_TREE_SLUG = 'web-development';
 
 /** Counts requests and sign-outs, so a late response can tell it is stale. */
 let generation = 0;

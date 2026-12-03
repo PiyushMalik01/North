@@ -11,7 +11,7 @@
  * `lib/platform/gleam-rules.ts` evaluates these against real progress.
  */
 
-export type GleamRule =
+type GleamRule =
   | { kind: 'nodes'; count: number }
   | { kind: 'streak'; days: number }
   | { kind: 'xp'; amount: number }

@@ -30,7 +30,7 @@ export type { AttributeKey };
  * streak, and no badges, because that is true.
  */
 
-export interface ServerProgress {
+interface ServerProgress {
   xp: number;
   level: number;
   xpIntoLevel: number;

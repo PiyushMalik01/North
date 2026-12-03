@@ -16,7 +16,7 @@ export interface Company {
   openRoles: number;
 }
 
-export interface SkillDemand {
+interface SkillDemand {
   skill: string;
   demand: number; // 0–100
   trend: 'up' | 'flat' | 'down';
