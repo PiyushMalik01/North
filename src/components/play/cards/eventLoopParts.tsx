@@ -38,6 +38,7 @@ export function FallingCalls({ calls, locked, onDone }: { calls: Call[]; locked:
     if (finished || locked) return;
     const t0 = performance.now();
     let raf = 0;
+    if (chip.current) chip.current.style.top = '0';
     const frame = () => {
       const p = Math.min(1, (performance.now() - t0) / FALL_MS);
       // One write per frame, straight to the element: the fall never re-renders the card.
@@ -66,8 +67,11 @@ export function FallingCalls({ calls, locked, onDone }: { calls: Call[]; locked:
 
   return (
     <div className="mt-3">
-      <p className="text-[13px] text-[var(--ink-2)]">
-        {finished ? 'All calls have landed.' : `Call ${at + 1} of ${calls.length}. Pick its lane before it lands (keys 1, 2, 3).`}
+      {/* The one live region: each call is announced once, as it starts to fall. */}
+      <p role="status" className="text-[13px] text-[var(--ink-2)]">
+        {finished
+          ? 'All calls have landed.'
+          : `Call ${at + 1} of ${calls.length}: ${calls[at].label}. Pick its lane before it lands (keys 1, 2, 3).`}
       </p>
       <div className="relative mt-2">
         <div className="grid grid-cols-3 gap-2">
@@ -80,8 +84,7 @@ export function FallingCalls({ calls, locked, onDone }: { calls: Call[]; locked:
         {!finished && (
           <div
             ref={chip}
-            key={at}
-            role="status"
+            aria-hidden
             className="pointer-events-none absolute inset-x-1 top-0 flex h-12 items-center justify-center overflow-hidden rounded-[10px] bg-[var(--active)] px-2 text-center font-mono text-[12.5px] font-bold text-[var(--active-fg)]"
           >
             <span className="truncate">{calls[at].label}</span>

@@ -90,12 +90,13 @@ function ChoiceCard({ payload, locked, reveal, onRespond, echo }: CardProps & { 
                   'border-[var(--line)] bg-[var(--panel-2)] not-aria-disabled:hover:border-[var(--active)]',
                   picked === i && 'border-[var(--active)] ring-2 ring-[var(--active)]',
                   right && 'border-[var(--active)] bg-[var(--active)] text-[var(--active-fg)]',
-                  wrong && 'line-through opacity-70'
+                  wrong && 'opacity-70'
                 )}
               >
                 <span className="mt-px text-[12px] font-bold opacity-70">{i + 1}</span>
                 <span className="min-w-0 break-words">{option}</span>
                 {right && <span className="ml-auto text-[12px] font-bold">Right answer</span>}
+                {wrong && <span className="ml-auto text-[12px] font-bold">Your pick</span>}
               </button>
             </li>
           );

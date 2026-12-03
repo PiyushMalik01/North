@@ -11,14 +11,18 @@ function subscribe(onChange: () => void) {
   return () => m.removeEventListener('change', onChange);
 }
 
-/** The calm layout: asked for by the learner, or implied by reduced motion. */
-export function useCalm(calm: boolean): boolean {
-  const reduced = useSyncExternalStore(
+/** True when the learner's system asks for less motion. */
+export function useReducedMotion(): boolean {
+  return useSyncExternalStore(
     subscribe,
     () => window.matchMedia(QUERY).matches,
     () => false
   );
-  return calm || reduced;
+}
+
+/** The calm layout: asked for by the learner, or implied by reduced motion. */
+export function useCalm(calm: boolean): boolean {
+  return useReducedMotion() || calm;
 }
 
 /**

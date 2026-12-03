@@ -8,6 +8,9 @@ import { useCalm, useCardKeys } from './hooks';
 import { CardTitle, CodeBlock, PRIMARY, read } from './parts';
 import type { CardProps } from './types';
 
+// A long line wraps: sideways scrolling would fight the swipe.
+const WRAP = 'overflow-x-hidden whitespace-pre-wrap break-all';
+
 /** Far enough to count as a swipe, in pixels. */
 const SWIPE_PX = 70;
 
@@ -84,7 +87,7 @@ export function SwipeSortCard({ payload, calm, locked, reveal, onRespond }: Card
             }}
             className={cn('mt-3 touch-pan-y select-none', !still && 'cursor-grab')}
           >
-            <CodeBlock code={line.code} label={`Line ${at + 1}`} />
+            <CodeBlock code={line.code} label={`Line ${at + 1}`} className={WRAP} />
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button type="button" aria-disabled={busy} onClick={() => say(false)} className={cn(PRIMARY, 'flex items-center justify-center gap-2')}>
@@ -103,7 +106,7 @@ export function SwipeSortCard({ payload, calm, locked, reveal, onRespond }: Card
             const mine = said[l.id];
             return (
               <li key={l.id}>
-                <CodeBlock code={card.lines.find((c) => c.id === l.id)?.code ?? ''} label={`Line ${i + 1}`} className="mt-0" />
+                <CodeBlock code={card.lines.find((c) => c.id === l.id)?.code ?? ''} label={`Line ${i + 1}`} className={cn(WRAP, 'mt-0')} />
                 <p className="mt-1.5 text-[13px] text-[var(--ink-2)]">
                   <span className="font-bold text-[var(--ink)]">{l.valid ? 'Valid' : 'Error'}.</span>{' '}
                   {mine === undefined ? 'You did not answer this line. ' : mine === l.valid ? 'You got it. ' : 'You said the opposite. '}

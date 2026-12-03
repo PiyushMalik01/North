@@ -86,12 +86,13 @@ export function OptionButton({ index, label, picked, right, wrong, locked, onPic
         'border-[var(--line)] bg-[var(--panel-2)] not-aria-disabled:hover:border-[var(--active)]',
         picked && 'border-[var(--active)] ring-2 ring-[var(--active)]',
         right && 'border-[var(--active)] bg-[var(--active)] text-[var(--active-fg)]',
-        wrong && 'line-through opacity-70'
+        wrong && 'opacity-70'
       )}
     >
       <span className="mt-px text-[12px] font-bold opacity-70">{index + 1}</span>
       <span className="min-w-0 break-words">{label}</span>
       {right && <span className="ml-auto text-[12px] font-bold">Right answer</span>}
+      {wrong && <span className="ml-auto shrink-0 text-[12px] font-bold">Your pick</span>}
     </button>
   );
 }
