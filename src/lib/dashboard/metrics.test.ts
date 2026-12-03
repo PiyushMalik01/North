@@ -34,6 +34,8 @@ function tree(states: Record<string, NodeState> = {}): SkillTreeDTO {
       cleared: state === 'done',
       lessonsDone: state === 'in-progress' ? 1 : 0,
       lessonsTotal: 3,
+      placed: false,
+      claimedLevel: null,
     };
   };
   const nodes = [

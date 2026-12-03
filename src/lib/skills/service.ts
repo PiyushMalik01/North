@@ -91,9 +91,13 @@ const toGraph = (node: NodeRow): GraphNode => ({
 });
 
 /** What the database has recorded about one learner, for these nodes. */
-async function readFacts(db: Db, userId: string | null, nodeIds: string[]): Promise<LearnerFacts> {
+async function readFacts(
+  db: Db,
+  userId: string | null,
+  nodeIds: string[]
+): Promise<LearnerFacts & { claimed: ReadonlyMap<string, SkillDifficulty> }> {
   // A signed-out visitor has no facts: the tree reads as untouched.
-  if (!userId) return NO_FACTS;
+  if (!userId) return { ...NO_FACTS, claimed: new Map() };
   const [lessons, progress] = await Promise.all([
     db.userContentProgress.findMany({
       where: { userId, content: { skillId: { in: nodeIds } } },
@@ -101,13 +105,17 @@ async function readFacts(db: Db, userId: string | null, nodeIds: string[]): Prom
     }),
     db.userSkillProgress.findMany({
       where: { userId, skillId: { in: nodeIds } },
-      select: { skillId: true, startedAt: true, completedAt: true },
+      select: { skillId: true, startedAt: true, completedAt: true, placedAt: true, claimedLevel: true },
     }),
   ]);
   return {
     completedLessonIds: new Set(lessons.map((l) => l.contentId)),
     startedNodeIds: new Set(progress.filter((p) => p.startedAt).map((p) => p.skillId)),
     doneNodeIds: new Set(progress.filter((p) => p.completedAt).map((p) => p.skillId)),
+    placedNodeIds: new Set(progress.filter((p) => p.placedAt).map((p) => p.skillId)),
+    claimed: new Map(
+      progress.flatMap((p) => (p.claimedLevel ? [[p.skillId, DIFFICULTY[p.claimedLevel]] as const] : []))
+    ),
   };
 }
 
@@ -115,7 +123,8 @@ function summarise(
   node: NodeRow,
   standing: NodeStanding,
   tier: number,
-  active: ReadonlySet<string>
+  active: ReadonlySet<string>,
+  facts: LearnerFacts & { claimed: ReadonlyMap<string, SkillDifficulty> }
 ): SkillNodeSummary {
   return {
     id: node.id,
@@ -132,6 +141,8 @@ function summarise(
     cleared: standing.cleared,
     lessonsDone: standing.lessonsDone,
     lessonsTotal: standing.lessonsTotal,
+    placed: facts.placedNodeIds?.has(node.id) ?? false,
+    claimedLevel: facts.claimed.get(node.id) ?? null,
   };
 }
 
@@ -162,7 +173,7 @@ async function standingsFor(db: Db, userId: string | null, treeIds: string[]) {
     const tiers = computeTiers(graph);
     const active = new Set(own.map((r) => r.id));
     const summaries = own.map((r) =>
-      summarise(r, standings.get(r.id)!, tiers.get(r.id) ?? 0, active)
+      summarise(r, standings.get(r.id)!, tiers.get(r.id) ?? 0, active, facts)
     );
     byTree.set(treeId, summaries);
     for (const summary of summaries) byId.set(summary.id, summary);
