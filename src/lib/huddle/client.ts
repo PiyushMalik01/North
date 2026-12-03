@@ -39,6 +39,7 @@ export async function apiSend<T>(
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   if (!res.ok) throw await toError(res, `Request failed (${res.status})`);
+  if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
 }
 

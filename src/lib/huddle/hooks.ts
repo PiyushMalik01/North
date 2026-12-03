@@ -29,7 +29,7 @@ type VoteInput = { postId?: string; commentId?: string; value: number };
 // ─── Queries ──────────────────────────────────────────────
 
 export function useMe() {
-  return useQuery({ queryKey: qk.me, queryFn: () => apiGet<MeDTO>('/api/huddle/me'), staleTime: Infinity });
+  return useQuery({ queryKey: qk.me, queryFn: () => apiGet<MeDTO>('/api/huddle/me'), staleTime: 60_000 });
 }
 
 export function useCommunities(q = '') {
@@ -51,7 +51,7 @@ export function useMembership() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ communitySlug, join }: { communitySlug: string; join: boolean }) =>
-      apiSend<CommunityDTO[]>(
+      apiSend<void>(
         `/api/huddle/communities/${encodeURIComponent(communitySlug)}/membership`,
         join ? 'POST' : 'DELETE'
       ),

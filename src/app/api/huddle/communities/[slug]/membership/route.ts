@@ -1,7 +1,5 @@
-import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/huddle/session';
-import { listCommunities } from '@/lib/huddle/communities';
 import { route, notFound } from '@/lib/api/errors';
 import { enforce } from '@/lib/api/rate-limit';
 
@@ -26,7 +24,7 @@ export const POST = route(async (_req: Request, ctx: Ctx) => {
     update: {},
   });
 
-  return NextResponse.json(await listCommunities(me.id));
+  return new Response(null, { status: 204 });
 });
 
 /** Leave a community. Posts and comments already written stay. */
@@ -38,5 +36,5 @@ export const DELETE = route(async (_req: Request, ctx: Ctx) => {
     where: { userId: me.id, communityId: community.id },
   });
 
-  return NextResponse.json(await listCommunities(me.id));
+  return new Response(null, { status: 204 });
 });

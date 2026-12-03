@@ -33,10 +33,6 @@ export const sendMessageSchema = z.object({
 
 export const readSchema = z.object({ messageId: id });
 
-export const membershipSchema = z.object({
-  communitySlug: z.string().min(1).max(64),
-});
-
 export const createCommunitySchema = z.object({
   name: z.string().trim().min(3).max(50),
   description: z.string().trim().min(1).max(300),
