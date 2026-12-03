@@ -50,6 +50,25 @@ describe('applyActivity', () => {
     expect(profile.xp).toBe(80);
   });
 
+  it('keeps the streak for a zero-XP action but not for an un-tick', async () => {
+    const user = await createUser();
+    await apply(user.id, 10);
+    const past = new Date(Date.now() - 86_400_000);
+    await prisma.userProfile.update({
+      where: { userId: user.id },
+      data: { dayStreak: 5, lastActiveDate: past },
+    });
+
+    await apply(user.id, -10);
+    const undone = await prisma.userProfile.findUniqueOrThrow({ where: { userId: user.id } });
+    expect(undone.dayStreak).toBe(5);
+    expect(undone.lastActiveDate?.getTime()).toBe(past.getTime());
+
+    await apply(user.id, 0);
+    const attempted = await prisma.userProfile.findUniqueOrThrow({ where: { userId: user.id } });
+    expect(attempted.dayStreak).toBe(6);
+  });
+
   it('is what readProgress reports', async () => {
     const user = await createUser();
     await apply(user.id, 1200);

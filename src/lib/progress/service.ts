@@ -42,7 +42,8 @@ export async function lockUser(tx: Tx, userId: string): Promise<void> {
 }
 
 /**
- * Apply an XP delta, refresh the derived rank, and advance the day streak.
+ * Apply an XP delta, refresh the derived rank, and advance the day streak
+ * (unless the delta is negative).
  * XP is floored at zero in the same statement that writes it, so it can never
  * be observed negative.
  */
@@ -66,8 +67,13 @@ export async function applyActivity(
     data: {
       xp,
       rank: rankFromXp(xp),
-      dayStreak: nextStreak(profile.dayStreak, profile.lastActiveDate, now),
-      lastActiveDate: now,
+      // Taking XP back (an un-tick) is not activity, so it leaves the streak alone.
+      ...(xpDelta < 0
+        ? {}
+        : {
+            dayStreak: nextStreak(profile.dayStreak, profile.lastActiveDate, now),
+            lastActiveDate: now,
+          }),
     },
   });
 
