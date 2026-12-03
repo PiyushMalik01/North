@@ -4,7 +4,7 @@ import { GET as getRanked, POST as postRanked } from './ranked/route';
 import { POST as postIssue } from './prompts/route';
 import { POST as postPrompt } from './prompts/[id]/route';
 import { pairOf } from '@/lib/friends/service';
-import { ratingAfter } from '@/lib/play/ranked-rules';
+import { playDay } from '@/lib/play/rules';
 import { NO_PARAMS, createSkillTree, createUser, getRequest, jsonRequest } from '@/test/db/helpers';
 import { signInAs, signOut } from '@/test/db/session';
 import type { AnswerResult } from '@/lib/play/types';
@@ -132,7 +132,9 @@ describe('Ranked Set API', () => {
     expect(await prisma.nodeMemory.count()).toBe(memories);
 
     const done = await state(await read());
-    const expected = ratingAfter(1000, Array(10).fill('BEGINNER'), [...Array(7).fill(true), ...Array(3).fill(false)]);
+    // By hand: every question is beginner (900), so expected = 1 / (1 + 10^(-0.25)) = 0.64006 each.
+    // Surprise = 7 right - 10 * 0.64006 = 0.5994; times 16 is 9.59, which rounds to 10.
+    const expected = 1010;
     expect(done).toMatchObject({ state: 'done', score: 70, calledIt: true, rating: expected, ratingChange: expected - 1000, title: true, promptIds: [] });
     // A repeat of an answered card changes nothing.
     expect((await act(s.promptIds[0], { action: 'answer', response: { choice: 0 } })).status).toBe(200);
@@ -180,9 +182,8 @@ describe('Ranked Set API', () => {
     expect((await state(a)).state).toBe('open');
     const closed = await prisma.rankedEntry.findFirstOrThrow({ where: { userId: user.id } });
     expect(closed.score).toBe(30);
-    expect(closed.ratingAfter).toBe(
-      ratingAfter(1000, Array(10).fill('BEGINNER'), [true, true, true, ...Array(7).fill(false)])
-    );
+    // By hand: 3 right - 10 * 0.64006 = -3.4006; times 16 is -54.4, which rounds to -54.
+    expect(closed.ratingAfter).toBe(946);
     await read();
     expect((await prisma.rankedEntry.findFirstOrThrow({ where: { userId: user.id } })).finishedAt).toEqual(closed.finishedAt);
 
@@ -237,5 +238,51 @@ describe('Ranked Set API', () => {
     expect(s.friends).toHaveLength(1);
     expect(Object.keys(s.friends[0]).sort()).toEqual(['avatar', 'id', 'name', 'tier']);
     expect(s.friends[0]).toMatchObject({ id: friend.id, tier: 'Gold' });
+  });
+});
+
+/** An ordinary QUIZ prompt for a question, stored the way the deal does, with the right pick at index 1. */
+const ordinary = (userId: string, ref: string, extra: object = {}) =>
+  prisma.playPrompt.create({
+    data: {
+      userId, kind: 'QUIZ', ref, variant: 0, day: playDay(MONDAY), payload: {},
+      answer: { index: 1, explanation: null }, issuedAt: MONDAY, ...extra,
+    },
+  });
+const choose = async (id: string) =>
+  (await (await act(id, { action: 'answer', response: { choice: 1 } })).json()) as AnswerResult;
+
+describe('Ranked Set beside ordinary cards', () => {
+  it('leaves an ordinary card for the same question its normal XP', async () => {
+    const { user } = await learner();
+    const s = await state(await start({ predicted: 50 }));
+    await answerRanked(s.promptIds[0], true);
+    const { ref } = await prisma.playPrompt.findUniqueOrThrow({ where: { id: s.promptIds[0] } });
+    const card = await ordinary(user.id, ref);
+    expect((await choose(card.id)).xp).toBe(2);
+  });
+
+  it('keeps a long combo whole through ten ranked answers', async () => {
+    const { user } = await learner();
+    // 95 ordinary right answers, a minute apart, before the set.
+    await prisma.playPrompt.createMany({
+      data: Array.from({ length: 95 }, (_, i) => ({
+        userId: user.id, kind: 'QUIZ' as const, ref: `seed${i}`, variant: 0, day: playDay(MONDAY), payload: {},
+        answer: { index: 1, explanation: null }, issuedAt: MONDAY, correct: true, late: false,
+        answeredAt: new Date(MONDAY.getTime() - (96 - i) * 60_000),
+      })),
+    });
+    const s = await state(await start({ predicted: 50 }));
+    for (const [i, id] of s.promptIds.entries()) await answerRanked(id, i % 2 === 0);
+    // The lookback is 100 rows: ten ranked rows must not push ordinary ones out of it.
+    expect((await choose((await ordinary(user.id, 'next')).id)).combo).toBe(96);
+  });
+
+  it('rates the set from the difficulty stored at the draw', async () => {
+    const { first } = await learner();
+    const s = await state(await start({ predicted: 50 }));
+    await prisma.skillNode.update({ where: { id: first.id }, data: { difficulty: 'ADVANCED' } });
+    for (const [i, id] of s.promptIds.entries()) await answerRanked(id, i < 7);
+    expect((await state(await read())).rating).toBe(1010); // still worked out against beginner (900)
   });
 });

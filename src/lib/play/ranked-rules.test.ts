@@ -18,21 +18,21 @@ describe('rating', () => {
 
   it('moves by 16 per unit of surprise over the ten questions', () => {
     // 1000 vs beginner (900): expected 0.640; ten right adds round(16 * 3.601) = 58.
-    expect(ratingAfter(1000, ten('BEGINNER'), ten(true))).toBe(1058);
-    expect(ratingAfter(1000, ten('BEGINNER'), ten(false))).toBe(1000 - 102);
+    expect(ratingAfter(1000, ten(900), ten(true))).toBe(1058);
+    expect(ratingAfter(1000, ten(900), ten(false))).toBe(1000 - 102);
     // Equal rating and difficulty: all right is +80, all wrong -80.
-    expect(ratingAfter(1100, ten('INTERMEDIATE'), ten(true))).toBe(1180);
-    expect(ratingAfter(1100, ten('INTERMEDIATE'), ten(false))).toBe(1020);
+    expect(ratingAfter(1100, ten(1100), ten(true))).toBe(1180);
+    expect(ratingAfter(1100, ten(1100), ten(false))).toBe(1020);
   });
 
   it('mixes difficulties', () => {
-    const d = ['BEGINNER', 'ADVANCED'] as const;
+    const d = [900, 1300];
     // Expected 0.640 and 0.151: surprise -0.640 + 0.849 = 0.209, times 16 rounds to 3.
     expect(ratingAfter(1000, d, [false, true])).toBe(1003);
   });
 
   it('never goes below 0', () => {
-    expect(ratingAfter(0, ten('BEGINNER'), ten(false))).toBe(0);
+    expect(ratingAfter(0, ten(900), ten(false))).toBe(0);
   });
 });
 

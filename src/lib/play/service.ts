@@ -1,4 +1,4 @@
-import type { Prisma, PrismaClient } from '@prisma/client';
+import { Prisma, type PrismaClient } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { conflict, notFound } from '@/lib/api/errors';
 import { lockUser } from '@/lib/progress/service';
@@ -76,7 +76,13 @@ async function learnerOf(userId: string, now: Date, skillId?: string): Promise<L
   };
 }
 
-/** Refs dealt in the last 7 days, and each node's miss rate over the last 30, counted in SQL. */
+/** Rows of a Ranked Set carry a `ranked` marker in `answer`; this keeps them out of a query. */
+const notRanked = { answer: { path: ['ranked'], equals: Prisma.AnyNull } } satisfies Prisma.PlayPromptWhereInput;
+
+/**
+ * Refs dealt in the last 7 days, and each node's miss rate over the last 30, counted in SQL.
+ * Ranked prompts count here on purpose: a ranked question rests from free play for 7 days and its miss feeds the weighting.
+ */
 async function history(userId: string, now: Date) {
   const [recent, answers] = await Promise.all([
     prisma.playPrompt.groupBy({
@@ -355,7 +361,7 @@ export async function answerPrompt(
       xp = original ? (def.retryXp ?? 0) : 0;
     } else if (correct) {
       const earlier = await tx.playPrompt.count({
-        where: { userId, ref: p.ref, answeredAt: { gte: playDayStart(now) } },
+        where: { userId, ref: p.ref, answeredAt: { gte: playDayStart(now) }, ...notRanked },
       });
       xp = earlier === 0 ? def.xp : 0;
     }
@@ -392,7 +398,7 @@ type PromptRow = Prisma.PlayPromptGetPayload<object>;
 async function resultOf(tx: Tx, p: PromptRow, def: CardDef): Promise<AnswerResult> {
   const now = new Date();
   const { reveal } = def.grade(p.answer, def.response.parse(p.response));
-  const select = { answeredAt: true, correct: true, late: true, skillId: true, answer: true } as const;
+  const select = { answeredAt: true, correct: true, late: true, skillId: true } as const;
   // A deal's cards (at most 12), or the day's most recent free-play answers.
   const siblings = p.dealId
     ? await tx.playPrompt.findMany({
@@ -406,6 +412,7 @@ async function resultOf(tx: Tx, p: PromptRow, def: CardDef): Promise<AnswerResul
             userId: p.userId,
             dealId: null,
             day: p.day,
+            ...notRanked, // a ranked answer neither extends nor breaks a combo, nor shrinks the window
             answeredAt: { not: null, lte: p.answeredAt! },
           },
           orderBy: [{ answeredAt: 'desc' }, { id: 'desc' }],
@@ -413,10 +420,7 @@ async function resultOf(tx: Tx, p: PromptRow, def: CardDef): Promise<AnswerResul
           select,
         })
       ).reverse();
-  // A ranked answer neither extends nor breaks a combo.
-  const upTo = siblings.filter(
-    (s) => s.answeredAt && s.answeredAt <= p.answeredAt! && !rankedOf(s.answer)
-  );
+  const upTo = siblings.filter((s) => s.answeredAt && s.answeredAt <= p.answeredAt!);
   const result: AnswerResult = {
     correct: p.correct ?? false,
     late: p.late ?? false,

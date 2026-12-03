@@ -11,6 +11,7 @@ import {
   RANKED,
   calledItHeld,
   isCalled,
+  levelOf,
   openingRating,
   ratingAfter,
   scoreOf,
@@ -22,7 +23,7 @@ import {
 type Tx = Prisma.TransactionClient;
 type Entry = Prisma.RankedEntryGetPayload<object>;
 
-/** Finished sets read back for the title; a year of weeks is plenty. */
+/** Finished sets read back for the title. */
 const TITLE_LOOKBACK = 52;
 
 /** GET and POST /api/play/ranked. Score, calledIt and ratingChange are null until done. */
@@ -53,13 +54,8 @@ const weekOf = (now: Date): Date => playDay(periodBounds('weekly', now).start!);
 async function finalise(tx: Tx, entry: Entry, now: Date): Promise<void> {
   const prompts = await tx.playPrompt.findMany({
     where: { id: { in: entry.promptIds }, userId: entry.userId },
-    select: { skillId: true, correct: true },
+    select: { answer: true, correct: true },
   });
-  const skills = await tx.skillNode.findMany({
-    where: { id: { in: prompts.flatMap((p) => (p.skillId ? [p.skillId] : [])) } },
-    select: { id: true, difficulty: true },
-  });
-  const level = new Map(skills.map((s) => [s.id, s.difficulty]));
   const right = prompts.filter((p) => p.correct === true).length;
   await tx.rankedEntry.updateMany({
     where: { id: entry.id, finishedAt: null },
@@ -67,7 +63,7 @@ async function finalise(tx: Tx, entry: Entry, now: Date): Promise<void> {
       score: scoreOf(right),
       ratingAfter: ratingAfter(
         entry.ratingBefore,
-        prompts.map((p) => level.get(p.skillId ?? '') ?? 'BEGINNER'),
+        prompts.map((p) => levelOf(p.answer)), // stored at the draw, so a later edit cannot move it
         prompts.map((p) => p.correct === true)
       ),
       finishedAt: now,
@@ -124,7 +120,7 @@ export async function startRanked(userId: string, predicted: number): Promise<Ra
     // Practice questions only: the skill tests' bank stays unseen. shortcut: loads every eligible id, sample in SQL past thousands.
     const pool = await tx.question.findMany({
       where: { ...choiceWhere, practice: true, skillId: { in: skills.map((s) => s.skillId) } },
-      select: { id: true, skillId: true },
+      select: { id: true, skillId: true, skill: { select: { difficulty: true } } },
       orderBy: { id: 'asc' },
     });
     if (pool.length < RANKED.setSize) {
@@ -159,7 +155,11 @@ export async function startRanked(userId: string, predicted: number): Promise<Ra
           skillId: q.skillId,
           day: playDay(now),
           payload: built[i].payload,
-          answer: { ...(built[i].answer as object), ranked: entry.id },
+          answer: {
+            ...(built[i].answer as object),
+            ranked: entry.id,
+            level: RANKED.difficulty[picks[i].skill.difficulty],
+          },
           windowMs: null, // speed never changes a score
         },
         select: { id: true },
@@ -180,6 +180,7 @@ export async function readRanked(userId: string, now = new Date()): Promise<Rank
     prisma.rankedEntry.findMany({
       where: { userId, finishedAt: { not: null } },
       orderBy: { week: 'desc' },
+      // shortcut: looks at the last 52 sets, so the title lapses after a year of only under-predictions; read by SQL if that matters
       take: TITLE_LOOKBACK,
     }),
     friendIds(userId),

@@ -5,8 +5,6 @@
 
 import { dayKey, playDay, playDayStart } from '@/lib/play/rules';
 
-export type RankedDifficulty = 'BEGINNER' | 'INTERMEDIATE' | 'ADVANCED';
-
 /** Every number of the Ranked Set, in one place. */
 export const RANKED = {
   setSize: 10,
@@ -17,10 +15,8 @@ export const RANKED = {
   pointsPerAnswer: 10,
   /** "Called it": the score is within this many points of the prediction. */
   calledWithin: 5,
-  difficulty: { BEGINNER: 900, INTERMEDIATE: 1100, ADVANCED: 1300 } satisfies Record<
-    RankedDifficulty,
-    number
-  >,
+  /** A question's difficulty rating, by its skill node's difficulty. */
+  difficulty: { BEGINNER: 900, INTERMEDIATE: 1100, ADVANCED: 1300 },
 } as const;
 
 /** Best tier first. Names are placeholders. */
@@ -42,11 +38,11 @@ export const expectedResult = (rating: number, difficulty: number): number =>
 /** The rating after a set: `results[i]` answers a question rated `difficulties[i]`. Never below 0. */
 export function ratingAfter(
   rating: number,
-  difficulties: readonly RankedDifficulty[],
+  difficulties: readonly number[],
   results: readonly boolean[]
 ): number {
   const surprise = difficulties.reduce(
-    (sum, d, i) => sum + (results[i] ? 1 : 0) - expectedResult(rating, RANKED.difficulty[d]),
+    (sum, d, i) => sum + (results[i] ? 1 : 0) - expectedResult(rating, d),
     0
   );
   return Math.max(0, rating + Math.round(RANKED.kFactor * surprise));
@@ -93,6 +89,10 @@ export const rankedOf = (answer: unknown): string | null => {
   const id = (answer as { ranked?: unknown } | null)?.ranked;
   return typeof id === 'string' ? id : null;
 };
+
+/** The difficulty rating stored with a ranked prompt when the set was drawn. */
+export const levelOf = (answer: unknown): number =>
+  (answer as { level?: number } | null)?.level ?? RANKED.difficulty.BEGINNER;
 
 /** A 32-bit seed from text (FNV-1a), for the draw of a learner's week. */
 export function seedOf(text: string): number {
