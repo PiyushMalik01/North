@@ -90,7 +90,10 @@ export function signalsFromRow(r: SignalRow, streak: number): Signals {
     depth: { score: depth, evidence: r.passedTests + r.echoes },
     execution: { score: execution, evidence: r.codingSections + r.challenges },
     consistency: {
-      score: (100 * r.activeDays) / WINDOW_DAYS + Math.min(STREAK_BONUS_MAX, Math.max(0, streak)),
+      // Onboarding's own streak day is not activity: the bonus needs a real active day.
+      score:
+        (100 * r.activeDays) / WINDOW_DAYS +
+        (r.activeDays ? Math.min(STREAK_BONUS_MAX, Math.max(0, streak)) : 0),
       evidence: Math.min(WINDOW_DAYS, r.historyDays),
     },
     collaboration: {
@@ -143,7 +146,8 @@ async function readSignals(userId: string, now: Date): Promise<SignalRow> {
                 FILTER (WHERE (l."createdAt" + interval '5 hours 30 minutes')::date > t.today - ${WINDOW_DAYS}::int
                           AND (l."createdAt" + interval '5 hours 30 minutes')::date <= t.today)::int AS "activeDays",
               coalesce(t.today - min((l."createdAt" + interval '5 hours 30 minutes')::date) + 1, 0)::int AS "historyDays"
-         FROM "ActivityLog" l WHERE l."userId" = ${userId} AND l."xpEarned" > 0) act,
+         FROM "ActivityLog" l
+         WHERE l."userId" = ${userId} AND l."xpEarned" > 0 AND l.action <> 'onboarding.completed') act,
       (SELECT count(*)::int AS awards, count(*) FILTER (WHERE kind = 'CLEAR')::int AS "clearAwards"
          FROM "Award" WHERE "receiverId" = ${userId}) awards,
       (SELECT count(*)::int AS hubs
@@ -228,7 +232,11 @@ export async function refreshAttributes(
       where: {
         userId,
         onboardingCompleted: true,
-        ...(options.force ? {} : { OR: [{ attributesAt: null }, { attributesAt: { lt: dayStart } }] }),
+        // A late write from an older read is refused: `attributesAt` is when the signals were read.
+        OR: [
+          { attributesAt: null },
+          options.force ? { attributesAt: { lte: now } } : { attributesAt: { lt: dayStart } },
+        ],
       },
       data: { ...values, attributesAt: now },
     });
