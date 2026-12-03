@@ -9,7 +9,14 @@ import type {
   Roadmap,
 } from '@/data/platform/content';
 import type { ProgressSnapshot } from '@/lib/progress/shared';
-import type { SkillNodeDetail, SkillTreeDTO } from '@/lib/skills/types';
+import type {
+  KnownClaim,
+  PlacementResult,
+  PlacementStart,
+  SkillDifficulty,
+  SkillNodeDetail,
+  SkillTreeDTO,
+} from '@/lib/skills/types';
 import type { QuestDTO } from '@/lib/quests/rules';
 
 import type {
@@ -326,4 +333,58 @@ export async function submitAssessmentSection(
     { kind, action: 'submit', answers }
   );
   return out.ok ? { ok: true, value: out.value.attempt } : out;
+}
+
+// ─── Known skills and placement ───────────────────────────────────────────────
+
+/** The learner's claims, each with any placement result. */
+export async function fetchKnownClaims(): Promise<KnownClaim[] | null> {
+  const body = await getJson<{ claims: KnownClaim[] }>(`${BASE}/skills/known`);
+  return body?.claims ?? null;
+}
+
+/** Replace the learner's whole set of claims. Null when the server refuses. */
+export async function saveKnownSkills(
+  skills: { nodeId: string; level: SkillDifficulty }[]
+): Promise<KnownClaim[] | null> {
+  try {
+    const res = await fetch(`${BASE}/skills/known`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ skills }),
+    });
+    if (!res.ok) {
+      toast.error(await messageFrom(res, 'Could not save the skills you know.'));
+      return null;
+    }
+    return ((await res.json()) as { claims: KnownClaim[] }).claims;
+  } catch {
+    toast.error('Could not save the skills you know. You may be offline.');
+    return null;
+  }
+}
+
+const placementTexts = {
+  fail: 'Could not run the check.',
+  offline: 'Could not run the check. You may be offline.',
+};
+
+export function startPlacementCheck(ref: string): Promise<PlacementStart | null> {
+  return postJson<PlacementStart>(
+    `${BASE}/skills/${encodeURIComponent(ref)}/placement`,
+    { action: 'start' },
+    placementTexts
+  );
+}
+
+export function submitPlacementCheck(
+  ref: string,
+  token: string,
+  answers: (number | null)[]
+): Promise<PlacementResult | null> {
+  return postJson<PlacementResult>(
+    `${BASE}/skills/${encodeURIComponent(ref)}/placement`,
+    { action: 'submit', token, answers },
+    placementTexts
+  );
 }

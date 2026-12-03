@@ -12,6 +12,7 @@ import { Panel, PanelTitle } from '@/components/app/ui/Panel';
 import { Field, inputClass } from '@/components/settings/fields';
 import { PersonalDetailsPanel } from '@/components/settings/PersonalDetailsPanel';
 import { AvatarPanel } from '@/components/settings/AvatarPanel';
+import { KnownSkillsPanel } from '@/components/settings/KnownSkillsPanel';
 import type { UserProfileView } from '@/lib/profile/service';
 
 const YEARS = [
@@ -205,6 +206,7 @@ export function SettingsView({ profile }: { profile: UserProfileView }) {
 
       <AvatarPanel profile={saved} />
       <PersonalDetailsPanel profile={saved} />
+      <KnownSkillsPanel />
 
       <Panel className="mt-6 space-y-4">
         <PanelTitle>Privacy</PanelTitle>

@@ -4,6 +4,7 @@ import { testDatabaseUrl } from './url';
 // Must be set before anything imports `@/lib/prisma`.
 process.env.DATABASE_URL = testDatabaseUrl();
 process.env.DIRECT_URL = testDatabaseUrl();
+process.env.AUTH_SECRET ??= 'test-secret';
 
 /**
  * Handlers find the caller through `auth()`. Loading the real Auth.js module

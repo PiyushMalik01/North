@@ -35,6 +35,36 @@ export interface SkillNodeSummary {
   cleared: boolean;
   lessonsDone: number;
   lessonsTotal: number;
+  /** A placement check was passed. The node is not done: the full test still pays XP. */
+  placed: boolean;
+  /** The level the learner says they already know this at, if they said. */
+  claimedLevel: SkillDifficulty | null;
+}
+
+export interface KnownClaim {
+  nodeId: string;
+  level: SkillDifficulty;
+  /** Score of the last placement check, in percent. Null until one is taken. */
+  placementScore: number | null;
+  placed: boolean;
+}
+
+/** A question as the learner sees it: no answer, no explanation. */
+export interface PlacementQuestion {
+  id: string;
+  prompt: string;
+  options: string[];
+}
+
+export interface PlacementStart {
+  token: string;
+  questions: PlacementQuestion[];
+}
+
+export interface PlacementResult {
+  /** Only on a pass: a miss would show how close the guesses were. */
+  score: number | null;
+  passed: boolean;
 }
 
 export interface SkillTreeDTO {

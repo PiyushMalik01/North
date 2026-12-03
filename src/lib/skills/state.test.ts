@@ -21,6 +21,7 @@ const facts = (over: Partial<Record<keyof LearnerFacts, string[]>>): LearnerFact
   completedLessonIds: new Set(over.completedLessonIds),
   startedNodeIds: new Set(over.startedNodeIds),
   doneNodeIds: new Set(over.doneNodeIds),
+  placedNodeIds: new Set(over.placedNodeIds),
 });
 
 const states = (f: LearnerFacts) =>
@@ -77,6 +78,17 @@ describe('computeStandings', () => {
   it('ignores a prerequisite that is no longer part of the tree', () => {
     const tree: GraphNode[] = [{ id: 'x', prerequisiteIds: ['retired'], lessonIds: ['x1'] }];
     expect(computeStandings(tree, NO_FACTS).get('x')!.state).toBe('open');
+  });
+
+  it('clears a placed node for its dependents without marking it done', () => {
+    const standings = computeStandings(TREE, facts({ placedNodeIds: ['a'] }));
+    expect(standings.get('a')).toMatchObject({ state: 'open', cleared: true });
+    expect(standings.get('b')!.state).toBe('open');
+  });
+
+  it('never locks a placed node, whatever its prerequisites', () => {
+    const standings = computeStandings(TREE, facts({ placedNodeIds: ['d'] }));
+    expect(standings.get('d')).toMatchObject({ state: 'open', blockedBy: [] });
   });
 
   it('counts lessons', () => {

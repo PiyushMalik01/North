@@ -6,13 +6,14 @@ import { useOnboardingStore } from '@/store/onboardingStore';
 import { OnboardingProgress } from './OnboardingProgress';
 import { WelcomeStep } from './steps/WelcomeStep';
 import { CollegeStep } from './steps/CollegeStep';
+import { KnownSkillsStep } from './steps/KnownSkillsStep';
 import { FindYourLoveStep } from './steps/FindYourLoveStep';
 import { TheChoicesStep } from './steps/TheChoicesStep';
 import { NorStep } from './steps/NorStep';
 import { cn } from '@/lib/utils';
 import { ArrowLeft } from 'lucide-react';
 
-const TOTAL_STEPS = 5;
+const TOTAL_STEPS = 6;
 
 const stepVariants = {
   enter: { opacity: 0, y: 24 },
@@ -29,6 +30,7 @@ export function OnboardingWizard() {
   const steps = [
     <WelcomeStep key="welcome" onNext={handleNext} />,
     <CollegeStep key="college" onNext={handleNext} />,
+    <KnownSkillsStep key="known" onNext={handleNext} />,
     <FindYourLoveStep key="love" onNext={handleNext} />,
     <TheChoicesStep key="choices" onNext={handleNext} />,
     <NorStep key="nor" />,
