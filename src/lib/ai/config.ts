@@ -221,9 +221,15 @@ export async function getConnectionStatus(): Promise<ConnectionStatus> {
   };
 }
 
-export async function getActiveProvider(): Promise<'openai' | 'chatgpt' | null> {
-  const cfg = await readConfig();
+/** Which provider a config row selects: an API key wins over a ChatGPT login. */
+export function providerFor(
+  cfg: Pick<AIConnectionConfig, 'openaiApiKey' | 'chatgptAccessToken'>
+): 'openai' | 'chatgpt' | null {
   if (cfg.openaiApiKey) return 'openai';
   if (cfg.chatgptAccessToken) return 'chatgpt';
   return null;
+}
+
+export async function getActiveProvider(): Promise<'openai' | 'chatgpt' | null> {
+  return providerFor(await readConfig());
 }
