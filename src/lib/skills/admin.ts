@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { badRequest, notFound } from '@/lib/api/errors';
 import { wouldCreateCycle } from '@/lib/skills/state';
 import type { AdminSkillMutation } from '@/lib/skills/admin-schemas';
-import type { LessonType, SkillDifficulty, TreeKindName } from '@/lib/skills/types';
+import type { LessonOrigin, LessonType, SkillDifficulty, TreeKindName } from '@/lib/skills/types';
 
 /**
  * The skill tree as an admin edits it: every tree, published or not, and
@@ -21,6 +21,10 @@ export interface AdminLesson {
   body: string | null;
   source: string | null;
   minutes: number;
+  origin: LessonOrigin;
+  status: 'DRAFT' | 'PUBLISHED';
+  explainPrompt: string | null;
+  modelAnswer: string | null;
 }
 
 export interface AdminNode {
@@ -120,6 +124,10 @@ export async function readAdminTrees(): Promise<AdminTree[]> {
         body: c.body,
         source: c.source,
         minutes: c.minutes,
+        origin: c.origin,
+        status: c.status,
+        explainPrompt: c.explainPrompt,
+        modelAnswer: c.modelAnswer,
       })),
       learners: node._count.progress,
     })),

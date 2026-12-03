@@ -146,6 +146,7 @@ export async function seedSkills(prisma: PrismaClient): Promise<void> {
         type: CONTENT_TYPE[lesson.kind],
         url: lesson.url ?? null,
         body: lesson.body ?? null,
+        origin: lesson.kind === 'note' && lesson.body ? ('NORTH' as const) : ('CURATED' as const),
         source: lesson.source ?? null,
         minutes: lesson.estimatedMinutes,
         sortOrder: order,

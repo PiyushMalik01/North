@@ -78,12 +78,15 @@ export interface SkillTreeDTO {
   totals: { nodes: number; done: number; cleared: number };
 }
 
+export type LessonOrigin = 'CURATED' | 'NORTH' | 'AI';
+
 export interface SkillLessonDTO {
   id: string;
   title: string;
   type: LessonType;
   url: string | null;
   body: string | null;
+  origin: LessonOrigin;
   source: string | null;
   minutes: number;
   completed: boolean;
