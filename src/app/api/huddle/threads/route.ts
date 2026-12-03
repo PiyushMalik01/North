@@ -2,41 +2,30 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/huddle/session';
 import { route } from '@/lib/api/errors';
+import { toThreadDTO, threadInclude } from '@/lib/huddle/threads';
 import type { ThreadDTO } from '@/lib/huddle/types';
 
 export const GET = route(async () => {
   const me = await getCurrentUser();
 
-  const parts = await prisma.threadParticipant.findMany({
-    where: { userId: me.id },
-    include: {
-      thread: {
-        include: {
-          participants: { include: { user: { select: { id: true, name: true } } } },
-          messages: { orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: 1 },
-        },
-      },
+  const blocked = await prisma.userBlock.findMany({
+    where: { blockerId: me.id },
+    select: { blockedId: true },
+  });
+  const blockedIds = blocked.map((b) => b.blockedId);
+
+  // shortcut: the 100 most recent chats, no paging, move to a cursor when someone has more.
+  const threads = await prisma.thread.findMany({
+    where: {
+      participants: { some: { userId: me.id } },
+      // A direct chat with someone the caller blocked drops out of the list.
+      NOT: { type: 'DM', participants: { some: { userId: { in: blockedIds } } } },
     },
-    orderBy: { thread: { lastMessageAt: 'desc' } },
+    include: threadInclude,
+    orderBy: { lastMessageAt: 'desc' },
+    take: 100,
   });
 
-  const data: ThreadDTO[] = parts.map((p) => {
-    const t = p.thread;
-    const others = t.participants
-      .filter((pp) => pp.userId !== me.id)
-      .map((pp) => ({ id: pp.user.id, name: pp.user.name ?? 'anon' }));
-    const last = t.messages[0];
-    const unread = !!last && last.senderId !== me.id && p.lastReadMessageId !== last.id;
-    return {
-      id: t.id,
-      type: t.type,
-      title: t.type === 'GROUP' ? (t.name ?? 'group') : (others[0]?.name ?? 'chat'),
-      lastMessageAt: t.lastMessageAt.toISOString(),
-      preview: last?.body ?? null,
-      unread,
-      participants: others,
-    };
-  });
-
+  const data: ThreadDTO[] = threads.map((t) => toThreadDTO(t, me.id));
   return NextResponse.json(data);
 });

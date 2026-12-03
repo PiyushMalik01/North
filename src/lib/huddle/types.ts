@@ -53,6 +53,10 @@ export interface ThreadDTO {
   preview: string | null;
   unread: boolean;
   participants: HuddleUser[];
+  /** The caller started this group, so ownership passes on when they leave. */
+  owned: boolean;
+  /** The other person in a direct chat. */
+  otherUserId: string | null;
 }
 
 export interface MessageDTO {
@@ -68,4 +72,8 @@ export interface MessageDTO {
 export interface Page<T> {
   items: T[];
   nextCursor: string | null;
+}
+
+export interface PersonDTO extends HuddleUser {
+  college: string | null;
 }

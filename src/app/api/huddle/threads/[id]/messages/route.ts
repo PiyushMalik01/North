@@ -60,7 +60,7 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ id: stri
 
   const { body, clientId } = sendMessageSchema.parse(await readJson(req));
 
-  // Send, bump the thread, and advance the sender's read marker atomically —
+  // Send, bump the thread, and advance the sender's read marker atomically -
   // a partial write left the thread list showing a stale preview.
   const msg = await prisma.$transaction(async (tx) => {
     const created = await tx.message.create({

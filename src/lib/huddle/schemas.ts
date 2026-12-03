@@ -102,3 +102,23 @@ export function olderThan(cursor: Cursor | null) {
     ],
   };
 }
+
+// --- Chats and blocks ---
+
+export const userSearchSchema = z.object({ q: z.string().trim().min(2).max(50) });
+
+export const startThreadSchema = z
+  .object({
+    userIds: z
+      .array(id)
+      .min(1)
+      .max(11)
+      .refine((ids) => new Set(ids).size === ids.length, { message: 'Pick each person once' }),
+    name: z.string().trim().min(1).max(60).optional(),
+  })
+  .refine((v) => v.userIds.length === 1 || !!v.name, {
+    message: 'A group needs a name',
+    path: ['name'],
+  });
+
+export const blockSchema = z.object({ userId: id });
