@@ -1,7 +1,8 @@
-# Local development database only. Nothing here is used in production or CI.
+# Local development services only. Nothing here is used in production or CI.
 #
-#   npm run db:up      start Postgres on localhost:5433
-#   npm run db:down    stop it (data is kept in the north_pgdata volume)
+#   npm run db:up       start Postgres on localhost:5433
+#   npm run runner:up   start the Piston code runner on localhost:2000 and install its languages
+#   npm run db:down     stop everything (data is kept in the named volumes)
 #
 # Port 5433 is used so it does not collide with a Postgres already on 5432.
 services:
@@ -23,5 +24,26 @@ services:
       timeout: 5s
       retries: 10
 
+  # Runs submitted code. The container needs --privileged for its job isolation;
+  # nothing else on this machine should be reachable from it, so keep it bound to
+  # localhost. Networking inside a job is off by default.
+  runner:
+    image: ghcr.io/engineer-man/piston@sha256:2f66b7456189c4d713aa986d98eccd0b6ee16d26c7ec5f21b30e942756fd127a
+    container_name: north-dev-runner
+    restart: unless-stopped
+    privileged: true
+    ports:
+      - "127.0.0.1:2000:2000"
+    tmpfs:
+      - /tmp:exec
+    volumes:
+      - north_runner_packages:/piston/packages
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:2000/api/v2/runtimes', (r) => process.exit(r.statusCode === 200 ? 0 : 1)).on('error', () => process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   north_pgdata:
+  north_runner_packages:
