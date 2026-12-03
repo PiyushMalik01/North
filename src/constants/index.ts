@@ -42,6 +42,8 @@ export const ROUTES = {
   CHART_TIMETABLE: '/chart/timetable',
   CHART_PLANNER: '/chart/planner',
   ADMIN_MARKET: '/admin/market',
+  RESUME: '/resume',
+  RECRUIT: '/recruit',
 } as const;
 
 export type Route = (typeof ROUTES)[keyof typeof ROUTES];
