@@ -147,10 +147,15 @@ export function useSendMessage(threadId: string, me: HuddleUser | undefined) {
         const pages = prev.pages.map((p, i) => (i === 0 ? { ...p, items: [...p.items, optimistic] } : p));
         qc.setQueryData<MsgCache>(qk.messages(threadId), { ...prev, pages });
       }
-      return { prev };
     },
-    onError: (_e, _v, ctx) => {
-      if (ctx?.prev) qc.setQueryData(qk.messages(threadId), ctx.prev);
+    // Drop only this bubble; other sends may still be in flight.
+    onError: (_e, vars) => {
+      qc.setQueryData<MsgCache>(qk.messages(threadId), (old) =>
+        old && {
+          ...old,
+          pages: old.pages.map((p) => ({ ...p, items: p.items.filter((m) => m.clientId !== vars.cid) })),
+        },
+      );
     },
     onSuccess: (server, vars) => {
       qc.setQueryData<MsgCache>(qk.messages(threadId), (old) => {
@@ -259,7 +264,7 @@ export function usePeopleSearch(q: string) {
   return useQuery({
     queryKey: qkChat.people(q),
     queryFn: () => apiGet<PersonDTO[]>(`/api/huddle/users?q=${encodeURIComponent(q)}`),
-    enabled: q.length >= 2,
+    enabled: q.length >= 3,
   });
 }
 
@@ -268,8 +273,11 @@ export function useStartThread() {
   return useMutation({
     mutationFn: (vars: { userIds: string[]; name?: string }) =>
       apiPost<ThreadDTO>('/api/huddle/threads', vars),
-    // Returned so the new thread is in the list before the screen opens it.
-    onSuccess: () => qc.invalidateQueries({ queryKey: qk.threads }),
+    onSuccess: (thread) => {
+      // Put it in the list now so the screen can open it before the refetch lands.
+      qc.setQueryData<ThreadDTO[]>(qk.threads, (old) => [thread, ...(old ?? []).filter((t) => t.id !== thread.id)]);
+      return qc.invalidateQueries({ queryKey: qk.threads });
+    },
   });
 }
 

@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { toast } from 'sonner';
-import { usePeopleSearch, useStartThread } from '@/lib/huddle/hooks';
+import { useBlocks, usePeopleSearch, useSetBlock, useStartThread } from '@/lib/huddle/hooks';
 import type { PersonDTO } from '@/lib/huddle/types';
 import { Chip } from '@/components/app/ui/Chip';
 import { Button } from '@/components/ui/button';
@@ -25,7 +25,10 @@ function NewChatForm({ onCreated }: { onCreated: (threadId: string) => void }) {
   const [picked, setPicked] = useState<PersonDTO[]>([]);
   const [name, setName] = useState('');
   const start = useStartThread();
-  const results = usePeopleSearch(debounced).data ?? [];
+  const search = usePeopleSearch(debounced);
+  const results = search.data ?? [];
+  const blocked = useBlocks().data ?? [];
+  const setBlock = useSetBlock();
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(q.trim()), 250);
@@ -106,11 +109,11 @@ function NewChatForm({ onCreated }: { onCreated: (threadId: string) => void }) {
             </label>
           </li>
         ))}
-        {debounced.length >= 2 && results.length === 0 && (
+        {search.isSuccess && results.length === 0 && (
           <li className="px-3 py-3 text-[12.5px] text-[var(--ink-2)]">No one found.</li>
         )}
-        {debounced.length < 2 && (
-          <li className="px-3 py-3 text-[12.5px] text-[var(--ink-2)]">Type at least two letters.</li>
+        {debounced.length < 3 && (
+          <li className="px-3 py-3 text-[12.5px] text-[var(--ink-2)]">Type at least three letters.</li>
         )}
       </ul>
 
@@ -130,6 +133,33 @@ function NewChatForm({ onCreated }: { onCreated: (threadId: string) => void }) {
       <Button type="submit" disabled={!ready || start.isPending}>
         {group ? 'Start group' : 'Start chat'}
       </Button>
+
+      {blocked.length > 0 && (
+        <section className="grid gap-1.5 border-t border-[var(--line)] pt-3" aria-label="Blocked people">
+          <h3 className="text-[12px] font-bold text-[var(--ink)]">Blocked people</h3>
+          <ul className="grid gap-1">
+            {blocked.map((b) => (
+              <li key={b.id} className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate text-[13px] text-[var(--ink-2)]">{b.name}</span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={setBlock.isPending}
+                  onClick={() =>
+                    setBlock.mutate(
+                      { userId: b.id, block: false },
+                      { onError: (err) => toast.error(err.message) },
+                    )
+                  }
+                >
+                  Unblock
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </form>
   );
 }
