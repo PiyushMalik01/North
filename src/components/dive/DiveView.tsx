@@ -1,13 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import Editor from '@monaco-editor/react';
 import { Play, RotateCcw, Terminal, Trash2 } from 'lucide-react';
 import { Page } from '@/components/app/ui/Page';
+import { CodeEditor } from '@/components/shared/CodeEditor';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { INK, PASTEL } from '@/components/app/ui/palette';
 import { cn } from '@/lib/utils';
-import { useThemeStore } from '@/store/themeStore';
 import { diveExercises, type DiveExercise } from '@/data/platform/dive';
 
 /**
@@ -19,7 +18,6 @@ import { diveExercises, type DiveExercise } from '@/data/platform/dive';
  * console says what it is waiting for instead of sitting blank.
  */
 export default function DiveView() {
-  const theme = useThemeStore((s) => s.theme);
   const [selectedId, setSelectedId] = useState(diveExercises[0].id);
   const [code, setCode] = useState(diveExercises[0].starter);
   const [output, setOutput] = useState('');
@@ -131,20 +129,12 @@ export default function DiveView() {
             style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
           >
             <div className="overflow-hidden rounded-[20px] p-1.5">
-              <Editor
+              <CodeEditor
                 height="380px"
+                label="Code"
                 language="javascript"
                 value={code}
-                onChange={(v) => setCode(v ?? '')}
-                theme={theme === 'light' ? 'light' : 'vs-dark'}
-                options={{
-                  minimap: { enabled: false },
-                  fontSize: 13,
-                  scrollBeyondLastLine: false,
-                  fontFamily: 'ui-monospace, "Cascadia Code", monospace',
-                  lineDecorationsWidth: 4,
-                  padding: { top: 12, bottom: 12 },
-                }}
+                onChange={setCode}
               />
             </div>
             <div className="flex items-center justify-between gap-3 border-t border-[var(--line)] px-4 py-3">
