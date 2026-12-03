@@ -82,6 +82,8 @@ export type LessonOrigin = 'CURATED' | 'NORTH' | 'AI';
 
 export interface SkillLessonDTO {
   id: string;
+  /** Stable per node, used in the lesson's address. Falls back to the id. */
+  key: string;
   title: string;
   type: LessonType;
   url: string | null;

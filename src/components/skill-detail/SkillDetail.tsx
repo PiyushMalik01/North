@@ -98,6 +98,7 @@ export function SkillDetail({ initial }: SkillDetailProps) {
           <section>
             <Eyebrow>Lessons</Eyebrow>
             <LessonList
+              skillSlug={node.slug}
               lessons={node.lessons}
               pendingId={pendingLessonId}
               onToggle={canTick ? toggleLesson : undefined}

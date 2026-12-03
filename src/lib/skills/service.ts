@@ -278,6 +278,7 @@ export async function readNode(
           orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
           select: {
             id: true,
+            key: true,
             title: true,
             type: true,
             origin: true,
@@ -324,6 +325,7 @@ export async function readNode(
     exercise: parseExercise(node.exercise),
     lessons: node.content.map((c) => ({
       id: c.id,
+      key: c.key ?? c.id,
       title: c.title,
       type: LESSON_TYPE[c.type],
       url: c.url,
