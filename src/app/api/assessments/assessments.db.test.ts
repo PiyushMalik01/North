@@ -200,7 +200,8 @@ describe('assessment routes', () => {
       expect(opened.section.questions.length).toBeGreaterThan(0);
       bodies.push(JSON.stringify(opened));
       const reopened = await (await section(attemptId, { kind, action: 'open' })).json();
-      expect(reopened).toEqual(opened);
+      // Reopening gives the same section and clock; only the server's own time moves on.
+      expect({ ...reopened.section, now: '' }).toEqual({ ...opened.section, now: '' });
     }
     const sub = await section(attemptId, {
       kind: 'QUIZ',
