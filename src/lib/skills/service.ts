@@ -62,6 +62,9 @@ function parseExercise(value: Prisma.JsonValue | null): SkillExercise | null {
   return parsed.success ? parsed.data : null;
 }
 
+/** The shared client, or the transaction a write is running in. */
+type Db = Prisma.TransactionClient | typeof prisma;
+
 const ACTIVE = { retiredAt: null } as const;
 
 const nodeSelect = {
@@ -87,13 +90,13 @@ const toGraph = (node: NodeRow): GraphNode => ({
 });
 
 /** What the database has recorded about one learner, for these nodes. */
-async function readFacts(userId: string, nodeIds: string[]): Promise<LearnerFacts> {
+async function readFacts(db: Db, userId: string, nodeIds: string[]): Promise<LearnerFacts> {
   const [lessons, progress] = await Promise.all([
-    prisma.userContentProgress.findMany({
+    db.userContentProgress.findMany({
       where: { userId, content: { skillId: { in: nodeIds } } },
       select: { contentId: true },
     }),
-    prisma.userSkillProgress.findMany({
+    db.userSkillProgress.findMany({
       where: { userId, skillId: { in: nodeIds } },
       select: { skillId: true, startedAt: true, completedAt: true },
     }),
@@ -129,31 +132,49 @@ function summarise(
   };
 }
 
-/** A tree's nodes with this learner's standing on each. */
-async function standingsFor(userId: string, treeId: string) {
-  const rows = await prisma.skillNode.findMany({
-    where: { treeId, ...ACTIVE },
+/**
+ * The nodes of these trees, grouped by tree, with this learner's standing on
+ * each. Three queries however many trees are asked for.
+ */
+async function standingsFor(db: Db, userId: string, treeIds: string[]) {
+  const rows = await db.skillNode.findMany({
+    where: { treeId: { in: treeIds }, ...ACTIVE },
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
-    select: nodeSelect,
+    select: { ...nodeSelect, treeId: true },
   });
-  const graph = rows.map(toGraph);
   const facts = await readFacts(
+    db,
     userId,
     rows.map((r) => r.id)
   );
-  const standings = computeStandings(graph, facts);
-  const tiers = computeTiers(graph);
-  const active = new Set(rows.map((r) => r.id));
-  const summaries = rows.map((r) =>
-    summarise(r, standings.get(r.id)!, tiers.get(r.id) ?? 0, active)
-  );
-  return { summaries, byId: new Map(summaries.map((s) => [s.id, s])) };
+
+  const byTree = new Map<string, SkillNodeSummary[]>();
+  const byId = new Map<string, SkillNodeSummary>();
+  for (const treeId of treeIds) {
+    // Standing is worked out one tree at a time: a prerequisite only gates
+    // nodes of its own tree.
+    const own = rows.filter((r) => r.treeId === treeId);
+    const graph = own.map(toGraph);
+    const standings = computeStandings(graph, facts);
+    const tiers = computeTiers(graph);
+    const active = new Set(own.map((r) => r.id));
+    const summaries = own.map((r) =>
+      summarise(r, standings.get(r.id)!, tiers.get(r.id) ?? 0, active)
+    );
+    byTree.set(treeId, summaries);
+    for (const summary of summaries) byId.set(summary.id, summary);
+  }
+  return { byTree, byId };
 }
+
+/** Enough for any catalogue North will hold; stops the read being unbounded. */
+const MAX_TREES = 100;
 
 export async function readTrees(userId: string, kind?: TreeKind): Promise<SkillTreeDTO[]> {
   const trees = await prisma.skillTree.findMany({
     where: { published: true, ...(kind ? { kind } : {}) },
     orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    take: MAX_TREES,
     select: {
       id: true,
       slug: true,
@@ -167,25 +188,29 @@ export async function readTrees(userId: string, kind?: TreeKind): Promise<SkillT
     },
   });
 
-  return Promise.all(
-    trees.map(async (tree) => {
-      const { summaries } = await standingsFor(userId, tree.id);
-      return {
-        id: tree.id,
-        slug: tree.slug,
-        name: tree.name,
-        description: tree.description,
-        kind: KIND[tree.kind],
-        branches: tree.branches,
-        nodes: summaries,
-        totals: {
-          nodes: summaries.length,
-          done: summaries.filter((n) => n.state === 'done').length,
-          cleared: summaries.filter((n) => n.cleared).length,
-        },
-      };
-    })
+  const { byTree } = await standingsFor(
+    prisma,
+    userId,
+    trees.map((t) => t.id)
   );
+
+  return trees.map((tree) => {
+    const summaries = byTree.get(tree.id) ?? [];
+    return {
+      id: tree.id,
+      slug: tree.slug,
+      name: tree.name,
+      description: tree.description,
+      kind: KIND[tree.kind],
+      branches: tree.branches,
+      nodes: summaries,
+      totals: {
+        nodes: summaries.length,
+        done: summaries.filter((n) => n.state === 'done').length,
+        cleared: summaries.filter((n) => n.cleared).length,
+      },
+    };
+  });
 }
 
 /**
@@ -247,7 +272,7 @@ export async function readNode(
         dependents: { select: { skillId: true } },
       },
     }),
-    standingsFor(userId, found.treeId),
+    standingsFor(prisma, userId, [found.treeId]),
     prisma.userContentProgress.findMany({
       where: { userId, content: { skillId: found.id } },
       select: { contentId: true },
@@ -289,47 +314,78 @@ export async function readNode(
   };
 }
 
-/** The node, or a 404, or a 409 while its prerequisites are still in the way. */
-async function requireUnlocked(userId: string, ref: string, treeSlug?: string) {
+/** The node, or a 404. */
+async function requireNode(ref: string, treeSlug?: string) {
   const found = await findNode(ref, treeSlug);
   if (!found) throw notFound('Skill not found');
-  const { byId } = await standingsFor(userId, found.treeId);
-  if (byId.get(found.id)!.state === 'locked') {
-    throw conflict('Finish the skills this one depends on first.');
-  }
   return found;
 }
 
-/** Record that the learner has begun a node. Repeating it changes nothing. */
+/**
+ * Hold this learner's skill writes in a queue for the length of a transaction.
+ * The lock check and the write that depends on it then see the same rows, so
+ * two requests racing each other cannot pay for a lesson on a locked node.
+ */
+async function serialise(tx: Prisma.TransactionClient, userId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`skills:${userId}`}))`;
+}
+
+/** A 409 while the node's prerequisites are still in the way. */
+async function assertUnlocked(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  node: { id: string; treeId: string }
+): Promise<void> {
+  const { byId } = await standingsFor(tx, userId, [node.treeId]);
+  if (byId.get(node.id)?.state === 'locked') {
+    throw conflict('Finish the skills this one depends on first.');
+  }
+}
+
+/**
+ * Record that the learner has begun a node. Repeating it changes nothing, and
+ * a node that is already completed stays completed.
+ */
 async function markStarted(tx: Prisma.TransactionClient, userId: string, skillId: string) {
   const now = new Date();
+  const where = { userId_skillId: { userId, skillId } };
   const existing = await tx.userSkillProgress.findUnique({
-    where: { userId_skillId: { userId, skillId } },
-    select: { startedAt: true },
+    where,
+    select: { startedAt: true, completedAt: true },
   });
-  if (existing?.startedAt) {
-    await tx.userSkillProgress.update({
-      where: { userId_skillId: { userId, skillId } },
-      data: { lastPracticedAt: now },
+
+  if (!existing) {
+    await tx.userSkillProgress.create({
+      data: { userId, skillId, status: 'IN_PROGRESS', startedAt: now, lastPracticedAt: now },
     });
     return;
   }
-  await tx.userSkillProgress.upsert({
-    where: { userId_skillId: { userId, skillId } },
-    update: { status: 'IN_PROGRESS', startedAt: now, lastPracticedAt: now },
-    create: { userId, skillId, status: 'IN_PROGRESS', startedAt: now, lastPracticedAt: now },
+  await tx.userSkillProgress.update({
+    where,
+    data: {
+      lastPracticedAt: now,
+      ...(existing.startedAt ? {} : { startedAt: now }),
+      ...(existing.startedAt || existing.completedAt ? {} : { status: 'IN_PROGRESS' as const }),
+    },
   });
 }
 
 export async function startNode(userId: string, ref: string, treeSlug?: string): Promise<string> {
-  const node = await requireUnlocked(userId, ref, treeSlug);
-  await prisma.$transaction((tx) => markStarted(tx, userId, node.id));
+  const node = await requireNode(ref, treeSlug);
+  await prisma.$transaction(async (tx) => {
+    await serialise(tx, userId);
+    await assertUnlocked(tx, userId, node);
+    await markStarted(tx, userId, node.id);
+  });
   return node.id;
 }
 
 /**
  * Tick or un-tick one lesson. The caller says which state it wants rather than
  * "toggle", so a repeated or retried request cannot pay twice.
+ *
+ * Ticking needs the node to be unlocked. Un-ticking never does: a lesson that
+ * was paid for can always be handed back, even if the node has locked since.
  */
 export async function setLesson(
   userId: string,
@@ -338,7 +394,7 @@ export async function setLesson(
   done: boolean,
   treeSlug?: string
 ): Promise<string> {
-  const node = await requireUnlocked(userId, ref, treeSlug);
+  const node = await requireNode(ref, treeSlug);
   const lesson = await prisma.learningContent.findFirst({
     where: { id: contentId, skillId: node.id },
     select: { id: true },
@@ -346,10 +402,12 @@ export async function setLesson(
   if (!lesson) throw notFound('Lesson not found');
 
   await prisma.$transaction(async (tx) => {
+    await serialise(tx, userId);
     await ensureProfile(tx, userId);
     const details = { skillId: node.id, contentId: lesson.id };
 
     if (done) {
+      await assertUnlocked(tx, userId, node);
       // The unique index decides who wins a race, so XP is paid at most once.
       const created = await tx.userContentProgress.createMany({
         data: [{ userId, contentId: lesson.id }],
