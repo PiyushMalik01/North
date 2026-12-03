@@ -33,9 +33,9 @@ test.describe('as an admin', () => {
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('heading', { name: 'Edit skill' })).toBeVisible();
     await expect(dialog.getByLabel('Slug')).toBeDisabled();
-    await expect(
-      dialog.getByRole('checkbox', { name: 'Modern JavaScript (ES2024+)' })
-    ).toBeDisabled();
+    const choices = dialog.getByRole('group', { name: 'Prerequisites' }).getByRole('checkbox');
+    expect(await choices.count()).toBeGreaterThan(1);
+    for (const choice of await choices.all()) await expect(choice).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
 

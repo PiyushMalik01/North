@@ -53,39 +53,48 @@ test.describe('signed in as a student', () => {
     await expect(page.getByText(`Needs ${ROOT.name}`).first()).toBeVisible();
     await expectNoSidewaysScroll(page);
 
-    await page.goto(`/skills/${ROOT.slug}`);
-    await setAllLessons(page, true);
-    await expect(page.getByText('Lessons finished')).toBeVisible();
-    await expectNoSidewaysScroll(page);
+    try {
+      await page.goto(`/skills/${ROOT.slug}`);
+      await setAllLessons(page, true);
+      await expect(page.getByText('Lessons finished')).toBeVisible();
+      await expectNoSidewaysScroll(page);
 
-    // The state came from the server, so it survives a full reload.
-    await page.reload();
-    await expect(ticks(page).first()).toHaveAttribute('aria-checked', 'true');
+      // The state came from the server, so it survives a full reload.
+      await page.reload();
+      await expect(ticks(page).first()).toHaveAttribute('aria-checked', 'true');
 
-    await page.goto('/trace/map');
-    await expect(mapLinkTo(page, NEXT_SLUG)).toBeVisible();
+      await page.goto('/trace/map');
+      await expect(mapLinkTo(page, NEXT_SLUG)).toBeVisible();
 
-    // A locked skill further down still offers nothing to tick.
-    await page.goto('/skills/typescript');
-    await expect(page.getByText('Locked', { exact: true })).toBeVisible();
-    await expect(ticks(page)).toHaveCount(0);
+      // A locked skill further down still offers nothing to tick.
+      await page.goto('/skills/typescript');
+      await expect(page.getByText('Locked', { exact: true })).toBeVisible();
+      await expect(ticks(page)).toHaveCount(0);
+    } finally {
+      // Put it back even if an assertion above failed.
+      await page.goto(`/skills/${ROOT.slug}`);
+      await setAllLessons(page, false);
+    }
 
-    // Put it back, and confirm that closes the next skill again.
-    await page.goto(`/skills/${ROOT.slug}`);
-    await setAllLessons(page, false);
+    // Un-ticking closes the next skill again.
     await page.goto('/trace/map');
     await expect(mapLinkTo(page, NEXT_SLUG)).toHaveCount(0);
 
     expect(errors).toEqual([]);
   });
 
-  test('the dashboard counts the same tree as the map', async ({ page }) => {
-    await page.goto('/dashboard');
+  test('the dashboard and the map count the same skills', async ({ page }) => {
+    await page.goto('/trace/map');
+    // The map arrives after the page does, so wait for it before counting.
+    await expect(mapLinkTo(page, ROOT.slug)).toBeVisible();
+    const onMap = await page.locator('section ol > li').count();
+    expect(onMap).toBeGreaterThan(0);
+
     // The greeting is worded differently for a newcomer and a returning
-    // learner. Both name the 25 skills of the seeded tree.
-    await expect(
-      page.getByText(/of 25 skills proven|your path has 25 skills/).first()
-    ).toBeVisible();
+    // learner. Both state the size of the path, which must match the map.
+    await page.goto('/dashboard');
+    const wording = new RegExp(`of ${onMap} skills proven|your path has ${onMap} skills`);
+    await expect(page.getByText(wording).first()).toBeVisible();
     await expectNoSidewaysScroll(page);
   });
 });
