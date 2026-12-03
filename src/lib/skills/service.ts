@@ -7,6 +7,7 @@ import {
   computeStandings,
   computeTiers,
   type GraphNode,
+  NO_FACTS,
   type LearnerFacts,
   type NodeStanding,
 } from '@/lib/skills/state';
@@ -90,7 +91,9 @@ const toGraph = (node: NodeRow): GraphNode => ({
 });
 
 /** What the database has recorded about one learner, for these nodes. */
-async function readFacts(db: Db, userId: string, nodeIds: string[]): Promise<LearnerFacts> {
+async function readFacts(db: Db, userId: string | null, nodeIds: string[]): Promise<LearnerFacts> {
+  // A signed-out visitor has no facts: the tree reads as untouched.
+  if (!userId) return NO_FACTS;
   const [lessons, progress] = await Promise.all([
     db.userContentProgress.findMany({
       where: { userId, content: { skillId: { in: nodeIds } } },
@@ -136,7 +139,7 @@ function summarise(
  * The nodes of these trees, grouped by tree, with this learner's standing on
  * each. Three queries however many trees are asked for.
  */
-async function standingsFor(db: Db, userId: string, treeIds: string[]) {
+async function standingsFor(db: Db, userId: string | null, treeIds: string[]) {
   const rows = await db.skillNode.findMany({
     where: { treeId: { in: treeIds }, ...ACTIVE },
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
@@ -235,8 +238,12 @@ async function findNode(ref: string, treeSlug?: string) {
   });
 }
 
+/**
+ * One node in full. Pass `null` for a signed-out visitor: the content is the
+ * same, and the state is that of someone who has not started.
+ */
 export async function readNode(
-  userId: string,
+  userId: string | null,
   ref: string,
   treeSlug?: string
 ): Promise<SkillNodeDetail> {
@@ -273,10 +280,12 @@ export async function readNode(
       },
     }),
     standingsFor(prisma, userId, [found.treeId]),
-    prisma.userContentProgress.findMany({
-      where: { userId, content: { skillId: found.id } },
-      select: { contentId: true },
-    }),
+    userId
+      ? prisma.userContentProgress.findMany({
+          where: { userId, content: { skillId: found.id } },
+          select: { contentId: true },
+        })
+      : [],
   ]);
 
   const summary = byId.get(found.id)!;
@@ -427,4 +436,15 @@ export async function setLesson(
   });
 
   return node.id;
+}
+
+/** Slugs of every skill a signed-out visitor can open, for the sitemap. */
+export async function listPublicSlugs(): Promise<{ slug: string; hasExercise: boolean }[]> {
+  const nodes = await prisma.skillNode.findMany({
+    where: { ...ACTIVE, tree: { published: true, kind: 'SKILL', ownerType: 'PLATFORM' } },
+    orderBy: [{ tree: { sortOrder: 'asc' } }, { sortOrder: 'asc' }],
+    select: { slug: true, exercise: true },
+    take: 2000,
+  });
+  return nodes.map((n) => ({ slug: n.slug, hasExercise: parseExercise(n.exercise) !== null }));
 }
