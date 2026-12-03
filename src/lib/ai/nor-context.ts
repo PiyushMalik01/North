@@ -74,13 +74,13 @@ export async function buildNorContext(
   role: string,
   input: NorContextInput = { mode: 'ASSIST', path: null, code: null }
 ): Promise<NorContext> {
-  const [progress, content, trees, recs, page] = await Promise.all([
+  const [progress, content, trees, page] = await Promise.all([
     readProgress(userId),
     getAllContent(),
     readTrees(userId),
-    loadRecommendations(userId, 3),
     input.path ? describeNorPage(input.path) : Promise.resolve([]),
   ]);
+  const recs = await loadRecommendations(userId, 3, trees);
   const nodes = trees.flatMap((t) => t.nodes);
   const names = (state: string) =>
     nodes.filter((n) => n.state === state).slice(0, LIST_CAP).map((n) => `${n.name} (${n.slug})`);
