@@ -82,7 +82,7 @@ There is no separate backend service; the API is Next.js route handlers under `s
 - **Hosting target**: Vercel.
 
 ```
-prisma/            schema, 16 migrations, seed scripts, seed data (including the question bank)
+prisma/            schema, 14 migrations, seed scripts, seed data (including the question bank)
 src/app/           pages and API handlers
 src/components/    UI by feature; app/ is the shell and shared kit
 src/lib/           server logic and client helpers
@@ -1213,6 +1213,7 @@ UI: `LessonExplain.tsx` and `LessonExplainResult.tsx`.
 Unit tests: `src/lib/ai/nor-mode.test.ts`, `nor-page.test.ts`, `nor-context.test.ts`.
 Database test: `src/app/api/ai/chat/route.db.test.ts`.
 Browser tests: `e2e/nor.spec.ts`, which fakes `/api/ai/chat` and `/api/lessons/*/explain` at the network edge because CI has no AI provider.
+The server rules (history and its cap, modes, the marking and its XP) are covered by the database tests `src/app/api/ai/chat/route.db.test.ts` and `src/app/api/lessons/practice.db.test.ts`, not by the browser tests.
 
 **Decisions.**
 - The server owns history, mode and facts, so the browser cannot raise its own privileges or invent context.
