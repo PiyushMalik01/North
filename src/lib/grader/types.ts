@@ -33,6 +33,8 @@ export interface CodingChallenge {
   tests: TestCase[];
   /** Per-run wall-clock limit in milliseconds. */
   timeoutMs?: number;
+  /** Slug of the skill node this challenge belongs to. */
+  skill: string;
   /** XP awarded on a full pass. */
   xp?: number;
 }

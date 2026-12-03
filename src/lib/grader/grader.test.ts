@@ -9,6 +9,7 @@ const challenge: CodingChallenge = {
   title: 'Sum',
   prompt: 'sum(nums)',
   entry: 'sum',
+  skill: 'js-modern',
   starter: '',
   xp: 10,
   timeoutMs: 1000,
