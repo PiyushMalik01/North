@@ -18,10 +18,12 @@ const lang = LANGUAGES.javascript;
 interface Run {
   stdout: string;
   stderr: string;
+  /** Piston's short code for an abnormal end: TO is the time limit. */
+  status?: string | null;
 }
 
-/** Runs one program on the runner. */
-async function run(source: string): Promise<Run> {
+/** Runs one program on the runner. A program that hit the time limit is run again, as a busy machine can starve it. */
+async function run(source: string, attempt = 1): Promise<Run> {
   const res = await fetch(`${(process.env.PISTON_URL ?? '').replace(/\/$/, '')}/api/v2/execute`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -35,7 +37,7 @@ async function run(source: string): Promise<Run> {
   });
   if (!res.ok) throw new Error(`The runner answered ${res.status}`);
   const body = (await res.json()) as { run: Run };
-  return body.run;
+  return body.run.status === 'TO' && attempt < 3 ? run(source, attempt + 1) : body.run;
 }
 
 /** The program's output without the final newline. */

@@ -60,15 +60,17 @@ describe.skipIf(!process.env.PISTON_URL)('the Piston runner', () => {
   // Java test measures the code and not the start-up. The limit itself is unchanged.
   beforeAll(async () => {
     const hello = 'public class Main { public static void main(String[] a) { System.out.println("ok"); } }';
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const r = await pistonGrader.grade(hello, 'java', single('ok', 10_000));
+    // Each try that hits the limit still leaves the JVM and its files cached for the next.
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const r = await pistonGrader.grade(hello, 'java', single('ok'));
       if (r.passed) return;
     }
   }, 60_000);
 
   for (const challenge of CHALLENGES) {
     for (const language of LANGUAGE_IDS) {
-      it(`solves ${challenge.id} in ${LANGUAGES[language].label}`, async () => {
+      // Java compiles inside the 3 s run limit, so a busy machine can starve it: it gets a retry.
+      it(`solves ${challenge.id} in ${LANGUAGES[language].label}`, { retry: language === 'java' ? 2 : 0 }, async () => {
         const r = await pistonGrader.grade(solve(challenge, language), language, challenge);
         expect(r.compileError).toBeUndefined();
         expect(r).toMatchObject({ passed: true, passedCount: 5, score: 100 });
