@@ -346,3 +346,26 @@ export async function seedPractice(learner: Learner, count: number): Promise<voi
 export async function forgetPractice(): Promise<void> {
   await withDb((db) => db.query(`DELETE FROM "Question" WHERE key LIKE 'e2e-play-%'`));
 }
+
+/** Opens the JavaScript node for a learner by clearing every other node (the pass goes with the learner). */
+export async function openJavaScript(learner: Learner): Promise<void> {
+  await withDb((db) =>
+    db.query(
+      `INSERT INTO "UserSkillProgress" (id, "userId", "skillId", status, "completedAt", "updatedAt")
+       SELECT 'e2e-js-' || $1 || '-' || n.id, $1, n.id, 'COMPLETED', now(), now()
+       FROM "SkillNode" n WHERE n.slug <> 'js-modern'`,
+      [learner.id]
+    )
+  );
+}
+
+/** The newest card of `kind` the learner was dealt, with the key the server holds for it. */
+export async function newestPrompt(learner: Learner, kind: string): Promise<{ payload: unknown; answer: unknown }> {
+  return withDb(async (db) => {
+    const { rows } = await db.query(
+      'SELECT payload, answer FROM "PlayPrompt" WHERE "userId" = $1 AND kind = $2::"PlayKind" ORDER BY "createdAt" DESC LIMIT 1',
+      [learner.id, kind]
+    );
+    return rows[0];
+  });
+}

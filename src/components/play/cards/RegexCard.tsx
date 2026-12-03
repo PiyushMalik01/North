@@ -59,7 +59,7 @@ export function RegexCard({ payload, calm, locked, reveal, onRespond }: CardProp
           <CodeBlock code={show(s.text)} label="String" className="mt-1.5 whitespace-pre-wrap break-all" />
           <div className="mt-4 grid grid-cols-2 gap-2">
             <button type="button" aria-disabled={busy} onClick={() => say(true)} className={PRIMARY}>Match (M)</button>
-            <button type="button" aria-disabled={busy} onClick={() => say(false)} className={SECONDARY}>Pass (Right arrow)</button>
+            <button type="button" aria-disabled={busy} onClick={() => say(false)} className={SECONDARY}>Pass (Right)</button>
           </div>
         </>
       )}

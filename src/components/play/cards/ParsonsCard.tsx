@@ -41,7 +41,7 @@ export function ParsonsCard({ payload, locked, reveal, onRespond }: CardProps) {
 
   const add = (id: string) => {
     if (shut || placed.length >= card.use) return;
-    refocus.current = '[aria-label="Lines to place"] button, [data-submit]';
+    refocus.current = placed.length + 1 === card.use ? '[data-submit]' : '[aria-label="Lines to place"] button';
     setPlaced([...placed, id]);
   };
   const drop = (id: string) => {
