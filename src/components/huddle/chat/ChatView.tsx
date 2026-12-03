@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import type { ThreadDTO } from '@/lib/huddle/types';
 import { useThreads } from '@/lib/huddle/hooks';
 import { cn } from '@/lib/utils';
 import { PageHeader } from '@/components/app/ui/PageHeader';
@@ -21,7 +22,11 @@ export function ChatView() {
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const { data: threads } = useThreads();
-  const current = threads?.find((t) => t.id === selected) ?? null;
+  const found = threads?.find((t) => t.id === selected) ?? null;
+  // Blocking drops a direct chat from the list; keep it open so it can be unblocked.
+  const [seen, setSeen] = useState<ThreadDTO | null>(null);
+  if (found && found !== seen) setSeen(found);
+  const current = found ?? (seen?.id === selected ? seen : null);
 
   return (
     <div className="flex h-full min-h-[520px] flex-col pb-5">
