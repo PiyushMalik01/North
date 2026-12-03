@@ -60,11 +60,21 @@ describe('code history', () => {
     signInAs(me);
     const res = await listFor('sum-array');
     expect(res.status).toBe(200);
-    const { submissions } = await res.json();
+    const { submissions, now } = await res.json();
+    expect(Math.abs(now - Date.now())).toBeLessThan(60_000);
     expect(submissions.map((s: { id: string }) => s.id)).toEqual([newer.id, older.id]);
     expect(Object.keys(submissions[0]).sort()).toEqual(
-      ['createdAt', 'id', 'language', 'passed', 'passedCount', 'total'].sort()
+      ['createdAt', 'elapsedMs', 'id', 'language', 'passed', 'passedCount', 'total'].sort()
     );
+  });
+
+  it('returns elapsedMs as stored, null for a row without one', async () => {
+    const me = await createUser();
+    await row(me.id, { elapsedMs: 4200, createdAt: new Date('2026-02-01') });
+    await row(me.id, { createdAt: new Date('2026-01-01') });
+    signInAs(me);
+    const { submissions } = await (await listFor('sum-array')).json();
+    expect(submissions.map((s: { elapsedMs: number | null }) => s.elapsedMs)).toEqual([4200, null]);
   });
 
   it('returns a null language as stored for a row from before history was kept', async () => {
@@ -77,7 +87,7 @@ describe('code history', () => {
 
   it('answers an empty list for an unknown challenge', async () => {
     signInAs(await createUser());
-    expect(await (await listFor('nope')).json()).toEqual({ submissions: [] });
+    expect(await (await listFor('nope')).json()).toEqual({ submissions: [], now: expect.any(Number) });
   });
 
   it('returns the source and the exact fields for the caller own row', async () => {

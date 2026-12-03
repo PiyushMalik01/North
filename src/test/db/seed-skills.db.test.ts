@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { curriculum } from '../../../prisma/seeds/data/curriculum';
+import { lessonExtras } from '../../../prisma/seeds/data/lesson-extras';
 import { seedSkills, TREE_SLUG, xpForHours } from '../../../prisma/seeds/skills';
 
 vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -21,7 +22,9 @@ describe('skill tree seed', () => {
     await seedSkills(prisma);
 
     const expectedEdges = curriculum.reduce((sum, s) => sum + s.prerequisites.length, 0);
-    const expectedLessons = curriculum.reduce((sum, s) => sum + s.lessons.length, 0);
+    const expectedLessons =
+      curriculum.reduce((sum, s) => sum + s.lessons.length, 0) +
+      Object.values(lessonExtras).reduce((sum, e) => sum + 1 + e.videos.length, 0);
     expect(await counts()).toEqual({
       nodes: curriculum.length,
       retired: 0,
@@ -42,9 +45,9 @@ describe('skill tree seed', () => {
 
   it('labels note lessons with a body as North and everything else as curated', async () => {
     await seedSkills(prisma);
-    const notes = curriculum
-      .flatMap((s) => s.lessons)
-      .filter((l) => l.kind === 'note' && l.body).length;
+    const notes =
+      curriculum.flatMap((s) => s.lessons).filter((l) => l.kind === 'note' && l.body).length +
+      Object.keys(lessonExtras).length;
     expect(await prisma.learningContent.count({ where: { origin: 'NORTH' } })).toBe(notes);
     expect(await prisma.learningContent.count({ where: { status: 'DRAFT' } })).toBe(0);
   });
@@ -60,6 +63,45 @@ describe('skill tree seed', () => {
     expect(
       await prisma.skillNode.findMany({ select: { id: true }, orderBy: { id: 'asc' } })
     ).toEqual(ids);
+  });
+
+  it('seeds a North note, a checkpoint on every published lesson and the YouTube videos', async () => {
+    await seedSkills(prisma);
+    const slugs = Object.keys(lessonExtras);
+    for (const slug of slugs) {
+      const note = await prisma.learningContent.findFirstOrThrow({
+        where: { key: 'north-note', skill: { slug } },
+      });
+      expect(note.explainPrompt).toBeTruthy();
+      expect(note.modelAnswer).toBeTruthy();
+    }
+    expect(
+      await prisma.learningContent.count({
+        where: { status: 'PUBLISHED', checkpoint: null, skill: { slug: { in: slugs } } },
+      })
+    ).toBe(0);
+
+    const videos = await prisma.learningContent.findMany({
+      where: { key: 'video-1', type: 'VIDEO' },
+      select: { url: true },
+    });
+    expect(videos).toHaveLength(21);
+    for (const v of videos) expect(v.url).toMatch(/^https:\/\/www\.youtube\.com\/watch\?v=/);
+  });
+
+  it('keeps checkpoints, and an admin edit to one, across a re-seed', async () => {
+    await seedSkills(prisma);
+    const before = await prisma.lessonCheckpoint.count();
+    expect(before).toBeGreaterThan(0);
+    const one = await prisma.lessonCheckpoint.findFirstOrThrow();
+    await prisma.lessonCheckpoint.update({ where: { id: one.id }, data: { prompt: 'Edited by an admin' } });
+
+    await seedSkills(prisma);
+
+    expect(await prisma.lessonCheckpoint.count()).toBe(before);
+    expect((await prisma.lessonCheckpoint.findUniqueOrThrow({ where: { id: one.id } })).prompt).toBe(
+      'Edited by an admin'
+    );
   });
 
   it('produces a tree with no cycles, where every node can be reached', async () => {

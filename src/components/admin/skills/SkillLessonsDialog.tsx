@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Field, NativeSelect, TextArea } from './fields';
 import { LessonRows } from './LessonRows';
 import { LessonExtraFields } from './LessonExtraFields';
+import { CheckpointFields } from './CheckpointFields';
 import { EMPTY_LESSON as EMPTY, formToData, lessonToForm, type LessonForm } from './lessonForm';
 import type { MutateSkills } from './useAdminSkills';
 
@@ -150,6 +151,7 @@ export function SkillLessonsDialog({ open, onOpenChange, node, mutate }: SkillLe
             <TextArea id="l-body" maxLength={20000} value={form.body} onChange={(e) => set('body', e.target.value)} />
           </Field>
           <LessonExtraFields form={form} set={set} />
+          <CheckpointFields form={form} set={set} />
           <div className="flex justify-end gap-2">
             {editingId && (
               <Button

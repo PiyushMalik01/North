@@ -3,6 +3,8 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LessonActions } from '@/components/lesson/LessonActions';
+import { LessonCheckpoint } from '@/components/lesson/LessonCheckpoint';
+import { LessonExplain } from '@/components/lesson/LessonExplain';
 import { Markdown } from '@/components/shared/Markdown';
 import { youtubeId } from '@/lib/lessons/youtube';
 import type { LessonOrigin, SkillLessonDTO } from '@/lib/skills/types';
@@ -89,6 +91,18 @@ export default async function LessonPage({ params }: PageProps) {
           <span className="truncate">Open on {lesson.source ?? hostOf(lesson.url)}</span>
           <ArrowUpRight size={14} className="shrink-0" />
         </a>
+      )}
+
+      {lesson.checkpoint && (
+        <LessonCheckpoint
+          key={`cp-${lesson.id}`}
+          lessonId={lesson.id}
+          prompt={lesson.checkpoint.prompt}
+          options={lesson.checkpoint.options}
+        />
+      )}
+      {lesson.explainPrompt && (
+        <LessonExplain key={`ex-${lesson.id}`} lessonId={lesson.id} prompt={lesson.explainPrompt} />
       )}
 
       <div className="mt-8 border-t border-[var(--border-color)] pt-6">

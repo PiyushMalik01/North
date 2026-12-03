@@ -185,6 +185,23 @@ async function standingsFor(db: Db, userId: string | null, treeIds: string[]) {
 /** Enough for any catalogue North will hold; stops the read being unbounded. */
 const MAX_TREES = 100;
 
+/** The learner's nodes that are not locked (open, in progress or done), on published trees. */
+export async function readOpenNodes(userId: string): Promise<{ id: string; slug: string }[]> {
+  const trees = await prisma.skillTree.findMany({
+    where: { published: true },
+    take: MAX_TREES,
+    select: { id: true },
+  });
+  const { byId } = await standingsFor(
+    prisma,
+    userId,
+    trees.map((t) => t.id)
+  );
+  return [...byId.values()]
+    .filter((n) => n.state !== 'locked')
+    .map((n) => ({ id: n.id, slug: n.slug }));
+}
+
 export async function readTrees(userId: string, kind?: TreeKind): Promise<SkillTreeDTO[]> {
   const trees = await prisma.skillTree.findMany({
     where: { published: true, ...(kind ? { kind } : {}) },
@@ -286,6 +303,9 @@ export async function readNode(
             body: true,
             source: true,
             minutes: true,
+            explainPrompt: true,
+            modelAnswer: true,
+            checkpoint: { select: { prompt: true, options: true } },
           },
         },
         courses: {
@@ -334,6 +354,8 @@ export async function readNode(
       source: c.source,
       minutes: c.minutes,
       completed: completed.has(c.id),
+      checkpoint: c.checkpoint,
+      explainPrompt: c.modelAnswer ? c.explainPrompt : null,
     })),
     courses: node.courses.map((c) => c.course),
     prerequisites: refs(summary.prerequisiteIds),

@@ -15,6 +15,9 @@ interface OnboardingState {
   ownerId: string | null;
   /** Bind the draft to `userId`, discarding it if it belongs to someone else. */
   claim: (userId: string) => void;
+  /** The account whose first-win round is finished or skipped; the round is never offered to it again. */
+  firstWinUser: string | null;
+  markFirstWin: (userId: string) => void;
   setKnown: (known: KnownSkills) => void;
   setStep: (step: number) => void;
   nextStep: () => void;
@@ -51,6 +54,8 @@ export const useOnboardingStore = create<OnboardingState>()(
             ? s
             : { currentStep: 0, data: { ...initialData }, known: {}, completed: false, ownerId: userId },
         ),
+      firstWinUser: null,
+      markFirstWin: (userId) => set({ firstWinUser: userId }),
 
       setKnown: (known) => set({ known }),
       setStep: (step) => set({ currentStep: Math.max(0, Math.min(TOTAL_STEPS - 1, step)) }),
@@ -83,13 +88,21 @@ export const useOnboardingStore = create<OnboardingState>()(
       // The data shape changed with the redesign; reset anyone on an older version
       // so stale localStorage can't crash the new flow.
       // v4 adds ownerId; an unowned draft cannot be attributed, so it is dropped.
-      migrate: () => ({ currentStep: 0, data: { ...initialData }, known: {}, completed: false, ownerId: null }),
+      migrate: (): Partial<OnboardingState> => ({
+        currentStep: 0,
+        data: { ...initialData },
+        known: {},
+        completed: false,
+        ownerId: null,
+        firstWinUser: null,
+      }),
       partialize: (s) => ({
         currentStep: s.currentStep,
         data: s.data,
         known: s.known,
         completed: s.completed,
         ownerId: s.ownerId,
+        firstWinUser: s.firstWinUser,
       }),
     },
   ),

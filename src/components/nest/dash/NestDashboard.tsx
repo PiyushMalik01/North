@@ -9,6 +9,7 @@ import { StatTiles } from './StatTiles';
 import { CourseShelf } from './CourseShelf';
 import { ProfileRail } from './ProfileRail';
 import { NextStep } from './NextStep';
+import { TodayPanel } from './TodayPanel';
 import { FirstRun } from './FirstRun';
 import { AcademicsBand } from './AcademicsBand';
 import { ProgressFailed } from './ProgressFailed';
@@ -58,6 +59,8 @@ export function NestDashboard() {
       <AcademicsBand />
 
       {snap.status === 'failed' && <ProgressFailed />}
+
+      <TodayPanel />
 
       {snap.status === 'ready' && snap.isNewcomer ? (
         // FirstRun explains the loop and hands over three beginner picks. The

@@ -13,10 +13,10 @@ Audit and remaining work: `docs/audit/2026-08-22-audit-and-fix-plan.md` (this fi
 
 ---
 
-## Current State (August 2026, updated 2026-12-03 after the code runner, the coding section, Section 4 and Section 8)
+## Current State (August 2026, updated 2026-12-04 after the code runner, the coding section, Sections 4, 5, 8 and 14)
 
 The foundation is no longer missing.
-North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 56 API route handler files, and a signed-in product of 30+ pages across 13 zones on one design system.
+North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 66 API route handler files, and a signed-in product of 30+ pages across 13 zones on one design system.
 
 - [x] Landing page, blog, intro story, dark/light theme system
 - [x] PostgreSQL (Supabase) via Prisma 7, with a versioned migration history
@@ -29,7 +29,7 @@ North runs on a real Postgres database behind Prisma with a versioned migration 
       admin panel, all server-owned
 - [x] Server-side code grading in the Piston runner, a separate container (JavaScript, Python, Java, C, C++), with hidden test cases; `POST /api/grade` answers 503 unless `PISTON_URL` is set.
   Production has no runner configured yet
-- [x] Test suite - 503 unit tests across 42 files, 262 database tests across 33 files, 22 runner tests and 28 Playwright browser tests in 13 files, each run at desktop and phone width (counted on 2026-12-03, the database tests listed but not run).
+- [x] Test suite - 753 unit tests across 49 files, 352 database tests across 39 files, 28 runner tests and 64 Playwright browser tests in 17 files, each run at desktop and phone width (counted on 2026-12-04).
 The browser tests are `npm run test:e2e`, local database only).
 CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Piston, started in the job)
 - [ ] Line coverage was about 9% on 2026-12-01 and has not been re-measured
@@ -46,7 +46,11 @@ CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Pist
 - [x] Section 4, feature 2c - known skills and the five-question placement check (merged 2026-12-03, #39); a pass skips prerequisites and pays no XP
 - [x] Section 4, feature 2d - optional personality steps in onboarding and the onboarding gate (merged 2026-12-03, #48); the public cached skill pages are not gated
 - [x] Section 8 - community completion (merged 2026-12-03, #42 to #44, #49, #51, #53, #54, #56 to #58 and #60): create, search, join and leave communities; start direct and group chats, block people; nested replies to 4 levels, awards and social points; an automatic first pass for moderation; hubs with a shared progress board
-- [ ] Not built in the community: editing or deleting a community, private or college-gated communities, reporting chat messages, real-time push in chat, a cap on social points from votes, and the play layer mechanics that build on hubs
+- [x] Section 5 - notes and videos (2026-12-04): lesson page with Markdown notes and embedded videos, checkpoints, Say it straight, helpful feedback, AI-drafted notes with an admin review queue at `/admin/lessons`, and seeded notes, videos and checkpoints
+- [x] Section 14 - play layer, wave 1 (2026-12-04): a daily Stack of up to 12 practice cards, an arcade of eight card kinds, the Daily One-Shot with a share text, spaced recall (echoes) of passed nodes, calm mode, a practice XP cap of 150 a day, a first win in onboarding, and ghost runs on coding practice
+- [ ] Not built in the community: editing or deleting a community, private or college-gated communities, reporting chat messages, real-time push in chat, and a cap on social points from votes
+- [ ] Not built in the play layer: team and hub mechanics (challenges, streak rules and rewards for a hub), the wave 2 card kinds, authored cards for skills other than `js-modern` and in languages other than JavaScript, and a board of play results
+- [ ] The play layer needs `npm run db:seed` where it is deployed, for the practice question pool
 - [ ] The shared database needs `npm run db:seed` (skills, questions, quests) from the owner's side, or skill tests have no questions
 - [x] Skill tests have a coding section (relative weight 40), dealt only where a runner is configured and the skill has a challenge; so far only `js-modern` has one
 - [x] One shared code editor, one paste policy, and `/codespaces` redirects to `/prove/code`
@@ -252,11 +256,23 @@ The `Grader` interface keeps the runner swappable; the remaining work is a produ
 - [x] External link cards, provider logos and course thumbnails
 - [x] The provider's official module curriculum on the course page
 - [x] Mark as read/completed tracking, with the server recording the time
-- [ ] Markdown rendering for notes
+- [x] Markdown rendering for notes (the lesson page, `src/components/shared/Markdown`)
 - [x] Video embed support (`trace/VideoEmbed.tsx`, click-to-play YouTube)
 
 **Status**: largely met.
 A failed content fetch keeps what is already on screen rather than blanking the library.
+
+### 5.3 - Notes and videos (Section 5, 2026-12-04)
+- [x] Lesson page `/skills/[slug]/lessons/[key]`: Markdown note or a `youtube-nocookie.com` video, an origin label, previous and next links
+- [x] Checkpoint: one multiple-choice question per lesson, graded on the server, 2 XP for a correct first answer
+- [x] Say it straight: the learner explains in their own words (paste blocked), sees the model answer, and 2 XP once for "I got it"
+- [x] Helpful or not helpful feedback per learner and lesson
+- [x] AI-drafted notes (`POST /api/admin/lessons/drafts`) stay drafts until an admin publishes them
+- [x] Review queue at `/admin/lessons`: drafts, and published lessons with 2 or more "not helpful" marks since the last review
+- [x] Seeded content: 25 North notes, 21 YouTube videos and 119 checkpoints
+- [ ] Timers on the lesson page (calm mode now exists, so they are unblocked, but they are not built)
+- [ ] AI marking of Say it straight (waits for Section 6)
+- [ ] The other wave 2 mechanics
 
 ---
 
@@ -293,6 +309,8 @@ A failed content fetch keeps what is already on screen rather than blanking the 
 - [x] Achievement badges - gleams, derived from real progress in `gleam-rules.ts`
 - [x] XP for passing assessments - scaled by the best passing score, once per test
 - [x] Quests with rewards, counted on the server
+- [x] Practice cards that pay XP on the server, once per item per day, under a daily cap (Section 14)
+- [x] Echoes: spaced recall of passed nodes at 1, 3, 7, 21 and 60 days
 
 **Status**: met.
 The client no longer invents XP: it sends the intent, the server decides the reward and returns the new snapshot.
@@ -320,7 +338,7 @@ The client no longer invents XP: it sends the intent, the server decides the rew
 - [ ] Edit or delete a community; private or college-gated communities
 - [ ] Report a chat message; real-time push in chat (it polls)
 - [ ] A cap on social points from votes
-- [ ] The play layer mechanics that build on hubs
+- [ ] The play layer mechanics that build on hubs (see Section 14 in Current State)
 
 **Status**: met.
 

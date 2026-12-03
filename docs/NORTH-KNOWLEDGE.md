@@ -17,6 +17,10 @@ Sections 4, 6, 7, 8, 10 and 11 reflect that work, and items 45 to 52 of section 
 Updated 2026-12-03 for "Section 8 - community completion" (pull requests #42 to #44, #49, #51, #53, #54, #56, #57, #58 and #60).
 Sections 4, 6, 7, 9, 10, 11 and 13 reflect that work.
 Section 17 summarises it.
+Updated 2026-12-04 for "Section 5 - notes and videos" (the lesson page #63 and the branch `feat/s05-lessons`).
+Section 18 summarises it.
+Updated 2026-12-04 for "Section 14 - play layer, wave 1" (the server, the screens, the first win and the ghost runs).
+Sections 4, 6, 7, 8, 9 and 11 reflect that work; section 19 summarises it.
 
 Companion documents: `GOALS.md` (roadmap), `audit/2026-08-22-audit-and-fix-plan.md` (the August audit), `demo/demo-script.md` (demo walkthrough), `brand/lexicon.md` (vocabulary).
 
@@ -45,7 +49,7 @@ Every zone also carries a plain-English name in the UI.
 | trace | skill path: roadmaps, course library, skill map |
 | dive | code playground |
 | prove | assessments |
-| spark | quests |
+| spark | quests and practice cards (stack, arcade, Daily One-Shot) |
 | drift | news feed |
 | huddle | community and chat |
 | flock | group chats (a huddle tab) |
@@ -78,7 +82,7 @@ There is no separate backend service; the API is Next.js route handlers under `s
 - **Hosting target**: Vercel.
 
 ```
-prisma/            schema, 11 migrations, seed scripts, seed data (including the question bank)
+prisma/            schema, 13 migrations, seed scripts, seed data (including the question bank)
 src/app/           pages and API handlers
 src/components/    UI by feature; app/ is the shell and shared kit
 src/lib/           server logic and client helpers
@@ -112,7 +116,7 @@ There has been no commit since 22 August 2026.
 
 ## 4. Data model
 
-50 Prisma models.
+59 Prisma models.
 Grouped by domain:
 
 - **Auth**: `User` (role, status, bio, college, year), `Account`, `Session`, `VerificationToken`.
@@ -138,12 +142,17 @@ Grouped by domain:
   `LearningContent` has `key`, `source`, `minutes` and `sortOrder`.
   `UserSkillProgress` gained `claimedLevel` (what the learner says they know), `placementScore` and `placedAt` (set only by a passed placement check), by the same migration.
 - **Quests**: `Quest` (keyed by `key`) and `UserQuest`; progress is computed on the server from real activity (section 7).
+- **Play** (added by migration `20261209000000_play_layer`): `PlayPrompt` (one card shown to one learner, with the server-only answer key), `StackDeal`, `DailyPuzzle`, `DailyPuzzleAttempt` and `NodeMemory` (spaced recall), the enum `PlayKind`, and the columns `UserProfile.calmMode`, `Question.practice` and `CodeSubmission.elapsedMs`.
+  Row level security is on the five new tables.
+  Section 19 has the rules.
+- **Lessons** (added by migration `20261210000000_lesson_content`): `LessonCheckpoint`, `CheckpointAnswer`, `LessonFeedback` and `LessonExplanation` (section 18).
 
 Migrations are versioned and written to be additive and idempotent, because the database is shared across working copies.
 Two add integrity checks (vote values, XP not negative, axes 0 to 100, URLs must be http or https) and the catalog tables.
 Three of the later ones are `20261203000000_rate_limit_window` (the `RateLimitWindow` table), `20261203000100_skill_tree_model` (the skill columns and tables above) and `20261204000000_assessment_engine` (the assessment tables above, with row level security on the five new tables).
 `20261205000100_code_submission_history` adds the `CodeSubmission` columns and index described above and no new table.
 `20261205000000_profile_details` is columns only: the profile details and the placement columns above.
+`20261209000000_play_layer` is additive and idempotent: the enum, the five play tables with row level security, and the three columns listed above.
 `20261208000000_community_completion` is additive and idempotent: the columns, the enum and the `Award` and `UserBlock` tables above, plus the indexes and checks, with row level security on the two new tables.
 Before it adds the `Message` unique index it clears the `clientId` of every later duplicate, so an existing duplicate cannot block the migration.
 Vercel deployments work again since 2026-12-03, so a merged migration is applied to the shared database when it deploys (taken from the maintainers' notes, not checked from the code).
@@ -154,6 +163,7 @@ All authorization is in application code.
 
 `npm run db:seed` creates five student accounts (`piyush`, `aanya`, `rohan`, `meera`, `kabir` at `north.dev`), an admin if `SEED_ADMIN_EMAIL` is set, the 10-course catalog, the `web-development` skill tree (6 branches, 25 skills, 73 lessons, 40 prerequisite edges), the question bank, seven quests, three communities and the default feature flags.
 The question bank is in `prisma/seeds/data/questions/` (one file per skill) and is loaded by `prisma/seeds/questions.ts`: for each of the 25 skills, 6 quiz, 6 rapid-fire and 2 reasoning questions, 350 in all.
+The practice pool is 150 more multiple-choice questions, 6 per skill, in `prisma/seeds/data/questions/practice/` and flagged `practice` (section 19); production needs `npm run db:seed` for them as well.
 The seeder is idempotent.
 A shared database that has not been seeded has no questions, so no skill test can start.
 With `SEED_DEMO_CONTENT=true` it adds posts, chats and per-account progress.
@@ -194,11 +204,12 @@ Handler conventions: wrap in `route()` for one error envelope, validate with Zod
 | Skills | `skills/trees`, `skills/[id]` (id or slug), `skills/[id]/start`, `skills/[id]/lessons` | All need a session. `lessons` sets one lesson done or not done. |
 | Community | `huddle/me`, `communities` (GET with `?q=`, POST), `communities/[slug]/membership` (POST join, DELETE leave), `posts`, `posts/[id]`, `comments`, `vote`, `report`, `award` (POST) | All need a session. Rules and limits in section 7 ("Community rules"). |
 | Chat and hubs | `huddle/users` (GET, people search), `blocks` (GET, POST, DELETE), `threads` (GET, POST), `threads/[id]/messages`, `threads/[id]/read`, `threads/[id]/leave` (POST), `threads/[id]/members` (POST add, DELETE remove), `threads/[id]/sharing` (PATCH), `threads/[id]/progress` (GET) | All need a session. `members`, `sharing` and `progress` are for group chats only (hubs); `members` is the owner's. |
+| Play | `play/today` (GET), `play/stack` (POST), `play/prompts` (POST), `play/prompts/[id]` (POST open or answer), `play/oneshot` (GET, POST) | All need a session. Cards are graded on the server with its clock. Issuing a card is limited to 30 per 10 minutes and One-Shot guesses to 20 per 10 minutes, per learner. Section 19. |
 | AI | `ai/chat` (any user), `ai/status`, `ai/connect`, `ai/poll`, `ai/disconnect` (admin) | Chat streams server-sent events. |
 | Admin | `admin/stats`, `health`, `users`, `moderation`, `flags`, `skills` (GET, POST) and `assessments/reviews` (GET, POST) | All need `ADMIN`. Catalog writes go through `POST /api/content`, which checks for an admin itself. |
 | Unused | `leaderboard` | Built and working, but no page calls it. |
 
-There are 56 route handler files under `src/app/api`.
+There are 66 route handler files under `src/app/api`.
 
 Unknown `/api/*` paths return a JSON 404.
 
@@ -217,9 +228,11 @@ All decided on the server in `src/lib/progress`.
 - Claiming a quest: the quest's own `reward`, once per period (see "Quests").
 - Finishing onboarding: +50, once.
 - Passing a coding challenge: 100 to 120, on the first pass only.
+- Practice cards (`src/lib/play`): 2 to 5 XP an answer, paid once per item per IST day and capped at 150 a day (see section 19).
 - Level = `floor(xp / 500) + 1`.
 - Ranks by XP: Newcomer 0, Explorer 500, Navigator 1,500, Pathfinder 3,000, Cartographer 6,000, Northbound 10,000.
 - Streak: counted in UTC days; a gap of more than one day resets it to 1.
+  Every answered practice card is logged, paid or not, so it counts as activity for the streak.
 - XP writes are serialised per learner: `applyActivity` and `ensureProfile` in `src/lib/progress/service.ts` take the lock `lockUser` first and write second.
 
 ### Skill node state
@@ -434,6 +447,7 @@ One `maintenance` flag plus one per main zone except nest.
    The three personality steps (interests, dilemmas, chat) each have "Skip for now".
    The name is prefilled when the account already has one, and `/onboarding?step=<key>` opens a given step, which Settings uses to retake the personality questions.
    The server derives the profile from the raw answers, and `POST /api/onboarding` writes only the parts that were answered, so a skipped part never overwrites an earlier one.
+   A learner who has not finished onboarding is first offered one short Swipe sort round, the first win, which Skip leaves at once (section 19).
    Finishing pays +50 XP, once.
    The gate: a signed-in learner who has not finished onboarding is sent to `/onboarding` from every zone and from `/settings`, `/profile` and `/diagnostic` (the `(gated)` group, `src/lib/onboarding/gate.ts`).
    Admins are exempt, and a failed database read lets the request through rather than taking every page down.
@@ -491,6 +505,9 @@ This is the most important table in the document.
 | Skill tree, skill map (`/trace/map`), `/skills/[slug]` | Real | 25 skills from the database; state computed on the server. A skill is done when its test is passed. |
 | Skill tests (`/prove`, `/prove/test/[skill]`, `/prove/test/[skill]/result`) | Real | One test per skill, graded on the server; needs the question bank seeded. The skill page has a "Take the test" button. Quiz, rapid-fire and written sections, plus a coding section when a runner is configured and the skill has a challenge. |
 | Spark quests (`/spark`) | Real | Seven quests counted and paid on the server. |
+| Practice cards: Stack, arcade, Daily One-Shot (`/spark/stack`, `/spark/arcade`, `/spark/daily`) | Real | Graded on the server, paid once per item per day under a 150 XP daily cap. Authored cards exist for `js-modern` only. Needs the practice pool seeded for quiz cards. |
+| Echoes (spaced recall of passed nodes), calm mode, the first win | Real | Echoes come due 1, 3, 7, 21 and 60 days apart; calm mode triples the windows; the first win is one short round in onboarding. |
+| Ghost runs on coding practice | Real, private | The learner's own best earlier sitting, from stored submissions; the times are measured in the browser. |
 | Perch leaderboard | Mock | Shows hardcoded people (`adminUsers`). The real `/api/leaderboard` and the opt-in setting are not connected to it. |
 | Drift feed, flare events, field jobs, chart, ping broadcasts | Static | Flare events are dated June. Chart shows every student the same grades. |
 | Dive playground | Real, browser only | Runs code on the page with no timeout; nothing is saved. |
@@ -498,6 +515,7 @@ This is the most important table in the document.
 | `/codespaces` | Redirect | Sends the old address to the real practice list at `/prove/code`. |
 | `/diagnostic` | Redirect | Redirects to `/prove`, where each skill has a real server-graded test. The old skip checks are deleted. |
 | Teacher, college and recruiter features, public profiles, resume, crest | Not built | |
+| Team and hub play mechanics, wave 2 card kinds | Not built | A hub is still a group chat with a progress board. |
 
 ### The skill-tree problem (resolved 2026-12-03)
 
@@ -516,16 +534,16 @@ Coding challenges now name their skill, but a coding challenge does not complete
 ## 10. Tests and coverage
 
 The coverage and per-area figures below were measured on 2026-12-01 and have not been re-measured.
-Test counts were measured again on 2026-12-03, after section 3.
+Test counts were measured again on 2026-12-04, after section 14 wave 1.
 
-- Unit tests: 42 files, 503 tests, all passing (`npm test`).
-- Database tests (`npm run test:db`): 33 files, 262 tests (counted with `vitest list`, not run for this update), run against a throwaway database.
+- Unit tests: 49 files, 753 tests, all passing (`npm test`).
+- Database tests (`npm run test:db`): 39 files, 352 tests, all passing, run against a throwaway database.
   Several runs at once deadlock on the shared test database, so give each run its own `TEST_DATABASE_URL`.
-- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 28 tests in 13 spec files, each run at a desktop width and at 400 px, so 56 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more (58 listed in 14 files).
+- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 64 tests in 17 spec files, each run at a desktop width and at 400 px, so 128 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more (130 listed in 18 files).
   They only run against a local database.
   The Section 8 files are `e2e/communities.spec.ts` (create and find a community, join and leave it, a duplicate name) and `e2e/chat.spec.ts` (a direct chat between two learners, reopening it, blocking, a group and leaving it), `e2e/awards.spec.ts` (replies, awards and social points), `e2e/hubs.spec.ts` (the shared progress board and removing a member) and `e2e/moderation.spec.ts` (an automatic report in the admin queue).
   The Section 4 file is `e2e/profile-recommender.spec.ts` (details and avatar, a claimed skill, the recommender and the plan); the onboarding gate has `e2e/onboarding-gate.spec.ts`.
-- Runner tests (`npm run test:runner`): 22 tests in `src/lib/grader/piston.runner.test.ts`, against a real Piston: each of the 3 challenges solved in all 5 languages, and 7 more (wrong answer, infinite loop, compile error, Java compile error, runtime error, no network, huge output).
+- Runner tests (`npm run test:runner`): 28 tests against a real Piston, 6 in `src/lib/play/items/items.runner.test.ts` (every stored output of the play items is run again) and 22 in `src/lib/grader/piston.runner.test.ts`: each of the 3 challenges solved in all 5 languages, and 7 more (wrong answer, infinite loop, compile error, Java compile error, runtime error, no network, huge output).
   They are skipped when `PISTON_URL` is not set.
 - CI has three jobs, `Verify`, `Browser tests` and `Runner tests`.
   The browser job has no runner, so nothing there exercises the coding section of a skill test.
@@ -651,8 +669,10 @@ Items 13 to 17, 19, 25 to 27, 30 and 31 were not re-checked on 2026-12-03.
 56. Chat has no real-time push: the app polls (threads every 8 seconds, the open conversation every 6).
 57. Social points from votes have no cap, and an award cannot be taken back.
 58. Lists are cut, not paged: communities at 50, people search at 10, the chat list at 100 (the last filters blocked pairs after the cut, so a page can come back short).
-59. The play layer that builds on hubs (challenges, streak rules and rewards for a team) is not built; a hub today is a group chat with a progress board.
+59. The play mechanics that build on hubs (challenges, streak rules and rewards for a team) are not built; a hub today is a group chat with a progress board.
+    The solo play layer is built (section 19), so what is missing is the team side, the wave 2 card kinds, and authored items for any skill but `js-modern` and any language but JavaScript.
 60. The report route (`src/app/api/huddle/report/route.ts`) has no database test.
+61. The limits of the play layer are listed at the end of section 19.
 
 ---
 
@@ -700,6 +720,7 @@ The foundation is solid and honest: auth, authorization, a migrated schema, serv
 That covers Milestones 0 to 3 and most of 5, 6, 7 and 8 in `GOALS.md`.
 The skill tree is a single database-backed model with server-computed state.
 The assessment engine (Milestone 4) is built: passing a skill's test marks the skill done and pays XP, and quests are counted on the server.
+The play layer's first wave (short practice cards, spaced recall and a daily puzzle, section 19) is built on top of it.
 
 The core promise, "prove a skill and it counts", is delivered for quiz, rapid-fire and written answers, and for code on the one skill that has a challenge, wherever a runner is configured.
 Production has no runner yet.
@@ -866,3 +887,264 @@ Browser tests `e2e/communities.spec.ts` and `e2e/chat.spec.ts` (#57), then `e2e/
 
 **Known gaps.**
 See section 11, items 53 to 60.
+
+---
+
+## 18. Section 5: notes and videos (2026-12-04)
+
+The schema (migration `20261210000000_lesson_content`, #62) and the lesson page (#63) were on `main` first.
+This section adds the learning mechanics on that page, the AI drafts and the review queue.
+
+**Lesson page.**
+`/skills/[slug]/lessons/[key]` (`src/app/(platform)/skills/[slug]/lessons/[key]/page.tsx`) is public and cached for five minutes.
+It shows the Markdown note or a `youtube-nocookie.com` embed, an origin label ("Written by North", "AI-written, reviewed by North", "Curated from ..."), the checkpoint, "Say it straight", the "Was this helpful?" box and previous and next links.
+The learner's own state loads in the browser, so a signed-out visitor sees the lesson and none of the practice boxes.
+
+**Checkpoint.**
+One multiple-choice question with four options per lesson (`LessonCheckpoint`).
+`POST /api/lessons/[id]/checkpoint` grades a pick and `GET` returns the stored answer.
+Only the first answer is stored (`CheckpointAnswer`, unique per learner and checkpoint), and only a correct first answer pays 2 XP (`CHECKPOINT_XP`).
+The right answer reaches the browser only in the response, after the pick.
+Code: `src/lib/lessons/practice.ts`, `src/components/lesson/LessonCheckpoint.tsx`.
+
+**Say it straight.**
+The learner types up to 200 characters in their own words, with paste and drop blocked in the box.
+`POST /api/lessons/[id]/explain` stores the text (`LessonExplanation`) and returns the model answer, which is never in the page before that.
+The first call is the reveal and pays nothing.
+Pressing "I got it" afterwards pays 2 XP (`EXPLAIN_XP`) once per learner and lesson, ever.
+Nothing marks the text yet: the learner judges themselves.
+Code: `src/lib/lessons/practice.ts`, `src/components/lesson/LessonExplain.tsx`.
+
+**Feedback.**
+`GET` and `PUT /api/lessons/[id]/feedback` (`src/lib/lessons/feedback.ts`) keep one helpful or not helpful mark per learner and lesson, with an optional reason of up to 200 characters.
+Learners never see anyone's totals.
+
+**Admin.**
+The lesson editor in `/admin/content` can set or remove a checkpoint (`checkpointSchema` in `src/lib/skills/admin-schemas.ts`); changing or removing the question drops the stored answers.
+`/admin/lessons` (nav link "Lessons") is the review queue.
+
+**AI drafts.**
+`POST /api/admin/lessons/drafts` with `{ nodeId }` asks the connected AI for a 250 to 450 word note plus an explain prompt and model answer (`src/lib/lessons/drafts.ts`).
+The skill details are fenced as data in the prompt, the call times out after 60 seconds, and an unusable reply is a 502.
+The result is stored as a `DRAFT` lesson with origin `AI`, so learners never see it until an admin publishes it.
+It is limited to 5 drafts per admin per minute, and answers 503 when no AI is connected.
+
+**Review queue.**
+`GET /api/admin/lessons/reviews` lists up to 50 items, oldest first: every draft, and every published lesson with 2 or more "not helpful" marks since its last review, with counts and reasons.
+`POST` takes `{ id, action }` where action is `publish` (with optional edits to title, note, prompt and model answer), `keep` (stamps `reviewedAt`, so the count starts again) or `reject` (deletes a draft only).
+A 409 means another admin already handled the item.
+Code: `src/lib/lessons/reviews.ts`, `src/components/admin/LessonReviewQueue.tsx`.
+
+**Seeded content.**
+`prisma/seeds/data/lesson-extras.ts`, applied by `prisma/seeds/skills.ts`, adds 25 North notes (key `north-note`, origin `NORTH`), 21 YouTube videos and 119 checkpoints.
+The seed can be run again without duplicating anything.
+It resets the seeded notes and videos to the seed values, but it keeps checkpoints and their stored answers, so admin edits to a checkpoint survive.
+
+**Tests.**
+Database tests: `src/app/api/lessons/practice.db.test.ts`, `src/app/api/admin/lessons/lessons.db.test.ts`, `src/app/api/admin/skills/route.db.test.ts` and the seed test.
+Browser tests: `e2e/lessons.spec.ts`.
+
+**Deferred.**
+Timers on the lesson page waited for calm mode, which now exists (section 19), and are not built.
+AI marking of "Say it straight" waits for Section 6.
+The other wave 2 mechanics are not built.
+Videos are links to YouTube and nothing checks that they stay up.
+
+
+---
+
+## 19. Section 14: play layer, wave 1 (2026-12-04)
+
+Short practice cards on top of the skill tree.
+The schema and server (migration `20261209000000_play_layer`, `src/lib/play`, `src/app/api/play`) were on `main` first.
+The screens, the first win and the ghost runs came after, and this section describes all of them.
+Nothing here is a test: a card never completes a node, and the practice pool is never used in a skill test or a placement check.
+
+**What a learner sees.**
+Under spark, `/spark` stays the quests page and three pages are new: `/spark/stack`, `/spark/arcade` and `/spark/daily` ("Daily One-Shot").
+The Stack is today's set of up to 12 cards, one at a time, ending in a recap (cards right, best combo, and the skill with the most misses).
+The arcade lists the eight authored kinds (Predict, Bug hunt, Put in order, Wait for it, Swipe sort, Event loop, Big O, Regex) and plays one card of the chosen kind.
+A ninth entry, Echoes, appears only while some recall is due.
+The dashboard has a "Today's practice" panel (the Stack, echoes due, practice XP so far, the One-Shot), and Settings has a Practice panel with the calm mode switch.
+A learner in onboarding is offered one short Swipe sort round before the form, called the first win.
+On a coding challenge's practice screen a ghost strip shows the marks of the learner's best earlier sitting.
+The play pages sit in the spark zone, so the `spark` feature flag and the onboarding gate apply to them.
+The `/api/play` routes only need a session.
+
+**Card kinds and XP.**
+Ten kinds exist in the `PlayKind` enum and each has a server definition in `CARDS` (`src/lib/play/cards.ts`).
+All of them are graded on the server, against an answer key stored when the card is made.
+The browser gets the `payload` only, and the key comes back in the answer response (`reveal`).
+
+| Kind | XP | Window | Source of the card |
+|---|---|---|---|
+| `QUIZ` | 2 | 30 s | A multiple-choice question from the bank, options shuffled per card. |
+| `ECHO` | 3 | 30 s | A bank question for a passed node that is due for recall. |
+| `PREDICT` | 3 | 15 s | Authored: pick what the code prints. |
+| `BUG_HUNT` | 4 | 45 s | Authored: pick the one buggy line. |
+| `PARSONS` | 4 (retry 2) | 60 s, retry untimed | Authored: put shuffled lines in order, one line is a distractor. |
+| `WAIT_FOR_IT` | 3 | none | Authored: the code stops typing, the learner says whether it breaks. |
+| `SWIPE_SORT` | 3 | 20 s | Authored: a round of 8 lines (3 for the first win), valid or an error. |
+| `EVENT_LOOP` | 3 | 4 s a call | Authored: put each call in sync, microtask or macrotask. |
+| `BIG_O` | 3 | 12 s | Authored: pick how the work grows. |
+| `REGEX` | 3 | 20 s | Authored: say which of 8 strings a pattern matches. |
+
+A round kind (Swipe sort, Event loop, Regex) is correct at 75 percent or more of its lines, and a line left unanswered counts wrong (`passesRound` in `src/lib/play/authored.ts`).
+The Daily One-Shot is a typed Predict puzzle and pays 5.
+
+**Rules.**
+All the numbers are in `src/lib/play/rules.ts`, `xp.ts` and the card files.
+
+- **Play day.** A play day is an IST calendar day (UTC+5:30, no daylight saving), taken from the server clock.
+  `playDay` gives the date a `@db.Date` column stores, and `playDayStart` the instant it began.
+- **Windows and late answers.** A card's clock starts when the browser opens it (`action: "open"`), once.
+  An answer arriving more than 3 seconds after the window (`GRACE_MS`) is late.
+  A late answer is still marked and paid; it only breaks the combo.
+  An untimed card is never late.
+- **Combo.** The combo is the run of correct, on-time answers that ends at the card just answered.
+  In a Stack it is counted inside that deal, in free play over the day's free answers (looking back 100).
+  It pays nothing and is only shown.
+- **Pay once.** An item pays once per play day, whichever kind or screen it was answered on (a ref is unique across kinds).
+  A card dealt again after a miss pays nothing.
+  A Parsons retry pays 2 once, judged by the missed card it points to.
+  Answering the same card twice returns the stored result and pays nothing.
+  Answering a card that was never opened is a 409.
+- **The daily cap.** Practice XP stops at 150 a play day (`PRACTICE_XP_CAP`).
+  Every payment goes through `awardPractice` (`src/lib/play/xp.ts`), which logs it as an activity whose action starts with `play.` and pays `min(xp, 150 minus what that prefix already paid today)`.
+  An answer that earns nothing is still logged, so it still counts for the day streak.
+  A client never sends an amount.
+- **Parsons retry.** After a missed Parsons card the learner may ask for the same item once more, untimed, with the solution shown afterwards.
+  Only the learner's own missed card from today's play day qualifies, once; anything else is a 409.
+- **Calm mode.** `UserProfile.calmMode` (saved through `PATCH /api/profile`) multiplies every window by 3 and hides the clock, for the same XP.
+  It is copied onto a card when the card is first opened, so changing it does not touch a card already open.
+
+**The Stack deal.**
+`POST /api/play/stack` deals today's `StackDeal` on the first call and returns the same deal after that (one per learner per play day, also under concurrent calls).
+A deal is up to 12 cards (`planDeal` in `src/lib/play/service.ts`):
+
+- due echoes first, at most 3, oldest due first;
+- one `WAIT_FOR_IT` card at position 11, or at the end when the deal is shorter;
+- the rest alternating a `QUIZ` card and an authored card, the authored kinds taking turns;
+- no item twice, and a deal can be shorter when less is available.
+
+Within a kind, items not dealt in the last 7 days come first, then a weighted random draw in which a skill missed more in the last 30 days weighs more.
+An authored card is offered only for a skill node that is open, in progress or done for the learner.
+When nothing can be dealt, nothing is stored, so the Stack appears as soon as there is something.
+`GET /api/play/today` never deals a Stack, but it writes: it creates missing echo rows, counts lapses and creates today's One-Shot row.
+
+**The practice pool.**
+`Question.practice` marks 150 extra multiple-choice questions, 6 for each of the 25 skills (`prisma/seeds/data/questions/practice/`, loaded by `prisma/seeds/questions.ts`).
+A `QUIZ` card draws a practice question for any skill, and a test question only for a skill the learner has passed.
+The skill test (`src/lib/assessments/service.ts`) and the placement check (`src/lib/skills/known.ts`) filter on `practice: false`, so a learner can never meet a practice question there.
+The seed writes the flag on every run, so a key that moves between the two sets is corrected.
+
+**Echoes.**
+`NodeMemory` holds one row per learner and passed node, with a `box`, a `dueAt` and a `lapses` count.
+The intervals by box are 1, 3, 7, 21 and 60 days (`ECHO_INTERVALS_DAYS`).
+The first echo is due a day after the pass; an old backlog is spread, three due now and three more each following day, so it never lands at once.
+A correct recall moves up one box (the top box stays) and sets the next due date.
+A miss goes back to box 0 and is due in 24 hours, or in 12 when the learner said "sure" (a confident miss is a misconception).
+The learner gives a confidence (sure, think or guess) with every echo answer.
+A lapse is counted on a miss, or once an echo is more than 48 hours overdue, and never twice for the same due date.
+A node's schedule moves only if it is still due when the answer arrives.
+The card shown is the node's question that was shown least recently.
+
+**The Daily One-Shot.**
+`GET /api/play/oneshot` returns today's puzzle and `POST` takes one typed guess (up to 80 characters).
+Everyone gets the same puzzle number: number 1 is 2026-12-01 (IST), and each day is the next number.
+The item comes from the Predict items marked `oneShot` (26 of 30), sorted by key: each is used once in a round, in a new seeded order each round (`itemRefFor` in `src/lib/play/oneshot.ts`).
+Each learner gets one of the item's variants, fixed by a hash of the account and the puzzle, so a forwarded answer does not fit someone else.
+A guess is compared trimmed, with spaces collapsed, one pair of surrounding quotes removed and in lower case.
+A learner has 4 tries.
+Each miss shows the next of 3 hints, and the output and explanation appear only when the puzzle ends.
+A solve pays 5 once, whatever the number of tries, and counts toward the daily cap.
+A guess for a puzzle that is no longer today's is refused with a 409.
+A finished puzzle is a 409.
+The share text is `North #<number> <tries or X>/4` and one square per guess, with no code and no answer in it (`dto.share` in `src/lib/play/oneshot.ts`, shown by `DailyResult.tsx`).
+Reading the puzzle never writes an attempt.
+
+**First win.**
+`POST /api/play/prompts` with `{ kind: "SWIPE_SORT", firstWin: true }` makes a 3-line Swipe sort round for a learner who has not finished onboarding.
+The round is offered once, before the form, and never blocks onboarding: Skip is always there and any failure is one line and a way on.
+The browser remembers, per account, that the first win was used (played, skipped, or none left) in the onboarding store.
+The server refuses with a 409 once onboarding is finished or the round was played.
+It pays like any Swipe sort card (3 XP, subject to the pay-once and cap rules).
+The component is `src/components/onboarding/FirstWin.tsx`, started from `OnboardingWizard.tsx`.
+
+**Ghost runs.**
+On a coding challenge's practice screen (`CodeChallenge.tsx`), `CodeGhost.tsx` shows the learner's best earlier sitting as marks: how many tests it had passed and at what time.
+A sitting is one learner opening one challenge in one browser tab (`src/lib/grader/sitting.ts`, kept in session storage, restarted after 6 hours).
+`POST /api/grade` accepts an optional `elapsedMs` (0 to 6 hours), stored on the `CodeSubmission` row.
+`GET /api/grade/history` returns it with the server's `now`, so the browser places its own sitting on the server clock.
+`ghostOf` (`src/lib/grader/ghost.ts`) groups rows into sittings by their derived start time (starts up to 2 minutes apart are one sitting) and picks the sitting that passed the most tests, then the one that reached that count soonest.
+Nothing shows until a ghost exists.
+It is private, never ranked, and never feeds XP, a score or a rank.
+
+**Routes and endpoints.**
+
+| Route | Purpose |
+|---|---|
+| `/spark/stack`, `/spark/arcade`, `/spark/daily` | The three screens (`src/app/(platform)/(zones)/spark/`). |
+| `GET /api/play/today` | The play home: day, calm mode, practice XP, Stack progress, echoes due, One-Shot state. Never deals. |
+| `POST /api/play/stack` | Today's Stack, dealt on the first call. No body. |
+| `POST /api/play/prompts` | One free-play card: `kind`, optional `skill`, `retryOf` (Parsons only) or `firstWin` (Swipe sort only). Limited to 30 per 10 minutes per learner. |
+| `POST /api/play/prompts/[id]` | `{ action: "open" }` starts the clock, `{ action: "answer", response }` grades. |
+| `GET`, `POST /api/play/oneshot` | Today's puzzle, and one guess. Guesses are limited to 20 per 10 minutes per learner. |
+
+Each handler uses `route()` and `requireUser()`, and a card is looked up by id and learner together, so another learner's id is a 404.
+The shapes shared with the screens are in `src/lib/play/types.ts`, which has no Prisma import.
+
+**Tables.**
+Migration `20261209000000_play_layer`, additive and idempotent, with row level security on the five new tables:
+
+- `PlayPrompt`: one card shown to one learner, with the client-visible `payload`, the server-only `answer`, the window, the calm flag, the response, `correct`, `late` and `xpAwarded`.
+- `StackDeal`: one per learner and play day.
+- `DailyPuzzle` (unique per kind and day) and `DailyPuzzleAttempt` (unique per puzzle and learner, with the guesses).
+- `NodeMemory`: the echo schedule.
+- Columns: `UserProfile.calmMode`, `Question.practice` and `CodeSubmission.elapsedMs`.
+
+**Code and tests.**
+
+- Server: `src/lib/play/` (`rules.ts` the pure maths, `cards.ts` and the card files, `service.ts`, `oneshot.ts`, `xp.ts`, `authored.ts`, and the authored items in `items/`), `src/app/api/play/`.
+- Screens: `src/components/play/` (players, hooks and `cards/`), `src/components/nest/dash/TodayPanel.tsx`, `src/components/settings/CalmModePanel.tsx`, `src/components/onboarding/FirstWin.tsx`, `src/components/prove/CodeGhost.tsx`, and the spark entries in `src/constants/zones.ts`.
+- Unit tests: `src/lib/play/rules.test.ts`, `cards-authored.test.ts`, `items/items.test.ts` (the items parse and name real skills), `src/lib/grader/ghost.test.ts` and `sitting.test.ts`.
+- Runner tests: `src/lib/play/items/items.runner.test.ts` runs every authored snippet on a real Piston, so no stored output was written from memory.
+- Database tests: `src/app/api/play/play.db.test.ts` (routes, the Stack, a prompt, the cap, the mix, echoes, and that the practice pool stays out of tests) and `authored.db.test.ts` (the authored kinds, the first win, the One-Shot).
+- Browser tests: `e2e/play-stack.spec.ts`, `e2e/play-arcade.spec.ts` and `e2e/play-daily.spec.ts`.
+
+**How to add a card kind.**
+
+1. Add the value to `enum PlayKind` in `prisma/schema.prisma` with a migration (additive), and to `PLAY_KINDS` and the payload, response and reveal types in `src/lib/play/types.ts`.
+2. Write a `CardDef` (`src/lib/play/cards.ts`): `xp`, a Zod `response` schema, `candidates(learner)`, `build(items)` returning `payload`, `answer` and `windowMs` (null for untimed), and `grade`.
+   Keep anything that gives the answer away out of `payload`.
+   Put it in a `cards-*.ts` file and add one line to `CARDS`.
+   The Stack, the arcade routes, the pay-once rule, the cap and the late rule then apply to it with no other change.
+3. For an authored kind, add the items to `src/lib/play/items/` (export from `index.ts`) with a `skill` that is a node slug, and use `openCandidates` and `finder` from `src/lib/play/authored.ts`.
+   The tests in `items/items.test.ts` and `items.runner.test.ts` must cover it, and its output must be run, not written from memory.
+4. Build the client component (`CardProps`, in `src/components/play/cards/types.ts`) and add it to `CARDS` in `src/components/play/cards/index.ts`.
+   A kind with no component shows "This card is not available yet."
+5. To list it in the arcade, add it to `ARCADE_KINDS` in `src/components/play/ArcadeList.tsx`.
+6. Add database tests next to `authored.db.test.ts` and a keyboard path in a browser test.
+
+**Seeding.**
+The practice pool and the authored items need nothing special in development beyond `npm run db:seed`.
+In production the practice questions exist only after `npm run db:seed` has run there (with `ALLOW_SEED=true`, see Seeding in section 4).
+Without them a learner who has passed nothing gets no `QUIZ` card.
+
+**Known limits.**
+
+- Authored items exist for one skill only: all of them, and the Swipe sort pool, belong to `js-modern`, so a learner who has not opened that node gets no authored cards.
+  The practice pool covers all 25 skills.
+- The day streak counts UTC days (`dayIndex` in `src/lib/progress/shared.ts`) while play days, the cap and the One-Shot count IST days, so the two day boundaries differ by 5 hours 30 minutes.
+- The grade history keeps 30 rows per learner and challenge (`HISTORY_LIMIT`), so the ghost is chosen from at most the last 30 submissions and cannot reach further back.
+- The ghost's times are measured in the browser and sent as `elapsedMs`, and are not verified.
+  They are only used for the learner's own replay.
+- `GET /api/play/today` writes: it creates recall rows for every passed node that lacks one, counts overdue lapses, and creates today's `DailyPuzzle` row if it is not there yet.
+- The server keeps the first-win round from the moment it is issued: asking again returns the same unanswered round, and a played round is refused; a skipped round is remembered only in the browser, so a learner who skips and changes device is offered it again.
+- The One-Shot rotation depends on the sorted pool of `oneShot` Predict items.
+  Adding or removing one changes which item the days not yet created get, and the item for a given number can differ from what the earlier order would have given.
+  Days already created keep their stored item.
+- A day's Stack is dealt once and never refreshed, so a node passed later the same day brings no new cards until tomorrow.
+- A practice question is not tied to a node being open: a learner can meet one for a skill they have not reached.
+- The Parsons retry is the only retry.
+- Not built: team or hub mechanics (challenges, shared streak rules and rewards for a hub), the wave 2 kinds, authored items in languages other than JavaScript, and any ranking or board of play results.

@@ -29,6 +29,13 @@ type Tx = Prisma.TransactionClient | PrismaClient;
  *  this is the small nudge for making progress inside one. */
 export const MATERIAL_XP = 10;
 
+/** XP for a correct first answer to a lesson checkpoint. Paid again only if an
+ *  admin changes the question, which clears the stored answers. */
+export const CHECKPOINT_XP = 2;
+
+/** XP for explaining a lesson and saying "I got it", paid once per lesson. */
+export const EXPLAIN_XP = 2;
+
 export async function ensureProfile(tx: Tx, userId: string): Promise<void> {
   // Lock first, insert second, on every path: the other order can deadlock.
   await lockUser(tx, userId);
