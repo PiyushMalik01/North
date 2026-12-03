@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { questionBank } from '../../../prisma/seeds/data/questions';
 import { seedSkills } from '../../../prisma/seeds/skills';
 import { seedQuestions } from '../../../prisma/seeds/questions';
+import { createSkillTree } from '@/test/db/helpers';
 
 vi.spyOn(console, 'log').mockImplementation(() => {});
 
@@ -18,6 +19,8 @@ async function counts() {
 describe('question seed', () => {
   it('is stable on a second run and writes well-formed rows', async () => {
     await seedSkills(prisma);
+    // A tree with no bank must not be given tests nobody could sit.
+    await createSkillTree();
     await seedQuestions(prisma);
     const first = await counts();
     await seedQuestions(prisma);

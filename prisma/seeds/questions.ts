@@ -8,7 +8,8 @@ import { log } from './context';
  * The question bank, and a test for every skill node.
  *
  * Questions upsert by `key`, so a re-run updates their content and never
- * duplicates; questions an admin added under other keys are left alone. Tests
+ * duplicates. Bank keys are owned by this seed: an admin's edit to one is
+ * overwritten on the next run. Questions added under other keys are left alone. Tests
  * and their sections are created once with an empty `update`, so an admin's
  * edits survive a re-seed.
  */
@@ -55,7 +56,8 @@ export async function seedQuestions(prisma: PrismaClient): Promise<void> {
   }
 
   const live = await prisma.skillNode.findMany({
-    where: { retiredAt: null },
+    // Only this tree has a bank. Other trees get a test when a learner first starts one.
+    where: { retiredAt: null, tree: { slug: TREE_SLUG } },
     select: { id: true, name: true, difficulty: true },
   });
   for (const node of live) {
