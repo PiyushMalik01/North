@@ -284,3 +284,50 @@ describe('today: aura and titles', () => {
     expect(names).toEqual(['First proof', 'Core complete']);
   });
 });
+
+describe('relight limits', () => {
+  const relight = (skill: string) => ({ kind: 'ECHO', skill, relight: true });
+
+  it('hands a dim node that is still due its scheduled echo, which pays and moves the schedule', async () => {
+    const { user, first } = await setup({ dim: true, lapses: 2, box: 1, dueAt: new Date(Date.now() - 60 * HOUR) });
+    const { promptId, result } = await play(relight(first.id), true);
+    const stored = await prisma.playPrompt.findUniqueOrThrow({ where: { id: promptId } });
+    expect((stored.answer as { relight?: boolean }).relight).toBeUndefined();
+    expect(result.xp).toBe(3);
+    const after = await mem(user.id);
+    expect(after).toMatchObject({ box: 2, rightInARow: 1 });
+    expect(after.dueAt.getTime()).toBeGreaterThan(Date.now());
+    expect(after.dimmedAt).not.toBeNull();
+  });
+
+  it('allows six relight cards per node per play day and refuses the seventh', async () => {
+    const { first } = await setup({ dim: true, lapses: 2 });
+    for (let i = 0; i < 6; i++) await play(relight(first.id), false);
+    expect((await issue(relight(first.id))).status).toBe(409);
+    setClock(SUNDAY + 7 * DAY); // the next Sunday is a new play day
+    expect((await issue(relight(first.id))).status).toBe(200);
+  });
+
+  it('refuses a node that was not passed or whose skill is retired', async () => {
+    const { user, first, second } = await setup({ dim: true, lapses: 2 });
+    await bank(second.id, 2);
+    await prisma.nodeMemory.create({
+      data: { userId: user.id, skillId: second.id, dueAt: new Date(Date.now() + DAY), dimmedAt: new Date() },
+    });
+    expect((await issue(relight(second.id))).status).toBe(409);
+    await prisma.skillNode.update({ where: { id: first.id }, data: { retiredAt: new Date() } });
+    expect((await issue(relight(first.id))).status).toBe(409);
+  });
+
+  it('rejects relight with retryOf, firstWin, no skill or another kind', async () => {
+    const { first } = await setup({ dim: true, lapses: 2 });
+    const bad = [
+      { kind: 'PARSONS', skill: first.id, relight: true },
+      { kind: 'ECHO', relight: true },
+      { kind: 'ECHO', skill: first.id, relight: true, retryOf: 'x' },
+      { kind: 'ECHO', skill: first.id, relight: true, firstWin: true },
+      { kind: 'ECHO', skill: first.id, relight: false },
+    ];
+    for (const body of bad) expect((await issue(body)).status).toBe(400);
+  });
+});
