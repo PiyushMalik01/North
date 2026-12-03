@@ -17,20 +17,28 @@ test('an exercise is a practice space: no fake submit, a sandboxed preview that 
   );
   await expect(page.getByRole('link', { name: 'Solve a graded challenge' })).toBeVisible();
 
-  const preview = page.getByTitle('Live preview of your code');
-  await expect(preview).toHaveAttribute('sandbox', 'allow-scripts');
+  // Nothing runs on its own: the preview waits for Run.
+  await expect(page.getByText('Press Run to see your code.')).toBeVisible();
 
   // Typing before the starter code has loaded would be overwritten by it.
   await expect(page.locator('.view-lines').first()).toContainText(/\w/);
   await page.locator('.monaco-editor').first().click();
   await page.keyboard.press('Control+End');
   await page.keyboard.type("console.log('hello from the preview')");
+  await page.getByRole('button', { name: 'Run' }).click();
   await expect(page.getByRole('log', { name: 'Preview console' })).toContainText(
     'hello from the preview',
     { timeout: 15_000 },
   );
+  await expect(page.getByTitle('Live preview of your code')).toHaveAttribute(
+    'sandbox',
+    'allow-scripts',
+  );
 
+  // An edit marks the preview out of date until Run is pressed again.
   await page.keyboard.type(';throw new Error("boom")');
+  await expect(page.getByText('(out of date)')).toBeVisible();
+  await page.getByRole('button', { name: 'Run' }).click();
   await expect(page.getByRole('log', { name: 'Preview console' })).toContainText('boom', {
     timeout: 15_000,
   });
