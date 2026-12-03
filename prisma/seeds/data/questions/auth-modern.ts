@@ -12,7 +12,7 @@ export const questions: SkillQuestionSet = {
         'JWTs cannot be signed, so they are always forgeable',
         'Logging out deletes the signing key for everyone',
         'JWTs always expire within a few minutes anyway',
-        'A stateless token stays valid until expiry unless the server keeps some state to deny it',
+        'It stays valid until expiry unless the server keeps a denylist',
       ],
       answer: 3,
       explanation:
@@ -113,7 +113,7 @@ export const questions: SkillQuestionSet = {
         'Encrypted with AES and one shared key',
         'Hashed once with SHA-256',
         'Encoded with base64',
-        'Hashed with a slow, salted algorithm such as argon2 or bcrypt',
+        'A salted hash using argon2 or bcrypt',
       ],
       answer: 3,
       explanation:
