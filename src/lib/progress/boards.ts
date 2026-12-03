@@ -59,13 +59,13 @@ function aggregate(metric: BoardMetric, range: BoardRange, now: Date): Prisma.Sq
       ) b ON b."userId" = s."userId" AND b."skillId" = s."skillId"
       LEFT JOIN "NodeMemory" m ON m."userId" = s."userId" AND m."skillId" = s."skillId"
       CROSS JOIN LATERAL (
-        SELECT (round(COALESCE(b.score, 0) / 10.0) + 2 * COALESCE(m.box, 0))::int AS n
+        SELECT (round((COALESCE(b.score, 0) / 10.0)::numeric) + 2 * COALESCE(m.box, 0))::int AS n
       ) v
       WHERE s."completedAt" IS NOT NULL AND s."userId" ${inPool}
       GROUP BY s."userId"`;
   }
   if (metric === 'mastery') {
-    // Proof XP this week, plus 10 per right echo answer and minus 10 per missed one, never below 0.
+    // Proof XP this week (scheduled echoes only: relight cards are answered off schedule), plus 10 per right echo answer and minus 10 per missed one, never below 0.
     return Prisma.sql`
       SELECT "userId", GREATEST(0, SUM(n))::int AS value FROM (
         SELECT "userId", "xpEarned" AS n FROM "ActivityLog"
@@ -73,7 +73,7 @@ function aggregate(metric: BoardMetric, range: BoardRange, now: Date): Prisma.Sq
             AND "userId" ${inPool}
         UNION ALL
         SELECT "userId", CASE WHEN correct THEN 10 ELSE -10 END FROM "PlayPrompt"
-          WHERE kind = 'ECHO' AND correct IS NOT NULL
+          WHERE kind = 'ECHO' AND correct IS NOT NULL AND (answer->>'relight') IS DISTINCT FROM 'true'
             AND "answeredAt" >= ${start} AND "answeredAt" < ${end} AND "userId" ${inPool}
       ) x GROUP BY "userId"`;
   }
@@ -100,6 +100,7 @@ function aggregate(metric: BoardMetric, range: BoardRange, now: Date): Prisma.Sq
           AND v."createdAt" >= ${start} AND v."createdAt" < ${end}
       UNION ALL
       SELECT c."authorId", v.value FROM "CommentVote" v JOIN "Comment" c ON c.id = v."commentId"
+        JOIN "Post" cp ON cp.id = c."postId" AND cp."removedAt" IS NULL
         WHERE c."removedAt" IS NULL AND c."authorId" <> v."userId" AND c."authorId" ${inPool}
           AND v."createdAt" >= ${start} AND v."createdAt" < ${end}
     ) x GROUP BY "userId"`;
@@ -127,8 +128,9 @@ export async function readBoard(
     select: { college: true, profile: { select: { leaderboardOptIn: true } } },
   });
   const optedIn = viewer?.profile?.leaderboardOptIn ?? false;
-  const college = viewer?.college?.trim() || null;
-  const base = { scope, metric, range, optedIn, college, verified: false } as const;
+  const label = viewer?.college?.trim() || null;
+  const college = label?.toLowerCase() ?? null;
+  const base = { scope, metric, range, optedIn, college: label, verified: false } as const;
 
   let pool: Prisma.Sql;
   if (scope === 'friends') {
@@ -139,7 +141,7 @@ export async function readBoard(
   } else {
     const sameCollege =
       scope === 'college' && college
-        ? Prisma.sql`AND lower(btrim(u.college)) = ${college.toLowerCase()}`
+        ? Prisma.sql`AND lower(regexp_replace(u.college, '^\\s+|\\s+$', '', 'g')) = ${college}`
         : Prisma.empty;
     pool = Prisma.sql`
       SELECT u.id FROM "User" u JOIN "UserProfile" p ON p."userId" = u.id
@@ -193,7 +195,8 @@ export async function readBoard(
     };
   };
 
-  const mine = ranked.find((r) => r.id === viewerId && !r.listed);
+  // A zero is not ranked on a shared board, so it gets no row there.
+  const mine = ranked.find((r) => r.id === viewerId && !r.listed && (scope === 'friends' || r.value > 0));
   return {
     ...base,
     rows: ranked.filter((r) => r.listed).map(toRow),

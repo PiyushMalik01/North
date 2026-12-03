@@ -67,6 +67,13 @@ describe('GET /api/leaderboard', () => {
     expect((await get()).status).toBe(200);
   });
 
+  it('rejects a repeated parameter', async () => {
+    signInAs(await learner());
+    for (const q of ['?scope=bogus&scope=all', '?scope=all&scope=all', '?metric=mastery&metric=mastery', '?range=all&range=week']) {
+      expect((await get(q)).status, q).toBe(400);
+    }
+  });
+
   describe('friends scope', () => {
     it('lists the viewer and accepted friends at any value, never anyone else', async () => {
       const me = await learner({ points: 3 });
@@ -137,7 +144,7 @@ describe('GET /api/leaderboard', () => {
 
     it('matches the college ignoring case and surrounding spaces, and says it is unverified', async () => {
       const me = await learner({ optIn: true, points: 1, college: ' Nova College ' });
-      const same = await learner({ optIn: true, points: 4, college: 'nova college' });
+      const same = await learner({ optIn: true, points: 4, college: '\tnova college\n' });
       const other = await learner({ optIn: true, points: 9, college: 'Other College' });
       const none = await learner({ optIn: true, points: 9 });
       const shy = await learner({ optIn: false, points: 9, college: 'NOVA COLLEGE' });
@@ -197,13 +204,13 @@ describe('GET /api/leaderboard', () => {
       expect(body.me).toMatchObject({ id: me.id, value: 5, rank: 26, you: true });
     });
 
-    it('does not rank people at zero, and gives an opted-in viewer at zero a me row', async () => {
+    it('does not rank people at zero, and gives an opted-in viewer at zero no me row', async () => {
       const me = await learner({ optIn: true });
       const other = await learner({ optIn: true, points: 4 });
       await learner({ optIn: true });
       const body = await board(me, ALL);
       expect(ids(body.rows)).toEqual([other.id]);
-      expect(body.me).toMatchObject({ id: me.id, value: 0, rank: 2 });
+      expect(body.me).toBeNull();
     });
   });
 
@@ -214,6 +221,9 @@ describe('GET /api/leaderboard', () => {
       const me = await learner();
       const { first, second, third } = await createSkillTree();
       const placed = (await createSkillTree()).first;
+      const extra = await createSkillTree();
+      const gone = (await createSkillTree()).first;
+      await prisma.skillNode.update({ where: { id: gone.id }, data: { retiredAt: new Date() } });
       let n = 0;
       const pass = async (skillId: string, score: number, passed = true) => {
         const assessment = await prisma.assessment.create({
@@ -230,23 +240,33 @@ describe('GET /api/leaderboard', () => {
       await done(second.id, when);
       await done(third.id, when);
       await done(placed.id, null);
+      await done(extra.first.id, when);
+      await done(extra.second.id, when);
+      await done(gone.id, when);
       await pass(first.id, 87);
       await pass(second.id, 60);
       await pass(second.id, 95);
       await pass(second.id, 99, false);
       await pass(third.id, 72);
       await pass(placed.id, 100);
+      await pass(extra.first.id, 75);
+      await pass(extra.second.id, 85);
+      await pass(gone.id, 100);
       const memory = (skillId: string, box: number, dimmedAt: Date | null) =>
         prisma.nodeMemory.create({ data: { userId: me.id, skillId, box, dueAt: when, dimmedAt } });
       await memory(first.id, 2, when);
       await memory(second.id, 3, null);
+      await memory(extra.second.id, 1, null);
+      await memory(gone.id, 4, null);
 
       const expected = auraOf([
         { score: 87, box: 2, dim: true },
         { score: 95, box: 3, dim: false },
         { score: 72, box: 0, dim: false },
+        { score: 75, box: 0, dim: false },
+        { score: 85, box: 1, dim: false },
       ]);
-      expect(expected).toBe(29);
+      expect(expected).toBe(29 + 8 + 11);
       const body = await board(me, '?metric=mastery&range=all');
       expect(body.rows[0]).toMatchObject({ id: me.id, value: expected });
     });
@@ -262,10 +282,10 @@ describe('GET /api/leaderboard', () => {
         await log(me.id, 'assessment.passed', 400, '2026-12-06T18:29:59Z');
         await log(me.id, 'assessment.passed', 40, '2026-12-06T18:30:00Z');
         await log(me.id, 'assessment.attempted', 99, '2026-12-08T10:00:00Z');
-        const echo = (userId: string, correct: boolean | null, at: string, kind: 'ECHO' | 'QUIZ' = 'ECHO') =>
+        const echo = (userId: string, correct: boolean | null, at: string, kind: 'ECHO' | 'QUIZ' = 'ECHO', answer: object = {}) =>
           prisma.playPrompt.create({
             data: {
-              userId, kind, ref: 'q', variant: 0, day: new Date('2026-12-08'), payload: {}, answer: {},
+              userId, kind, ref: 'q', variant: 0, day: new Date('2026-12-08'), payload: {}, answer,
               correct, answeredAt: correct === null ? null : new Date(at),
             },
           });
@@ -273,6 +293,7 @@ describe('GET /api/leaderboard', () => {
         await echo(me.id, false, '2026-12-08T10:00:00Z');
         await echo(me.id, true, '2026-12-06T18:29:59Z');
         await echo(me.id, true, '2026-12-08T10:00:00Z', 'QUIZ');
+        await echo(me.id, true, '2026-12-08T10:00:00Z', 'ECHO', { relight: true });
         await echo(me.id, null, '');
         await echo(sunk.id, false, '2026-12-08T10:00:00Z');
 
@@ -325,6 +346,14 @@ describe('GET /api/leaderboard', () => {
           data: { communityId: community.id, authorId: me.id, title: 't', body: 'b' },
         });
         const comment = await prisma.comment.create({ data: { postId: post.id, authorId: me.id, body: 'b' } });
+        // Removed content earns nothing, including a live comment under a removed post.
+        const gone = await prisma.post.create({
+          data: { communityId: community.id, authorId: me.id, title: 't', body: 'b', removedAt: new Date() },
+        });
+        const underGone = await prisma.comment.create({ data: { postId: gone.id, authorId: me.id, body: 'b' } });
+        const removedComment = await prisma.comment.create({
+          data: { postId: post.id, authorId: me.id, body: 'b', removedAt: new Date() },
+        });
         const at = (s: string) => new Date(s);
         await prisma.postVote.createMany({
           data: [
@@ -337,6 +366,11 @@ describe('GET /api/leaderboard', () => {
         });
         await prisma.commentVote.create({
           data: { userId: v1.id, commentId: comment.id, value: 1, createdAt: at('2026-12-06T18:30:00Z') },
+        });
+        const vote = (commentId: string) => ({ userId: v2.id, commentId, value: 1, createdAt: at('2026-12-08T10:00:00Z') });
+        await prisma.commentVote.createMany({ data: [vote(underGone.id), vote(removedComment.id)] });
+        await prisma.postVote.create({
+          data: { userId: v2.id, postId: gone.id, value: 1, createdAt: at('2026-12-08T10:00:00Z') },
         });
         await prisma.award.createMany({
           data: [
