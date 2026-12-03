@@ -8,6 +8,7 @@ import { callerKey, enforce } from '@/lib/api/rate-limit';
 import { applyActivity, ensureProfile } from '@/lib/progress/service';
 import { gradeSubmission } from '@/lib/grader';
 import { findChallenge } from '@/lib/grader/testbank';
+import { fingerprint, similarity } from '@/lib/assessments/similarity';
 import { graderEnabled } from '@/lib/grader/enabled';
 
 // Grading runs untrusted code in a worker sandbox, so it must be the Node runtime.
@@ -65,6 +66,34 @@ export const POST = route(async (request: Request) => {
   if (!graded) throw notFound('Unknown challenge');
   const { challenge, result } = graded;
 
+  // Overlap with other learners' earlier passes. A signal for a reviewer only:
+  // it never touches the verdict, the XP or the response, and a failure here
+  // leaves the grade intact. Looked up before the transaction so a failed query
+  // cannot abort it.
+  const prints = fingerprint(parsed.data.source);
+  let match: { similarity: number; similarToId: string } | null = null;
+  if (result.passed) {
+    try {
+      // Starter code is shared by everyone, so it is taken out of both sides.
+      const starter = new Set(fingerprint(challenge.starter));
+      const strip = (p: number[]) => p.filter((h) => !starter.has(h));
+      const mine = strip(prints);
+      // shortcut: compares against the latest 200 passes in memory, move to an indexed lookup when a challenge has thousands of passes
+      const others = await prisma.codeSubmission.findMany({
+        where: { challengeId: challenge.id, userId: { not: user.id } },
+        orderBy: { createdAt: 'desc' },
+        take: 200,
+        select: { id: true, fingerprint: true },
+      });
+      for (const other of others) {
+        const score = similarity(mine, strip(other.fingerprint));
+        if (score > (match?.similarity ?? 0)) match = { similarity: score, similarToId: other.id };
+      }
+    } catch {
+      match = null;
+    }
+  }
+
   // Every attempt is logged; the latest verdict is upserted; XP is awarded only
   // the first time the challenge is passed.
   let xpAwarded = 0;
@@ -106,6 +135,19 @@ export const POST = route(async (request: Request) => {
         passed: result.passed,
       },
     });
+
+    if (result.passed) {
+      await tx.codeSubmission.create({
+        data: {
+          userId: user.id,
+          challengeId: challenge.id,
+          source: parsed.data.source,
+          fingerprint: prints,
+          similarity: match?.similarity ?? 0,
+          similarToId: match?.similarToId ?? null,
+        },
+      });
+    }
 
     if (firstPass) xpAwarded = challenge.xp ?? 0;
 
