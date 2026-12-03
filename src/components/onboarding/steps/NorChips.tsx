@@ -18,7 +18,7 @@ export function NorChips({ chips, onPick }: { chips: string[]; onPick: (text: st
               type="button"
               onClick={() => onPick(c)}
               className={cn(
-                'px-3.5 py-2 rounded-full text-[13px] cursor-pointer',
+                'min-h-11 px-3.5 py-2 rounded-full text-[13px] cursor-pointer',
                 'bg-[var(--surface-2)] border border-[var(--border-color)] text-[var(--text-secondary)]',
                 'hover:border-[var(--accent)] hover:text-[var(--text-primary)] hover:-translate-y-px transition-all duration-150'
               )}
