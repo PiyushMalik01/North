@@ -7,7 +7,7 @@ import { log } from './context';
  *
  * These live in the database, not in each admin's localStorage, so a switch in
  * /admin/system actually applies to everyone. Existing values are never
- * overwritten — only missing keys are inserted.
+ * overwritten - only missing keys are inserted.
  */
 export async function seedFlags(prisma: PrismaClient): Promise<void> {
   for (const flag of DEFAULT_FLAGS) {

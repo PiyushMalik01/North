@@ -83,7 +83,7 @@ export function errorResponse(err: unknown): NextResponse<ErrorBody> {
     return NextResponse.json({ ok: false as const, error: message }, { status });
   }
 
-  // Anything else is ours to fix — log it with a ref, tell the client nothing.
+  // Anything else is ours to fix - log it with a ref, tell the client nothing.
   const ref = correlationId();
   console.error(`[api:${ref}]`, err);
   return NextResponse.json(
@@ -112,6 +112,17 @@ export function route<C = unknown>(handler: Handler<C>): Handler<C> {
 export async function readJson(req: Request): Promise<unknown> {
   try {
     return await req.json();
+  } catch {
+    throw badRequest('Body must be valid JSON');
+  }
+}
+
+/** Like `readJson`, for endpoints whose body may be left out entirely. */
+export async function readOptionalJson(req: Request): Promise<unknown> {
+  const text = await req.text();
+  if (!text.trim()) return {};
+  try {
+    return JSON.parse(text);
   } catch {
     throw badRequest('Body must be valid JSON');
   }

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { requireReviewer } from '@/lib/api/guard';
 import { route } from '@/lib/api/errors';
-import { queueQuery } from '@/lib/quests/schemas';
-import { listReviewQueue } from '@/lib/quests/service';
+import { queueQuery } from '@/lib/proofs/schemas';
+import { listReviewQueue } from '@/lib/proofs/service';
 
 export const dynamic = 'force-dynamic';
 

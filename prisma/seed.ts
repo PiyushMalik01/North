@@ -3,8 +3,10 @@ import { createContext } from './seeds/context';
 import { seedUsers } from './seeds/users';
 import { seedCatalog } from './catalog-seeder';
 import { seedSkills } from './seeds/skills';
+import { seedQuestions } from './seeds/questions';
 import { seedCommunities } from './seeds/community';
 import { seedFlags } from './seeds/flags';
+import { seedQuests } from './seeds/quests';
 import { seedDemoProgress } from './seeds/demo-progress';
 import { seedAcademics } from './seeds/academics';
 import { seedProof } from './seeds/proof';
@@ -14,7 +16,7 @@ import { seedProof } from './seeds/proof';
  *
  * There used to be three scripts with an undocumented required order, two of
  * which owned the same table and disagreed about it, and only one of which was
- * wired to `db:seed` — so the default seed left the app unusable.
+ * wired to `db:seed` - so the default seed left the app unusable.
  *
  * Environment:
  *   SEED_PASSWORD        password for newly created demo accounts (random if unset)
@@ -31,8 +33,10 @@ async function main(): Promise<void> {
     const users = await seedUsers(ctx.prisma);
     await seedCatalog(ctx.prisma);
     await seedSkills(ctx.prisma);
+    await seedQuestions(ctx.prisma);
     await seedCommunities(ctx.prisma, users, ctx.demo);
     await seedFlags(ctx.prisma);
+    await seedQuests(ctx.prisma);
     await seedDemoProgress(ctx.prisma, ctx.demo);
     await seedAcademics(ctx.prisma, ctx.demo);
     await seedProof(ctx.prisma, ctx.demo);

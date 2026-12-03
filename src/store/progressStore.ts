@@ -20,9 +20,9 @@ export type { AttributeKey };
  * Two kinds of state live here:
  *
  *  - **server-owned** (xp, rank, streak, attributes, completed materials and
- *    courses) — read from `/api/progress` and never invented. Every write goes
+ *    courses) - read from `/api/progress` and never invented. Every write goes
  *    through the API, which decides the XP; the response replaces local state.
- *  - **local-only** (quest steps, saved drift items, assessments passed) — these
+ *  - **local-only** (saved drift items) - these
  *    have no backend yet, so they are kept in localStorage and are explicitly
  *    scoped to the account that produced them.
  *
@@ -30,7 +30,7 @@ export type { AttributeKey };
  * streak, and no badges, because that is true.
  */
 
-export interface ServerProgress {
+interface ServerProgress {
   xp: number;
   level: number;
   xpIntoLevel: number;
@@ -57,19 +57,13 @@ const EMPTY_SERVER: ServerProgress = {
 };
 
 interface LocalProgress {
-  passedAssessmentIds: string[];
   savedDriftIds: string[];
-  earnedGleamIds: string[];
-  completedNodeIds: string[];
   /** Events the learner has said they are attending, in flare. */
   registeredEventIds: string[];
 }
 
 const EMPTY_LOCAL: LocalProgress = {
-  passedAssessmentIds: [],
   savedDriftIds: [],
-  earnedGleamIds: [],
-  completedNodeIds: [],
   registeredEventIds: [],
 };
 
@@ -78,11 +72,16 @@ interface ProgressState extends ServerProgress, LocalProgress {
   ownerId: string | null;
   loading: boolean;
   hydrated: boolean;
+  /** The last load came back empty-handed; cleared when a retry starts. */
+  loadFailed: boolean;
 
   /** Pull the server snapshot for `userId`. Clears local state first if the
-   *  persisted data belongs to a different account — otherwise one person's
+   *  persisted data belongs to a different account - otherwise one person's
    *  progress leaks into the next on a shared browser. */
   hydrate: (userId: string) => Promise<void>;
+  /** Take a snapshot the server returned with some other write, so XP and
+   *  streak update without a second request. */
+  absorb: (snapshot: ProgressResponse) => void;
   /** Drop everything on sign-out. */
   clear: () => void;
 
@@ -90,10 +89,8 @@ interface ProgressState extends ServerProgress, LocalProgress {
   completeCourse: (courseId: string) => Promise<void>;
 
   // local-only
-  passAssessment: (assessmentId: string, nodeId: string | undefined) => void;
   toggleSavedDrift: (id: string) => void;
   toggleEventRegistration: (id: string) => void;
-  earnGleam: (id: string) => void;
 }
 
 function applySnapshot(snapshot: ProgressResponse): ServerProgress {
@@ -111,6 +108,24 @@ function applySnapshot(snapshot: ProgressResponse): ServerProgress {
   };
 }
 
+/** Bumped by every hydrate and clear, so a late response can tell it is stale. */
+let epoch = 0;
+
+/** Ticks and completions on their way to the server; a second click on one is ignored. */
+const inFlight = new Set<string>();
+
+async function once(key: string, run: () => Promise<ProgressResponse | null>): Promise<ProgressResponse | null> {
+  if (inFlight.has(key)) return null;
+  inFlight.add(key);
+  const mine = epoch;
+  try {
+    const snapshot = await run();
+    return mine === epoch ? snapshot : null; // an account switch makes the reply stale
+  } finally {
+    inFlight.delete(key);
+  }
+}
+
 export const useProgressStore = create<ProgressState>()(
   devtools(
     persist(
@@ -120,51 +135,55 @@ export const useProgressStore = create<ProgressState>()(
         ownerId: null,
         loading: false,
         hydrated: false,
+        loadFailed: false,
 
         hydrate: async (userId) => {
           const { ownerId, loading } = get();
-          if (loading) return;
+          if (loading && ownerId === userId) return;
+          // Only another account makes in-flight replies stale; a same-account reload must not.
+          if (ownerId !== userId) epoch++;
+          const mine = epoch;
 
           set({
             loading: true,
-            // A different account is signing in on this browser — the persisted
-            // local-only state is not theirs.
-            ...(ownerId && ownerId !== userId ? EMPTY_LOCAL : {}),
+            loadFailed: false,
+            // A different account is signing in on this browser - neither the
+            // persisted local-only state nor the old server values are theirs.
+            ...(ownerId && ownerId !== userId ? { ...EMPTY_SERVER, ...EMPTY_LOCAL, hydrated: false } : {}),
             ownerId: userId,
           });
 
           const snapshot = await fetchProgress();
+          if (mine !== epoch) return; // another account or a sign-out took over
           set({
             ...(snapshot ? applySnapshot(snapshot) : {}),
             loading: false,
             hydrated: !!snapshot,
+            loadFailed: !snapshot,
           });
         },
 
-        clear: () => set({ ...EMPTY_SERVER, ...EMPTY_LOCAL, ownerId: null, hydrated: false }),
+        absorb: (snapshot) => set(applySnapshot(snapshot)),
+
+        clear: () => {
+          epoch++;
+          set({ ...EMPTY_SERVER, ...EMPTY_LOCAL, ownerId: null, loading: false, hydrated: false, loadFailed: false });
+        },
 
         toggleMaterial: async (materialId) => {
-          const snapshot = await progressMutate({ op: 'toggleMaterial', materialId });
+          const snapshot = await once(`m:${materialId}`, () =>
+            progressMutate({ op: 'toggleMaterial', materialId })
+          );
           if (snapshot) set(applySnapshot(snapshot));
         },
 
         completeCourse: async (courseId) => {
           if (get().completedCourseIds.includes(courseId)) return;
-          const snapshot = await progressMutate({ op: 'completeCourse', courseId });
+          const snapshot = await once(`c:${courseId}`, () =>
+            progressMutate({ op: 'completeCourse', courseId })
+          );
           if (snapshot) set(applySnapshot(snapshot));
         },
-
-        passAssessment: (assessmentId, nodeId) =>
-          set((s) => {
-            if (s.passedAssessmentIds.includes(assessmentId)) return {};
-            return {
-              passedAssessmentIds: [...s.passedAssessmentIds, assessmentId],
-              completedNodeIds:
-                nodeId && !s.completedNodeIds.includes(nodeId)
-                  ? [...s.completedNodeIds, nodeId]
-                  : s.completedNodeIds,
-            };
-          }),
 
         toggleSavedDrift: (id) =>
           set((s) => ({
@@ -179,27 +198,28 @@ export const useProgressStore = create<ProgressState>()(
               ? s.registeredEventIds.filter((x) => x !== id)
               : [...s.registeredEventIds, id],
           })),
-
-        earnGleam: (id) =>
-          set((s) =>
-            s.earnedGleamIds.includes(id) ? {} : { earnedGleamIds: [...s.earnedGleamIds, id] }
-          ),
       }),
       {
         name: 'north-progress',
-        version: 3,
+        version: 5,
         // Only the local-only half is persisted. Server-owned values are always
         // re-read, so a stale localStorage entry can never show wrong XP.
         partialize: (s) => ({
           ownerId: s.ownerId,
-          passedAssessmentIds: s.passedAssessmentIds,
           savedDriftIds: s.savedDriftIds,
-          earnedGleamIds: s.earnedGleamIds,
-          completedNodeIds: s.completedNodeIds,
           registeredEventIds: s.registeredEventIds,
         }),
         // v1/v2 persisted a fabricated 2340 XP and a 7-day streak. Discard it.
-        migrate: () => ({ ...EMPTY_LOCAL, ownerId: null }),
+        // v3 also kept ticked quest steps, which the server counts now. Drop them.
+        migrate: (persisted, version) => {
+          if (version < 3) return { ...EMPTY_LOCAL, ownerId: null };
+          const rest = { ...(persisted as Record<string, unknown>) };
+          delete rest.claimedQuestIds;
+          delete rest.questSteps;
+          // v4 kept practice quiz passes, which the skill tests replaced.
+          delete rest.passedAssessmentIds;
+          return rest;
+        },
       }
     ),
     { name: 'progress' }

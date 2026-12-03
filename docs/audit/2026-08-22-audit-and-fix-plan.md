@@ -98,7 +98,7 @@ There is no `/api/admin/*` route at all. Only `/admin/content` is real.
 
 `AIConnectionPanel.tsx` - the only component that talks to the real AI endpoints - is imported by nothing.
 `/admin/ai` renders the localStorage-only `AiSettings` instead.
-The zone descriptions in `SystemPanel.tsx:23-33` also contradict `components/nest/zones.ts` for seven of nine zones.
+The zone descriptions in `SystemPanel.tsx:23-33` also contradict `constants/zones.ts` for seven of nine zones.
 
 ### 2.6 Fabricated user-facing data
 

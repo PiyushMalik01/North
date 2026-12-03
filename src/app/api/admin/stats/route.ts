@@ -8,6 +8,8 @@ export const dynamic = 'force-dynamic';
 
 const DAYS = 14;
 
+type DayCount = { day: string; count: number };
+
 /**
  * Real platform statistics.
  *
@@ -51,14 +53,13 @@ export const GET = route(async () => {
     prisma.post.count({ where: { removedAt: null } }),
     prisma.comment.count({ where: { removedAt: null } }),
     prisma.report.count({ where: { status: 'PENDING' } }),
-    prisma.user.findMany({
-      where: { createdAt: { gte: windowStart } },
-      select: { createdAt: true },
-    }),
-    prisma.activityLog.findMany({
-      where: { createdAt: { gte: windowStart } },
-      select: { createdAt: true, userId: true },
-    }),
+    prisma.$queryRaw<DayCount[]>`
+      SELECT to_char(date_trunc('day', "createdAt"), 'YYYY-MM-DD') AS day, COUNT(*)::int AS count
+      FROM "User" WHERE "createdAt" >= ${windowStart} GROUP BY 1`,
+    prisma.$queryRaw<DayCount[]>`
+      SELECT to_char(date_trunc('day', "createdAt"), 'YYYY-MM-DD') AS day,
+        COUNT(DISTINCT "userId")::int AS count
+      FROM "ActivityLog" WHERE "createdAt" >= ${windowStart} GROUP BY 1`,
     prisma.activityLog.groupBy({
       by: ['action'],
       where: { createdAt: { gte: windowStart } },
@@ -74,21 +75,12 @@ export const GET = route(async () => {
     dayKey(new Date(windowStart.getTime() + i * 86_400_000))
   );
 
-  const signupsByDay = new Map(days.map((d) => [d, 0]));
-  for (const row of signupRows) {
-    const key = dayKey(row.createdAt);
-    if (signupsByDay.has(key)) signupsByDay.set(key, signupsByDay.get(key)! + 1);
-  }
-
+  const signupsByDay = new Map(signupRows.map((r) => [r.day, r.count]));
   // "Active" is distinct users who logged any activity that day.
-  const activeByDay = new Map(days.map((d) => [d, new Set<string>()]));
-  for (const row of activityRows) {
-    const key = dayKey(row.createdAt);
-    activeByDay.get(key)?.add(row.userId);
-  }
+  const activeByDay = new Map(activityRows.map((r) => [r.day, r.count]));
 
   const delta = (current: number, prior: number): number | null => {
-    if (prior === 0) return null; // no baseline — say so instead of "+100%"
+    if (prior === 0) return null; // no baseline - say so instead of "+100%"
     return Math.round(((current - prior) / prior) * 1000) / 10;
   };
 
@@ -117,7 +109,7 @@ export const GET = route(async () => {
     activityTrend: days.map((day) => ({
       day,
       signups: signupsByDay.get(day) ?? 0,
-      active: activeByDay.get(day)?.size ?? 0,
+      active: activeByDay.get(day) ?? 0,
     })),
     actionBreakdown: topActions.map((a) => ({ action: a.action, count: a._count.action })),
     recentActivity: recent.map((r) => ({

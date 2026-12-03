@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { activeZone } from '@/components/nest/zones';
+import { activeZone } from '@/constants/zones';
 import { Pills, type PillOption } from './ui/Pills';
 
 /**

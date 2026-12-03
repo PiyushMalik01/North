@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { toast } from 'sonner';
+import { toastOnSuccess } from '@/lib/admin/client';
 import { useContentStore } from '@/store/contentStore';
 import type { Topic } from '@/data/platform/content';
 import {
@@ -30,6 +30,7 @@ export function TopicFormDialog({ open, onOpenChange, topic }: TopicFormDialogPr
   const updateTopic = useContentStore((s) => s.updateTopic);
 
   const [form, setForm] = useState(EMPTY);
+  const [saving, setSaving] = useState(false);
 
   // Reset the form when the dialog transitions to open (render-time sync, no effect).
   const [prevOpen, setPrevOpen] = useState(open);
@@ -42,19 +43,17 @@ export function TopicFormDialog({ open, onOpenChange, topic }: TopicFormDialogPr
     setForm((prev) => ({ ...prev, [field]: value }));
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const trimmed = { name: form.name.trim(), slug: form.slug.trim(), blurb: form.blurb.trim() };
     if (!trimmed.name || !trimmed.slug) return;
 
-    if (topic) {
-      updateTopic(topic.id, trimmed);
-      toast.success('Topic updated');
-    } else {
-      addTopic(trimmed);
-      toast.success('Topic added');
-    }
-    onOpenChange(false);
+    setSaving(true);
+    const ok = topic
+      ? await toastOnSuccess(updateTopic(topic.id, trimmed), 'Topic updated')
+      : await toastOnSuccess(addTopic(trimmed), 'Topic added');
+    setSaving(false);
+    if (ok) onOpenChange(false);
   }
 
   return (
@@ -101,7 +100,7 @@ export function TopicFormDialog({ open, onOpenChange, topic }: TopicFormDialogPr
           </div>
 
           <DialogFooter>
-            <Button type="submit">{topic ? 'Save changes' : 'Add topic'}</Button>
+            <Button type="submit" disabled={saving}>{topic ? 'Save changes' : 'Add topic'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

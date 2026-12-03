@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server';
 import { requireUser } from '@/lib/api/guard';
 import { route, readJson } from '@/lib/api/errors';
 import { enforce } from '@/lib/api/rate-limit';
-import { submitInput } from '@/lib/quests/schemas';
-import { listMySubmissions, submitProof } from '@/lib/quests/service';
+import { submitInput } from '@/lib/proofs/schemas';
+import { listMySubmissions, submitProof } from '@/lib/proofs/service';
 
 export const dynamic = 'force-dynamic';
 
@@ -14,8 +14,8 @@ export const GET = route(async () => {
 });
 
 /**
- * Submit proof for review: an EVIDENCE quest, a shipped project, an open-source
- * contribution, GSSoC, or a hackathon win. Nothing is granted until a reviewer
+ * Submit proof for review: a shipped project, an open-source contribution,
+ * GSSoC, or a hackathon win. Nothing is granted until a reviewer
  * approves it.
  */
 export const POST = route(async (req: Request) => {

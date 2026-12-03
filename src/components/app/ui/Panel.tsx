@@ -20,7 +20,7 @@ interface PanelProps {
   radius?: 24 | 18 | 14;
   /** Adds the standard inner padding. */
   padded?: boolean;
-  /** Lifts on hover — only for panels that are actually clickable. */
+  /** Lifts on hover - only for panels that are actually clickable. */
   interactive?: boolean;
   as?: 'div' | 'article' | 'section' | 'li';
   className?: string;
@@ -31,7 +31,7 @@ interface PanelProps {
 /**
  * The one card surface in the app: a flat rounded block. White by default,
  * cream when nested inside a white panel, or a solid pastel when the card is
- * carrying a headline number. No glass, no gradients, no drop shadows — the
+ * carrying a headline number. No glass, no gradients, no drop shadows - the
  * cream canvas does the separating.
  */
 export function Panel({

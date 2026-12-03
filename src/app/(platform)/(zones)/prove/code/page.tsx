@@ -11,7 +11,7 @@ import { INK, PASTEL } from '@/components/app/ui/palette';
 export const dynamic = 'force-dynamic';
 
 export const metadata = {
-  title: 'Coding challenges — North',
+  title: 'Coding challenges - North',
   description: 'Write a solution, submit it, and have it graded against a hidden test suite.',
 };
 

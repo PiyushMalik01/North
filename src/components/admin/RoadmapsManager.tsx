@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { toastOnSuccess } from '@/lib/admin/client';
 import { Plus, Pencil, Trash2, ArrowUp, ArrowDown, Route, GripVertical, X } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -29,6 +30,8 @@ function StepBuilder({ roadmapId }: StepBuilderProps) {
   const { roadmaps, courses, updateRoadmap } = useContentStore();
   const roadmap = roadmaps.find((r) => r.id === roadmapId);
   const [addCourseId, setAddCourseId] = useState('');
+  // Every step edit rewrites the whole list, so only one may be in flight.
+  const [saving, setSaving] = useState(false);
   const [addNote, setAddNote] = useState('');
 
   if (!roadmap) return null;
@@ -48,22 +51,30 @@ function StepBuilder({ roadmapId }: StepBuilderProps) {
     const swapIndex = direction === 'up' ? index - 1 : index + 1;
     if (swapIndex < 0 || swapIndex >= next.length) return;
     [next[index], next[swapIndex]] = [next[swapIndex], next[index]];
-    updateRoadmap(roadmapId, { steps: next });
+    void save(next);
   }
 
   function removeStep(index: number) {
     const next = steps.filter((_, i) => i !== index);
-    updateRoadmap(roadmapId, { steps: next });
-    toast.success('Step removed');
+    void save(next, 'Step removed');
   }
 
-  function addStep() {
+  async function save(next: RoadmapStep[], message?: string): Promise<boolean> {
+    setSaving(true);
+    const write = updateRoadmap(roadmapId, { steps: next });
+    const ok = message ? await toastOnSuccess(write, message) : await write;
+    setSaving(false);
+    return ok;
+  }
+
+  async function addStep() {
     if (!addCourseId) return;
     const newStep: RoadmapStep = { courseId: addCourseId, note: addNote.trim() || undefined };
-    updateRoadmap(roadmapId, { steps: [...steps, newStep] });
-    setAddCourseId('');
-    setAddNote('');
-    toast.success(`Step added: ${courseTitle(addCourseId)}`);
+    const ok = await save([...steps, newStep], `Step added: ${courseTitle(addCourseId)}`);
+    if (ok) {
+      setAddCourseId('');
+      setAddNote('');
+    }
   }
 
   return (
@@ -71,7 +82,7 @@ function StepBuilder({ roadmapId }: StepBuilderProps) {
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <Route className="h-4 w-4 text-primary" />
-          Step Builder — {roadmap.title}
+          Step Builder - {roadmap.title}
           <Badge variant="secondary" className="ml-auto">
             {steps.length} step{steps.length !== 1 ? 's' : ''}
           </Badge>
@@ -115,7 +126,7 @@ function StepBuilder({ roadmapId }: StepBuilderProps) {
                     variant="ghost"
                     size="icon"
                     className="h-7 w-7"
-                    disabled={index === 0}
+                    disabled={saving || index === 0}
                     onClick={() => moveStep(index, 'up')}
                     aria-label="Move step up"
                   >
@@ -125,7 +136,7 @@ function StepBuilder({ roadmapId }: StepBuilderProps) {
                     variant="ghost"
                     size="icon"
                     className="h-7 w-7"
-                    disabled={index === steps.length - 1}
+                    disabled={saving || index === steps.length - 1}
                     onClick={() => moveStep(index, 'down')}
                     aria-label="Move step down"
                   >
@@ -135,6 +146,7 @@ function StepBuilder({ roadmapId }: StepBuilderProps) {
                     variant="ghost"
                     size="icon"
                     className="h-7 w-7 text-destructive hover:text-destructive"
+                    disabled={saving}
                     onClick={() => removeStep(index)}
                     aria-label="Remove step"
                   >
@@ -199,7 +211,7 @@ function StepBuilder({ roadmapId }: StepBuilderProps) {
             <Button
               size="sm"
               className="shrink-0"
-              disabled={!addCourseId || availableCourses.length === 0}
+              disabled={saving || !addCourseId || availableCourses.length === 0}
               onClick={addStep}
             >
               <Plus className="mr-1.5 h-3.5 w-3.5" />
@@ -229,8 +241,7 @@ function RoadmapCard({ roadmapId, isSelected, onSelect }: RoadmapCardProps) {
   const topicName = roadmap.topicId ? (topics.find((t) => t.id === roadmap.topicId)?.name ?? null) : null;
 
   function handleDelete() {
-    deleteRoadmap(roadmapId);
-    toast.success(`"${roadmap?.title ?? 'Roadmap'}" deleted`);
+    void toastOnSuccess(deleteRoadmap(roadmapId), `"${roadmap?.title ?? 'Roadmap'}" deleted`);
   }
 
   return (
@@ -245,7 +256,7 @@ function RoadmapCard({ roadmapId, isSelected, onSelect }: RoadmapCardProps) {
             <span className="leading-tight">{roadmap.title}</span>
           </span>
 
-          {/* action buttons — stop propagation so clicks don&apos;t also select */}
+          {/* action buttons - stop propagation so clicks don&apos;t also select */}
           <span className="flex shrink-0 items-center gap-1" onClick={(e) => e.stopPropagation()}>
             <RoadmapFormDialog
               roadmap={roadmap}
@@ -353,7 +364,7 @@ export function RoadmapsManager() {
         </div>
       )}
 
-      {/* Step builder — shown below the grid when a roadmap is selected */}
+      {/* Step builder - shown below the grid when a roadmap is selected */}
       {selectedId != null && <StepBuilder roadmapId={selectedId} />}
     </div>
   );

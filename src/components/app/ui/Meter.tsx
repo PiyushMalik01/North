@@ -9,7 +9,7 @@ interface MeterProps {
   value: number;
   /** Text on the left of the track. */
   label?: React.ReactNode;
-  /** Text on the right — say what the percentage is *of*. */
+  /** Text on the right - say what the percentage is *of*. */
   caption?: React.ReactNode;
   hue?: PastelKey;
   height?: number;

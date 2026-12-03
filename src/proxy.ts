@@ -12,8 +12,8 @@ import { authBaseConfig } from '@/lib/auth.config';
  * re-reads both from the database on a one-minute TTL, so a revoked role stops
  * working here within that window too.
  *
- * Before this existed there was no gate at all in the source tree — only a
- * `middleware.ts.bak` — so every platform route was public.
+ * Before this existed there was no gate at all in the source tree - only a
+ * `middleware.ts.bak` - so every platform route was public.
  *
  * Page-level checks still exist (`app/admin/layout.tsx`, every route handler).
  * This is the outer layer, not the only one.
@@ -118,7 +118,7 @@ export default auth((req) => {
  * Forward the pathname as a request header.
  *
  * Server layouts cannot see the current path, but they are where the
- * database-backed checks live (maintenance mode, per-zone feature flags) —
+ * database-backed checks live (maintenance mode, per-zone feature flags) -
  * the edge runtime cannot reach Prisma.
  */
 function pass(req: Parameters<Parameters<typeof auth>[0]>[0]): NextResponse {

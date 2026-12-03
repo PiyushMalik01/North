@@ -23,7 +23,7 @@ const features = [
     label: 'Assessments',
     title: 'Prove it, don\'t just claim it',
     description:
-      'Coding challenges, reasoning tasks, and rapid quizzes that verify real capability — not video completion badges.',
+      'Coding challenges, reasoning tasks, and rapid quizzes that verify real capability - not video completion badges.',
   },
   {
     label: 'Skill Profile',
@@ -35,7 +35,7 @@ const features = [
     label: 'Gamification',
     title: 'Stay consistent without burning out',
     description:
-      'Depth, execution, consistency, collaboration — tracked attributes with streaks and quests that keep momentum.',
+      'Depth, execution, consistency, collaboration - tracked attributes with streaks and quests that keep momentum.',
   },
   {
     label: 'Career',

@@ -1,88 +1,71 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { CalendarDays, Flame, Trophy, Zap } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { CalendarDays, Flame, RefreshCw, Trophy, Zap, type LucideIcon } from 'lucide-react';
 import { Page, Section } from '@/components/app/ui/Page';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { Pills, type PillOption } from '@/components/app/ui/Pills';
 import { EmptyState } from '@/components/app/ui/EmptyState';
-import { messageOf } from '@/components/app/ui/form';
-import { useSnapshot } from '@/lib/dashboard/metrics';
-import { useQuests } from '@/lib/quests/hooks';
-import type { QuestDTO } from '@/lib/quests/types';
-import { BonusSection } from './BonusSection';
 import { QuestCard } from './QuestCard';
 import { SparkRail } from './SparkRail';
+import { BonusSection } from './BonusSection';
+import { useQuestStore } from '@/store/questStore';
+import { useSnapshot } from '@/lib/dashboard/metrics';
+import type { QuestPeriod, QuestState } from '@/lib/quests/rules';
 
 /**
- * spark: quests and bonus XP.
- *
- * Every quest is verified. AUTO quests count what the server saw you do;
- * EVIDENCE quests and bonuses are approved by a teacher or admin. There are no
- * checkboxes to tick, because a tick proves nothing.
+ * spark - quests. The server counts progress from real activity and pays the
+ * reward; this screen only shows it and sends the claim.
  */
 
-const GROUPS: { period: QuestDTO['period']; label: string; icon: typeof Flame; hint: string }[] = [
+const GROUPS: { period: QuestPeriod; label: string; icon: LucideIcon; hint: string }[] = [
   {
-    period: 'DAILY',
+    period: 'daily',
     label: 'Daily',
     icon: Flame,
-    hint: 'Resets at midnight. These are what keep a streak alive.',
+    hint: 'Resets every day at midnight UTC. These are what keep a streak alive.',
   },
   {
-    period: 'WEEKLY',
+    period: 'weekly',
     label: 'Weekly',
     icon: CalendarDays,
-    hint: 'Resets on Monday. Bigger asks, bigger XP.',
+    hint: 'Resets on Monday at midnight UTC. Bigger asks.',
   },
   {
-    period: 'ONCE',
+    period: 'once',
     label: 'Milestones',
     icon: Trophy,
-    hint: 'One-offs. They stay until you finish them.',
+    hint: 'One-offs. They stay until you finish them, however long that takes.',
   },
 ];
 
-type Filter = 'all' | 'ready' | 'open' | 'review' | 'done';
-
-const IN_FILTER: Record<Filter, (q: QuestDTO) => boolean> = {
-  all: () => true,
-  ready: (q) => q.status === 'ready',
-  open: (q) => q.status === 'in_progress' || q.status === 'open' || q.status === 'rejected',
-  review: (q) => q.status === 'pending',
-  done: (q) => q.status === 'claimed',
-};
+type Filter = 'all' | QuestState;
 
 export function SparkView() {
-  const { data: quests = [], isPending, error } = useQuests();
+  const { quests, hydrated, loadFailed, claiming, refresh, claim } = useQuestStore();
   const snap = useSnapshot();
   const [filter, setFilter] = useState<Filter>('all');
 
-  const counts = useMemo(
-    () =>
-      Object.fromEntries(
-        (Object.keys(IN_FILTER) as Filter[]).map((f) => [f, quests.filter(IN_FILTER[f]).length])
-      ) as Record<Filter, number>,
-    [quests]
-  );
+  // Lessons ticked elsewhere since the first load move the numbers.
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  const count = (state: QuestState) => quests.filter((q) => q.state === state).length;
   const options: PillOption[] = [
-    { value: 'all', label: 'All', count: counts.all },
-    { value: 'ready', label: 'Ready to claim', count: counts.ready },
-    { value: 'open', label: 'In progress', count: counts.open },
-    { value: 'review', label: 'In review', count: counts.review },
-    { value: 'done', label: 'Done', count: counts.done },
+    { value: 'all', label: 'All', count: quests.length },
+    { value: 'claimable', label: 'Ready to claim', count: count('claimable') },
+    { value: 'open', label: 'In progress', count: count('open') },
+    { value: 'claimed', label: 'Claimed', count: count('claimed') },
   ];
-  const visible = quests.filter(IN_FILTER[filter]);
-  const unclaimedXp = quests
-    .filter((q) => q.status !== 'claimed')
-    .reduce((s, q) => s + q.reward, 0);
+  const visible = filter === 'all' ? quests : quests.filter((q) => q.state === filter);
 
   return (
-    <Page rail={<SparkRail snap={snap} ready={counts.ready} unclaimedXp={unclaimedXp} />}>
+    <Page rail={<SparkRail snap={snap} claimable={count('claimable')} />}>
       <PageHeader
         zone="spark"
         title="Quests"
-        lead="Small goals that pay XP, and every one is checked. Some count what you do in North automatically; the rest take proof a teacher approves."
+        lead="Small goals so a short session still counts for something. Finish lessons and skill tests and the quests fill themselves in."
       />
 
       <Pills
@@ -94,30 +77,29 @@ export function SparkView() {
         className="mb-5"
       />
 
-      {isPending ? (
-        <div aria-busy="true" className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
-          {[0, 1].map((i) => (
-            <div
-              key={i}
-              className="h-[210px] animate-pulse rounded-[22px] bg-[var(--panel)] motion-reduce:animate-none"
-            />
-          ))}
+      {!hydrated && loadFailed ? (
+        <div className="flex flex-col items-center">
+          <EmptyState
+            icon={RefreshCw}
+            hue="salmon"
+            title="Could not load your quests"
+            body="Something went wrong reaching the server. Your progress is safe."
+            className="w-full"
+          />
+          <RetryButton onClick={() => void refresh()} />
         </div>
-      ) : error ? (
-        <p
-          role="alert"
-          className="rounded-[20px] bg-[var(--panel)] p-5 text-[13px] text-[var(--ink-2)]"
-        >
-          Quests could not load. {messageOf(error)}
+      ) : !hydrated ? (
+        <p role="status" className="py-16 text-center text-[13px] text-[var(--ink-2)]">
+          Loading quests...
         </p>
       ) : visible.length === 0 ? (
         <EmptyState
           icon={Zap}
           hue="mint"
-          title={filter === 'done' ? 'Nothing finished yet' : 'Nothing here right now'}
+          title={filter === 'claimed' ? 'Nothing claimed yet' : 'Nothing here right now'}
           body={
-            filter === 'done'
-              ? 'Finished quests collect here so you can see what you have banked.'
+            filter === 'claimed'
+              ? 'Claimed quests collect here. Finish one to start the list.'
               : 'Switch the filter to All to see every quest.'
           }
         />
@@ -138,7 +120,13 @@ export function SparkView() {
             >
               <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
                 {group.map((quest) => (
-                  <QuestCard key={quest.id} quest={quest} />
+                  <QuestCard
+                    key={quest.key}
+                    quest={quest}
+                    claiming={claiming === quest.key}
+                    busy={claiming !== null}
+                    onClaim={(key) => void claim(key)}
+                  />
                 ))}
               </div>
             </Section>
@@ -146,7 +134,20 @@ export function SparkView() {
         })
       )}
 
+      {/* Work done outside North, checked by a reviewer before any XP is paid. */}
       <BonusSection />
     </Page>
+  );
+}
+
+function RetryButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="mt-3 rounded-full bg-[var(--active)] px-4 py-2 text-[12.5px] font-bold text-[var(--active-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--active)]"
+    >
+      Try again
+    </button>
   );
 }

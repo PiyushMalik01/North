@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, requireCommunityMember } from '@/lib/huddle/session';
 import {
@@ -7,8 +7,10 @@ import {
   encodeCursor,
   olderThan,
 } from '@/lib/huddle/schemas';
+import { firstPass } from '@/lib/huddle/moderation';
 import { route, readJson, notFound } from '@/lib/api/errors';
 import { enforce } from '@/lib/api/rate-limit';
+import { loadAwards } from '@/lib/huddle/awards';
 import type { PostDTO, Page } from '@/lib/huddle/types';
 
 const PAGE = 15;
@@ -29,7 +31,7 @@ export const GET = route(async (req: Request) => {
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: PAGE + 1,
     include: {
-      author: { select: { id: true, name: true } },
+      author: { select: { id: true, name: true, socialPoints: true } },
       community: { select: { slug: true, name: true } },
       _count: { select: { comments: true } },
       votes: { where: { userId: me.id }, select: { value: true } },
@@ -38,6 +40,7 @@ export const GET = route(async (req: Request) => {
 
   const hasMore = rows.length > PAGE;
   const slice = hasMore ? rows.slice(0, PAGE) : rows;
+  const awardOf = await loadAwards(me.id, { postIds: slice.map((p) => p.id) });
   const items: PostDTO[] = slice.map((p) => ({
     id: p.id,
     title: p.title,
@@ -45,9 +48,10 @@ export const GET = route(async (req: Request) => {
     score: p.score,
     myVote: p.votes[0]?.value ?? 0,
     createdAt: p.createdAt.toISOString(),
-    author: { id: p.author.id, name: p.author.name ?? 'anon' },
+    author: { id: p.author.id, name: p.author.name ?? 'anon', points: p.author.socialPoints },
     community: { slug: p.community.slug, name: p.community.name },
     commentCount: p._count.comments,
+    ...awardOf(p.id),
   }));
 
   const last = slice[slice.length - 1];
@@ -60,7 +64,7 @@ export const GET = route(async (req: Request) => {
 
 export const POST = route(async (req: Request) => {
   const me = await getCurrentUser();
-  enforce(`post:${me.id}`, 10, 60_000);
+  await enforce(`post:${me.id}`, 10, 60_000);
 
   const { communitySlug, title, body } = createPostSchema.parse(await readJson(req));
 
@@ -73,7 +77,7 @@ export const POST = route(async (req: Request) => {
 
   const p = await prisma.post.create({
     data: { communityId: community.id, authorId: me.id, title, body },
-    include: { author: { select: { id: true, name: true } } },
+    include: { author: { select: { id: true, name: true, socialPoints: true } } },
   });
 
   const dto: PostDTO = {
@@ -83,9 +87,12 @@ export const POST = route(async (req: Request) => {
     score: 0,
     myVote: 0,
     createdAt: p.createdAt.toISOString(),
-    author: { id: p.author.id, name: p.author.name ?? 'anon' },
+    author: { id: p.author.id, name: p.author.name ?? 'anon', points: p.author.socialPoints },
     community: { slug: community.slug, name: community.name },
     commentCount: 0,
+    awards: [],
+    myAward: null,
   };
+  after(() => firstPass({ postId: p.id }));
   return NextResponse.json(dto, { status: 201 });
 });

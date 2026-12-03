@@ -1,0 +1,251 @@
+import { expect, type Browser, type Page } from '@playwright/test';
+import { Client } from 'pg';
+
+/** Seeded accounts. See `prisma/seeds/users.ts` and the SEED_ variables. */
+export const STUDENT_EMAIL = 'rohan@north.dev';
+export const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL ?? 'admin@north.dev';
+
+/** Saved sessions, written by `auth.setup.ts` and never committed. */
+export const STUDENT_SESSION = 'e2e/.auth/student.json';
+export const ADMIN_SESSION = 'e2e/.auth/admin.json';
+
+function password(): string {
+  const value = process.env.SEED_PASSWORD;
+  if (!value)
+    throw new Error(
+      'SEED_PASSWORD is not set. It is the password the seed gave the demo accounts.'
+    );
+  return value;
+}
+
+export async function signIn(page: Page, email: string): Promise<void> {
+  await page.goto('/login');
+  await page.locator('input[type="email"]').fill(email);
+  await page.locator('input[type="password"]').fill(password());
+  await page.locator('button[type="submit"]').click();
+  await page.waitForURL((url) => !url.pathname.startsWith('/login'));
+}
+
+/** Fails the test if the page is wider than the screen. */
+export async function expectNoSidewaysScroll(page: Page): Promise<void> {
+  const overflows = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth
+  );
+  expect(overflows, 'the page scrolls sideways').toBe(false);
+}
+
+/** Collects browser errors so a test can assert there were none. */
+export function watchErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text());
+  });
+  return errors;
+}
+
+/**
+ * Insert one practice submission for the student and return a function that removes it.
+ * Rows are written directly because the CI browser job has no code runner.
+ */
+export async function insertStudentSubmission(
+  challengeId: string,
+  language: string,
+  source: string
+): Promise<() => Promise<void>> {
+  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    const { rows } = await client.query<{ id: string }>('SELECT id FROM "User" WHERE email = $1', [
+      STUDENT_EMAIL,
+    ]);
+    const userId = rows[0]?.id;
+    if (!userId) throw new Error(`Seeded student ${STUDENT_EMAIL} not found`);
+    const id = `e2e-history-${Date.now()}`;
+    await client.query(
+      `INSERT INTO "CodeSubmission" (id, "userId", "challengeId", source, fingerprint, language, passed, "passedCount", total)
+       VALUES ($1, $2, $3, $4, '{}', $5, false, 1, 3)`,
+      [id, userId, challengeId, source, language]
+    );
+    return async () => {
+      const c = new Client({ connectionString: process.env.DATABASE_URL });
+      await c.connect();
+      try {
+        await c.query('DELETE FROM "CodeSubmission" WHERE id = $1', [id]);
+      } finally {
+        await c.end();
+      }
+    };
+  } finally {
+    await client.end();
+  }
+}
+
+/**
+ * Forget the student's skill test attempts, so a test can start one from
+ * nothing. Safe to call before and after: the suite only ever runs against a
+ * local database (see playwright.config.ts).
+ */
+export async function forgetStudentAttempts(): Promise<void> {
+  // Plain SQL through pg: the generated Prisma client is an ES module, which
+  // Playwright's loader cannot import on every Node version.
+  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    const { rows } = await client.query<{ id: string }>('SELECT id FROM "User" WHERE email = $1', [
+      STUDENT_EMAIL,
+    ]);
+    const userId = rows[0]?.id;
+    if (!userId) throw new Error(`Seeded student ${STUDENT_EMAIL} not found`);
+    await client.query('DELETE FROM "AssessmentAttempt" WHERE "userId" = $1', [userId]);
+    // Starting a test is rate limited per learner; a re-run must not spend that budget.
+    await client.query('DELETE FROM "RateLimitWindow" WHERE key LIKE $1', [
+      `assessments:start:${userId}%`,
+    ]);
+  } finally {
+    await client.end();
+  }
+}
+
+export interface Learner {
+  id: string;
+  email: string;
+  name: string;
+}
+
+async function withDb<T>(run: (db: Client) => Promise<T>): Promise<T> {
+  const db = new Client({ connectionString: process.env.DATABASE_URL });
+  await db.connect();
+  try {
+    return await run(db);
+  } finally {
+    await db.end();
+  }
+}
+
+/**
+ * Fresh, onboarded learners with the seeded student's password. `tag` makes the
+ * ids, emails and names unique to one test, so a crashed or repeated run never
+ * touches another's rows. Each name is one distinct word plus the tag, so a
+ * search for the whole name finds exactly that learner.
+ */
+export async function createLearners(tag: string, words: string[]): Promise<Learner[]> {
+  const learners = words.map((word) => ({
+    id: `e2e-${word.toLowerCase()}-${tag}`,
+    email: `e2e-${word.toLowerCase()}-${tag}@north.dev`,
+    name: `${word} ${tag}`,
+  }));
+  await withDb(async (db) => {
+    for (const l of learners) {
+      await db.query(
+        `INSERT INTO "User" (id, email, name, password, "updatedAt")
+         SELECT $1, $2, $3, password, now() FROM "User" WHERE email = $4`,
+        [l.id, l.email, l.name, STUDENT_EMAIL]
+      );
+      await db.query(
+        `INSERT INTO "UserProfile" (id, "userId", "onboardingCompleted", "updatedAt") VALUES ($1, $1, true, now())`,
+        [l.id]
+      );
+    }
+  });
+  return learners;
+}
+
+/** Removes the learners, everything of theirs the huddle keeps, and their rate limit windows. */
+export async function forgetLearners(learners: Learner[]): Promise<void> {
+  const ids = learners.map((l) => l.id);
+  await withDb(async (db) => {
+    // A community or group outlives its owner (the owner is set to null), so delete them first.
+    await db.query('DELETE FROM "Community" WHERE "ownerId" = ANY($1)', [ids]);
+    // Only threads whose every participant is one of these learners: never a chat shared with anyone else.
+    await db.query(
+      `DELETE FROM "Thread" t WHERE EXISTS (SELECT 1 FROM "ThreadParticipant" p WHERE p."threadId" = t.id)
+         AND NOT EXISTS (SELECT 1 FROM "ThreadParticipant" p WHERE p."threadId" = t.id AND p."userId" <> ALL($1))`,
+      [ids]
+    );
+    await db.query('DELETE FROM "User" WHERE id = ANY($1)', [ids]);
+    for (const id of ids) await db.query('DELETE FROM "RateLimitWindow" WHERE key LIKE $1', [`%:${id}`]);
+    // Sign-ins are counted per email and per caller address; every test signs in a few times from this one address.
+    await db.query('DELETE FROM "RateLimitWindow" WHERE key = ANY($1) OR key LIKE $2', [
+      learners.map((l) => `signin:e:${l.email}`),
+      'signin:ip:%',
+    ]);
+  });
+}
+
+/** A second browser session for another learner, at the same width as the test's page. */
+export async function learnerPage(browser: Browser, like: Page, email: string): Promise<Page> {
+  const context = await browser.newContext({ viewport: like.viewportSize() });
+  const page = await context.newPage();
+  await signIn(page, email);
+  return page;
+}
+
+/**
+ * A community owned by `owner` that every learner in `members` has joined.
+ * `forgetLearners` removes it with its posts, comments and reports.
+ */
+export async function seedCommunity(owner: Learner, members: Learner[], name: string): Promise<string> {
+  const id = `e2e-community-${owner.id}`;
+  await withDb(async (db) => {
+    await db.query(
+      `INSERT INTO "Community" (id, slug, name, description, "ownerId") VALUES ($1, $2, $3, 'A community made by a browser test.', $4)`,
+      [id, name.toLowerCase().replace(/\s+/g, '-'), name, owner.id]
+    );
+    for (const m of members) {
+      await db.query(`INSERT INTO "Membership" (id, "userId", "communityId") VALUES ($1, $2, $3)`, [
+        `e2e-member-${id}-${m.id}`,
+        m.id,
+        id,
+      ]);
+    }
+  });
+  return id;
+}
+
+/** A post by `author` in a community made by `seedCommunity`. Returns its id. */
+export async function seedPost(communityId: string, author: Learner, title: string, body: string): Promise<string> {
+  const id = `e2e-post-${author.id}-${Math.random().toString(36).slice(2, 8)}`;
+  await withDb((db) =>
+    db.query(`INSERT INTO "Post" (id, "communityId", "authorId", title, body) VALUES ($1, $2, $3, $4, $5)`, [
+      id,
+      communityId,
+      author.id,
+      title,
+      body,
+    ])
+  );
+  return id;
+}
+
+export async function seedComment(postId: string, author: Learner, body: string): Promise<string> {
+  const id = `e2e-comment-${author.id}-${Math.random().toString(36).slice(2, 8)}`;
+  await withDb((db) =>
+    db.query(`INSERT INTO "Comment" (id, "postId", "authorId", body) VALUES ($1, $2, $3, $4)`, [
+      id,
+      postId,
+      author.id,
+      body,
+    ])
+  );
+  return id;
+}
+
+/** An automatic report, as the first pass files it: no reporter, and a note. */
+export async function seedAutoReport(postId: string, note: string): Promise<void> {
+  await withDb((db) =>
+    db.query(
+      `INSERT INTO "Report" (id, "postId", reason, note) VALUES ($1, $2, 'SPAM', $3)`,
+      [`e2e-report-${postId}`, postId, note]
+    )
+  );
+}
+
+export async function socialPoints(learner: Learner): Promise<number> {
+  return withDb(async (db) => {
+    const { rows } = await db.query<{ socialPoints: number }>(`SELECT "socialPoints" FROM "User" WHERE id = $1`, [
+      learner.id,
+    ]);
+    return rows[0].socialPoints;
+  });
+}

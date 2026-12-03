@@ -1,9 +1,9 @@
 /**
  * The sidebar nav model for the app shell.
  *
- * Routes and sub-routes stay sourced from `nest/zones.ts` (single source of
+ * Routes and sub-routes stay sourced from `constants/zones.ts` (single source of
  * truth). What this file adds is *presentation and comprehension*: an icon, a
- * pastel hue, and — most importantly — a plain-English name and a one-line
+ * pastel hue, and - most importantly - a plain-English name and a one-line
  * explanation for every zone.
  *
  * North's zone names (nest, trace, prove, drift…) are deliberately invented, so
@@ -28,13 +28,13 @@ import {
   CircleUser,
   type LucideIcon,
 } from 'lucide-react';
-import { ZONES, type NavZone } from '@/components/nest/zones';
+import { ZONES, type NavZone } from '@/constants/zones';
 import { PASTEL, type PastelKey } from './ui/palette';
 
 export type { PastelKey };
 export { PASTEL };
 
-export interface ZoneMeta {
+interface ZoneMeta {
   icon: LucideIcon;
   hue: PastelKey;
   /** What a first-time user would call this place. */
@@ -126,7 +126,7 @@ export const ZONE_META: Record<string, ZoneMeta> = {
 
 export interface NavItem extends NavZone, ZoneMeta {}
 
-export interface NavSection {
+interface NavSection {
   title: string;
   /** What the group is for, shown when the rail is open. */
   caption: string;
@@ -167,16 +167,3 @@ export const NAV_SECTIONS: NavSection[] = [
 
 /** Flat list of every nav item (for lookups / active detection). */
 export const NAV_ITEMS: NavItem[] = NAV_SECTIONS.flatMap((s) => s.items);
-
-/** The nav item whose zone owns the current path. */
-export function activeNavItem(pathname: string): NavItem | undefined {
-  return NAV_ITEMS.find((z) => pathname === z.href || pathname.startsWith(z.href + '/'));
-}
-
-export function metaFor(id: string): ZoneMeta | undefined {
-  return ZONE_META[id];
-}
-
-export function hueFor(id: string): PastelKey {
-  return ZONE_META[id]?.hue ?? 'gold';
-}

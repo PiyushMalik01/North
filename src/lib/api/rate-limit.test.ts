@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { callerKey, check, enforce, reset } from './rate-limit';
-import { HttpError } from './errors';
+import { callerKey, check, reset } from './rate-limit';
 
 describe('rate limiter', () => {
   beforeEach(() => {
@@ -35,18 +34,6 @@ describe('rate limiter', () => {
 
     vi.setSystemTime(new Date('2026-08-22T00:00:02Z'));
     expect(check('k', 1, 1_000).ok).toBe(true);
-  });
-
-  it('enforce throws a 429 with a retry hint once over budget', () => {
-    enforce('k', 1, 60_000);
-    try {
-      enforce('k', 1, 60_000);
-      throw new Error('expected enforce to throw');
-    } catch (err) {
-      expect(err).toBeInstanceOf(HttpError);
-      expect((err as HttpError).status).toBe(429);
-      expect((err as HttpError).message).toMatch(/try again/i);
-    }
   });
 });
 

@@ -3,10 +3,10 @@
 import { useSession } from 'next-auth/react';
 import { useOnboardingStore } from '@/store/onboardingStore';
 
-export interface Identity {
+interface Identity {
   /** Display name, or an empty string when we genuinely do not know it. */
   name: string;
-  /** Safe to greet with — falls back to "there" rather than inventing a name. */
+  /** Safe to greet with - falls back to "there" rather than inventing a name. */
   greetName: string;
   initial: string;
   signedIn: boolean;

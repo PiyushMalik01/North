@@ -13,14 +13,16 @@ import { useMemo } from 'react';
 import { useContentStore } from '@/store/contentStore';
 import { useProgressStore, levelFromXp, xpIntoLevel, xpToNextLevel } from '@/store/progressStore';
 import { useActivityLog } from '@/lib/activity/useActivity';
-import { traceNodes, traceBranches, type TraceNode } from '@/data/platform/trace';
-import { assessments } from '@/data/platform/prove';
-import { useQuests } from '@/lib/quests/hooks';
+import { useSkillStore, primaryTree } from '@/store/skillStore';
+import type { SkillNodeSummary, SkillTreeDTO } from '@/lib/skills/types';
+import type { QuestDTO } from '@/lib/quests/rules';
+import { useQuestStore } from '@/store/questStore';
 import type { Course, Material } from '@/data/platform/content';
 import {
   activeCount,
   dayKey,
   dayOf,
+  isActive,
   lastDays,
   longestStreak,
   shiftDay,
@@ -40,10 +42,12 @@ export interface CourseProgress {
   complete: boolean;
 }
 
-export interface BranchProgress {
+interface BranchProgress {
+  /** The branch's slug: stable across databases, unlike its row id. */
   id: string;
   name: string;
   blurb: string;
+  /** Nodes proven by assessment. */
   done: number;
   total: number;
   pct: number;
@@ -81,9 +85,18 @@ export interface Snapshot {
   /** Same shape for the previous 7 days, for an honest comparison. */
   prevWeekTotal: DayActivity;
 
-  nodes: { done: number; total: number; available: TraceNode[]; pct: number };
+  nodes: {
+    /** Proven by assessment. */
+    done: number;
+    /** Every lesson finished, so what follows is open. Includes `done`. */
+    cleared: number;
+    total: number;
+    /** Unlocked, with lessons still to finish. */
+    available: SkillNodeSummary[];
+    pct: number;
+  };
   branches: BranchProgress[];
-  nextNode?: TraceNode;
+  nextNode?: SkillNodeSummary;
 
   courses: {
     all: CourseProgress[];
@@ -113,10 +126,15 @@ function labelFor(key: string): string {
   return DAY_LABEL[new Date(y, m - 1, d).getDay()];
 }
 
-/** Which nodes are reachable right now (every prerequisite is done). */
-export function availableNodes(completed: string[]): TraceNode[] {
-  return traceNodes.filter(
-    (n) => !completed.includes(n.id) && n.deps.every((d) => completed.includes(d))
+/**
+ * Which nodes the learner has something left to do on right now. The server
+ * has already decided each node's state; this only picks out the unlocked ones
+ * whose lessons are not all finished. A node with every lesson done has
+ * nothing more to study, so it is not offered again.
+ */
+export function availableNodes(tree: SkillTreeDTO | null): SkillNodeSummary[] {
+  return (tree?.nodes ?? []).filter(
+    (n) => (n.state === 'open' || n.state === 'in-progress') && !n.cleared
   );
 }
 
@@ -158,7 +176,7 @@ function pickNextStep(args: {
   isNewcomer: boolean;
   inProgress: CourseProgress[];
   notStarted: CourseProgress[];
-  nextNode?: TraceNode;
+  nextNode?: SkillNodeSummary;
   questsReady: number;
   activeToday: boolean;
   streak: number;
@@ -168,11 +186,11 @@ function pickNextStep(args: {
   if (isNewcomer) {
     const first = shortestStarter(notStarted);
     return {
-      title: first ? `Start with ${first.course.title}` : 'Take the diagnostic',
+      title: first ? `Start with ${first.course.title}` : 'Take a skill test',
       why: first
         ? `${first.materials.length} lesson${first.materials.length === 1 ? '' : 's'}, worth ${first.course.xp} xp. Finishing it puts your first skill on the board.`
-        : 'A ten-minute check tells North what you already know so it can skip you ahead.',
-      href: first ? `/trace/course/${first.course.id}` : '/diagnostic',
+        : 'A skill test shows North what you already know, and passing it marks the skill as done.',
+      href: first ? `/trace/course/${first.course.id}` : '/prove',
       cta: 'Start learning',
       minutes: first?.materials[0]?.minutes,
     };
@@ -199,11 +217,14 @@ function pickNextStep(args: {
   }
 
   if (nextNode) {
+    const started = nextNode.state === 'in-progress';
     return {
-      title: `Unlock ${nextNode.title}`,
-      why: `Every prerequisite is done, so this is open. Worth ${nextNode.xp} xp.`,
-      href: nextNode.proveId ? `/prove?a=${nextNode.proveId}` : '/trace/map',
-      cta: nextNode.proveId ? 'Take the assessment' : 'Open the map',
+      title: `${started ? 'Continue' : 'Start'} ${nextNode.name}`,
+      why: started
+        ? `${nextNode.lessonsDone} of ${nextNode.lessonsTotal} lessons done. Finishing them opens what comes next.`
+        : `Everything it depends on is cleared, so this is open. Worth ${nextNode.xp} xp once proven.`,
+      href: `/skills/${nextNode.slug}`,
+      cta: started ? 'Continue' : 'Open the skill',
     };
   }
 
@@ -224,35 +245,43 @@ function pickNextStep(args: {
   };
 }
 
+export type LoadStatus = 'loading' | 'ready' | 'failed';
+
+/** Whether the learner's progress is here, on its way, or not coming. */
+export function loadStatus(s: { hydrated: boolean; loadFailed: boolean }): LoadStatus {
+  if (s.hydrated) return 'ready';
+  return s.loadFailed ? 'failed' : 'loading';
+}
+
+export function useLoadStatus(): LoadStatus {
+  const hydrated = useProgressStore((s) => s.hydrated);
+  const loadFailed = useProgressStore((s) => s.loadFailed);
+  return loadStatus({ hydrated, loadFailed });
+}
+
 /** The one hook every zone uses to talk about the learner. */
-export function useSnapshot(): Snapshot {
+export function useSnapshot(): Snapshot & { status: LoadStatus } {
+  const status = useLoadStatus();
   const xp = useProgressStore((s) => s.xp);
   // The per-day log is the server's, not the browser's. See useActivityLog.
   const { activity } = useActivityLog();
-  const completedNodeIds = useProgressStore((s) => s.completedNodeIds);
+  const tree = useSkillStore((s) => primaryTree(s.trees));
   const completedMaterialIds = useProgressStore((s) => s.completedMaterialIds);
   const completedCourseIds = useProgressStore((s) => s.completedCourseIds);
-  const passedAssessmentIds = useProgressStore((s) => s.passedAssessmentIds);
-  // Quest state is the server's: verified progress and real claims, never local ticks.
-  const { data: questList } = useQuests();
-  const quests = useMemo(
-    () => (questList ?? []).map((q) => ({ status: q.status, reward: q.reward })),
-    [questList]
-  );
+  const quests = useQuestStore((s) => s.quests);
   const streak = useProgressStore((s) => s.streakDays);
 
   const courses = useContentStore((s) => s.courses);
   const materials = useContentStore((s) => s.materials);
 
-  return useMemo(
+  const snap = useMemo(
     () =>
       buildSnapshot({
         xp,
         activity,
-        completedNodeIds,
+        tree,
         completedMaterialIds,
         completedCourseIds,
-        passedAssessmentIds,
         quests,
         streak,
         courses,
@@ -261,28 +290,28 @@ export function useSnapshot(): Snapshot {
     [
       xp,
       activity,
-      completedNodeIds,
+      tree,
       completedMaterialIds,
       completedCourseIds,
-      passedAssessmentIds,
       quests,
       streak,
       courses,
       materials,
     ]
   );
+  return useMemo(() => ({ ...snap, status }), [snap, status]);
 }
 
 /** Pure builder — exported so it can be tested without React. */
 export function buildSnapshot(input: {
   xp: number;
   activity: ActivityLog;
-  completedNodeIds: string[];
+  /** The learner's tree as the server sent it, or null before it has loaded. */
+  tree: SkillTreeDTO | null;
   completedMaterialIds: string[];
   completedCourseIds: string[];
-  passedAssessmentIds: string[];
-  /** Server quest state, from /api/quests. */
-  quests: { status: string; reward: number }[];
+  /** The server's quests; empty until they have loaded. */
+  quests: QuestDTO[];
   streak: number;
   courses: Course[];
   materials: Material[];
@@ -291,10 +320,9 @@ export function buildSnapshot(input: {
   const {
     xp,
     activity,
-    completedNodeIds,
+    tree,
     completedMaterialIds,
     completedCourseIds,
-    passedAssessmentIds,
     quests,
     streak,
     courses,
@@ -312,29 +340,33 @@ export function buildSnapshot(input: {
   const inProgress = all.filter((c) => c.started && !c.complete).sort((a, b) => b.pct - a.pct);
   const notStarted = all.filter((c) => !c.started && !c.complete);
 
-  const available = availableNodes(completedNodeIds);
-  // Suggest something the learner can prove today before a learn-only skill,
-  // then the shallowest, then the biggest reward.
+  const treeNodes = tree?.nodes ?? [];
+  const nodesDone = treeNodes.filter((n) => n.state === 'done').length;
+  const available = availableNodes(tree);
+  // Something already begun comes first, then the shallowest, then the richest.
   const nextNode = [...available].sort(
-    (a, b) => Number(!!b.proveId) - Number(!!a.proveId) || a.tier - b.tier || b.xp - a.xp
+    (a, b) =>
+      Number(b.state === 'in-progress') - Number(a.state === 'in-progress') ||
+      a.tier - b.tier ||
+      b.xp - a.xp
   )[0];
 
-  const branches: BranchProgress[] = traceBranches.map((b) => {
-    const nodes = traceNodes.filter((n) => n.branchId === b.id);
-    const done = nodes.filter((n) => completedNodeIds.includes(n.id)).length;
+  const branches: BranchProgress[] = (tree?.branches ?? []).map((b) => {
+    const nodes = treeNodes.filter((n) => n.branchId === b.id);
+    const done = nodes.filter((n) => n.state === 'done').length;
     return {
-      id: b.id,
+      id: b.slug,
       name: b.name,
-      blurb: b.blurb,
+      blurb: b.description,
       done,
       total: nodes.length,
       pct: nodes.length ? Math.round((done / nodes.length) * 100) : 0,
     };
   });
 
-  const questsReady = quests.filter((q) => q.status === 'ready').length;
+  const questsReady = quests.filter((q) => q.state === 'claimable').length;
   const questXpAvailable = quests
-    .filter((q) => q.status !== 'claimed')
+    .filter((q) => q.state !== 'claimed')
     .reduce((sum, q) => sum + q.reward, 0);
 
   const minutesTotal = materials.reduce((sum, m) => sum + m.minutes, 0);
@@ -346,10 +378,9 @@ export function buildSnapshot(input: {
   const isNewcomer =
     xp === 0 &&
     completedMaterialIds.length === 0 &&
-    completedNodeIds.length === 0 &&
-    passedAssessmentIds.length === 0;
+    treeNodes.every((n) => n.state === 'open' || n.state === 'locked');
 
-  const activeToday = dayOf(activity, today).xp > 0 || dayOf(activity, today).materials > 0;
+  const activeToday = isActive(dayOf(activity, today));
 
   return {
     isNewcomer,
@@ -365,10 +396,11 @@ export function buildSnapshot(input: {
     weekActiveDays: activeCount(activity, weekKeys),
     prevWeekTotal: total(activity, prevKeys),
     nodes: {
-      done: completedNodeIds.length,
-      total: traceNodes.length,
+      done: nodesDone,
+      cleared: treeNodes.filter((n) => n.cleared).length,
+      total: treeNodes.length,
       available,
-      pct: traceNodes.length ? Math.round((completedNodeIds.length / traceNodes.length) * 100) : 0,
+      pct: treeNodes.length ? Math.round((nodesDone / treeNodes.length) * 100) : 0,
     },
     branches,
     nextNode,
@@ -379,7 +411,8 @@ export function buildSnapshot(input: {
       minutesDone,
       minutesTotal,
     },
-    proves: { passed: passedAssessmentIds.length, total: assessments.length },
+    // A skill is proven when its test is passed, and the server marks the node done.
+    proves: { passed: treeNodes.filter((n) => n.state === 'done').length, total: treeNodes.length },
     questsReady,
     questXpAvailable,
     nextStep: pickNextStep({

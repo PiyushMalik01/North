@@ -2,7 +2,7 @@
  * Server-side authentication and authorization for route handlers.
  *
  * Every mutating endpoint calls one of these. There is deliberately no
- * "fall back to a demo user" path — an unauthenticated request is a 401,
+ * "fall back to a demo user" path - an unauthenticated request is a 401,
  * in every environment.
  */
 
@@ -10,7 +10,7 @@ import { auth } from '@/lib/auth';
 import type { Role } from '@prisma/client';
 import { forbidden, unauthorized } from '@/lib/api/errors';
 
-export interface SessionUser {
+interface SessionUser {
   id: string;
   name: string | null;
   email: string | null;

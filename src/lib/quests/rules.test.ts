@@ -1,88 +1,56 @@
-import { describe, it, expect } from 'vitest';
-import {
-  countDistinct,
-  eventKey,
-  normalizeProofUrl,
-  parseRule,
-  periodKey,
-  periodWindow,
-} from './rules';
+import { describe, expect, it } from 'vitest';
+import { periodBounds, stateOf } from './rules';
 
-const IST = 'Asia/Kolkata';
+const iso = (d: Date | null) => d?.toISOString();
 
-describe('period keys', () => {
-  it('uses the college day, not the UTC day', () => {
-    // 20:00 UTC on 10 Nov is 01:30 on 11 Nov in India.
-    expect(periodKey('DAILY', new Date('2026-11-10T20:00:00Z'), IST)).toBe('d:2026-11-11');
-    expect(periodKey('DAILY', new Date('2026-11-10T10:00:00Z'), IST)).toBe('d:2026-11-10');
+describe('periodBounds', () => {
+  // 2026-12-03 is a Thursday.
+  const thursday = new Date('2026-12-03T15:30:00Z');
+
+  it('runs a day from UTC midnight', () => {
+    const { start, end } = periodBounds('daily', thursday);
+    expect([iso(start), iso(end)]).toEqual([
+      '2026-12-03T00:00:00.000Z',
+      '2026-12-04T00:00:00.000Z',
+    ]);
   });
 
-  it('uses ISO weeks, including across a year boundary', () => {
-    expect(periodKey('WEEKLY', new Date('2026-11-10T06:00:00Z'), IST)).toBe('w:2026-W46');
-    expect(periodKey('WEEKLY', new Date('2027-01-01T06:00:00Z'), IST)).toBe('w:2026-W53');
+  it('starts the week on Monday', () => {
+    const { start, end } = periodBounds('weekly', thursday);
+    expect([iso(start), iso(end)]).toEqual([
+      '2026-11-30T00:00:00.000Z',
+      '2026-12-07T00:00:00.000Z',
+    ]);
   });
 
-  it('collapses ONCE to a single key', () => {
-    expect(periodKey('ONCE')).toBe('once');
-  });
-});
-
-describe('period windows', () => {
-  it('runs a day from local midnight to local midnight', () => {
-    const { start, end } = periodWindow('DAILY', new Date('2026-11-10T10:00:00Z'), IST);
-    expect(start.toISOString()).toBe('2026-11-09T18:30:00.000Z');
-    expect(end.toISOString()).toBe('2026-11-10T18:30:00.000Z');
-  });
-
-  it('runs a week from Monday', () => {
-    // 10 Nov 2026 is a Tuesday.
-    const { start, end } = periodWindow('WEEKLY', new Date('2026-11-10T10:00:00Z'), IST);
-    expect(start.toISOString()).toBe('2026-11-08T18:30:00.000Z');
-    expect(end.getTime() - start.getTime()).toBe(7 * 86_400_000);
-  });
-});
-
-describe('auto rules', () => {
-  it('accepts only server-recorded actions with a sane count', () => {
-    expect(parseRule({ action: 'material.completed', count: 1 })).toEqual({
-      action: 'material.completed',
-      count: 1,
-    });
-    expect(parseRule({ action: 'clicked.checkbox', count: 1 })).toBeNull();
-    expect(parseRule({ action: 'material.completed', count: 0 })).toBeNull();
-    expect(parseRule(null)).toBeNull();
-  });
-
-  it('counts the same lesson once however often it is re-ticked', () => {
-    const rows = [
-      { action: 'material.completed', details: { materialId: 'm1' } },
-      { action: 'material.uncompleted', details: { materialId: 'm1' } },
-      { action: 'material.completed', details: { materialId: 'm1' } },
-      { action: 'material.completed', details: { materialId: 'm2' } },
-      { action: 'course.completed', details: { courseId: 'c1' } },
-    ];
-    expect(countDistinct(rows, 'material.completed')).toBe(2);
-    expect(countDistinct(rows, 'course.completed')).toBe(1);
-  });
-
-  it('ignores events with no identifiable target', () => {
-    expect(eventKey('material.completed', {})).toBeNull();
-    expect(
-      countDistinct([{ action: 'material.completed', details: null }], 'material.completed')
-    ).toBe(0);
-  });
-});
-
-describe('proof links', () => {
-  it('treats cosmetic variations of one link as the same proof', () => {
-    const a = normalizeProofUrl('https://www.GitHub.com/user/repo/pull/12/');
-    const b = normalizeProofUrl('https://github.com/user/repo/pull/12?tab=files#diff');
-    expect(a).toBe(b);
-  });
-
-  it('keeps genuinely different work apart', () => {
-    expect(normalizeProofUrl('https://github.com/u/r/pull/12')).not.toBe(
-      normalizeProofUrl('https://github.com/u/r/pull/13')
+  it('keeps Monday and Sunday in the right week', () => {
+    expect(iso(periodBounds('weekly', new Date('2026-11-30T00:00:00Z')).start)).toBe(
+      '2026-11-30T00:00:00.000Z'
     );
+    expect(iso(periodBounds('weekly', new Date('2026-12-06T23:59:59Z')).start)).toBe(
+      '2026-11-30T00:00:00.000Z'
+    );
+  });
+
+  it('never resets a once quest', () => {
+    expect(periodBounds('once', thursday)).toEqual({ start: null, end: null });
+  });
+});
+
+describe('stateOf', () => {
+  const start = new Date('2026-12-03T00:00:00Z');
+
+  it('is claimed only when the claim is inside the period', () => {
+    expect(stateOf(2, 2, new Date('2026-12-03T01:00:00Z'), start)).toBe('claimed');
+    expect(stateOf(2, 2, new Date('2026-12-02T23:00:00Z'), start)).toBe('claimable');
+  });
+
+  it('is claimed forever for a quest with no period', () => {
+    expect(stateOf(1, 1, new Date('2020-01-01T00:00:00Z'), null)).toBe('claimed');
+  });
+
+  it('is open until the target is reached', () => {
+    expect(stateOf(1, 2, null, start)).toBe('open');
+    expect(stateOf(2, 2, null, start)).toBe('claimable');
   });
 });

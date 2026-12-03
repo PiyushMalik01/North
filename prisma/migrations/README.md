@@ -3,7 +3,7 @@
 Until now this project had no migration history at all: the schema was applied with `prisma db push`, which performs unversioned DDL with implicit data loss and offers no rollback.
 `npm run build` also never applied anything, so a deploy could ship code that expected columns nobody had created.
 
-There are six migrations.
+The migrations, in order.
 
 | Migration | Purpose |
 |---|---|
@@ -11,8 +11,15 @@ There are six migrations.
 | `20260822000010_enable_rls` | Enables row level security on every public table, matching the convention the existing database already follows. |
 | `20260822000050_upgrade_from_db_push` | Transforms an existing `db push` database into the current schema. Fully idempotent, and a no-op on a fresh one. |
 | `20260822000100_integrity_constraints` | CHECK constraints, partial unique indexes, and partial feed indexes that the Prisma schema language cannot express. |
-| `20260822000200_catalog` | Records the course catalog tables (providers, modules, skill tags, prerequisites) that reached the shared database through `db push`. |
-| `20261110000000_academics` | The academics hub: semesters, subjects, class slots, deadlines and admin-managed past papers, with CHECK constraints, one current semester per student, and RLS. |
+| `20260822000200_catalog` | Providers, course modules, skill tags and course prerequisites, which had reached the shared database without a migration. |
+| `20261203000000_rate_limit_window` | One table that holds rate-limit counters, so limits survive serverless cold starts. |
+| `20261203000100_skill_tree_model` | Tree kind and owner, branches, node rewards and rules, node-to-course links, and per-lesson progress. Additive; the tree's content comes from `npm run db:seed`. |
+| `20261204000000_assessment_engine` | The question bank, test sections, attempts, attempt sections and code submissions, plus the `SKILL` assessment type. Additive; the questions and each node's test come from `npm run db:seed`. |
+| `20261205000000_profile_details` | Optional personal details, avatar, saved track and weekly hours (with a CHECK) on `UserProfile`, and placement columns on `UserSkillProgress`. Columns only. |
+| `20261208000000_community_completion` | Community and thread owners, a college label, `User.socialPoints`, a progress-sharing flag, automatic reports (`Report.reporterId` nullable), `Award` and `UserBlock` with RLS, and a unique index that makes `Message.clientId` a dedupe key per thread and sender (repeats are blanked first). Additive apart from the nullable `reporterId` and that one-time blanking of repeated `clientId` values (no message is deleted). |
+| `20261209000000_play_layer` | The play layer: the `PlayKind` enum, `PlayPrompt`, `StackDeal`, `DailyPuzzle`, `DailyPuzzleAttempt` and `NodeMemory` with RLS, plus `UserProfile.calmMode`, `Question.practice` and `CodeSubmission.elapsedMs`. Additive. |
+| `20261211000000_academics` | The academics hub: semesters, subjects, class slots, deadlines and admin-managed past papers, with CHECK constraints, one current semester per student, and RLS. Additive. |
+| `20261211000100_bonus_proofs` | Bonus XP proofs: `Submission` with its category and status enums, CHECK constraints (no self review, a rejection has a reason, XP only on approval), one live submission per link, and RLS. Additive. |
 
 ## A fresh database
 

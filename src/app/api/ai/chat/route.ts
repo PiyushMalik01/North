@@ -63,7 +63,7 @@ const chatSchema = z.object({
 
 export const POST = route(async (req: Request) => {
   const me = await requireUser();
-  enforce(`ai-chat:${me.id}`, RATE_LIMIT.requests, RATE_LIMIT.windowMs);
+  await enforce(`ai-chat:${me.id}`, RATE_LIMIT.requests, RATE_LIMIT.windowMs);
 
   if (!(await isAIConnected())) {
     throw new HttpError(503, 'No AI provider is connected yet.');

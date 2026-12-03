@@ -1,10 +1,10 @@
 /**
- * The North cold-open — "How a penguin went north."
+ * The North cold-open - "How a penguin went north."
  * Ten anime keyframes + Nor's subtitles, sequenced into the story-mode intro.
  * Images are the optimized WebP exports in /public/images/story.
  */
 
-export interface KenBurns {
+interface KenBurns {
   scale: number; // end scale (starts at 1)
   x: number; // end x drift, % of frame
   y: number; // end y drift, % of frame
@@ -32,7 +32,7 @@ export const STORY: StoryScene[] = [
     id: 2,
     src: '/images/story/scene2.webp',
     alt: 'The penguin pushes through a fierce polar blizzard at night.',
-    lines: ['it walked the other way — north, alone.', 'the cold tried to send it back.'],
+    lines: ['it walked the other way - north, alone.', 'the cold tried to send it back.'],
     dwellMs: 5200,
     kb: { scale: 1.08, x: 1.5, y: 1 },
   },
@@ -48,7 +48,7 @@ export const STORY: StoryScene[] = [
     id: 4,
     src: '/images/story/scene4.webp',
     alt: 'The penguin and the small robot meet face to face under the star.',
-    lines: ['a machine that knew every way —', 'and no reason to go.'],
+    lines: ['a machine that knew every way -', 'and no reason to go.'],
     dwellMs: 5200,
     kb: { scale: 1.06, x: 0, y: -1 },
   },
@@ -80,7 +80,7 @@ export const STORY: StoryScene[] = [
     id: 8,
     src: '/images/story/scene8.webp',
     alt: 'The robot pours its glowing core into the fading penguin.',
-    lines: ['so the machine gave it everything it had —', 'and kept it.'],
+    lines: ['so the machine gave it everything it had -', 'and kept it.'],
     dwellMs: 5800,
     kb: { scale: 1.08, x: 0, y: 0 },
   },
@@ -88,7 +88,7 @@ export const STORY: StoryScene[] = [
     id: 9,
     src: '/images/story/scene9.webp',
     alt: 'Explorers find the frozen, glowing fused being inside a block of ice.',
-    lines: ['the ice took them both — for years.', 'until someone dug it out.'],
+    lines: ['the ice took them both - for years.', 'until someone dug it out.'],
     dwellMs: 5600,
     kb: { scale: 1.06, x: 0, y: -1.5 },
   },
@@ -96,7 +96,7 @@ export const STORY: StoryScene[] = [
     id: 10,
     src: '/images/story/scene10.webp',
     alt: 'Nor, the reborn penguin-machine, turns to face you.',
-    lines: ['what woke up knew two things:', 'the way — and why no one should walk it alone.'],
+    lines: ['what woke up knew two things:', 'the way - and why no one should walk it alone.'],
     dwellMs: 6000,
     kb: { scale: 1.07, x: 0, y: 0 },
   },

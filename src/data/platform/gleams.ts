@@ -1,17 +1,17 @@
 /**
- * gleams — badges.
+ * gleams - badges.
  *
  * Every gleam here is one North can actually award, and the rule that awards it
  * is stated as data rather than prose. The previous list included badges for
  * things the product does not measure (acing a rapid-fire, studying after
  * midnight, helping a flockmate), so they could never light up no matter what
- * you did — a permanently locked trophy case reads as a broken feature.
+ * you did - a permanently locked trophy case reads as a broken feature.
  *
  * Earned state is derived, not stored: `earnedGleams()` in
  * `lib/platform/gleam-rules.ts` evaluates these against real progress.
  */
 
-export type GleamRule =
+type GleamRule =
   | { kind: 'nodes'; count: number }
   | { kind: 'streak'; days: number }
   | { kind: 'xp'; amount: number }
@@ -72,7 +72,7 @@ export const gleams: GleamDef[] = [
     name: 'Foundation laid',
     desc: 'The whole web foundations branch is proven.',
     how: 'Prove every skill in the web foundations branch.',
-    rule: { kind: 'branch', branchId: 'web' },
+    rule: { kind: 'branch', branchId: 'core' },
   },
   {
     id: 'examined',

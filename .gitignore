@@ -18,6 +18,9 @@ node_modules/
 
 # Testing
 /coverage
+/test-results/
+/playwright-report/
+/e2e/.auth/
 
 # Environment
 .env
@@ -66,3 +69,7 @@ video-grid*.png
 *.tsbuildinfo
 next-env.d.ts
 
+
+# Knowledge graph (generated locally by graphify)
+graphify-out/
+.graphify_*

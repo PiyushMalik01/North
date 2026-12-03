@@ -28,14 +28,39 @@ export const voteSchema = z
 
 export const sendMessageSchema = z.object({
   body: z.string().trim().min(1).max(4000),
-  clientId: z.string().max(64).optional(),
+  clientId: z.string().min(1).max(64).optional(),
 });
 
 export const readSchema = z.object({ messageId: id });
 
-export const membershipSchema = z.object({
-  communitySlug: z.string().min(1).max(64),
+export const createCommunitySchema = z.object({
+  name: z.string().trim().min(3).max(50),
+  description: z.string().trim().min(1).max(300),
+  forCollege: z.boolean().optional(),
 });
+
+export const communitySearchSchema = z.object({
+  q: z.string().trim().max(50).optional(),
+});
+
+/** Lower case letters and digits joined by hyphens; never empty. */
+export function slugify(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || 'community';
+}
+
+/** Two names with the same key differ only by case or spacing. */
+export function nameKey(name: string): string {
+  return name.toLowerCase().replace(/\s+/g, '');
+}
+
+/** Escapes LIKE wildcards so a search term matches literally. */
+export function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
 
 export const reportSchema = z
   .object({
@@ -48,12 +73,22 @@ export const reportSchema = z
     message: 'Provide exactly one of postId or commentId',
   });
 
+export const awardSchema = z
+  .object({
+    postId: id.optional(),
+    commentId: id.optional(),
+    kind: z.enum(['HELPFUL', 'CLEAR', 'KIND']),
+  })
+  .refine((v) => !!v.postId !== !!v.commentId, {
+    message: 'Provide exactly one of postId or commentId',
+  });
+
 /**
  * Keyset cursor: `<iso timestamp>_<id>`.
  * `createdAt` alone is not unique, so rows sharing a timestamp were silently
  * skipped across page boundaries. The id breaks the tie.
  */
-export interface Cursor {
+interface Cursor {
   createdAt: Date;
   id: string;
 }
@@ -82,3 +117,42 @@ export function olderThan(cursor: Cursor | null) {
     ],
   };
 }
+
+// --- Chats and blocks ---
+
+export const userSearchSchema = z.object({ q: z.string().trim().min(3).max(50) });
+
+export const startThreadSchema = z
+  .object({
+    userIds: z
+      .array(id)
+      .min(1)
+      .max(11)
+      .refine((ids) => new Set(ids).size === ids.length, { message: 'Pick each person once' }),
+    name: z.string().trim().min(1).max(60).optional(),
+    /** Make a group even for one other person (a hub of two). */
+    group: z.boolean().optional(),
+    /** Group only: the creator shares their week with the hub from the start. */
+    share: z.boolean().optional(),
+  })
+  // One person is a direct chat unless `group` is set, so a name only belongs to a group.
+  .refine((v) => (v.group || v.userIds.length > 1 ? !!v.name : !v.name), {
+    message: 'A group needs a name',
+    path: ['name'],
+  });
+
+export const blockSchema = z.object({ userId: id });
+
+// --- Hubs ---
+
+export const hubMembersAddSchema = z.object({
+  userIds: z
+    .array(id)
+    .min(1)
+    .max(11)
+    .refine((ids) => new Set(ids).size === ids.length, { message: 'Pick each person once' }),
+});
+
+export const hubMemberRemoveSchema = z.object({ userId: id });
+
+export const hubSharingSchema = z.object({ share: z.boolean() });

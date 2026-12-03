@@ -5,12 +5,10 @@ import {
   seedMaterials,
   seedRoadmaps,
 } from './content';
-import { assessments } from './prove';
 
-describe('content seed — referential integrity', () => {
+describe('content seed - referential integrity', () => {
   const topicIds = new Set(seedTopics.map((t) => t.id));
   const courseIds = new Set(seedCourses.map((c) => c.id));
-  const assessmentIds = new Set(assessments.map((a) => a.id));
 
   it('every course.topicId references a known topic', () => {
     for (const course of seedCourses) {
@@ -33,16 +31,6 @@ describe('content seed — referential integrity', () => {
       for (const step of roadmap.steps) {
         expect(courseIds.has(step.courseId),
           `roadmap "${roadmap.id}" step references unknown courseId "${step.courseId}"`
-        ).toBe(true);
-      }
-    }
-  });
-
-  it('every course.proveId (when set) references a known assessment', () => {
-    for (const course of seedCourses) {
-      if (course.proveId !== undefined) {
-        expect(assessmentIds.has(course.proveId),
-          `course "${course.id}" has unknown proveId "${course.proveId}"`
         ).toBe(true);
       }
     }

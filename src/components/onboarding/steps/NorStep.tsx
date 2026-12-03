@@ -7,8 +7,9 @@ import { cn } from '@/lib/utils';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { computeProfile } from '@/lib/onboarding/profile';
 import { parseNorMessage } from '@/lib/onboarding/norPrompt';
-import { parseSSEStream } from '@/lib/utils/parseSSE';
+import { readSSE } from '@/lib/utils/parseSSE';
 import type { OnboardingProfile } from '@/types';
+import { NorHeader, NorSkip } from './NorSkip';
 
 interface Msg {
   id: number;
@@ -18,7 +19,7 @@ interface Msg {
 
 const MAX_USER_TURNS = 4;
 const INTRO_LINES = [
-  "hey — i'm nor.",
+  "hey - i'm nor.",
   "your guide here. i'll help you figure out where to start, keep you moving, and i'm around whenever you're stuck.",
   'i already caught a vibe from your answers. let me make it official.',
 ];
@@ -27,7 +28,7 @@ let mid = 0;
 
 export function NorStep() {
   const router = useRouter();
-  const { markCompleted } = useOnboardingStore();
+  const { markCompleted, setNorAnswer } = useOnboardingStore();
   const [phase, setPhase] = useState<'intro' | 'chat'>('intro');
   const [messages, setMessages] = useState<Msg[]>([]);
   const [chips, setChips] = useState<string[]>([]);
@@ -42,6 +43,8 @@ export function NorStep() {
   const promptContext = useRef<{ name: string; profile: OnboardingProfile } | null>(null);
   const apiMsgs = useRef<{ role: 'user' | 'assistant'; content: string }[]>([]);
   const userTurns = useRef(0);
+  // The gap nor's last message asked about; the next reply is stored under it.
+  const asked = useRef<ReturnType<typeof parseNorMessage>['ask']>(null);
   const kicked = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -72,29 +75,26 @@ export function NorStep() {
       });
       if (!res.ok || !res.body) throw new Error('unreachable');
 
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
       let raw = '';
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        raw += decoder.decode(value, { stream: true });
-        const partial = parseNorMessage(parseSSEStream(raw)).text;
+      await readSSE(res.body, ({ content }) => {
+        if (!content) return;
+        raw += content;
+        const partial = parseNorMessage(raw).text;
         setMessages((m) => {
           const u = [...m];
           u[u.length - 1] = { ...u[u.length - 1], text: partial };
           return u;
         });
-      }
+      });
 
-      const fullRaw = parseSSEStream(raw);
-      const parsed = parseNorMessage(fullRaw);
+      const parsed = parseNorMessage(raw);
       setMessages((m) => {
         const u = [...m];
         u[u.length - 1] = { ...u[u.length - 1], text: parsed.text };
         return u;
       });
-      apiMsgs.current.push({ role: 'assistant', content: fullRaw });
+      apiMsgs.current.push({ role: 'assistant', content: raw });
+      asked.current = parsed.ask;
       if (parsed.done || userTurns.current >= MAX_USER_TURNS) setEnded(true);
       else setChips(parsed.options);
     } catch {
@@ -102,7 +102,7 @@ export function NorStep() {
         const u = [...m];
         u[u.length - 1] = {
           ...u[u.length - 1],
-          text: "can't reach my brain right now — connect an AI in /admin, or just jump in.",
+          text: "can't reach my brain right now - connect an AI in /admin, or just jump in.",
         };
         return u;
       });
@@ -126,13 +126,15 @@ export function NorStep() {
       const v = text.trim();
       if (!v || streaming || ended) return;
       userTurns.current += 1;
+      if (asked.current) setNorAnswer(asked.current, v.slice(0, 200));
+      asked.current = null;
       setMessages((m) => [...m, { id: mid++, role: 'user', text: v }]);
       setInput('');
       setChips([]);
       apiMsgs.current.push({ role: 'user', content: v });
       stream(apiMsgs.current);
     },
-    [streaming, ended, stream],
+    [streaming, ended, stream, setNorAnswer],
   );
 
   /**
@@ -153,12 +155,12 @@ export function NorStep() {
         body: JSON.stringify(data),
       });
       if (!res.ok) {
-        setSaveError("couldn't save your profile — check your connection and try again.");
+        setSaveError("couldn't save your profile - check your connection and try again.");
         setSaving(false);
         return;
       }
     } catch {
-      setSaveError("couldn't reach the server — check your connection and try again.");
+      setSaveError("couldn't reach the server - check your connection and try again.");
       setSaving(false);
       return;
     }
@@ -206,6 +208,7 @@ export function NorStep() {
         >
           tap to continue
         </motion.span>
+        <NorSkip onSkip={() => void enter()} saving={saving} error={saveError} className="mt-4 items-center" />
       </div>
     );
   }
@@ -213,12 +216,9 @@ export function NorStep() {
   // ─── Chat ───
   return (
     <div className="relative w-full max-w-md mx-auto h-full flex flex-col overflow-hidden rounded-3xl bg-[var(--background)] border border-[var(--border-color)]">
-      <div className="flex items-baseline gap-2.5 px-5 py-4 border-b border-[var(--border-color)]/70">
-        <span className="font-[family-name:var(--font-oswald)] text-xl font-semibold text-[var(--text-primary)] tracking-wide">
-          nor
-        </span>
-        <span className="text-[11px] text-[var(--text-muted)]">your guide · knows you already</span>
-      </div>
+      <NorHeader
+        skip={!ended && <NorSkip onSkip={() => void enter()} saving={saving} error={saveError} className="ml-auto" />}
+      />
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-5 flex flex-col gap-3">
         {messages.map((m) => (

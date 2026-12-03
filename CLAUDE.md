@@ -21,12 +21,14 @@ Two modes: **dark** (default) and **light**. All colors are CSS variables in `gl
 - State managed by `src/store/themeStore.ts` (Zustand with localStorage persistence)
 - Theme applied via `.light` class on `:root` element
 - Inline script in `layout.tsx` prevents flash-of-wrong-theme on load
-- Ripple animation on toggle via `ThemeTransition.tsx`
+- Circular reveal on toggle via the View Transitions API in `ThemeToggle.tsx`
+- The signed-in app renders inside `.napp`, a fixed warm-cream palette that does not follow the dark/light toggle; the toggle affects the public pages and the Monaco editors
 
 ## Design Language
 
-- **Aesthetic**: Brutalist-modern — thick 3px borders, colored offset shadows, bold type
-- **Cards**: `.brutalist-card` class — 3px border, offset box-shadow, hover/active states
+- **Signed-in app**: one design system in `src/components/app/ui` (`Page`, `PageHeader`, `Panel`, `Pills`, `Stat`, `Meter`, `Chip`, `EmptyState`) on the `.napp` cream tokens. Build zone screens from this kit.
+- **Public pages** (landing, blog, auth, intro, onboarding): the dark/gold North theme from the `:root` tokens.
+- **Admin**: shadcn components in `src/components/ui`.
 - Gradient utilities and the responsive breakpoints are defined in `globals.css` and the Tailwind config; `min-[400px]` is the narrowest size to test.
 
 ## Rules for AI Assistants

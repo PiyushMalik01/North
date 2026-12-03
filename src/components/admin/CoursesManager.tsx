@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { toast } from 'sonner';
+import { toastOnSuccess } from '@/lib/admin/client';
 import { useContentStore } from '@/store/contentStore';
 import type { Topic, Course, Material } from '@/data/platform/content';
 import { cn } from '@/lib/utils';
@@ -128,7 +128,7 @@ export function CoursesManager() {
     ? materials.filter((m) => m.courseId === selectedCourseId)
     : [];
 
-  // handlers — topics
+  // handlers - topics
   function openAddTopic() {
     setEditingTopic(undefined);
     setTopicDialogOpen(true);
@@ -148,7 +148,7 @@ export function CoursesManager() {
     setSelectedCourseId(null);
   }
 
-  // handlers — courses
+  // handlers - courses
   function openAddCourse() {
     setEditingCourse(undefined);
     setCourseDialogOpen(true);
@@ -163,7 +163,7 @@ export function CoursesManager() {
     setDeleteTarget({ kind: 'course', id: course.id, label: course.title });
   }
 
-  // handlers — materials
+  // handlers - materials
   function openAddMaterial() {
     setEditingMaterial(undefined);
     setMaterialDialogOpen(true);
@@ -179,22 +179,20 @@ export function CoursesManager() {
   }
 
   // confirm delete dispatcher
-  function handleConfirmDelete() {
+  async function handleConfirmDelete() {
     if (!deleteTarget) return;
     const { kind, id } = deleteTarget;
+    let ok: boolean;
     if (kind === 'topic') {
-      deleteTopic(id);
-      if (selectedTopicId === id) setSelectedTopicId(null);
-      toast.success('Topic deleted');
+      ok = await toastOnSuccess(deleteTopic(id), 'Topic deleted');
+      if (ok && selectedTopicId === id) setSelectedTopicId(null);
     } else if (kind === 'course') {
-      deleteCourse(id);
-      if (selectedCourseId === id) setSelectedCourseId(null);
-      toast.success('Course deleted');
+      ok = await toastOnSuccess(deleteCourse(id), 'Course deleted');
+      if (ok && selectedCourseId === id) setSelectedCourseId(null);
     } else {
-      deleteMaterial(id);
-      toast.success('Material deleted');
+      ok = await toastOnSuccess(deleteMaterial(id), 'Material deleted');
     }
-    setDeleteTarget(null);
+    if (ok) setDeleteTarget(null);
   }
 
   const courseCountFor = (topicId: string) =>
@@ -210,7 +208,7 @@ export function CoursesManager() {
         <GraduationCap className="h-5 w-5 text-muted-foreground" />
         <h2 className="text-lg font-semibold text-foreground">Courses Manager</h2>
         <span className="text-sm text-muted-foreground">
-          — Topics &rarr; Courses &rarr; Materials
+          - Topics &rarr; Courses &rarr; Materials
         </span>
       </div>
 
@@ -296,7 +294,7 @@ export function CoursesManager() {
                   Courses
                   {selectedTopicId && (
                     <span className="text-muted-foreground font-normal text-sm">
-                      — {topics.find((t) => t.id === selectedTopicId)?.name}
+                      - {topics.find((t) => t.id === selectedTopicId)?.name}
                     </span>
                   )}
                 </CardTitle>
@@ -393,7 +391,7 @@ export function CoursesManager() {
                   Materials
                   {selectedCourse && (
                     <span className="text-muted-foreground font-normal text-sm">
-                      — {selectedCourse.title}
+                      - {selectedCourse.title}
                     </span>
                   )}
                 </CardTitle>
@@ -464,7 +462,7 @@ export function CoursesManager() {
                               Link
                             </a>
                           ) : (
-                            <span className="text-xs text-muted-foreground">—</span>
+                            <span className="text-xs text-muted-foreground">-</span>
                           )}
                         </TableCell>
                         <TableCell>

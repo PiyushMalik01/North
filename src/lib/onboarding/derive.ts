@@ -14,11 +14,12 @@ import { buildReadback, interestLabels } from '@/lib/onboarding/profile';
 /** The midpoint on a 0-100 axis: "we have no signal either way". */
 const NO_SIGNAL = 50;
 
-export interface DerivedProfile {
+interface DerivedProfile {
   interests: string[];
   goal: string | null;
-  personalityType: string;
-  personalitySummary: string;
+  /** Null when no personality question was answered: nothing is invented. */
+  personalityType: string | null;
+  personalitySummary: string | null;
   theoryVsHandsOn: number;
   soloVsCollab: number;
   sprintVsMarathon: number;
@@ -80,11 +81,14 @@ export function deriveProfile(
   const sprintVsMarathon =
     profile.pace === 'intense' ? 80 : profile.pace === 'measured' ? 30 : NO_SIGNAL;
 
+  // Only the dilemmas drive the personality; Nor's answers shape the goal.
+  const answered = !!(profile.buildStyle || profile.learnStyle || profile.goalLean || profile.pace);
+
   return {
     interests: profile.interests,
     goal: goalStatement(profile, answers),
-    personalityType: personalityType(profile),
-    personalitySummary: buildReadback(profile, name).join(' '),
+    personalityType: answered ? personalityType(profile) : null,
+    personalitySummary: answered ? buildReadback(profile, name).join(' ') : null,
 
     theoryVsHandsOn,
     // Onboarding asks nothing about working alone or together yet.

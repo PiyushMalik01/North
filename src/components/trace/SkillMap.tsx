@@ -1,128 +1,154 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useReducedMotion } from 'framer-motion';
-import { GitFork, List } from 'lucide-react';
-import { useProgressStore } from '@/store/progressStore';
-import { traceBranches, traceNodes } from '@/data/platform/trace';
+import { Compass, WifiOff } from 'lucide-react';
+import { useSkillStore, primaryTree } from '@/store/skillStore';
+import { EmptyState } from '@/components/app/ui/EmptyState';
 import { Explain } from '@/components/app/ui/Explain';
-import { Pills } from '@/components/app/ui/Pills';
-import { type PastelKey } from '@/components/app/ui/palette';
-import { cn } from '@/lib/utils';
-import { stateOf } from './skillGraph';
-import { SkillDetail } from './SkillDetail';
-import { SkillList } from './SkillList';
-import { SkillTreeGraph } from './SkillTreeGraph';
+import { Meter } from '@/components/app/ui/Meter';
+import { PASTEL, type PastelKey } from '@/components/app/ui/palette';
+import { SkillMapNode } from './SkillMapNode';
 
 /**
- * The skill map. Two views over the same nodes:
+ * The skill map: one column per branch, nodes in dependency order.
  *
- * - Tree: branches as lanes, tiers as columns, every prerequisite drawn, so the
- *   cross-branch links (React needs both JavaScript and CSS) are visible.
- * - List: one column per branch, the original layout, and the only view on
- *   small screens where a wide graph does not fit.
- *
- * Selecting a node opens its details below: what it needs, what it unlocks,
- * and the assessment that proves it.
+ * It draws the tree the server sends, with the state the server worked out
+ * for the signed-in learner on every node. Nothing is decided here, so the map
+ * is the same on every device. It reads top to bottom because that is the
+ * order you do it in, and a locked node names what is blocking it rather than
+ * just going grey.
  */
 
-const BRANCH_HUE: Record<string, PastelKey> = {
-  web: 'blue',
-  react: 'purple',
-  craft: 'mint',
-  ai: 'salmon',
-};
-const hueOf = (branchId: string): PastelKey => BRANCH_HUE[branchId] ?? 'blue';
+/** Branch colour by position, so a new branch gets a hue without a code change. */
+const BRANCH_HUES: PastelKey[] = ['blue', 'purple', 'mint', 'peach', 'pink', 'green'];
 
 export function SkillMap() {
-  const completedIds = useProgressStore((s) => s.completedNodeIds);
-  const completed = useMemo(() => new Set(completedIds), [completedIds]);
-  const [view, setView] = useState<'tree' | 'list'>('tree');
+  const tree = useSkillStore((s) => primaryTree(s.trees));
+  const hydrated = useSkillStore((s) => s.hydrated);
+  const loadFailed = useSkillStore((s) => s.loadFailed);
 
-  // Start with the nearest open skill selected, so the panel answers "what now?" on arrival.
-  const firstOpen = useMemo(
-    () =>
-      [...traceNodes]
-        .sort((a, b) => Number(!!b.proveId) - Number(!!a.proveId) || a.tier - b.tier)
-        .find((n) => stateOf(n, completed) === 'open')?.id ?? null,
-    [completed]
-  );
-  const [picked, setPicked] = useState<string | null | undefined>(undefined);
-  const selectedId = picked === undefined ? firstOpen : picked;
-  const selected = traceNodes.find((n) => n.id === selectedId) ?? null;
-  const onSelect = useCallback(
-    (id: string) => setPicked((cur) => ((cur === undefined ? firstOpen : cur) === id ? null : id)),
-    [firstOpen]
-  );
+  if (!tree) {
+    if (loadFailed) {
+      return (
+        <EmptyState
+          icon={WifiOff}
+          hue="salmon"
+          title="Your skill map did not load"
+          body="North could not reach the server. Check your connection and reload the page."
+        />
+      );
+    }
+    if (hydrated) {
+      return (
+        <EmptyState
+          icon={Compass}
+          title="No skill path has been published yet"
+          body="Once a path is published its skills appear here, in the order you learn them."
+        />
+      );
+    }
+    return <MapSkeleton />;
+  }
 
-  // After a click, bring the details into view, but only if they are off-screen.
-  const reduce = useReducedMotion();
-  const detailRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!picked) return;
-    detailRef.current?.scrollIntoView({ block: 'nearest', behavior: reduce ? 'auto' : 'smooth' });
-  }, [picked, reduce]);
+  const byId = new Map(tree.nodes.map((n) => [n.id, n]));
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-        <Legend tone="bg-[var(--ink)]" label="Proven" />
-        <Legend tone="bg-[var(--c-yellow)] ring-2 ring-[var(--c-yellow-d)]" label="Open now" />
-        <Legend tone="bg-[var(--panel)] ring-1 ring-[var(--line-2)]" label="Locked" />
+      <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2">
+        <Legend swatch="var(--active)" label="Proven" />
+        <Legend swatch={PASTEL.mint.fill} label="In progress" />
+        <Legend swatch={PASTEL.gold.fill} label="Open now" />
+        <Legend swatch="var(--panel-2)" label="Locked" outline />
         <span className="flex items-center gap-1 text-[11.5px] font-medium text-[var(--ink-2)]">
-          A skill opens when every skill it needs is proven
-          <Explain text="Lines run from a skill to the skills it opens. Some cross branches: React Basics needs both JavaScript Core and CSS. Pass a skill's assessment in prove to mark it proven." />
+          A skill opens when you finish the lessons of every skill it depends on
+          <Explain text="Finishing a skill's lessons opens what comes after it. Passing its assessment is what marks it proven. Some skills also depend on a skill in another branch." />
         </span>
-        <Pills
-          className="ml-auto hidden md:flex"
-          size="sm"
-          layoutId="skill-map-view"
-          ariaLabel="Skill map view"
-          value={view}
-          onChange={(v) => setView(v as 'tree' | 'list')}
-          options={[
-            { value: 'tree', label: 'Tree', icon: GitFork },
-            { value: 'list', label: 'List', icon: List },
-          ]}
-        />
       </div>
 
-      {/* The tree needs width; small screens always get the list. */}
-      <div className={cn('hidden', view === 'tree' && 'md:block')}>
-        <SkillTreeGraph
-          nodes={traceNodes}
-          branches={traceBranches}
-          completed={completed}
-          hueOf={hueOf}
-          selectedId={selectedId}
-          onSelect={onSelect}
-        />
-        <div ref={detailRef} className="scroll-mt-4">
-          {selected && (
-            <SkillDetail
-              node={selected}
-              nodes={traceNodes}
-              branches={traceBranches}
-              completed={completed}
-              hue={hueOf(selected.branchId)}
-              onSelect={setPicked}
-              onClose={() => setPicked(null)}
-            />
-          )}
-        </div>
-      </div>
-      <div className={cn(view === 'tree' && 'md:hidden')}>
-        <SkillList />
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+        {tree.branches.map((branch, index) => {
+          const nodes = tree.nodes
+            .filter((n) => n.branchId === branch.id)
+            .sort((a, b) => a.tier - b.tier);
+          if (nodes.length === 0) return null;
+          const done = nodes.filter((n) => n.state === 'done').length;
+          const hue = BRANCH_HUES[index % BRANCH_HUES.length];
+
+          return (
+            <section
+              key={branch.id}
+              className="flex flex-col rounded-[24px] p-[18px]"
+              style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
+            >
+              <div className="flex items-start gap-2.5">
+                <span
+                  className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ background: PASTEL[hue].fill }}
+                />
+                <div className="min-w-0">
+                  <h3 className="text-[15px] font-bold text-[var(--ink)]">{branch.name}</h3>
+                  <p className="mt-0.5 text-[12px] leading-[1.45] text-[var(--ink-2)]">
+                    {branch.description}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-3.5">
+                <Meter
+                  value={(done / nodes.length) * 100}
+                  hue={hue}
+                  height={5}
+                  caption={`${done} of ${nodes.length} proven`}
+                />
+              </div>
+
+              <ol className="mt-4 flex flex-col">
+                {nodes.map((node, i) => (
+                  <SkillMapNode
+                    key={node.id}
+                    node={node}
+                    hue={hue}
+                    last={i === nodes.length - 1}
+                    blockedBy={node.prerequisiteIds.flatMap((id) => {
+                      const dep = byId.get(id);
+                      return dep && !dep.cleared ? [dep.name] : [];
+                    })}
+                  />
+                ))}
+              </ol>
+            </section>
+          );
+        })}
       </div>
     </div>
   );
 }
 
-function Legend({ tone, label }: { tone: string; label: string }) {
+function Legend({ swatch, label, outline }: { swatch: string; label: string; outline?: boolean }) {
   return (
     <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--ink-2)]">
-      <span className={cn('h-3 w-3 rounded-full', tone)} aria-hidden />
+      <span
+        className="h-3 w-3 rounded-full"
+        style={{ background: swatch, border: outline ? '1px solid var(--line-2)' : undefined }}
+      />
       {label}
     </span>
+  );
+}
+
+function MapSkeleton() {
+  return (
+    <div
+      className="grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3"
+      role="status"
+      aria-label="Loading your skill map"
+    >
+      {Array.from({ length: 3 }, (_, i) => (
+        <div
+          key={i}
+          className="h-[320px] animate-pulse rounded-[24px] motion-reduce:animate-none"
+          style={{ background: 'var(--panel-2)' }}
+        />
+      ))}
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 import OpenAI from 'openai';
 
-import { getAIConfig, getActiveProvider } from '@/lib/ai/config';
+import { getAIConfig, getActiveProvider, providerFor } from '@/lib/ai/config';
 import { OPENAI_CONSTANTS } from '@/lib/ai/constants';
 
 export interface ChatTurn {
@@ -77,7 +77,7 @@ export async function createChatStream(
   systemPrompt: string
 ): Promise<AsyncIterable<string>> {
   const cfg = await getAIConfig();
-  const provider = await getActiveProvider();
+  const provider = providerFor(cfg);
 
   if (provider === 'openai' && cfg.openaiApiKey) {
     const client = new OpenAI({ apiKey: cfg.openaiApiKey, maxRetries: 1 });
@@ -124,4 +124,39 @@ export async function createChatStream(
   }
 
   throw new Error('No AI provider connected.');
+}
+
+/**
+ * One non-streaming JSON reply from the active provider, for server-side jobs
+ * such as grading. The ChatGPT backend only streams, so that path joins the
+ * deltas. Throws when no provider is connected or the call fails.
+ */
+export async function createJsonCompletion(
+  system: string,
+  user: string,
+  signal?: AbortSignal
+): Promise<string> {
+  const cfg = await getAIConfig();
+  if (providerFor(cfg) === 'openai' && cfg.openaiApiKey) {
+    const client = new OpenAI({ apiKey: cfg.openaiApiKey, maxRetries: 0 });
+    const res = await client.chat.completions.create(
+      {
+        model: cfg.model,
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+        response_format: { type: 'json_object' },
+        max_completion_tokens: 800,
+      },
+      { signal }
+    );
+    return res.choices[0]?.message?.content ?? '';
+  }
+  let text = '';
+  for await (const delta of await createChatStream([{ role: 'user', content: user }], system)) {
+    if (signal?.aborted) throw new Error('aborted');
+    text += delta;
+  }
+  return text;
 }

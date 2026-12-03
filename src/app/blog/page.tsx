@@ -7,7 +7,7 @@ import ResearchInsights from '@/components/blog/ResearchInsights';
 import WhyNorthExists from '@/components/blog/WhyNorthExists';
 
 export const metadata = {
-  title: 'Insights — North',
+  title: 'Insights - North',
   description:
     'Research, insights, and perspectives on skill-based education. Grounded in data, written without fluff.',
 };

@@ -1,16 +1,7 @@
-import { CodeEditor } from '@/components/codespaces/CodeEditor';
-import { ProblemPanel } from '@/components/codespaces/ProblemPanel';
+import { redirect } from 'next/navigation';
+import { ROUTES } from '@/constants';
 
-export const metadata = {
-  title: 'CodeSpaces — North',
-  description: 'Write, run, and test code in the browser.',
-};
-
+/** The mock editor is gone; the real challenges are the practice list. */
 export default function CodeSpacesPage() {
-  return (
-    <div className="h-[calc(100vh-3.5rem)] flex flex-col lg:flex-row">
-      <ProblemPanel />
-      <CodeEditor />
-    </div>
-  );
+  redirect(ROUTES.PROVE_CODE);
 }

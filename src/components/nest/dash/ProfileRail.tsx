@@ -4,21 +4,25 @@ import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowUpRight, Bell, Settings, Trophy, Users, Zap } from 'lucide-react';
 import { useIdentity } from '@/lib/app/identity';
+import { BuiltAvatar } from '@/components/avatar/BuiltAvatar';
+import { useMyAvatar } from '@/lib/avatar/useMyAvatar';
 import { Meter } from '@/components/app/ui/Meter';
 import { Explain } from '@/components/app/ui/Explain';
 import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
 import { ActivityCard } from './ActivityCard';
-import type { Snapshot } from '@/lib/dashboard/metrics';
+import { useLoadStatus, type Snapshot } from '@/lib/dashboard/metrics';
 
 /**
  * The right rail: who you are, how far into this level you are, what is waiting
  * for you, and your day-by-day activity. Everything here is either the signed
- * in user's own data or a link — no invented follower counts, no placeholder
+ * in user's own data or a link - no invented follower counts, no placeholder
  * courses with fake ratings.
  */
 export function ProfileRail({ snap }: { snap: Snapshot }) {
   const { name, initial, signedIn } = useIdentity();
+  const avatar = useMyAvatar(signedIn);
   const reduce = useReducedMotion();
+  const ready = useLoadStatus() === 'ready';
 
   return (
     <motion.aside
@@ -48,17 +52,23 @@ export function ProfileRail({ snap }: { snap: Snapshot }) {
       </div>
 
       {/* identity */}
-      <div
-        className="mx-auto mt-1 flex h-[72px] w-[72px] items-center justify-center rounded-full text-[25px] font-extrabold"
-        style={{ background: PASTEL.purple.fill, color: INK }}
-      >
-        {initial}
-      </div>
+      {avatar ? (
+        <div className="mx-auto mt-1 w-[72px]">
+          <BuiltAvatar value={avatar} size={72} />
+        </div>
+      ) : (
+        <div
+          className="mx-auto mt-1 flex h-[72px] w-[72px] items-center justify-center rounded-full text-[25px] font-extrabold"
+          style={{ background: PASTEL.purple.fill, color: INK }}
+        >
+          {initial}
+        </div>
+      )}
       <p className="mt-3 text-center text-[18px] font-bold text-[var(--ink)]">
         {name || 'Your profile'}
       </p>
       <p className="mt-0.5 text-center text-[12px] font-semibold text-[var(--ink-2)]">
-        Level {snap.level} · {snap.xp.toLocaleString()} xp
+        {ready ? `Level ${snap.level} · ${snap.xp.toLocaleString()} xp` : '-'}
       </p>
 
       {!signedIn && (
@@ -69,11 +79,11 @@ export function ProfileRail({ snap }: { snap: Snapshot }) {
 
       <div className="mt-4 rounded-[16px] p-3.5" style={{ background: 'var(--panel)' }}>
         <Meter
-          value={snap.levelPct}
+          value={ready ? snap.levelPct : 0}
           height={7}
           hue="purple"
-          label={`Level ${snap.level}`}
-          caption={`${snap.xpToNext} xp to level ${snap.level + 1}`}
+          label={ready ? `Level ${snap.level}` : 'Level'}
+          caption={ready ? `${snap.xpToNext} xp to level ${snap.level + 1}` : '-'}
         />
       </div>
 
@@ -83,7 +93,7 @@ export function ProfileRail({ snap }: { snap: Snapshot }) {
           href="/spark"
           hue="mint"
           icon={Zap}
-          value={snap.questsReady > 0 ? snap.questsReady : snap.questXpAvailable}
+          value={!ready ? '-' : snap.questsReady > 0 ? snap.questsReady : snap.questXpAvailable}
           label={
             snap.questsReady > 0
               ? snap.questsReady === 1
@@ -101,7 +111,7 @@ export function ProfileRail({ snap }: { snap: Snapshot }) {
           href="/trace/map"
           hue="salmon"
           icon={Trophy}
-          value={snap.nodes.available.length}
+          value={ready ? snap.nodes.available.length : '-'}
           label={snap.nodes.available.length === 1 ? 'skill open' : 'skills open'}
           hint="Nodes on your skill path whose prerequisites are all done, so you can start them right now."
         />
@@ -111,13 +121,13 @@ export function ProfileRail({ snap }: { snap: Snapshot }) {
         <ActivityCard />
       </div>
 
-      {/* branch progress — the honest version of "your courses" */}
+      {/* branch progress - the honest version of "your courses" */}
       <p className="mt-5 flex items-center gap-1.5 text-[13.5px] font-bold text-[var(--ink)]">
         Your branches
         <Explain text="The skill tree is split into branches. This is how much of each one you have proven." />
       </p>
       <div className="mt-2.5 flex flex-col gap-3 rounded-[16px] p-3.5" style={{ background: 'var(--panel)' }}>
-        {snap.branches.map((b) => (
+        {(ready ? snap.branches : []).map((b) => (
           <Meter
             key={b.id}
             value={b.pct}
@@ -163,7 +173,7 @@ function RailStat({
   href: string;
   hue: 'mint' | 'salmon';
   icon: typeof Zap;
-  value: number;
+  value: number | string;
   label: string;
   hint: string;
 }) {

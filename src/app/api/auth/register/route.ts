@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 
 import { prisma } from '@/lib/prisma';
@@ -17,7 +18,7 @@ const registerSchema = z.object({
 export const POST = route(async (request: Request) => {
   // Account creation is the one unauthenticated write in the app; without a
   // limit it is a free way to fill the users table.
-  enforce(callerKey(request), 5, 60 * 60_000);
+  await enforce(callerKey(request), 5, 60 * 60_000);
 
   const { name, email, password } = registerSchema.parse(await readJson(request));
   const normalized = normalizeEmail(email);
@@ -28,7 +29,6 @@ export const POST = route(async (request: Request) => {
   });
   if (existing) throw conflict('An account with this email already exists');
 
-  const { default: bcrypt } = await import('bcryptjs');
   const hashedPassword = await bcrypt.hash(password, 12);
 
   try {

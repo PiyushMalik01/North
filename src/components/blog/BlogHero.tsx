@@ -64,7 +64,7 @@ export default function BlogHero() {
         </h1>
       </div>
       <p className="mt-4 text-[var(--text-secondary)] text-base max-w-[520px] mx-auto leading-[1.6]">
-        Research, insights, and perspectives on skill-based education —
+        Research, insights, and perspectives on skill-based education -
         grounded in data, written without fluff.
       </p>
     </section>

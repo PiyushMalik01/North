@@ -421,7 +421,7 @@ export function CourseDetail({ id }: { id: string }) {
 
         {course.proveId && (
           <Link
-            href={`/prove?a=${course.proveId}`}
+            href="/prove"
             className="inline-flex items-center gap-1.5 rounded-full px-4 py-3 text-[13px] font-bold transition-colors"
             style={{ background: 'var(--panel-2)', color: 'var(--ink)' }}
           >

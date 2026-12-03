@@ -7,9 +7,9 @@ This file defines rules for multiple developers or AI agents working on the Nort
 ## Before Starting Any Work
 
 1. **Read CLAUDE.md** — understand the tech stack, patterns, and rules
-2. **Read CONVENTIONS.md** — understand the coding standards
+2. **Read docs/CONVENTIONS.md** — understand the coding standards
 3. **Check existing code** — search for similar components, utils, or patterns before creating new ones
-4. **Check the types** — `src/types/index.ts` likely already has the interfaces you need
+4. **Check the types** — database shapes come from the Prisma client; `src/types/index.ts` holds the onboarding and blog types
 5. **Check the constants** — `src/constants/index.ts` has routes, enums, and config values
 
 ## Feature Boundaries
@@ -28,7 +28,7 @@ Shared/reusable components go in `src/components/shared/`.
 - Do NOT modify another feature's components unless fixing a bug that originates there
 - Do NOT add feature-specific logic to shared components — create a wrapper instead
 - Do NOT duplicate utilities — if `src/lib/utils` doesn't have what you need, add it there
-- Do NOT create feature-specific stores if the existing stores (`authStore`, `skillStore`, `themeStore`) already cover the data
+- Do NOT create feature-specific stores if the existing stores (`progressStore`, `contentStore`, `onboardingStore`, `themeStore`) already cover the data
 
 ## File Creation Rules
 
@@ -53,13 +53,13 @@ Shared/reusable components go in `src/components/shared/`.
 
 ### State
 - One source of truth per data domain — don't create parallel stores
-- All API data flows through `src/lib/api/client.ts`
-- Auth token management lives in `authStore` — don't manage tokens elsewhere
+- Client reads and writes go through `src/lib/platform/sync.ts` (content, progress) or a TanStack Query hook (`src/lib/huddle/hooks.ts`, `src/lib/activity/useActivity.ts`)
+- Sessions are Auth.js JWT cookies - never store tokens in a client store
 
 ### Navigation
-- All route paths defined in `src/constants/index.ts` under `ROUTES`
-- Menu items defined in `src/data/menuData.ts`
-- When adding a new page, update both `ROUTES` and `menuData.ts` if it should appear in navigation
+- Zones and their sub-routes are defined once in `src/constants/zones.ts`; the sidebar grouping and plain-English names live in `src/components/app/nav.ts`
+- Non-zone routes are listed in `src/constants/index.ts` under `ROUTES`
+- A new public page must also be added to the public list in `src/proxy.ts`, or it will redirect to login
 
 ## Merge Checklist
 

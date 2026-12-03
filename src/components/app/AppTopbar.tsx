@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Search, CornerDownLeft, Flame, Zap } from 'lucide-react';
 import { useContentStore } from '@/store/contentStore';
 import { useProgressStore } from '@/store/progressStore';
+import { useSkillStore, primaryTree } from '@/store/skillStore';
 import { buildIndex, search, SCOPES, type SearchScope } from '@/lib/app/search';
 import { INK, PASTEL } from './ui/palette';
 
@@ -14,8 +15,8 @@ import { INK, PASTEL } from './ui/palette';
  *
  * Search used to match zone names only, so typing "hooks" or "vercel" found
  * nothing, and the "In:" chips navigated away rather than narrowing anything.
- * It now searches the real library — courses, skills, assessments, quests,
- * roles — with the scope chips acting as filters, and every result says what it
+ * It now searches the real library - courses, skills, assessments, quests,
+ * roles - with the scope chips acting as filters, and every result says what it
  * is and where it lives. The right-hand side dropped three buttons that only
  * duplicated the rail, and shows your streak and XP instead.
  */
@@ -32,7 +33,11 @@ export function AppTopbar() {
   const [rawCursor, setCursor] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const index = useMemo(() => buildIndex(courses, roadmaps), [courses, roadmaps]);
+  const tree = useSkillStore((s) => primaryTree(s.trees));
+  const index = useMemo(
+    () => buildIndex(courses, roadmaps, tree?.nodes),
+    [courses, roadmaps, tree]
+  );
   const matches = useMemo(() => search(index, query, scope), [index, query, scope]);
   // Clamp rather than resetting from an effect: the result list can shrink under
   // the cursor as you type, and a stale index must never point past the end.
@@ -64,7 +69,7 @@ export function AppTopbar() {
       <button
         type="button"
         onClick={() => inputRef.current?.focus()}
-        aria-label="Search North"
+        aria-label="Open search"
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform hover:scale-105"
         style={{ background: PASTEL.pink.fill, color: INK }}
       >
@@ -193,7 +198,7 @@ export function AppTopbar() {
         )}
       </div>
 
-      {/* live status — the two numbers worth carrying on every screen */}
+      {/* live status - the two numbers worth carrying on every screen */}
       <div className="hidden shrink-0 items-center gap-2 sm:flex">
         <StatusPill
           href="/halo"

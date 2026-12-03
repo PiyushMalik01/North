@@ -3,24 +3,23 @@
  *
  * The header search used to match zone names only, which meant typing a real
  * thing you were looking for ("hooks", "vercel", "two pointers") returned
- * nothing. This indexes what a learner actually searches for — courses,
- * roadmaps, skill nodes, assessments, quests and roles — alongside the zones,
+ * nothing. This indexes what a learner actually searches for - courses,
+ * roadmaps, skill nodes, assessments and roles - alongside the zones,
  * and tags each hit with the place it lives so the result is self-explaining.
  */
 import { NAV_ITEMS } from '@/components/app/nav';
-import { traceNodes } from '@/data/platform/trace';
-import { assessments } from '@/data/platform/prove';
+import type { SkillNodeSummary } from '@/lib/skills/types';
 import { jobs, companies } from '@/data/platform/field';
 import type { Course, Roadmap } from '@/data/platform/content';
 import type { PastelKey } from '@/components/app/ui/palette';
 
 export type SearchScope = 'all' | 'learn' | 'prove' | 'people' | 'jobs' | 'places';
 
-export interface SearchHit {
+interface SearchHit {
   id: string;
   /** What the user reads first. */
   title: string;
-  /** Where it lives / what it is — always shown under the title. */
+  /** Where it lives / what it is - always shown under the title. */
   context: string;
   href: string;
   scope: Exclude<SearchScope, 'all'>;
@@ -38,14 +37,18 @@ export const SCOPES: { value: SearchScope; label: string }[] = [
 ];
 
 /** Build the index. Content comes from the store so admin edits are searchable. */
-export function buildIndex(courses: Course[], roadmaps: Roadmap[]): SearchHit[] {
+export function buildIndex(
+  courses: Course[],
+  roadmaps: Roadmap[],
+  nodes: SkillNodeSummary[] = []
+): SearchHit[] {
   const hits: SearchHit[] = [];
 
   for (const z of NAV_ITEMS) {
     hits.push({
       id: `zone-${z.id}`,
       title: z.plain,
-      context: `${z.label} — ${z.blurb}`,
+      context: `${z.label} - ${z.blurb}`,
       href: z.href,
       scope: 'places',
       hue: z.hue,
@@ -77,31 +80,17 @@ export function buildIndex(courses: Course[], roadmaps: Roadmap[]): SearchHit[] 
     });
   }
 
-  for (const n of traceNodes) {
+  for (const n of nodes) {
     hits.push({
       id: `node-${n.id}`,
-      title: n.title,
+      title: n.name,
       context: `Skill on your path · +${n.xp} xp`,
-      href: '/trace/map',
+      href: `/skills/${n.slug}`,
       scope: 'learn',
       hue: 'mint',
-      keywords: n.summary,
+      keywords: n.description,
     });
   }
-
-  for (const a of assessments) {
-    hits.push({
-      id: `prove-${a.id}`,
-      title: a.title,
-      context: `Assessment · ${a.kind} · +${a.xp} xp`,
-      href: `/prove?a=${a.id}`,
-      scope: 'prove',
-      hue: 'salmon',
-    });
-  }
-
-  // Quests are server data now (verified progress, per-period claims), so they
-  // are not part of this static index; the Quests zone itself is searchable.
 
   for (const j of jobs) {
     hits.push({
@@ -131,7 +120,12 @@ export function buildIndex(courses: Course[], roadmaps: Roadmap[]): SearchHit[] 
 }
 
 /** Rank: title prefix beats title substring beats a keyword match. */
-export function search(index: SearchHit[], raw: string, scope: SearchScope, limit = 7): SearchHit[] {
+export function search(
+  index: SearchHit[],
+  raw: string,
+  scope: SearchScope,
+  limit = 7
+): SearchHit[] {
   const q = raw.trim().toLowerCase();
   if (!q) return [];
 

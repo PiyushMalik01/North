@@ -139,7 +139,7 @@ export function FirstRun({ snap }: { snap: Snapshot }) {
         </div>
 
         <Link
-          href="/diagnostic"
+          href="/prove"
           className="mt-3.5 flex items-center gap-3 rounded-[22px] p-4 transition-transform hover:scale-[1.005]"
           style={{ background: 'var(--panel)', border: '1px dashed var(--line-2)' }}
         >
@@ -151,10 +151,10 @@ export function FirstRun({ snap }: { snap: Snapshot }) {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[13.5px] font-bold text-[var(--ink)]">
-              Not sure where you stand?
+              Already know some of this?
             </span>
             <span className="block text-[12px] text-[var(--ink-2)]">
-              Take the diagnostic and North will skip you past what you already know.
+              Pass a skill test and North marks that skill as done.
             </span>
           </span>
           <ArrowRight size={16} strokeWidth={2.2} className="shrink-0 text-[var(--ink-2)]" />

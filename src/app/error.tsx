@@ -41,7 +41,7 @@ export default function ErrorPage({ error, reset }: ErrorPageProps) {
           marginBottom: '0.5rem',
         }}
       >
-        an unexpected error occurred. it&apos;s not you — we lost the signal.
+        an unexpected error occurred. it&apos;s not you - we lost the signal.
       </p>
 
       {error.digest && (

@@ -2,7 +2,7 @@
 
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { apiGet, apiSend } from '@/lib/api/client';
+import { apiGet, apiSend } from '@/lib/huddle/client';
 import { summarize, type GpaSummary } from './grades';
 import type { AcademicsSnapshot, ResourceDTO, SubjectDTO } from './types';
 

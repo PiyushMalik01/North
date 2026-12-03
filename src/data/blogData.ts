@@ -7,14 +7,14 @@ export const blogArticles: BlogArticle[] = [
     category: 'Industry Analysis',
     readTime: '8 min read',
     summary:
-      'Higher education was built around structured semesters and standardized exams. But the pace of industry change has accelerated — curriculum revision cycles still operate on 3–5 year timelines while technology adoption compresses into months.',
+      'Higher education was built around structured semesters and standardized exams. But the pace of industry change has accelerated - curriculum revision cycles still operate on 3–5 year timelines while technology adoption compresses into months.',
     sections: [
       {
         heading: 'Direction Scarcity, Not Education Failure',
         content:
           'Students absorb concepts, pass exams, and complete coursework. What they lack is not knowledge itself, but a map of how that knowledge connects to professional application.',
         bullets: [
-          'A CS student learns data structures and SQL independently — but doesn\'t see how they combine in production software.',
+          'A CS student learns data structures and SQL independently - but doesn\'t see how they combine in production software.',
           'Knowledge exists in isolated modules. The connective tissue between them is missing.',
           'Students have access to instruction, but not structured pathways connecting learning to career outcomes.',
         ],
@@ -22,21 +22,21 @@ export const blogArticles: BlogArticle[] = [
       {
         heading: 'The Fragmentation Problem',
         content:
-          'Abundant resources — online courses, bootcamps, certifications — paradoxically deepen confusion. Without structure, students learn reactively:',
+          'Abundant resources - online courses, bootcamps, certifications - paradoxically deepen confusion. Without structure, students learn reactively:',
         bullets: [
           'Studying what peers recommend instead of what their career path requires.',
           'Pursuing certifications based on social media trends, not skill gaps.',
-          'Completing an intro Python course, an ML overview, a web dev bootcamp, and a cloud cert in one semester — breadth without depth.',
+          'Completing an intro Python course, an ML overview, a web dev bootcamp, and a cloud cert in one semester - breadth without depth.',
         ],
       },
       {
         heading: 'Structured Skill Navigation',
         content:
-          'Students don\'t need more content. They need navigation — systems that answer:',
+          'Students don\'t need more content. They need navigation - systems that answer:',
         bullets: [
           'Where do I currently stand in my skill development?',
           'What sequence of skills will move me toward my target role?',
-          'How do I measure meaningful progress — beyond certificates?',
+          'How do I measure meaningful progress - beyond certificates?',
         ],
       },
       {
@@ -52,7 +52,7 @@ export const blogArticles: BlogArticle[] = [
     category: 'Student Psychology',
     readTime: '4 min read',
     summary:
-      'Between the second and third year, a quiet confusion settles in. You\'re doing everything right — attending classes, clearing exams — and still not feeling like you\'re moving toward anything specific.',
+      'Between the second and third year, a quiet confusion settles in. You\'re doing everything right - attending classes, clearing exams - and still not feeling like you\'re moving toward anything specific.',
     sections: [
       {
         heading: 'The Comparison Trap',
@@ -66,7 +66,7 @@ export const blogArticles: BlogArticle[] = [
       {
         heading: 'The Real Question',
         content:
-          '"Do I have the right skills?" is the wrong question. There is no universal "right skills" — it depends entirely on direction. Without knowing where you\'re heading, any skill list feels simultaneously insufficient and overwhelming.',
+          '"Do I have the right skills?" is the wrong question. There is no universal "right skills" - it depends entirely on direction. Without knowing where you\'re heading, any skill list feels simultaneously insufficient and overwhelming.',
       },
       {
         heading: 'What Actually Helps',
@@ -86,16 +86,16 @@ export const blogArticles: BlogArticle[] = [
     category: 'Skill Intelligence',
     readTime: '6 min read',
     summary:
-      'CGPA reliably measures academic consistency — understanding course material, performing under exam conditions, maintaining discipline across semesters. But is it sufficient as the primary measure of professional readiness? Increasingly, the answer is no.',
+      'CGPA reliably measures academic consistency - understanding course material, performing under exam conditions, maintaining discipline across semesters. But is it sufficient as the primary measure of professional readiness? Increasingly, the answer is no.',
     sections: [
       {
         heading: 'The Limitations',
         content:
           'Traditional grading captures a narrow slice of capability:',
         bullets: [
-          'Measures knowledge retention under controlled conditions — not the ability to apply knowledge in unstructured environments.',
+          'Measures knowledge retention under controlled conditions - not the ability to apply knowledge in unstructured environments.',
           'A student who aces a database normalization exam may not be able to design a schema for a real app with ambiguous requirements.',
-          'Aggregates diverse subject performance into one number — a 7.5 GPA obscures whether strength is in core subjects or electives.',
+          'Aggregates diverse subject performance into one number - a 7.5 GPA obscures whether strength is in core subjects or electives.',
         ],
       },
       {
@@ -113,7 +113,7 @@ export const blogArticles: BlogArticle[] = [
         content:
           'What\'s missing is a system that tracks progression between academic performance and applied capability:',
         bullets: [
-          'Track depth within specific skill areas — not averages across subjects.',
+          'Track depth within specific skill areas - not averages across subjects.',
           'Update continuously as students complete projects and demonstrate competence.',
           'Compare current level against what target roles actually require.',
         ],
@@ -133,9 +133,9 @@ export const researchInsights: ResearchInsight[] = [
     bullets: [
       'Curriculum revision cycles (3–5 years) lag technology cycles (months).',
       'Only a small percentage of institutions report full industry alignment.',
-      'The issue is not student capability — it is structural lag.',
+      'The issue is not student capability - it is structural lag.',
     ],
-    northPosition: 'North operates as a dynamic layer over static curricula — mapping real-time industry skills to academic pathways.',
+    northPosition: 'North operates as a dynamic layer over static curricula - mapping real-time industry skills to academic pathways.',
   },
   {
     id: 'directional-anxiety',
@@ -162,7 +162,7 @@ export const researchInsights: ResearchInsight[] = [
       'Recruiters increasingly evaluate GitHub, projects, simulations.',
       'Degrees are becoming entry tickets. Skills are becoming selection criteria.',
     ],
-    northPosition: 'North builds verified skill portfolios — not just resumes.',
+    northPosition: 'North builds verified skill portfolios - not just resumes.',
   },
   {
     id: 'evaluation-systems',
@@ -180,12 +180,12 @@ export const researchInsights: ResearchInsight[] = [
 ];
 
 export const sources = [
-  { label: 'India Skills Report 2024 — Wheebox/CII', url: 'https://wheebox.com/india-skills-report' },
-  { label: 'Employability & Talent Assessment Trends — NASSCOM', url: 'https://nasscom.in' },
-  { label: 'National Education Policy 2020 — Ministry of Education', url: 'https://www.education.gov.in/nep' },
-  { label: 'The Skills-Based Organization — Deloitte Insights', url: 'https://www2.deloitte.com/insights' },
-  { label: 'Skills-First Hiring — LinkedIn Economic Graph', url: 'https://economicgraph.linkedin.com' },
-  { label: 'Future of Jobs Report — World Economic Forum', url: 'https://www.weforum.org/reports/the-future-of-jobs-report' },
-  { label: 'Outcome-Based Accreditation — NAAC', url: 'https://www.naac.gov.in' },
-  { label: 'National Credit Framework — UGC', url: 'https://www.ugc.gov.in' },
+  { label: 'India Skills Report 2024 - Wheebox/CII', url: 'https://wheebox.com/india-skills-report' },
+  { label: 'Employability & Talent Assessment Trends - NASSCOM', url: 'https://nasscom.in' },
+  { label: 'National Education Policy 2020 - Ministry of Education', url: 'https://www.education.gov.in/nep' },
+  { label: 'The Skills-Based Organization - Deloitte Insights', url: 'https://www2.deloitte.com/insights' },
+  { label: 'Skills-First Hiring - LinkedIn Economic Graph', url: 'https://economicgraph.linkedin.com' },
+  { label: 'Future of Jobs Report - World Economic Forum', url: 'https://www.weforum.org/reports/the-future-of-jobs-report' },
+  { label: 'Outcome-Based Accreditation - NAAC', url: 'https://www.naac.gov.in' },
+  { label: 'National Credit Framework - UGC', url: 'https://www.ugc.gov.in' },
 ];

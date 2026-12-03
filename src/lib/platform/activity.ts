@@ -1,5 +1,5 @@
 /**
- * The learner's activity log — the small piece of state that lets the app stop
+ * The learner's activity log - the small piece of state that lets the app stop
  * inventing numbers.
  *
  * The dashboard used to show a hardcoded "7-day streak" and a bar chart of made
@@ -37,18 +37,7 @@ export interface ActivityEvent {
   at: number;
 }
 
-/** Newest first, capped so the log cannot grow without bound. */
-export const MAX_EVENTS = 60;
-
-export function pushEvent(
-  events: ActivityEvent[],
-  event: Omit<ActivityEvent, 'id' | 'at'> & { at?: number },
-): ActivityEvent[] {
-  const at = event.at ?? Date.now();
-  return [{ ...event, at, id: `${at}-${events.length}` }, ...events].slice(0, MAX_EVENTS);
-}
-
-/** "just now" / "3h ago" / "2d ago". Coarse on purpose — precision helps nobody here. */
+/** "just now" / "3h ago" / "2d ago". Coarse on purpose - precision helps nobody here. */
 export function relativeTime(at: number, now = Date.now()): string {
   const secs = Math.max(0, Math.round((now - at) / 1000));
   if (secs < 60) return 'just now';
@@ -64,7 +53,7 @@ export function relativeTime(at: number, now = Date.now()): string {
 
 export const EMPTY_DAY: DayActivity = { xp: 0, materials: 0, proves: 0, quests: 0, minutes: 0 };
 
-/** `YYYY-MM-DD` in the learner's own timezone — a "day" is their local day. */
+/** `YYYY-MM-DD` in the learner's own timezone - a "day" is their local day. */
 export function dayKey(date: Date = new Date()): string {
   const y = date.getFullYear();
   const m = `${date.getMonth() + 1}`.padStart(2, '0');
@@ -90,42 +79,6 @@ export function dayOf(log: ActivityLog, key: string): DayActivity {
 
 export function isActive(day: DayActivity): boolean {
   return day.xp > 0 || day.materials > 0 || day.proves > 0 || day.quests > 0;
-}
-
-/** Add one day's worth of activity to the log, without mutating it. */
-export function record(log: ActivityLog, delta: Partial<DayActivity>, key = dayKey()): ActivityLog {
-  const cur = dayOf(log, key);
-  return {
-    ...log,
-    [key]: {
-      xp: cur.xp + (delta.xp ?? 0),
-      materials: cur.materials + (delta.materials ?? 0),
-      proves: cur.proves + (delta.proves ?? 0),
-      quests: cur.quests + (delta.quests ?? 0),
-      minutes: cur.minutes + (delta.minutes ?? 0),
-    },
-  };
-}
-
-/**
- * Consecutive active days ending today.
- *
- * Yesterday still counts as alive: a streak only breaks once a whole day has
- * passed with nothing in it, so opening the app in the morning does not show
- * you a zero for a day you have not lived yet.
- */
-export function streakFrom(log: ActivityLog, today = dayKey()): number {
-  let cursor = today;
-  if (!isActive(dayOf(log, cursor))) {
-    cursor = shiftDay(today, -1);
-    if (!isActive(dayOf(log, cursor))) return 0;
-  }
-  let streak = 0;
-  while (isActive(dayOf(log, cursor))) {
-    streak += 1;
-    cursor = shiftDay(cursor, -1);
-  }
-  return streak;
 }
 
 /** The longest run of active days anywhere in the log. */

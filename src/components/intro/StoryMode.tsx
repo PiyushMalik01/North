@@ -9,7 +9,7 @@ import { STORY } from '@/data/storyScript';
 import { StoryScene } from './StoryScene';
 import { HoldToSkip } from './HoldToSkip';
 
-// Reduced-motion as an external store — hydration-safe (server reports false).
+// Reduced-motion as an external store - hydration-safe (server reports false).
 const MQ = '(prefers-reduced-motion: reduce)';
 const subReduced = (cb: () => void) => {
   const m = window.matchMedia(MQ);
@@ -58,7 +58,7 @@ export function StoryMode() {
     };
   }, []);
 
-  // Keyboard controls. (Space is reserved for hold-to-skip — see HoldToSkip.)
+  // Keyboard controls. (Space is reserved for hold-to-skip - see HoldToSkip.)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'ArrowRight' || e.key === 'Enter') {
@@ -118,7 +118,7 @@ export function StoryMode() {
         </button>
       )}
 
-      {/* Final hand-off — composed closing lines + name + CTA (no overlap) */}
+      {/* Final hand-off - composed closing lines + name + CTA (no overlap) */}
       {isLast && (
         <div className="absolute inset-x-0 bottom-[6vh] z-20 flex flex-col items-center gap-5 px-6 text-center">
           <motion.div

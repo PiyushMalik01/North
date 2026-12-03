@@ -3,8 +3,8 @@
 import { useState } from 'react';
 import { Check, ExternalLink, X } from 'lucide-react';
 import { ActionButton, TextAreaField, messageOf } from '@/components/app/ui/form';
-import { useDecide } from '@/lib/quests/hooks';
-import { CATEGORY_LABEL, type ReviewItemDTO } from '@/lib/quests/types';
+import { useDecide } from '@/lib/proofs/hooks';
+import { CATEGORY_LABEL, type ReviewItemDTO } from '@/lib/proofs/types';
 import { cn } from '@/lib/utils';
 
 const when = new Intl.DateTimeFormat('en-GB', {
@@ -27,7 +27,7 @@ export function ReviewCard({ item }: { item: ReviewItemDTO }) {
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-[12px] font-semibold text-[var(--ink-2)]">
             <span className="rounded-full bg-[var(--panel-2)] px-2.5 py-0.5 font-bold text-[var(--ink)]">
-              {item.questTitle ? `Quest: ${item.questTitle}` : CATEGORY_LABEL[item.category]}
+              {CATEGORY_LABEL[item.category]}
             </span>
             <span>
               {item.student.name ?? item.student.email}

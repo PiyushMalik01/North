@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { getAllSlugs } from '@/data/curriculum';
+import { listPublicSlugs } from '@/lib/skills/service';
 import { siteUrl } from '@/lib/site-url';
 
 /**
@@ -9,7 +9,10 @@ import { siteUrl } from '@/lib/site-url';
  * `/trace`, `/prove`, …) and omitted every page that is actually public,
  * including the blog and all fifty statically generated skill pages.
  */
-export default function sitemap(): MetadataRoute.Sitemap {
+/** Skill pages come from the database, so the sitemap is built on request. */
+export const dynamic = 'force-dynamic';
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = siteUrl();
   const lastModified = new Date();
 
@@ -23,19 +26,23 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const skills: MetadataRoute.Sitemap = [
     { url: `${base}/skills`, lastModified, changeFrequency: 'weekly', priority: 0.8 },
-    ...getAllSlugs().flatMap((slug) => [
+    ...(await listPublicSlugs()).flatMap(({ slug, hasExercise }) => [
       {
         url: `${base}/skills/${slug}`,
         lastModified,
         changeFrequency: 'monthly' as const,
         priority: 0.7,
       },
-      {
-        url: `${base}/skills/${slug}/exercise`,
-        lastModified,
-        changeFrequency: 'monthly' as const,
-        priority: 0.5,
-      },
+      ...(hasExercise
+        ? [
+            {
+              url: `${base}/skills/${slug}/exercise`,
+              lastModified,
+              changeFrequency: 'monthly' as const,
+              priority: 0.5,
+            },
+          ]
+        : []),
     ]),
   ];
 

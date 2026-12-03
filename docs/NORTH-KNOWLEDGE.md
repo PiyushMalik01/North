@@ -1,0 +1,868 @@
+# North - Project Knowledge
+
+Written 2026-12-01 from a full read of the repository at commit `2242798` (33 commits, last change 2026-08-22).
+Everything here was checked against the code, not copied from the older docs.
+Where something was inferred rather than verified, it says so.
+Updated 2026-12-03 for "Section 1 - one skill model" (pull requests #14 to #19).
+Sections 4, 6, 7, 8, 9, 10, 11 and 13 reflect that work; section 14 summarises it.
+Sections 3 and 12 are history and are left as written.
+Updated 2026-12-03 for "Section 2 - Assessment engine" (pull requests #21 to #30).
+Sections 2, 4, 6, 7, 8, 9, 10, 11 and 13 reflect that work; section 15 summarises it.
+Section 14 is a snapshot of the end of section 1 and still describes the state at that time.
+Updated 2026-12-03 for "Section 3 - code runner and coding section" (pull requests #32 to #35, #40, #41, #45, #46 and #52).
+Sections 2, 4, 6, 7, 9, 10, 11 and 13 reflect that work; section 16 summarises it.
+Section 15 is a snapshot of the end of section 2 and still describes the state at that time.
+Updated 2026-12-03 for "Section 4 - profile, onboarding, recommender" (pull requests #36 to #39, #47, #48 and #50).
+Sections 4, 6, 7, 8, 10 and 11 reflect that work, and items 45 to 52 of section 11 are its known gaps.
+Updated 2026-12-03 for "Section 8 - community completion" (pull requests #42 to #44, #49, #51, #53, #54, #56, #57, #58 and #60).
+Sections 4, 6, 7, 9, 10, 11 and 13 reflect that work.
+Section 17 summarises it.
+
+Companion documents: `GOALS.md` (roadmap), `audit/2026-08-22-audit-and-fix-plan.md` (the August audit), `demo/demo-script.md` (demo walkthrough), `brand/lexicon.md` (vocabulary).
+
+---
+
+## 1. What North is
+
+North is a skill-development platform for college students, built as a capstone project.
+The idea is to replace syllabus-driven learning with a guided path: pick a goal, follow a skill tree, learn from curated courses, prove each skill with a real assessment, and build a verifiable profile that a recruiter can trust.
+An AI guide called **Nor** accompanies the student throughout.
+
+The original vision (`PROJECT-OVERVIEW.md`) lists 30 features for four audiences: students, teachers, colleges and recruiters.
+`STRATEGIC-ANALYSIS.md` rates that plan 6.5 out of 10 and says the main risk is scope, recommending an MVP of four things: auth and profile, one skill tree, coding assessments, and a dashboard.
+The codebase has gone wider than that recommendation: it has a surface for almost every planned feature, but only some of them are backed by real data.
+
+### Vocabulary
+
+The product uses its own polar-themed words.
+Every zone also carries a plain-English name in the UI.
+
+| Word | Meaning |
+|---|---|
+| north | the student's goal |
+| nor | the AI guide |
+| nest | home dashboard (`/dashboard`) |
+| trace | skill path: roadmaps, course library, skill map |
+| dive | code playground |
+| prove | assessments |
+| spark | quests |
+| drift | news feed |
+| huddle | community and chat |
+| flock | group chats (a huddle tab) |
+| flare | events |
+| perch | leaderboard |
+| halo | your profile |
+| field | careers and job market |
+| ping | inbox |
+| chart | semester planning: subjects, timetable, past papers, mock exams |
+| gleam | a badge |
+| crest | public skill passport (not built) |
+
+---
+
+## 2. Stack and layout
+
+One Next.js 16 application (App Router, React 19, TypeScript strict).
+There is no separate backend service; the API is Next.js route handlers under `src/app/api`.
+
+- **Database**: PostgreSQL on Supabase, through Prisma 7 with the `pg` driver adapter.
+- **Auth**: Auth.js v5 (NextAuth), credentials plus optional Google, JWT sessions.
+- **Client state**: Zustand stores, TanStack Query for huddle and activity.
+- **Styling**: Tailwind CSS 4 with CSS variables; shadcn components for the admin panel.
+- **AI**: the OpenAI SDK.
+- **Editor**: Monaco, through one shared component (`src/components/shared/CodeEditor.tsx`).
+- **Code runner**: Piston, a separate container that runs submitted code (section 7).
+- **Fonts**: self-hosted through `next/font/local` from `src/app/fonts`; the font variables are set on `<html>`.
+- **Tests**: Vitest for unit and database tests, Playwright for browser tests.
+  CI runs three jobs, `Verify`, `Browser tests` and `Runner tests`, on GitHub Actions.
+- **Hosting target**: Vercel.
+
+```
+prisma/            schema, 11 migrations, seed scripts, seed data (including the question bank)
+src/app/           pages and API handlers
+src/components/    UI by feature; app/ is the shell and shared kit
+src/lib/           server logic and client helpers
+src/store/         Zustand stores
+src/data/          authored static content and the catalog seed
+e2e/               Playwright browser tests
+src/proxy.ts       route gate (Next 16's name for middleware)
+docs/              all documentation
+scripts/           dev tooling (the runner language installer)
+docker-compose.yml dev database and the Piston runner
+.claude/skills/    two design-workflow skills (moodforge, design-stack-coordinator)
+```
+
+---
+
+## 3. History
+
+| Period | What happened |
+|---|---|
+| Feb 2026 | Initial commit; landing page. |
+| May 2026 | Landing redesign (pixel grid, video hero, gold palette); onboarding, diagnostic, dashboard, skill detail, exercise runner, admin AI page. All mock data. |
+| Jun 2026 | Nest redesign; all 13 zones built; content CMS; live database, schema and seed; real auth with roles; content and progress persisted; tests and CI added. |
+| Jul 2026 | UI overhaul to the cream app shell. |
+| 22 Aug 2026 | A full audit found the app largely unauthenticated and its numbers fabricated. One day of fixes followed: route gate, per-handler guards, server-owned XP, encrypted secrets, migrations, real admin APIs, real course catalog, one design system, server-side code grading, the Nor assistant on every page. |
+
+All 33 commits are by Piyush Malik.
+The repository has a single branch, `main`.
+There has been no commit since 22 August 2026.
+
+---
+
+## 4. Data model
+
+50 Prisma models.
+Grouped by domain:
+
+- **Auth**: `User` (role, status, bio, college, year), `Account`, `Session`, `VerificationToken`.
+- **Profile**: `UserProfile` holds onboarding output, four learning-style axes, five attributes (depth, execution, consistency, collaboration, clarity), `xp`, `rank`, `dayStreak`, `lastActiveDate`, `onboardingCompleted`, `leaderboardOptIn`.
+  Added 2026-12-05 by migration `20261205000000_profile_details`: optional `location`, `gender`, `pronouns`, `branch`, `weeklyHours` (a CHECK keeps it between 1 and 80), `avatar` (JSON: a description of parts, never an image) and `track` (the learner's saved skill node ids, in order).
+- **Catalog**: `Topic` to `Course` to `Material`; `Roadmap` to `RoadmapStep`; `Provider`, `CourseModule`, `SkillTag`, `CourseSkill`, `CoursePrerequisite`.
+- **Progress**: `UserMaterialProgress`, `UserCourseProgress`, `ActivityLog` (also the admin audit trail).
+- **Assessments**: `Assessment` (type `CODING`, `REASONING`, `QUIZ` or `SKILL`) and `AssessmentResult`.
+  Added 2026-12-04 by migration `20261204000000_assessment_engine`: `Question` (the bank), `AssessmentSection` (kind, weight, question count, time limit), `AssessmentAttempt`, `AttemptSection` and `CodeSubmission`.
+  Since migration `20261205000100_code_submission_history`, `CodeSubmission` holds every graded code submission, passed or not: the source, `language`, `passed`, `passedCount` and `total`.
+  Only a pass carries a token fingerprint and the similarity score.
+  The latest 30 per learner and challenge are kept; older rows are deleted in the same transaction as the new write.
+  Rows from before history was kept have no language and are all passes.
+  A skill's test is the `Assessment` with id `skill:<nodeId>`; coding challenges use `code:<challengeId>`.
+- **Community**: `Community`, `Membership`, `Post`, `Comment`, `PostVote`, `CommentVote`, `Report`, `Thread`, `ThreadParticipant`, `Message`, `Award` and `UserBlock`.
+  Added by migration `20261208000000_community_completion`: `Community.ownerId` and `college` (a label), `User.socialPoints`, `Thread.ownerId` (set for a group chat, the hub owner), `ThreadParticipant.sharesProgress` (default false), and `Report.reporterId` now nullable (an automatic report has no reporter).
+  `Award` has the giver, the receiver, a post or a comment and a `kind` (enum `AwardKind`: `HELPFUL`, `CLEAR`, `KIND`); `UserBlock` is one person blocking another.
+  Checks in the database: an award has exactly one target and cannot be to oneself, a giver gives one award per target, a block cannot be to oneself, there is one automatic report per post or comment, and a message is unique per thread, sender and `clientId` when the client id is set.
+- **Platform**: `AIConfig` (a single row), `FeatureFlag`, `RateLimitWindow` (rate limit counters).
+- **Skills** (added 2026-12-03): `SkillTree`, `SkillBranch`, `SkillNode`, `SkillPrerequisite`, `SkillNodeCourse`, `LearningContent`, `UserSkillProgress`, `UserContentProgress`.
+  `SkillTree` has `kind` (SKILL or SUBJECT), `ownerType` (PLATFORM or COLLEGE), `collegeId` and `published`.
+  `SkillNode` has `branchId`, `whyNow`, `xp`, `passPercent` (default 70), `exercise` and `retiredAt`.
+  `LearningContent` has `key`, `source`, `minutes` and `sortOrder`.
+  `UserSkillProgress` gained `claimedLevel` (what the learner says they know), `placementScore` and `placedAt` (set only by a passed placement check), by the same migration.
+- **Quests**: `Quest` (keyed by `key`) and `UserQuest`; progress is computed on the server from real activity (section 7).
+
+Migrations are versioned and written to be additive and idempotent, because the database is shared across working copies.
+Two add integrity checks (vote values, XP not negative, axes 0 to 100, URLs must be http or https) and the catalog tables.
+Three of the later ones are `20261203000000_rate_limit_window` (the `RateLimitWindow` table), `20261203000100_skill_tree_model` (the skill columns and tables above) and `20261204000000_assessment_engine` (the assessment tables above, with row level security on the five new tables).
+`20261205000100_code_submission_history` adds the `CodeSubmission` columns and index described above and no new table.
+`20261205000000_profile_details` is columns only: the profile details and the placement columns above.
+`20261208000000_community_completion` is additive and idempotent: the columns, the enum and the `Award` and `UserBlock` tables above, plus the indexes and checks, with row level security on the two new tables.
+Before it adds the `Message` unique index it clears the `clientId` of every later duplicate, so an existing duplicate cannot block the migration.
+Vercel deployments work again since 2026-12-03, so a merged migration is applied to the shared database when it deploys (taken from the maintainers' notes, not checked from the code).
+Row level security is enabled on every table with no policies: the app connects as the owner and bypasses it, so its only job is to block Supabase's public roles.
+All authorization is in application code.
+
+### Seeding
+
+`npm run db:seed` creates five student accounts (`piyush`, `aanya`, `rohan`, `meera`, `kabir` at `north.dev`), an admin if `SEED_ADMIN_EMAIL` is set, the 10-course catalog, the `web-development` skill tree (6 branches, 25 skills, 73 lessons, 40 prerequisite edges), the question bank, seven quests, three communities and the default feature flags.
+The question bank is in `prisma/seeds/data/questions/` (one file per skill) and is loaded by `prisma/seeds/questions.ts`: for each of the 25 skills, 6 quiz, 6 rapid-fire and 2 reasoning questions, 350 in all.
+The seeder is idempotent.
+A shared database that has not been seeded has no questions, so no skill test can start.
+With `SEED_DEMO_CONTENT=true` it adds posts, chats and per-account progress.
+It refuses to run in production unless `ALLOW_SEED=true`.
+On a database that still holds the earlier 17-node tree, the rows are renamed in place and 3 are retired, never deleted.
+
+---
+
+## 5. Auth and access control
+
+Three layers, each of which checks independently:
+
+1. **`src/proxy.ts`** is deny-by-default.
+   Public: `/`, `/login`, `/signup`, `/intro`, `/blog`, `/skills/*`, robots and sitemap.
+   Everything else redirects to `/login?callbackUrl=...`.
+   `/admin` requires the `ADMIN` role.
+   It does not cover `/api`; handlers guard themselves.
+2. **`(zones)/layout.tsx`** applies maintenance mode and per-zone feature flags for non-admins.
+3. **Every handler** calls `requireUser()` or `requireAdmin()` from `src/lib/api/guard.ts`.
+
+Role and suspension are re-read from the database at most every 60 seconds, so a suspended or demoted account stops working without waiting for the token to expire.
+After login, `/after-login` sends admins to `/admin` and everyone else to `/dashboard`, honouring a safe `callbackUrl`.
+
+Handler conventions: wrap in `route()` for one error envelope, validate with Zod, rate-limit with `enforce()`, and never accept an XP amount from the client.
+
+---
+
+## 6. API surface
+
+| Area | Endpoints | Notes |
+|---|---|---|
+| Auth | `auth/[...nextauth]`, `auth/register` | Register is limited to 5 per hour per IP. |
+| Learner | `progress`, `activity`, `profile` (GET, PATCH), `onboarding`, `content` (GET), `grade`, `grade/history` (GET), `grade/history/[id]` (GET) | `content` GET is public. `grade` takes a language, answers 503 unless `PISTON_URL` is set, and is limited to 20 a minute per learner. The two history routes return the caller's own rows only and work while the runner is off. `PATCH profile` takes the optional details, the avatar and the weekly hours, each validated; writes are limited to 20 a minute. |
+| Recommender | `recommendations` (GET), `recommendations/track` (PUT), `recommendations/plan` (GET) | All need a session. The track is the learner's own ordered list of skill ids; the server refuses a skill that is retired or not in a published tree. |
+| Known skills | `skills/known` (GET, PUT), `skills/[id]/placement` (POST) | All need a session. `PUT` replaces the whole set of claims. `placement` starts a check, or submits one with the signed token the start returned. |
+| Assessments | `assessments` (GET summary for a skill, POST start), `assessments/attempts/[id]` (GET), `assessments/attempts/[id]/sections` (POST open, run or submit) | All need a session. Starting an attempt is limited to 10 per hour. |
+| Quests | `quests` (GET), `quests/[key]/claim` (POST) | Need a session. A claim carries no body. |
+| Skills | `skills/trees`, `skills/[id]` (id or slug), `skills/[id]/start`, `skills/[id]/lessons` | All need a session. `lessons` sets one lesson done or not done. |
+| Community | `huddle/me`, `communities` (GET with `?q=`, POST), `communities/[slug]/membership` (POST join, DELETE leave), `posts`, `posts/[id]`, `comments`, `vote`, `report`, `award` (POST) | All need a session. Rules and limits in section 7 ("Community rules"). |
+| Chat and hubs | `huddle/users` (GET, people search), `blocks` (GET, POST, DELETE), `threads` (GET, POST), `threads/[id]/messages`, `threads/[id]/read`, `threads/[id]/leave` (POST), `threads/[id]/members` (POST add, DELETE remove), `threads/[id]/sharing` (PATCH), `threads/[id]/progress` (GET) | All need a session. `members`, `sharing` and `progress` are for group chats only (hubs); `members` is the owner's. |
+| AI | `ai/chat` (any user), `ai/status`, `ai/connect`, `ai/poll`, `ai/disconnect` (admin) | Chat streams server-sent events. |
+| Admin | `admin/stats`, `health`, `users`, `moderation`, `flags`, `skills` (GET, POST) and `assessments/reviews` (GET, POST) | All need `ADMIN`. Catalog writes go through `POST /api/content`, which checks for an admin itself. |
+| Unused | `leaderboard` | Built and working, but no page calls it. |
+
+There are 56 route handler files under `src/app/api`.
+
+Unknown `/api/*` paths return a JSON 404.
+
+---
+
+## 7. Core rules
+
+### XP, levels, ranks, streaks
+
+All decided on the server in `src/lib/progress`.
+
+- Ticking a lesson: +10 XP. Un-ticking: -10, and an un-tick does not extend the day streak.
+- Ticking a skill lesson (`POST /api/skills/[id]/lessons`): a fixed 10 XP per lesson, taken back on un-tick, paid at most once.
+- Completing a course: the course's own `xp` value, once, and only when every lesson is ticked. A course with no lessons cannot be completed.
+- Passing a skill test: the skill's `xp` scaled by the best passing score, less what earlier attempts at the same test already paid (see "Skill tests").
+- Claiming a quest: the quest's own `reward`, once per period (see "Quests").
+- Finishing onboarding: +50, once.
+- Passing a coding challenge: 100 to 120, on the first pass only.
+- Level = `floor(xp / 500) + 1`.
+- Ranks by XP: Newcomer 0, Explorer 500, Navigator 1,500, Pathfinder 3,000, Cartographer 6,000, Northbound 10,000.
+- Streak: counted in UTC days; a gap of more than one day resets it to 1.
+- XP writes are serialised per learner: `applyActivity` and `ensureProfile` in `src/lib/progress/service.ts` take the lock `lockUser` first and write second.
+
+### Skill node state
+
+Computed only on the server, in `src/lib/skills/state.ts` (pure) and `src/lib/skills/service.ts`.
+State is never stored and never accepted from a client.
+
+- A node is **done** only when its skill test has been passed (`UserSkillProgress.completedAt`, set by the first pass).
+- A node is **cleared** as a prerequisite when it is done, when it has lessons and every one of them is finished, or when it is **placed** (the learner passed its placement check).
+  A node with no lessons can only be cleared by being done or placed.
+- A node is **locked** until every prerequisite is cleared, unless it is placed: a placed node is never locked by its own prerequisites, because the learner has shown they know it.
+  A placed node is still not done: only the full skill test completes it and pays the XP.
+- An unlocked node is **in progress** once it is started or one lesson is finished.
+  The checks run in this order: done, then locked, then in progress, otherwise open.
+- Otherwise it is **open**.
+- Retired nodes are hidden and gate nothing.
+
+### Recommender, plan and placement
+
+All in `src/lib/recommend/` (pure, no database or clock) and `src/lib/skills/known.ts`; the handlers only load the facts.
+
+- **Order of a recommendation** (`rank.ts`): only open or in-progress nodes are candidates; then nodes on the learner's saved track, in track order; then in-progress before open; then a score; then fewer estimated hours; then the id.
+  The score is interest match (weight 3), plus how many skills this one leads to, directly or further down (weight 1, capped at 6), minus 4 for each level the learner says they already know the skill at (intermediate 4, advanced 8), minus a penalty for a skill harder than their progress warrants.
+  Each result carries a plain reason: "On your track", "You started this", "Matches your interest in ...", "Leads to N more skills" or "Ready for you now".
+- **Interest matching** reads `UserProfile.interests` (the onboarding domains) through a small hand-written map in `interests.ts`: a skill matches by its branch or by a word at the start of a word in its name, slug or description.
+- **Saved track**: `PUT /api/recommendations/track` replaces the list.
+  The dashboard "Your next move" card shows the top recommendation, so a skill on the track comes first.
+- **The plan** (`plan.ts`): the order is simulated by taking the ranker's top pick, treating it as done, seeing what that opens, and repeating.
+  Each skill costs its remaining hours (its estimate scaled by lessons left, at least one hour; a placed skill costs one hour), counted in tenths of an hour.
+  Skills are cut into buckets by cumulative hours at the learner's weekly hours: 1 month (4 weeks), 3 months (13), 6 months (26) and later.
+  With no weekly hours set the plan assumes 6 and says so.
+  Skills that can never open (behind a prerequisite cycle) are kept in the last bucket.
+- **Claims** (`PUT /api/skills/known`): up to 50 skills, each at a level (beginner, intermediate or advanced).
+  A claim is only a statement: it changes no status, completion or XP.
+- **Placement check** (`known.ts`, `placementToken.ts`): for a skill the learner claims, five questions drawn from the skill's quiz bank.
+  The start returns the questions and a signed token that binds the learner, the skill and the exact questions, valid for 15 minutes and usable once.
+  Starts and submits are each limited to 3 a day per learner and skill, using the rate-limit table rather than a stored attempt.
+  The score is rounded down and passes at the skill's `passPercent`; a miss returns no score.
+  A pass sets `placedAt`, which clears the skill as a prerequisite (section 7, "Skill node state").
+  It pays no XP and does not complete the skill.
+
+### Code grader
+
+`src/lib/grader` holds three challenges (`sum-array`, `reverse-string`, `count-vowels`), each with two visible and three hidden tests and a starter program in JavaScript, Python, Java, C and C++ (`languages.ts` is the one language table).
+All three belong to one skill, `js-modern`; no other skill has a challenge.
+Every test is standard input in, standard output out; the server compares the output, and the runner never sees the expected value.
+The comparison ignores carriage returns, trailing spaces on a line and trailing blank lines, and nothing else.
+A submission runs in Piston (`piston.ts`).
+Piston is a separate container that runs each program as a job with no network connection and with limits on time (3 seconds a test, 10 for compiling), memory (256 MB to run, 512 MB to compile), processes and output.
+Submitted code never runs in the Next.js process.
+The first test runs alone, so a compile error or a dead runner stops after one call; the rest run concurrently.
+Hidden tests and their expected values never reach the browser, and a hidden test reports only pass or fail with a generic reason.
+A source is at most 20,000 characters.
+The test bank is in `testbank.ts` and each challenge is worth 100 to 120 XP on the first pass.
+
+`POST /api/grade` answers 503 unless `PISTON_URL` points at a Piston runner (`src/lib/grader/enabled.ts`).
+`PISTON_TOKEN` is optional and is sent as a bearer token to a runner behind a proxy that checks it; Piston does not check it itself.
+`GRADER_ENABLED` no longer exists.
+`npm run runner:up` starts the runner from `docker-compose.yml` on `127.0.0.1:2000` and installs the languages.
+Each challenge names its skill; the route refuses with 503 if that skill is missing from the database.
+If the runner is down, unreachable or times out, the route answers 503 and writes nothing.
+That is not a verdict: no result, no activity and no XP.
+
+Every graded submission, passed or not, is stored by `recordSubmission` in `src/lib/grader/submission.ts` and shared with the assessment engine's coding section.
+The latest 30 per learner and challenge are kept.
+`GET /api/grade/history?challengeId=` lists them and `GET /api/grade/history/[id]` returns one with its source; both are the caller's own rows only.
+On the challenge screen (`/prove/code/[id]`) a History panel lists them, Load puts one back in the editor for its language, and Download saves the editor's code as `<challenge-id>.<ext>` (built in the browser, no endpoint).
+The history is not offered inside a skill test.
+
+A passing submission also gets a token fingerprint, compared with the latest 200 earlier passes by other learners for the same challenge (`src/lib/assessments/similarity.ts`).
+The overlap score is stored in `CodeSubmission`.
+It is a signal for a reviewer only: it never changes the verdict, the XP or the response, and no screen shows it yet.
+
+### Skill tests
+
+The engine is in `src/lib/assessments/`; the routes are under `src/app/api/assessments/`.
+
+- A test has up to four sections (`defaults.ts`, stored as `AssessmentSection` rows): quiz 25 (4 questions), rapid-fire 25 (4 questions, 60 seconds), reasoning 50 (1 written question) and coding 40 (1 challenge).
+  Weights are relative: a test counts the sections it was dealt.
+  The coding section is dealt only when `PISTON_URL` is set and the skill has a challenge, which today is `js-modern` alone.
+  Without it a test is 25, 25 and 50; with it 25, 25, 50 and 40 out of 140, so the written explanation stays the largest part.
+  A test that already has three section rows gains the coding row on its next start; rows an admin changed are left alone.
+- `POST /api/assessments` starts an attempt for a skill and is refused while the node is locked.
+  Questions are drawn at random per section and fixed for that attempt.
+  An attempt started in the last two hours is resumed; after two hours it can no longer be opened or submitted.
+- Opening a section stamps its start once and returns prompts and options only.
+  Answers, explanations and rubrics are never sent before the attempt is graded.
+  For the coding section it returns the challenge's prompt, starters and sample tests.
+  `run` grades the sample tests only, stores nothing and is limited to 20 a minute per learner.
+  `submit` grades every test, stores the code and the score, and is final.
+  A learner cannot submit the coding section while the runner is down: the route answers 503, writes nothing and the section stays open.
+  In the test screen the editor refuses paste and drop (`src/components/shared/pastePolicy.ts`); this is a deterrent, not a guarantee.
+- A timed section handed in more than 10 seconds after its limit scores zero.
+- The score is the weighted average over the sections the attempt has, rounded down, so 69.75 is not a pass at 70.
+  A pass is a score at or above `SkillNode.passPercent` (70 by default).
+  The first pass completes the node.
+  A recorded pass stays a pass if the pass mark is raised later.
+- XP is the skill's `xp` scaled by the best passing score, less what earlier attempts at the same test already paid.
+- A written answer is first marked by the AI with a rubric (`rubric.ts`).
+  If the AI is not connected, errors, times out (20 seconds) or reports confidence under 0.7, the attempt waits as `PENDING_REVIEW` and an admin marks it at `/admin/reviews`.
+  The answer is passed to the model as data inside a per-call fence.
+  A low-confidence suggestion is kept but the learner never sees it before a reviewer acts.
+  Only admins can review; teachers are not wired in.
+- The learner screens are described in section 8.
+
+### Quests
+
+Progress is counted on the server from real activity, in `src/lib/quests/`; `rules.ts` is the registry keyed by `Quest.key`.
+There are seven quests: `daily-lessons`, `daily-test`, `weekly-lessons`, `weekly-active-days`, `weekly-pass-test`, `prove-first-skill` and `prove-five-skills`.
+Days and weeks follow the streak's UTC day, and weeks start on Monday.
+`GET /api/quests` lists them with progress; `POST /api/quests/[key]/claim` pays the quest's own reward through the normal XP path.
+The lessons metric counts ticks still standing in the period, so un-ticking an old lesson cannot cancel a new one.
+Older placeholder quest rows without a rule stay in existing databases and the API ignores them.
+
+### AI and Nor
+
+- An admin connects a provider at `/admin/ai`: either an OpenAI API key, or an optional ChatGPT sign-in that is off by default.
+- Keys are stored encrypted (AES-256-GCM) in `AIConfig` and need `SECRETS_ENCRYPTION_KEY`.
+  An `OPENAI_API_KEY` environment variable is the fallback.
+- The server always picks the system prompt; the client only names one of three: `nor` (legacy onboarding), `nor-onboarding`, `nor-assistant`.
+- For `nor-assistant` the server builds context from the learner's real progress and the whole catalog, and instructs the model to answer only from it.
+- Nor cannot take actions; it only answers.
+- Chat history is not stored.
+
+### Community
+
+Posting and commenting need membership of the community; reading, voting, awarding and reporting do not.
+Scores are cached counters kept in step inside a transaction.
+Removed content is soft-deleted and filtered from feeds.
+Chat is polling (threads every 8 seconds, the open conversation every 6, `src/lib/huddle/hooks.ts`).
+A group chat is a hub: it has an owner, a member list and an optional shared progress board.
+
+### Community rules
+
+Each rule is stated as the code has it, with the file that holds it.
+The numbers live in constants or schemas and are the source of truth; this part only restates them.
+
+- **Creating a community** (`src/app/api/huddle/communities/route.ts`, `src/lib/huddle/schemas.ts`): any signed-in learner.
+  Name 3 to 50 characters, description 1 to 300.
+  A name that matches an existing one ignoring case and spacing is refused with 409.
+  The limit is 3 creations a day per learner (a 24-hour window), counted only once the request is valid and the name is free.
+  The creator owns the community and is its first member.
+  "For my college" copies the profile's college onto the community as a label and is refused with 400 when the profile has none.
+  The label gates nothing: any learner can still see, join and post.
+  Ownership gives no extra powers yet.
+- **Joining and leaving** (`communities/[slug]/membership/route.ts`): any signed-in learner, no approval, 30 joins a minute.
+  Leaving keeps the posts and comments already written.
+- **Search and order** (`src/lib/huddle/communities.ts`): the term is at most 50 characters and matches the name or the description, ignoring case, with `%` and `_` taken literally.
+  Order is communities the caller has joined first, then member count (most first), then name, then id.
+  At most 50 rows come back and there is no paging.
+- **People search** (`src/app/api/huddle/users/route.ts`): the term is 3 to 50 characters, matched against the name; active accounts only, never the caller, never someone who has blocked the caller.
+  Results are by name, 10 rows at most, and 15 searches a minute are allowed.
+  A row has the id, the name and the college only.
+- **Starting a chat** (`threads/route.ts`, `src/lib/huddle/blocks.ts`): everyone picked must be an active account with no block in either direction, or the answer is the one neutral 403 "You cannot do that." that never says why.
+  One person gives a direct chat, and asking again reopens the same one for free.
+  A group (more than one person, or `group: true` for one) needs a name of 1 to 60 characters and takes up to 11 other people, so 12 with the creator (`startThreadSchema` in `src/lib/huddle/schemas.ts` caps this at creation; `HUB_MAX_MEMBERS` in `src/lib/huddle/hubs.ts` is enforced when the owner adds people).
+  A new thread costs one of 10 an hour.
+- **Blocks** (`blocks/route.ts`, `threads/[id]/messages/route.ts`): a block stops a new chat in both directions.
+  A thread with exactly two people, a direct chat or a group down to two, refuses sends when either has blocked the other; a larger group carries on.
+  The thread list hides a two-person thread with someone the caller blocked.
+  Blocking and unblocking are 30 a minute together with the list.
+- **Sending** (`messages/route.ts`): body 1 to 4000 characters, 60 a minute.
+  A retry with the same `clientId` from the same sender returns the stored message instead of a second one.
+- **Reply depth** (`src/lib/huddle/depth.ts`): `MAX_REPLY_DEPTH` is 4; a top-level comment is level 1 and a level-4 comment cannot be replied to (400).
+  The server checks that the parent is on the same post and that the direct parent is not removed (400).
+  Ancestors are not checked.
+- **Awards** (`src/lib/huddle/points.ts`, `src/app/api/huddle/award/route.ts`): kinds `HELPFUL`, `CLEAR` and `KIND`.
+  A learner gives at most `AWARDS_PER_DAY` = 3 a UTC day, one per post or comment, never on their own content or removed content.
+  Every award pays the receiver `AWARD_POINTS` = 5 social points whatever its kind, in the same transaction.
+  Awards cannot be taken back.
+  The call is also limited to 20 a minute.
+- **Votes and social points** (`vote/route.ts`): a vote changes the author's `socialPoints` by the change in that voter's vote (up +1, down -1, a switch from up to down -2, clearing takes it back), in the same transaction as the score.
+  A vote on your own content moves no points.
+  There is no cap on points from votes.
+- **Reports** (`report/route.ts`): reasons `SPAM`, `HARASSMENT`, `HATE`, `SELF_PROMO`, `OFF_TOPIC`, `OTHER`, a note up to 500 characters, never on your own content, one report per person per target, 20 a minute.
+- **Upheld-report penalty** (`src/app/api/admin/moderation/route.ts`): when an admin removes reported content, its author loses `REPORT_UPHELD` = 10 social points, once.
+  Restoring it gives them back.
+  Approving a report moves no points.
+  The admin queue pages by target, 50 at a time, so a target's report count and automatic flag are always whole.
+- **Automatic first pass** (`src/lib/huddle/moderation.ts`, started with `after()` from the post and comment routes): it runs only when an AI provider is connected.
+  The model judges the new text and may file a report with no reporter (the queue marks it automatic and shows its note) only when it flags the text with a confidence of at least `MIN_CONFIDENCE` = 0.8.
+  There is one automatic report per target.
+  It never removes or hides anything, never touches points, never reads chat messages, and cannot fail a post: it waits at most 20 seconds and a failure is logged by name and dropped.
+  A human decides every report.
+- **Hubs** (`src/lib/huddle/hubs.ts`, `threads/[id]/{members,sharing,progress}`): a hub is a group chat, at most 12 people (`HUB_MAX_MEMBERS`, enforced when the owner adds people).
+  Only the owner adds (up to 11 at once, each active and with no block against the owner, 20 requests a minute) and removes people.
+  The owner cannot remove themselves and uses leave.
+  When the owner leaves, ownership passes to the longest-standing member.
+  When the last person leaves the thread is deleted.
+  Sharing is each member's own switch, off by default.
+  The creator can turn theirs on at creation.
+  Nobody can turn on another person's.
+  The board, visible to every member, shows for each sharing member this UTC week (Monday start): XP earned (net), lessons ticked, tests passed, the stored streak and whether they were active today, plus a team total of XP and tests passed and how many of the members share.
+  A member who does not share is listed with id, name and owner flag and no figures, and their numbers are never read.
+- **Other limits**: 10 posts a minute (title up to 200 characters, body up to 5000) and 30 comments a minute (up to 2000 characters).
+  Votes are 120 a minute.
+
+### Feature flags
+
+Rows in the database, cached for 15 seconds.
+One `maintenance` flag plus one per main zone except nest.
+
+---
+
+## 8. Frontend
+
+### User journey
+
+1. **Landing** `/`: marketing sections; the primary buttons go to `/dashboard`, which bounces an anonymous visitor to login.
+2. **Signup**: registers, signs in, goes to `/onboarding`.
+3. **Onboarding**: six steps (name, college and year, skills you already know, swipe six interest cards, four dilemmas, a short streamed chat with Nor).
+   The three personality steps (interests, dilemmas, chat) each have "Skip for now".
+   The name is prefilled when the account already has one, and `/onboarding?step=<key>` opens a given step, which Settings uses to retake the personality questions.
+   The server derives the profile from the raw answers, and `POST /api/onboarding` writes only the parts that were answered, so a skipped part never overwrites an earlier one.
+   Finishing pays +50 XP, once.
+   The gate: a signed-in learner who has not finished onboarding is sent to `/onboarding` from every zone and from `/settings`, `/profile` and `/diagnostic` (the `(gated)` group, `src/lib/onboarding/gate.ts`).
+   Admins are exempt, and a failed database read lets the request through rather than taking every page down.
+4. **Dashboard** (nest): a "next move" card (the recommender's top pick), stat tiles, course shelf, profile rail.
+   The "next move" for a newcomer with nothing to start points at `/prove`.
+5. **Admin**: admins land on `/admin`.
+
+### Three visual languages
+
+- **Public pages** (landing, blog, auth, intro, onboarding, `/skills/*`): dark by default with a gold accent, light mode available.
+- **Signed-in app**: everything inside `.napp`, a fixed warm-cream palette built from the kit in `src/components/app/ui`.
+  It does not respond to the dark/light toggle.
+- **Admin**: shadcn components on the global tokens.
+
+### App shell
+
+`AppShell` provides a left icon rail that expands on hover, a top bar with search (Ctrl/Cmd-K) and XP and streak pills, page transitions, and the floating Nor button.
+Zones are defined once in `src/constants/zones.ts`; grouping and plain names are in `src/components/app/nav.ts`.
+
+### State
+
+| Store | Holds | Persistence |
+|---|---|---|
+| `progressStore` | Server snapshot (XP, level, streak, completed lessons and courses) plus local-only state (saved feed items, earned gleam ids, event registrations) | The local part is saved in the browser, scoped to the account |
+| `contentStore` | A mirror of `/api/content` | None |
+| `questStore` | A mirror of `/api/quests`, with claim | None |
+| `skillStore` | A mirror of the server skill tree, per account | None |
+| `onboardingStore` | Wizard answers and step | Browser |
+| `themeStore` | Dark or light | Browser |
+
+`completedNodeIds` was removed from `progressStore`; skill state now comes from `skillStore`.
+`useSnapshot()` in `src/lib/dashboard/metrics.ts` merges the stores, the activity query and the static modules into the figures that nest, trace, prove, spark and halo display.
+
+---
+
+## 9. What is real and what is not
+
+This is the most important table in the document.
+
+| Surface | Status | Detail |
+|---|---|---|
+| Auth, roles, suspension | Real | |
+| Course catalog, roadmaps (`/trace`, `/trace/courses`, `/trace/course/[id]`) | Real | 10 courses, 7 providers, from the database. |
+| Lesson and course progress, XP, level, rank, streak | Real | Server-owned. |
+| Activity history, dashboard chart, time studied | Real | A 35-day window. |
+| Coding challenges (`/prove/code`) | Real where a runner is configured | Three challenges for one skill, in five languages, graded in the Piston runner. Without `PISTON_URL` grading answers 503. A History panel with Load and Download is on each challenge screen. |
+| Huddle: communities (create, search, join), posts, nested comments, votes, awards, reports, direct and group chat, blocks, hubs | Real | Polling, not push. Social points come from votes and awards. Hubs show a shared progress board for members who opt in. An automatic first pass files reports when an AI provider is connected. |
+| Nor assistant, onboarding chat | Real | Needs an AI provider connected. |
+| Settings: personal details, avatar builder, skills you know, retake personality | Real | Saved through `PATCH /api/profile` and `PUT /api/skills/known`. The avatar shows in the settings preview and the app rail only. |
+| Recommendations, saved track, "Your plan" (`/trace`, dashboard card) | Real | Computed on the server from the learner's real state. Weights are first guesses. |
+| Placement check (skill page) | Real | Five questions, signed single-use token; a pass clears the skill as a prerequisite, with no XP. |
+| Onboarding gate | Real | Zones, settings, profile and diagnostic need finished onboarding; public skill and exercise pages do not. |
+| Admin: users, moderation, content, flags, AI, stats, health | Real | |
+| Halo profile, gleams (badges), ping personal items | Derived | Computed from real progress and activity. |
+| Skill tree, skill map (`/trace/map`), `/skills/[slug]` | Real | 25 skills from the database; state computed on the server. A skill is done when its test is passed. |
+| Skill tests (`/prove`, `/prove/test/[skill]`, `/prove/test/[skill]/result`) | Real | One test per skill, graded on the server; needs the question bank seeded. The skill page has a "Take the test" button. Quiz, rapid-fire and written sections, plus a coding section when a runner is configured and the skill has a challenge. |
+| Spark quests (`/spark`) | Real | Seven quests counted and paid on the server. |
+| Perch leaderboard | Mock | Shows hardcoded people (`adminUsers`). The real `/api/leaderboard` and the opt-in setting are not connected to it. |
+| Drift feed, flare events, field jobs, chart, ping broadcasts | Static | Flare events are dated June. Chart shows every student the same grades. |
+| Dive playground | Real, browser only | Runs code on the page with no timeout; nothing is saved. |
+| Skill exercises (`/skills/[slug]/exercise`) | Practice only | A practice space: editor tabs, paste allowed, and a live preview in a sandboxed frame for HTML, CSS, JavaScript and TypeScript files, rebuilt when the learner presses Run (Ctrl+Enter). Nothing is graded, awarded or sent to the server; a draft is kept in the browser tab. It links to the skill test and, when the skill has one, a graded challenge. |
+| `/codespaces` | Redirect | Sends the old address to the real practice list at `/prove/code`. |
+| `/diagnostic` | Redirect | Redirects to `/prove`, where each skill has a real server-graded test. The old skip checks are deleted. |
+| Teacher, college and recruiter features, public profiles, resume, crest | Not built | |
+
+### The skill-tree problem (resolved 2026-12-03)
+
+There used to be three unrelated skill sets: 11 nodes in `src/data/platform/trace.ts`, 25 in `src/data/curriculum.ts`, and 17 seeded database rows that nothing read.
+The database tree is now the single source of truth.
+`trace.ts` is deleted.
+`curriculum.ts` moved to `prisma/seeds/data/curriculum.ts` and is seed data only.
+No screen imports a static skill list.
+The map, dashboard snapshot, header search, badge rules and `/skills/[slug]` all read the server tree.
+Skills can now be proved by a skill test (sections 7 and 15).
+What remains open is that course completion is still not connected to nodes.
+Coding challenges now name their skill, but a coding challenge does not complete the node.
+
+---
+
+## 10. Tests and coverage
+
+The coverage and per-area figures below were measured on 2026-12-01 and have not been re-measured.
+Test counts were measured again on 2026-12-03, after section 3.
+
+- Unit tests: 42 files, 503 tests, all passing (`npm test`).
+- Database tests (`npm run test:db`): 33 files, 262 tests (counted with `vitest list`, not run for this update), run against a throwaway database.
+  Several runs at once deadlock on the shared test database, so give each run its own `TEST_DATABASE_URL`.
+- Browser tests (`npm run test:e2e`, folder `e2e/`, Playwright): 28 tests in 13 spec files, each run at a desktop width and at 400 px, so 56 runs, plus a sign-in setup step that `npx playwright test --list` counts as 2 more (58 listed in 14 files).
+  They only run against a local database.
+  The Section 8 files are `e2e/communities.spec.ts` (create and find a community, join and leave it, a duplicate name) and `e2e/chat.spec.ts` (a direct chat between two learners, reopening it, blocking, a group and leaving it), `e2e/awards.spec.ts` (replies, awards and social points), `e2e/hubs.spec.ts` (the shared progress board and removing a member) and `e2e/moderation.spec.ts` (an automatic report in the admin queue).
+  The Section 4 file is `e2e/profile-recommender.spec.ts` (details and avatar, a claimed skill, the recommender and the plan); the onboarding gate has `e2e/onboarding-gate.spec.ts`.
+- Runner tests (`npm run test:runner`): 22 tests in `src/lib/grader/piston.runner.test.ts`, against a real Piston: each of the 3 challenges solved in all 5 languages, and 7 more (wrong answer, infinite loop, compile error, Java compile error, runtime error, no network, huge output).
+  They are skipped when `PISTON_URL` is not set.
+- CI has three jobs, `Verify`, `Browser tests` and `Runner tests`.
+  The browser job has no runner, so nothing there exercises the coding section of a skill test.
+- Lint: 0 errors, 2 warnings (`exhaustive-deps` in two GSAP hooks).
+- Type-check: clean.
+- Production build: succeeds.
+- **Line coverage across `src`: 9.0%** (460 of 5,083 lines).
+
+The 2026-12-01 figures describe a suite of pure-function and data-integrity tests.
+Since then the skill service and skill handlers, the assessment engine and routes, the quests, the admin review route, the leaderboard, the progress route and `/api/grade` have database tests, and the skill path and admin tree editor have browser tests.
+Since section 8 the huddle handlers have database tests (communities, chat, awards, hubs and the database constraints) and the moderation first pass has unit and database tests.
+The route gate, the other guards and handlers (ai, onboarding, profile, content) are still largely untested.
+The coverage table has not been re-measured, so its handler rows (and the `lib/huddle` row) describe 2026-12-01.
+
+| Area | Line coverage |
+|---|---|
+| `lib/crypto`, `lib/auth/landing`, `lib/site-url`, `lib/progress/shared`, `lib/onboarding/derive` | 100% |
+| `lib/media` | 95% |
+| `lib/grader` | 80% |
+| `lib/api` (errors, rate limit) | 77% |
+| `lib/dashboard` | 67% |
+| `lib/huddle` | 14% |
+| `app/api` (31 handlers on 2026-12-01) | 0% |
+| `proxy.ts`, `lib/auth.ts`, `lib/api/guard.ts` | 0% |
+| `lib/progress/service.ts` (the XP writer) | 8% |
+| `components` (about 160 files) | under 1% |
+| `store` | 9% |
+
+The security-critical paths other than the skill, assessment and progress code (the gate, the guards, the other handlers) still have no tests.
+Component tests do not exist; browser tests cover only the skill path and the admin tree editor.
+
+---
+
+## 11. Known problems
+
+Ordered by severity.
+Items marked *verified* were reproduced or read directly; others are noted as inferred.
+Fixed items keep their number and are marked "(Fixed)" so the numbering stays stable.
+Items 13 to 17, 19, 25 to 27, 30 and 31 were not re-checked on 2026-12-03.
+
+### Security
+
+1. (Fixed) Submitted code no longer runs in the Next.js process; it runs in the Piston runner, a separate container.
+   Production has no runner configured, so grading and the coding section of a skill test are off there.
+   Where a runner would be hosted is undecided and it must cost nothing.
+   A hosted runner needs a proxy in front of it that checks `PISTON_TOKEN`, because Piston does not.
+2. **Login timing leaks which emails exist (verified in code).**
+   The dummy hash used for unknown emails is 66 characters, and bcryptjs rejects any hash that is not 60 instantly.
+   Registration also answers 409 for an existing email.
+3. (Fixed) Sign-in attempts are rate limited per email and per caller in `src/lib/auth.ts`; over the limit the attempt fails like a wrong password.
+4. **The rate limiter** was in-memory per process.
+   Since migration `20261203000000_rate_limit_window` it stores counters in Postgres (`RateLimitWindow`), so limits are shared across instances.
+5. **`npm run build` applies migrations**, and CI runs it on every pull request with the real `DIRECT_URL`.
+   A pull request that contains a migration changes the shared database before it is merged.
+6. **`/api/leaderboard` needs no session** and returns names, or email prefixes when a name is missing.
+7. **Maintenance mode and zone flags do not cover the API** or pages outside the zone layout (`/settings`, `/onboarding`).
+8. **The proxy skips any path ending in a file extension**; whether that can be abused depends on the layouts' own checks (not audited).
+
+### Misleading to users
+
+9. (Fixed) The toast container is mounted in the app shell and on `/skills/*`, so toasts show in the student app.
+10. (Fixed) No screen claims XP it did not award: the exercise page is a practice space with no submit, the old practice quizzes are gone and a quest claim pays real XP.
+11. The leaderboard page is hardcoded and the opt-in switch has no visible effect.
+12. (Fixed) The debug "Test nav" bar on the onboarding screen is gone (no reference to it remains in `src`).
+13. (Fixed) Onboarding is enforced for the zones, settings, profile and diagnostic; the public cached skill and exercise pages are not behind the gate (item 46).
+14. The Google button always shows even when Google sign-in is not configured; the GitHub and "Forgot?" buttons do nothing.
+15. The landing navbar always shows "Log in / Sign up", even when signed in.
+16. `/intro` (the story) is not linked from anywhere.
+17. Flare, drift, ping and chart present stale or generic static content as live.
+
+### Bugs
+
+18. Leaderboard API: the "me" row ignores the weekly range and shows all-time XP and rank. (Fixed) Opted-in users are no longer dropped from the weekly list, and suspended accounts are skipped.
+19. Time zones: the server counts days in UTC and the browser in local time, so for users in India "today" is wrong between midnight and 05:30.
+20. (Fixed) Un-ticking a lesson, including a skill lesson, no longer extends the streak.
+21. (Fixed) A coding challenge names its skill, and `/api/grade` refuses with 503 when that skill is missing instead of reporting a success that records nothing.
+22. (Fixed) A course with no lessons cannot be completed.
+23. (Fixed) The admin "system prompt" field was removed.
+24. The ChatGPT device sign-in is unreachable from the UI (it sits behind `CHATGPT_OAUTH_ENABLED`) and its stored refresh token is never used.
+25. After a coding challenge awards XP, the top bar does not update until the next page load (inferred).
+26. Re-running the catalog seed deletes any course an admin created through the CMS, along with learner progress on it.
+27. "Lifetime minutes" and "best streak" on the dashboard are limited to the last 35 days.
+
+### Structural
+
+28. Skills and the course catalog are separate models. Finishing a course does not clear a skill node; a node can link to courses (`SkillNodeCourse`) as material only.
+    Links between skills use the slug alone, which is fine with one tree but must carry the tree once subject trees exist.
+29. (Fixed for the editor) One shared Monaco component, `src/components/shared/CodeEditor.tsx`, is the only component that mounts the editor; the exercise page's tab strip wraps it.
+    Two chat UIs remain; they share one stream reader.
+30. 31 components exceed the repo's own 200-line limit; the largest are `CoursesManager` (541) and `CourseDetail` (538).
+31. `src/constants/index.ts` `ROUTES` is maintained by rule but read by nothing.
+32. (Fixed) the unused `/api/dashboard` and `useDashboard` were deleted.
+33. The hardcoded hex colours on the public pages (landing components such as `PixelDivider`, `PixelTransition` and `Problem`) have not been moved to tokens.
+34. Skill test reviewers are admins only; teachers are not wired in.
+35. No screen shows the code similarity signal; it is stored in `CodeSubmission` only.
+36. (Fixed) Skill tests have a coding section, with the limits in items 39 to 44.
+37. The bank has 6 quiz and 6 rapid-fire questions per skill with 4 of each drawn, and 2 written prompts with 1 drawn, so a retake repeats questions.
+    A learner can see the correct answers after the attempt is graded.
+38. The admin area has no navigation below the `md` breakpoint.
+39. Coding challenges exist for one skill only (`js-modern`), so every other skill's test has three sections.
+40. The paste block in a test (written answer and coding section) is a deterrent: it refuses paste and drop in the editor, and does not stop a determined learner.
+41. A learner's own endless loop in the exercise preview can freeze their browser tab.
+    The frame is sandboxed and cannot reach the page's cookies or storage, but it has no time limit.
+42. The browser CI job has no runner, so the coding section of a skill test has no browser test.
+    Its logic is covered by the database tests with the grader stubbed, and by the runner tests against a real Piston.
+43. Submission history keeps the latest 30 per learner and challenge.
+    Older submissions are deleted when a new one is stored.
+44. The coding section cannot be submitted while the runner is down.
+    The learner keeps the typed code and the section stays open.
+45. The recommender's weights (interest 3, unlock value 1 capped at 6, claimed level 4, stretch 1.5) are first guesses, not tuned against real learners.
+46. The public cached skill and exercise pages (`/skills/*`) are not behind the onboarding gate; only the signed-in zones, settings, profile and diagnostic are.
+47. A placed skill can be tested without its prerequisites.
+    This is intended: the learner proved they know it.
+48. Interest matching uses a small hand-written map (`src/lib/recommend/interests.ts`), so a new domain needs a new row.
+49. Recommendations and the plan mix every published tree.
+    That is harmless with one tree and will matter once subject trees exist (Section 11 of the work plan).
+50. Placement limits use a rate-limit window, not a stored attempt, so there is no per-attempt history of placement checks.
+51. Other learners' avatars are not shown in the community; the avatar appears only in settings and the app rail.
+52. The quiz bank has 6 questions per skill and a placement check draws 5 of them, so a second check at the same skill repeats nearly everything.
+53. A community cannot be edited or deleted, and its owner has no extra powers.
+54. Communities cannot be private or limited to a college; the college is a label only.
+55. Chat messages cannot be reported, and the automatic first pass reads only posts and comments.
+56. Chat has no real-time push: the app polls (threads every 8 seconds, the open conversation every 6).
+57. Social points from votes have no cap, and an award cannot be taken back.
+58. Lists are cut, not paged: communities at 50, people search at 10, the chat list at 100 (the last filters blocked pairs after the cut, so a page can come back short).
+59. The play layer that builds on hubs (challenges, streak rules and rewards for a team) is not built; a hub today is a group chat with a progress board.
+60. The report route (`src/app/api/huddle/report/route.ts`) has no database test.
+
+---
+
+## 12. Cleanup done on 2026-12-01
+
+Submitted as four small pull requests in December 2026: dead code, unused assets, unused packages, and the docs move.
+
+**Docs.**
+Moved `CONVENTIONS.md`, `GOALS.md`, `PROJECT-OVERVIEW.md`, `STRATEGIC-ANALYSIS.md` and `North_Project_Documentation.docx` from the root into `docs/`.
+`README.md`, `CLAUDE.md` and `AGENTS.md` stay at the root because GitHub and the AI tools look for them there.
+Rewrote the README, which still described a frontend-only project with a planned NestJS backend.
+Corrected stale instructions in `CLAUDE.md`, `AGENTS.md` and `CONVENTIONS.md` (a `.brutalist-card` class, an Axios client and stores that no longer exist).
+
+**Deleted, all confirmed to have no importers:**
+
+- The old skill-tree canvas: `components/skill-tree/*`, `lib/skills/layout.ts`, `data/skill-trees/web-development.ts`.
+- An unused card kit: `components/nest/cards/*`, `components/nest/ui/*` (including a 12-test file that only tested the deleted helper), `components/nest/dash/palette.ts`.
+- Unused barrels: `components/index.ts`, `store/index.ts`, `data/platform/index.ts`, `components/app/ui/index.ts`.
+- `components/app/ui/Avatars.tsx`, and shadcn `avatar`, `progress`, `skeleton`, `tooltip`.
+- `config/theme.config.ts`, `hooks/useMediaQuery.ts`, `hooks/useTextReveal.ts`.
+- `components/shared/ThemeTransition.tsx`, a component that rendered nothing.
+- `.eslintrc.json`, ignored by ESLint 9 in favour of `eslint.config.mjs`.
+- 14 unreferenced files in `public/`: four starter SVGs and the ten original story images (about 15.5 MB), superseded by the WebP versions in `public/images/story`.
+
+**Unused exports removed:** nine helpers in `lib/utils` (only `cn` is used), 19 legacy interfaces in `types/index.ts`, the mock admin data in `data/platform/admin.ts` (kept the people perch still shows), and a handful of single constants and functions.
+
+**Packages removed:** `axios`, `@gsap/react`, `@types/bcryptjs`, `eslint-config-prettier`.
+
+Net: about 2,270 lines of source and 15.5 MB of assets removed.
+Lint, type-check, tests and the production build all pass afterwards.
+
+**Deliberately left alone:**
+
+- `/api/leaderboard`: unused but working, and it is what perch should be wired to.
+- `src/constants/index.ts`: unread, but `CLAUDE.md` tells contributors to maintain it.
+- The exercise runner and `OnboardingTestNav`: fake or debug, but they are visible product surfaces, so removing them is a product decision.
+- `.claude/skills/moodforge`: a design-workflow skill with content from another project (a fintech example); not North code, but part of the team's tooling.
+- Unused shadcn sub-exports and the seeded-but-unused database tables.
+
+---
+
+## 13. Where the project stands
+
+The foundation is solid and honest: auth, authorization, a migrated schema, server-owned progress, a real catalog, a working community with chat, hubs and awards, an admin panel and an AI assistant.
+That covers Milestones 0 to 3 and most of 5, 6, 7 and 8 in `GOALS.md`.
+The skill tree is a single database-backed model with server-computed state.
+The assessment engine (Milestone 4) is built: passing a skill's test marks the skill done and pays XP, and quests are counted on the server.
+
+The core promise, "prove a skill and it counts", is delivered for quiz, rapid-fire and written answers, and for code on the one skill that has a challenge, wherever a runner is configured.
+Production has no runner yet.
+Courses and standalone coding challenges still do not update skill nodes.
+Several zones are still static showcases (drift, flare, field, chart, ping broadcasts, perch).
+Teacher, college and recruiter features (Milestones 9 and 10) have not started beyond roles in the schema.
+
+Suggested order of work:
+
+1. Choose a free host for the production code runner and put a token-checking proxy in front of it.
+2. Write coding challenges for more skills.
+3. Wire perch to `/api/leaderboard`.
+4. Connect course completion and coding challenges to skill nodes.
+5. Add handler-level tests for the gate, the guards and the other untested handlers.
+6. Stop CI builds from migrating the shared database.
+(Done since the first version of this list: the one skill model, the assessment engine, the coding section and the runner, the toast container, and quests and quiz passes on the server.)
+
+---
+
+## 14. Section 1: one skill model (2026-12-03)
+
+Merged to `main` on 2026-12-03 as pull requests #14 to #19.
+
+**What changed.**
+The skill tree in the database is the single source of truth (see section 9).
+Node state rules are in section 7.
+The schema additions are in section 4.
+The endpoints are in section 6.
+
+**Frontend.**
+`src/store/skillStore.ts` mirrors the server tree per account and is not persisted.
+`/trace/map`, the dashboard snapshot, header search and badge rules read it.
+`/skills/[slug]` is public, rendered from the database on first request and cached for five minutes.
+A signed-in learner's state is overlaid on the client, and lessons can be ticked there.
+The sitemap is built from published platform skills.
+
+**Admin.**
+A "Skill tree" tab in `/admin/content` (components in `src/components/admin/skills/`) can publish or hide a tree, add and rename branches, add and edit skills, set prerequisites, edit lessons, and retire and restore skills.
+Prerequisites cannot form loops and must stay inside one tree; the server enforces both.
+Lesson and course material links must be http or https.
+
+**Known gaps.**
+
+- Every learner reads "0 of 25 proven" until the assessment engine exists.
+- The exercise runner submits nowhere.
+- The diagnostic page redirects to prove.
+- Links between skills use the slug alone.
+- Un-ticking a lesson still counts as activity for the day streak.
+- Vercel deployments are failing because the build cannot reach the production database, so none of this is live.
+  The shared database has neither new migration applied nor the tree seeded.
+
+---
+
+## 15. Section 2: assessment engine (2026-12-03)
+
+Merged to `main` on 2026-12-03 as pull requests #21 to #30 (the last, the learner screens, merged after this document was written).
+
+**Fonts.**
+Fonts are self-hosted from `src/app/fonts` through `next/font/local`, and the font variables sit on `<html>` so root tokens resolve on public pages.
+
+**Question bank.**
+350 questions for the 25 skills, in `prisma/seeds/data/questions/`, loaded by `prisma/seeds/questions.ts`.
+A test in that folder fails if the correct option can be guessed from its length or code formatting.
+
+**Engine.**
+Schema in section 4, rules in section 7 ("Skill tests"), endpoints in section 6.
+Written answers go through an AI rubric first and an admin review queue (`/admin/reviews`, `src/components/admin/ReviewQueue.tsx`) when the AI is unsure.
+
+**Quests.**
+Moved to the server (section 7).
+`src/store/questStore.ts` mirrors them for the spark zone and the dashboard, and `src/data/platform/spark.ts` is deleted.
+
+**Code similarity.**
+`/api/grade` records a fingerprint and an overlap score for each passing submission (section 7).
+Coding challenges name their skill.
+
+**Learner screens.**
+The prove zone lists one test per skill on the learner's tree, with filters for to do, in review and passed.
+`/prove/test/[skill]` runs the test section by section (`src/components/prove/`), and `/prove/test/[skill]/result` reopens the last result.
+The skill page has a "Take the test" button (`src/components/skill-detail/SkillTestCta.tsx`).
+`src/data/platform/prove.ts` and `src/data/skip-challenges.ts` are deleted, and `/diagnostic` redirects to `/prove`.
+
+**Audit fixes.**
+A per-learner lock around XP writes; the onboarding bonus is paid once; un-ticking does not extend the streak; an empty course cannot be completed; the leaderboard filters before taking the top rows and skips suspended accounts; the last-admin guard runs under a lock; admin stats are grouped in SQL; the toaster is on `/skills/*`; the admin system-prompt field, `/api/dashboard` and `useDashboard` are deleted.
+The packages `react-icons` and `next-themes` were removed.
+
+**Known gaps.**
+See section 11, items 33 to 38, and the unfixed items before them.
+Spoken answers to the written question were not built; answers are typed.
+Question bank facts about caching and rendering in Next 16 and about Vercel deployment were checked from knowledge, not against installed docs.
+
+**Not covered here.**
+The ChatGPT device sign-in and the legacy plaintext branch in `src/lib/crypto/secrets.ts` were left alone.
+
+---
+
+## 16. Section 3: code runner and coding section (2026-12-03)
+
+Merged to `main` on 2026-12-03 as pull requests #32 to #35, #40, #41, #45 and #46, with #52 (the history screen) documented here as part of the same work.
+#33 was a cleanup and added no feature.
+
+**Runner.**
+Code runs in Piston, a separate container, in JavaScript, Python, Java, C and C++ (section 7).
+`PISTON_URL` replaces `GRADER_ENABLED`; `PISTON_TOKEN` is optional.
+`npm run runner:up` starts it locally and `npm run test:runner` tests it.
+CI has a third job, `Runner tests`, that starts the same pinned image.
+
+**Coding section.**
+The assessment engine can deal, run and grade a coding section (pull request #34), and #46 switched it on with a relative weight of 40 (section 7).
+The test screen has a `CodingSection` with a language picker, "Run samples" and a final submit; the result screen shows the per-test results and the learner's own code.
+
+**Editors.**
+One shared Monaco component serves challenges, dive, the exercise tabs and the test.
+One paste policy: practice screens allow paste, the test refuses it.
+`/codespaces` redirects to `/prove/code`; the mock editor behind it is deleted.
+
+**Exercise page.**
+A practice space with a sandboxed live preview and no fake submit (section 9).
+
+**History.**
+Every graded submission is kept, 30 per learner and challenge, with a History panel, Load and Download on the challenge screen (section 7).
+
+**Deployment.**
+`vercel.json` turns off Vercel builds for branches starting `feat/`, `fix/`, `chore/` and `docs/`, because preview builds reached the Hobby limit of 100 deployments a day, which is shared with production.
+`main` still deploys.
+A pull request on one of those branches has no Vercel check; CI on GitHub Actions is what gates it.
+
+**Known gaps.**
+See section 11, items 1 and 39 to 44.
+
+---
+
+## 17. Section 8: community completion (2026-12-03)
+
+Merged to `main` on 2026-12-03 as pull requests #42 to #44, #49, #51, #53, #54, #56, #57, #58 and #60.
+
+**Schema.**
+Migration `20261208000000_community_completion` (#43, section 4): ownership, the college label, social points, `Award`, `UserBlock`, the hub sharing switch and the nullable report author.
+
+**Communities (#49).**
+`POST /api/huddle/communities` creates, `GET ?q=` searches, `/communities/[slug]/membership` joins and leaves.
+Code in `src/app/api/huddle/communities`, `src/lib/huddle/communities.ts` and `src/components/huddle/rooms`.
+
+**Chat (#51).**
+People search, start a direct or group chat, leave, blocks, and retried sends deduplicated by `clientId`.
+Code in `src/app/api/huddle/threads`, `src/lib/huddle/{threads,blocks}.ts` and `src/components/huddle/chat`.
+
+**Replies, awards and social points (#54).**
+Replies nest to 4 levels, `POST /api/huddle/award` gives an award, and `src/lib/huddle/points.ts` holds the numbers.
+
+**Moderation (#53).**
+The automatic first pass (`src/lib/huddle/moderation.ts`), the admin queue paged by target and the upheld-report penalty.
+
+**Hubs (#56).**
+A group thread with an owner, with member, sharing and progress board routes, `src/lib/huddle/hubs.ts` and `src/components/huddle/flock`.
+
+**Audit fixes (#42, #44, #58).**
+The server fixes reject control characters in the post sign-in path, report AI settings errors without echoing their text, run course completion (`completeCourse` in `src/app/api/progress/route.ts`) with the finished-material count and the already-done check inside the transaction, after the lock `ensureProfile` takes, answer 400 for an unknown feature flag, let a suspended admin be demoted even when no other admin is active (the last-admin guard now has tests), and aggregate the activity calendar in SQL.
+The client fixes make admin screens report success only after the server answers, drop a signed-out account's late responses, and clear the query cache on sign-out.
+The zone map moved to `src/constants/zones.ts` (from a component folder), and the two community searches share one `escapeLike` helper.
+
+**Tests (#57, #60).**
+Browser tests `e2e/communities.spec.ts` and `e2e/chat.spec.ts` (#57), then `e2e/awards.spec.ts`, `e2e/hubs.spec.ts` and `e2e/moderation.spec.ts` (#60); database tests for the huddle routes except `report` (`src/app/api/huddle/report/route.ts`, which has none).
+
+**Known gaps.**
+See section 11, items 53 to 60.

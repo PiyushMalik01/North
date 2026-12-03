@@ -12,7 +12,7 @@ import { formatMinutes, type CourseProgress } from '@/lib/dashboard/metrics';
  *
  * The meta line is the honest one: how many lessons, how long they take, what
  * the course is worth, and how far in you are. No ratings and no learner counts
- * — North has no ratings and no learner counts.
+ * - North has no ratings and no learner counts.
  */
 export function CourseTile({
   cp,

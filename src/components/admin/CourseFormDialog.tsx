@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { toast } from 'sonner';
+import { toastOnSuccess } from '@/lib/admin/client';
 import { useContentStore } from '@/store/contentStore';
 import type { Course, CourseLevel } from '@/data/platform/content';
 import {
@@ -55,6 +55,7 @@ export function CourseFormDialog({
   const updateCourse = useContentStore((s) => s.updateCourse);
 
   const [form, setForm] = useState({ ...EMPTY, topicId: defaultTopicId ?? '' });
+  const [saving, setSaving] = useState(false);
 
   // Reset the form when the dialog transitions to open (render-time sync, no effect).
   const [prevOpen, setPrevOpen] = useState(open);
@@ -81,7 +82,7 @@ export function CourseFormDialog({
     setForm((prev) => ({ ...prev, [field]: value }));
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.topicId || !form.title.trim()) return;
 
@@ -98,14 +99,12 @@ export function CourseFormDialog({
       proveId: form.proveId.trim() || undefined,
     };
 
-    if (course) {
-      updateCourse(course.id, data);
-      toast.success('Course updated');
-    } else {
-      addCourse(data);
-      toast.success('Course added');
-    }
-    onOpenChange(false);
+    setSaving(true);
+    const ok = course
+      ? await toastOnSuccess(updateCourse(course.id, data), 'Course updated')
+      : await toastOnSuccess(addCourse(data), 'Course added');
+    setSaving(false);
+    if (ok) onOpenChange(false);
   }
 
   return (
@@ -222,7 +221,7 @@ export function CourseFormDialog({
           </div>
 
           <DialogFooter>
-            <Button type="submit">{course ? 'Save changes' : 'Add course'}</Button>
+            <Button type="submit" disabled={saving}>{course ? 'Save changes' : 'Add course'}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

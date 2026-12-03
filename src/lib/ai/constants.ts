@@ -23,7 +23,7 @@ export const OPENAI_CONSTANTS = {
 /** The OAuth path is off unless an operator explicitly turns it on. */
 export const chatgptOAuthEnabled = process.env.CHATGPT_OAUTH_ENABLED === 'true';
 
-/** Shape check only — a live check happens on connect. */
+/** Shape check only - a live check happens on connect. */
 export function looksLikeOpenAIKey(key: string): boolean {
   return /^sk-[A-Za-z0-9_-]{20,}$/.test(key);
 }

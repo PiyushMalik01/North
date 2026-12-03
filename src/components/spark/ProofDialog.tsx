@@ -9,8 +9,8 @@ import {
   TextField,
   messageOf,
 } from '@/components/app/ui/form';
-import { useSubmitProof } from '@/lib/quests/hooks';
-import type { SubmissionCategory } from '@/lib/quests/types';
+import { useSubmitProof } from '@/lib/proofs/hooks';
+import type { SubmissionCategory } from '@/lib/proofs/types';
 
 /**
  * Submit proof for review. The student describes the work and links to it;
@@ -21,7 +21,6 @@ export function ProofDialog({
   open,
   onOpenChange,
   category,
-  questId,
   heading,
   hint,
   xp,
@@ -29,7 +28,6 @@ export function ProofDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   category: SubmissionCategory;
-  questId?: string;
   heading: string;
   hint: string;
   xp: number;
@@ -45,7 +43,7 @@ export function ProofDialog({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          submit.mutate({ category, questId, title, url, description }, { onSuccess: close });
+          submit.mutate({ category, title, url, description }, { onSuccess: close });
         }}
         className="space-y-6"
       >

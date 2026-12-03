@@ -5,12 +5,7 @@ import { prisma } from '@/lib/prisma';
 import { currentUser, requireUser } from '@/lib/api/guard';
 import { route, readJson, notFound, badRequest } from '@/lib/api/errors';
 import { enforce } from '@/lib/api/rate-limit';
-import {
-  MATERIAL_XP,
-  applyActivity,
-  ensureProfile,
-  readProgress,
-} from '@/lib/progress/service';
+import { MATERIAL_XP, applyActivity, ensureProfile, readProgress } from '@/lib/progress/service';
 import { EMPTY_PROGRESS } from '@/lib/progress/shared';
 
 export const dynamic = 'force-dynamic';
@@ -34,7 +29,7 @@ export const GET = route(async () => {
 
 export const POST = route(async (req: Request) => {
   const user = await requireUser();
-  enforce(`progress:${user.id}`, 120, 60_000);
+  await enforce(`progress:${user.id}`, 120, 60_000);
 
   const body = mutateSchema.parse(await readJson(req));
 
@@ -81,25 +76,25 @@ export const POST = route(async (req: Request) => {
   });
   if (!course) throw notFound('Course not found');
 
-  const alreadyDone = await prisma.userCourseProgress.findUnique({
-    where: { userId_courseId: { userId: user.id, courseId: course.id } },
-    select: { id: true },
-  });
-  // Idempotent: completing twice must not award twice.
-  if (alreadyDone) return NextResponse.json({ ok: true, ...(await readProgress(user.id)) });
-
   const materialIds = course.materials.map((m) => m.id);
-  if (materialIds.length > 0) {
-    const done = await prisma.userMaterialProgress.count({
+
+  // Check and write under the learner's lock (taken by ensureProfile), so a lesson
+  // un-ticked a moment ago cannot slip past and two completions cannot both pay.
+  await prisma.$transaction(async (tx) => {
+    await ensureProfile(tx, user.id);
+    const alreadyDone = await tx.userCourseProgress.findUnique({
+      where: { userId_courseId: { userId: user.id, courseId: course.id } },
+      select: { id: true },
+    });
+    // Idempotent: completing twice must not award twice.
+    if (alreadyDone) return;
+    if (materialIds.length === 0) throw badRequest('This course has no material to finish yet.');
+    const done = await tx.userMaterialProgress.count({
       where: { userId: user.id, materialId: { in: materialIds } },
     });
     if (done < materialIds.length) {
       throw badRequest('Finish every material in this course first.');
     }
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await ensureProfile(tx, user.id);
     await tx.userCourseProgress.create({ data: { userId: user.id, courseId: course.id } });
     await applyActivity(tx, user.id, {
       action: 'course.completed',

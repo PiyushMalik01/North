@@ -4,11 +4,11 @@ import { AdminSidebar } from '@/components/admin/AdminSidebar';
 import { Toaster } from '@/components/ui/sonner';
 
 export const metadata = {
-  title: 'admin — North',
+  title: 'admin - North',
   description: 'Monitor and control the North platform.',
 };
 
-// Always run the auth gate on the server — never statically serve admin.
+// Always run the auth gate on the server - never statically serve admin.
 export const dynamic = 'force-dynamic';
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

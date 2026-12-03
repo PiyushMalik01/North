@@ -50,7 +50,7 @@
   --pop-pink:    #EC4899;   /* huddle / social */
   --pop-cyan:    #22D3EE;   /* field / career */
 
-  /* soft tints (12%) — card fills, chips, glows */
+  /* soft tints (12%) - card fills, chips, glows */
   --pop-blue-soft:   rgba(59, 130, 246, 0.14);
   --pop-gold-soft:   rgba(239, 192, 40, 0.14);
   --pop-green-soft:  rgba(34, 197, 94, 0.14);
@@ -73,7 +73,7 @@
   /* ── polar scene (nest background) ── */
   --scene-bg:            #141417;  /* chrome black */
   --scene-ice:           #F1FAEE;  /* frost white */
-  --scene-card:          rgba(255, 255, 255, 0.06);  /* frosted glass — lighter than chrome */
+  --scene-card:          rgba(255, 255, 255, 0.06);  /* frosted glass - lighter than chrome */
   --scene-card-border:   rgba(255, 255, 255, 0.12);
   --scene-card-blur:     blur(16px) saturate(140%);
   --scene-card-highlight: rgba(255, 255, 255, 0.22); /* light catching the top edge */
@@ -151,7 +151,7 @@
   --skill-completed:     #16A34A;
   --skill-in-progress:   #D4A017;
 
-  /* ── pop palette (light) — slightly deeper for contrast on white ── */
+  /* ── pop palette (light) - slightly deeper for contrast on white ── */
   --pop-blue:    #2563EB;
   --pop-gold:    #E5A500;
   --pop-green:   #16A34A;
@@ -179,7 +179,7 @@
   --nav-active-fg:       #18181B;
   --nav-idle-fg:         #71717A;
 
-  /* ── polar scene (nest background) — inverted ── */
+  /* ── polar scene (nest background) - inverted ── */
   --scene-bg:            #F1FAEE;  /* frost white */
   --scene-ice:           #212529;  /* coal black */
   --scene-card:          rgba(255, 255, 255, 0.55);  /* frosted glass panel */
@@ -405,14 +405,14 @@ html:not([style*="--disable-transitions"]) textarea {
   corner-shape: superellipse(3);
 }
 
-/* Solid floating panel — the reference silhouette: a rounded solid surface that
+/* Solid floating panel - the reference silhouette: a rounded solid surface that
    lifts off the darker canvas. This is the primary card/region surface. */
 .panel {
   background: var(--app-panel);
   border: 1px solid var(--app-sidebar-border);
 }
 
-/* Frosty glass card — kept for ambient/overlay surfaces */
+/* Frosty glass card - kept for ambient/overlay surfaces */
 .app-card {
   background: var(--scene-card);
   border: 1px solid var(--scene-card-border);
@@ -468,7 +468,7 @@ html:not([style*="--disable-transitions"]) textarea {
 }
 
 /* ──────────────────────────────────────────────────────────────────────────
-   .napp — the internal app world. A self-contained warm-cream palette adapted
+   .napp - the internal app world. A self-contained warm-cream palette adapted
    from the reference dashboards, independent of the global dark/light theme so
    the internal product always reads as the playful, colorful reference look.
    ────────────────────────────────────────────────────────────────────────── */
@@ -492,7 +492,7 @@ html:not([style*="--disable-transitions"]) textarea {
   --active:    #1B1917;
   --active-fg: #FFFFFF;
 
-  /* pop pastels — the exact reference hues */
+  /* pop pastels - the exact reference hues */
   --c-yellow: #F6D869;  --c-yellow-d: #E7C84C;
   --c-pink:   #F5B8DA;  --c-pink-d:   #E19DC3;
   --c-green:  #9BAB64;  --c-green-d:  #808E53;

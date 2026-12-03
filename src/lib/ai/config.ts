@@ -1,6 +1,6 @@
+import { badRequest } from '@/lib/api/errors';
 import { prisma } from '@/lib/prisma';
 import { decrypt, encrypt, isEncryptionConfigured } from '@/lib/crypto/secrets';
-import { NOR_SYSTEM_PROMPT } from '@/lib/ai/nor-system-prompt';
 
 /**
  * AI connection config lives in the `AIConfig` table as a single `singleton`
@@ -12,8 +12,8 @@ import { NOR_SYSTEM_PROMPT } from '@/lib/ai/nor-system-prompt';
  */
 
 const SINGLETON_ID = 'singleton';
-export const DEFAULT_MODEL = 'gpt-4o-mini';
-export const DEFAULT_TEMPERATURE = 0.7;
+const DEFAULT_MODEL = 'gpt-4o-mini';
+const DEFAULT_TEMPERATURE = 0.7;
 
 /** Models the server will actually accept. An arbitrary string used to be
  *  writable straight through to the provider. */
@@ -46,7 +46,6 @@ export interface AIConnectionConfig {
   chatgptExpiresAt: Date | null;
   model: string;
   temperature: number;
-  systemPrompt: string;
 }
 
 const FALLBACK: AIConnectionConfig = {
@@ -59,7 +58,6 @@ const FALLBACK: AIConnectionConfig = {
   chatgptExpiresAt: null,
   model: DEFAULT_MODEL,
   temperature: DEFAULT_TEMPERATURE,
-  systemPrompt: NOR_SYSTEM_PROMPT,
 };
 
 type WritablePatch = Partial<{
@@ -71,12 +69,11 @@ type WritablePatch = Partial<{
   chatgptExpiresAt: Date | null;
   model: string;
   temperature: number;
-  systemPrompt: string | null;
 }>;
 
 /**
  * A key supplied by the environment. `.env.example` has always documented
- * `OPENAI_API_KEY`, but nothing read it — the only way to configure AI was
+ * `OPENAI_API_KEY`, but nothing read it - the only way to configure AI was
  * through the admin UI, which is unavailable during a fresh deploy. The
  * database always wins when both are present.
  */
@@ -115,7 +112,6 @@ async function readConfig(): Promise<AIConnectionConfig> {
     chatgptExpiresAt: row.chatgptExpiresAt,
     model: row.model,
     temperature: row.temperature,
-    systemPrompt: row.systemPrompt?.trim() || NOR_SYSTEM_PROMPT,
   };
 }
 
@@ -127,7 +123,7 @@ async function writeConfig(patch: WritablePatch): Promise<void> {
   });
 }
 
-/** Server-only. Returns decrypted credentials — never send this to a client. */
+/** Server-only. Returns decrypted credentials - never send this to a client. */
 export async function getAIConfig(): Promise<Readonly<AIConnectionConfig>> {
   return readConfig();
 }
@@ -179,33 +175,28 @@ export async function clearChatGPTConnection(): Promise<void> {
 export async function setGenerationSettings(patch: {
   model?: string;
   temperature?: number;
-  systemPrompt?: string | null;
 }): Promise<void> {
   const update: WritablePatch = {};
   if (patch.model !== undefined) {
-    if (!isAllowedModel(patch.model)) throw new Error(`Unsupported model: ${patch.model}`);
+    if (!isAllowedModel(patch.model)) throw badRequest(`Unsupported model: ${patch.model}`);
     update.model = patch.model;
   }
   if (patch.temperature !== undefined) {
     if (!Number.isFinite(patch.temperature) || patch.temperature < 0 || patch.temperature > 2) {
-      throw new Error('temperature must be between 0 and 2');
+      throw badRequest('temperature must be between 0 and 2');
     }
     update.temperature = patch.temperature;
-  }
-  if (patch.systemPrompt !== undefined) {
-    update.systemPrompt = patch.systemPrompt?.trim() ? patch.systemPrompt.trim() : null;
   }
   if (Object.keys(update).length > 0) await writeConfig(update);
 }
 
 export interface ConnectionStatus {
   oauth: { connected: boolean; accountId: string | null; expiresAt: string | null };
-  /** `hint` is the last four characters only — enough to tell two keys apart,
+  /** `hint` is the last four characters only - enough to tell two keys apart,
    *  not enough to be useful on its own. Admin-only, like the rest of this. */
   apiKey: { connected: boolean; hint: string | null; source: KeySource };
   model: string;
   temperature: number;
-  systemPrompt: string;
   allowedModels: readonly string[];
   encryptionConfigured: boolean;
 }
@@ -225,15 +216,20 @@ export async function getConnectionStatus(): Promise<ConnectionStatus> {
     },
     model: cfg.model,
     temperature: cfg.temperature,
-    systemPrompt: cfg.systemPrompt,
     allowedModels: ALLOWED_MODELS,
     encryptionConfigured: isEncryptionConfigured(),
   };
 }
 
-export async function getActiveProvider(): Promise<'openai' | 'chatgpt' | null> {
-  const cfg = await readConfig();
+/** Which provider a config row selects: an API key wins over a ChatGPT login. */
+export function providerFor(
+  cfg: Pick<AIConnectionConfig, 'openaiApiKey' | 'chatgptAccessToken'>
+): 'openai' | 'chatgpt' | null {
   if (cfg.openaiApiKey) return 'openai';
   if (cfg.chatgptAccessToken) return 'chatgpt';
   return null;
+}
+
+export async function getActiveProvider(): Promise<'openai' | 'chatgpt' | null> {
+  return providerFor(await readConfig());
 }

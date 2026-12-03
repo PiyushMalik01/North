@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback, useRef, useState } from 'react';
+import { readSSE } from '@/lib/utils/parseSSE';
 
-export interface NorMessage {
+interface NorMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
@@ -79,42 +80,17 @@ export function useNorChat() {
           return;
         }
 
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
         let reply = '';
-
-        for (;;) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          // The last element may be a partial line; keep it for the next chunk.
-          buffer = lines.pop() ?? '';
-
-          for (const line of lines) {
-            if (!line.startsWith('data: ')) continue;
-            const payload = line.slice(6).trim();
-            if (payload === '[DONE]') continue;
-
-            try {
-              const parsed = JSON.parse(payload) as { content?: string; error?: string };
-              if (parsed.error) {
-                setFault('failed');
-                continue;
-              }
-              if (parsed.content) {
-                reply += parsed.content;
-                setMessages((prev) =>
-                  prev.map((m) => (m.id === replyId ? { ...m, content: reply } : m))
-                );
-              }
-            } catch {
-              // A malformed frame is not worth killing the stream over.
-            }
+        await readSSE(res.body, (frame) => {
+          if (frame.error) {
+            setFault('failed');
+            return;
           }
-        }
+          if (frame.content) {
+            reply += frame.content;
+            setMessages((prev) => prev.map((m) => (m.id === replyId ? { ...m, content: reply } : m)));
+          }
+        });
 
         // An empty reply would render as a blank bubble that never resolves.
         if (!reply.trim()) {
@@ -122,13 +98,19 @@ export function useNorChat() {
           setFault('failed');
         }
       } catch (err) {
-        if ((err as Error)?.name !== 'AbortError') {
+        if ((err as Error)?.name === 'AbortError') {
+          // Stopped before any text arrived: no blank bubble.
+          setMessages((prev) => prev.filter((m) => m.id !== replyId || m.content));
+        } else {
           setMessages((prev) => prev.filter((m) => m.id !== replyId));
           setFault('failed');
         }
       } finally {
-        abortRef.current = null;
-        setStreaming(false);
+        // A newer send may have taken over after stop(); leave its state alone.
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+          setStreaming(false);
+        }
       }
     },
     [messages, streaming]

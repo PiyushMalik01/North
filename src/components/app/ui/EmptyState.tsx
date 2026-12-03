@@ -6,15 +6,18 @@ import { INK, PASTEL, type PastelKey } from './palette';
 interface EmptyStateProps {
   icon?: LucideIcon;
   hue?: PastelKey;
-  /** What is not here — stated plainly, never "No data". */
+  /** What is not here - stated plainly, never "No data". */
   title: string;
   /** Why it is empty and what to do about it. */
   body: string;
-  action?: { label: string; href: string };
+  action?: { label: string; href: string } | { label: string; onClick: () => void };
   /** `page` fills a whole zone, `inline` sits inside a card. */
   size?: 'page' | 'inline';
   className?: string;
 }
+
+const ACTION = 'mt-5 rounded-full px-5 py-2.5 text-[13px] font-bold transition-transform hover:scale-[1.03]';
+const ACTION_STYLE = { background: 'var(--active)', color: 'var(--active-fg)' };
 
 /**
  * The standard nothing-here state. Every list in the app has one, because a
@@ -51,13 +54,15 @@ export function EmptyState({
       <p className="text-[16px] font-bold text-[var(--ink)]">{title}</p>
       <p className="mt-1.5 max-w-[42ch] text-[13px] leading-[1.55] text-[var(--ink-2)]">{body}</p>
       {action && (
-        <Link
-          href={action.href}
-          className="mt-5 rounded-full px-5 py-2.5 text-[13px] font-bold transition-transform hover:scale-[1.03]"
-          style={{ background: 'var(--active)', color: 'var(--active-fg)' }}
-        >
-          {action.label}
-        </Link>
+        'href' in action ? (
+          <Link href={action.href} className={ACTION} style={ACTION_STYLE}>
+            {action.label}
+          </Link>
+        ) : (
+          <button type="button" onClick={action.onClick} className={ACTION} style={ACTION_STYLE}>
+            {action.label}
+          </button>
+        )
       )}
     </div>
   );

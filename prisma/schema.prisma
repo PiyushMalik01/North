@@ -34,31 +34,53 @@ model User {
   college String?
   year    Int?
 
+  /// Community standing. Only ever written inside the transaction of the vote, award or report decision that changes it.
+  socialPoints Int @default(0)
+
   accounts Account[]
   sessions Session[]
 
-  profile       UserProfile?
-  skillProgress UserSkillProgress[]
-  assessments   AssessmentResult[]
-  quests        UserQuest[]
-  activityLog   ActivityLog[]
+  profile          UserProfile?
+  skillProgress    UserSkillProgress[]
+  assessments      AssessmentResult[]
+  attempts         AssessmentAttempt[]
+  reviewedSections AttemptSection[]    @relation("sectionReviewer")
+  codeSubmissions  CodeSubmission[]
+  quests           UserQuest[]
+  activityLog      ActivityLog[]
 
   // huddle
-  memberships  Membership[]
-  posts        Post[]
-  comments     Comment[]
-  postVotes    PostVote[]
-  commentVotes CommentVote[]
-  threads      ThreadParticipant[]
-  messages     Message[]
+  memberships      Membership[]
+  posts            Post[]
+  comments         Comment[]
+  postVotes        PostVote[]
+  commentVotes     CommentVote[]
+  threads          ThreadParticipant[]
+  messages         Message[]
+  ownedCommunities Community[]         @relation("communityOwner")
+  ownedThreads     Thread[]            @relation("threadOwner")
+  awardsGiven      Award[]             @relation("awardGiver")
+  awardsReceived   Award[]             @relation("awardReceiver")
+  blocking         UserBlock[]         @relation("blocker")
+  blockedBy        UserBlock[]         @relation("blocked")
 
   // moderation
   reportsFiled    Report[] @relation("reporter")
   reportsResolved Report[] @relation("resolver")
 
   // content progress (CMS-driven learning)
-  materialProgress UserMaterialProgress[]
-  courseProgress   UserCourseProgress[]
+  materialProgress   UserMaterialProgress[]
+  contentProgress    UserContentProgress[]
+  checkpointAnswers  CheckpointAnswer[]
+  lessonFeedback     LessonFeedback[]
+  lessonExplanations LessonExplanation[]
+  courseProgress     UserCourseProgress[]
+
+  // play layer
+  playPrompts         PlayPrompt[]
+  stackDeals          StackDeal[]
+  dailyPuzzleAttempts DailyPuzzleAttempt[]
+  nodeMemories        NodeMemory[]
 
   // proof-based xp
   submissions         Submission[] @relation("submitter")
@@ -184,11 +206,39 @@ model UserProfile {
   /// nobody appears in public standings without choosing to.
   leaderboardOptIn Boolean @default(false)
 
+  /// Personal details, all optional and set from Settings.
+  location    String?
+  /// One of woman, man, non_binary, self_described, prefer_not_to_say.
+  gender      String?
+  pronouns    String?
+  /// Field of study.
+  branch      String?
+  /// Avatar choices (a later pull request fills this).
+  avatar      Json?
+  /// Hours the student can give per week, 1 to 80 (CHECK in the migration).
+  weeklyHours Int?
+  /// Ordered skill node ids of a saved custom track (a later pull request).
+  track       String[] @default([])
+  /// Triples every play answer window. Snapshotted onto a prompt when it opens.
+  calmMode    Boolean  @default(false)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
 
 // ─── Skill Trees ──────────────────────────────────────────
+
+/// What a tree teaches. A subject tree is a college course of study; it uses the
+/// same nodes, prerequisites and progress as a skill tree.
+enum TreeKind {
+  SKILL
+  SUBJECT
+}
+
+enum TreeOwner {
+  PLATFORM
+  COLLEGE
+}
 
 model SkillTree {
   id          String @id @default(cuid())
@@ -198,10 +248,37 @@ model SkillTree {
   category    String
   sortOrder   Int    @default(0)
 
+  kind      TreeKind  @default(SKILL)
+  ownerType TreeOwner @default(PLATFORM)
+  /// Set when `ownerType` is COLLEGE. A plain column until colleges have a table.
+  collegeId String?
+  /// Unpublished trees are visible to admins only.
+  published Boolean   @default(true)
+
+  nodes    SkillNode[]
+  branches SkillBranch[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// A named group of nodes inside one tree, for example "Backend & Data".
+model SkillBranch {
+  id          String @id @default(cuid())
+  slug        String
+  name        String
+  description String
+  sortOrder   Int    @default(0)
+
+  treeId String
+  tree   SkillTree @relation(fields: [treeId], references: [id], onDelete: Cascade)
+
   nodes SkillNode[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([treeId, slug])
 }
 
 enum Difficulty {
@@ -220,20 +297,52 @@ model SkillNode {
   topics         String[]
   sortOrder      Int        @default(0)
 
+  /// Why this skill matters at this point in the path.
+  whyNow      String?
+  /// Awarded once, when the node is completed. Decided here, never by a client.
+  xp          Int       @default(100)
+  /// Score, in percent, an assessment needs before the node counts as done.
+  passPercent Int       @default(70)
+  /// The practice brief: title, brief, bullets, optional starter files.
+  exercise    Json?
+  /// A retired node is hidden everywhere but keeps its rows, because deleting
+  /// it would cascade into assessments and results.
+  retiredAt   DateTime?
+
   treeId String
   tree   SkillTree @relation(fields: [treeId], references: [id], onDelete: Cascade)
+
+  branchId String?
+  branch   SkillBranch? @relation(fields: [branchId], references: [id], onDelete: SetNull)
 
   prerequisites SkillPrerequisite[] @relation("skill")
   dependents    SkillPrerequisite[] @relation("prerequisite")
 
   progress    UserSkillProgress[]
   assessments Assessment[]
+  questions   Question[]
   content     LearningContent[]
+  courses     SkillNodeCourse[]
+  memories    NodeMemory[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@unique([treeId, slug])
+  @@index([branchId])
+}
+
+/// A catalog course that teaches a node. Many to many, ordered per node.
+model SkillNodeCourse {
+  nodeId    String
+  courseId  String
+  sortOrder Int    @default(0)
+
+  node   SkillNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  course Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@id([nodeId, courseId])
+  @@index([courseId])
 }
 
 model SkillPrerequisite {
@@ -271,6 +380,12 @@ model UserSkillProgress {
   completedAt     DateTime?
   lastPracticedAt DateTime?
 
+  /// Level the student says they are at, before any placement test.
+  claimedLevel   Difficulty?
+  /// Score from the placement test for this skill.
+  placementScore Int?
+  placedAt       DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -284,6 +399,21 @@ enum AssessmentType {
   CODING
   REASONING
   QUIZ
+  /// The mixed-section test that proves a skill node
+  SKILL
+}
+
+enum AssessmentSectionKind {
+  QUIZ
+  RAPID_FIRE
+  REASONING
+  CODING
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  PENDING_REVIEW
+  GRADED
 }
 
 model Assessment {
@@ -298,7 +428,9 @@ model Assessment {
   timeLimit  Int?
   points     Int        @default(100)
 
-  results AssessmentResult[]
+  results  AssessmentResult[]
+  sections AssessmentSection[]
+  attempts AssessmentAttempt[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -324,23 +456,129 @@ model AssessmentResult {
   @@index([assessmentId])
 }
 
+/// One item in a skill's question bank. QUIZ and RAPID_FIRE are multiple choice;
+/// REASONING is an open prompt scored against `rubric`. The answer and rubric never leave the server before grading.
+model Question {
+  id          String                @id @default(cuid())
+  /// Stable authoring key, so the seed can re-run
+  key         String                @unique
+  skillId     String
+  skill       SkillNode             @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  kind        AssessmentSectionKind
+  prompt      String                @db.Text
+  /// Empty for REASONING
+  options     String[]
+  /// Null for REASONING
+  answerIndex Int?
+  explanation String?               @db.Text
+  /// Empty for multiple choice
+  rubric      String[]
+  retiredAt   DateTime?
+  /// Practice-only: served in play before the node is passed, never in a test or placement.
+  practice    Boolean               @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([skillId, kind])
+}
+
+/// How one part of an assessment is composed and how much it counts.
+model AssessmentSection {
+  id            String                @id @default(cuid())
+  assessmentId  String
+  assessment    Assessment            @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  kind          AssessmentSectionKind
+  sortOrder     Int                   @default(0)
+  /// Relative weight: a test scores the sections it was dealt as a weighted average
+  weight        Int
+  questionCount Int
+  timeLimitSec  Int?
+
+  @@unique([assessmentId, kind])
+}
+
+/// One sitting. Questions are drawn when it starts and fixed for the attempt.
+model AssessmentAttempt {
+  id           String        @id @default(cuid())
+  userId       String
+  assessmentId String
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assessment   Assessment    @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
+  status       AttemptStatus @default(IN_PROGRESS)
+  startedAt    DateTime      @default(now())
+  submittedAt  DateTime?
+  gradedAt     DateTime?
+  scorePercent Int?
+  passed       Boolean?
+  xpAwarded    Int           @default(0)
+
+  sections AttemptSection[]
+
+  @@index([userId, assessmentId])
+  @@index([status])
+}
+
+model AttemptSection {
+  id           String                @id @default(cuid())
+  attemptId    String
+  attempt      AssessmentAttempt     @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  kind         AssessmentSectionKind
+  /// The questions served, in order
+  questionIds  String[]
+  /// Chosen option indexes, or the reasoning text
+  answers      Json?
+  /// Set when the learner opens the section. A timed section counts from here.
+  startedAt    DateTime?
+  submittedAt  DateTime?
+  score        Int?
+  maxScore     Int
+  feedback     String?               @db.Text
+  /// The AI grader's confidence, 0 to 1
+  confidence   Float?
+  needsReview  Boolean               @default(false)
+  reviewedById String?
+  reviewedBy   User?                 @relation("sectionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+
+  @@unique([attemptId, kind])
+  @@index([needsReview])
+}
+
+/// A passing code submission, kept to compare later submissions against (first plagiarism signal).
+model CodeSubmission {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challengeId String
+  source      String   @db.Text
+  /// Hashed token shingles
+  fingerprint Int[]
+  /// Highest overlap with an earlier pass by someone else, 0 to 1
+  similarity  Float?
+  /// That earlier submission's id (plain column, no relation)
+  similarToId String?
+  /// Null for rows written before history was kept; their language was not recorded
+  language    String?
+  /// Every row before history was kept is a pass
+  passed      Boolean  @default(true)
+  passedCount Int?
+  total       Int?
+  /// Time from opening to submitting, measured on the server (a later pull request writes it).
+  elapsedMs   Int?
+  createdAt   DateTime @default(now())
+
+  @@index([challengeId])
+  @@index([userId])
+  @@index([userId, challengeId, createdAt])
+}
+
 // ─── Quests / Gamification ────────────────────────────────
 
 enum QuestType {
   SKILL
   RECALL
   CHALLENGE
-}
-
-enum QuestVerification {
-  AUTO
-  EVIDENCE
-}
-
-enum QuestPeriod {
-  DAILY
-  WEEKLY
-  ONCE
 }
 
 enum QuestStatus {
@@ -360,20 +598,9 @@ model Quest {
   reward      Int
   deadline    DateTime?
 
-  /// AUTO: completed from events the server records itself. EVIDENCE: a reviewer approves submitted proof.
-  verification QuestVerification @default(AUTO)
-  period       QuestPeriod       @default(ONCE)
-  /// AUTO only: { "action": "material.completed", "count": 1 } counted over the period.
-  rule         Json?
-  /// EVIDENCE only: what proof to submit, shown on the form.
-  evidenceHint String?
-  active       Boolean           @default(true)
-  sortOrder    Int               @default(0)
-
   createdAt DateTime @default(now())
 
-  userQuests  UserQuest[]
-  submissions Submission[]
+  userQuests UserQuest[]
 }
 
 model UserQuest {
@@ -386,15 +613,11 @@ model UserQuest {
 
   status      QuestStatus @default(ACTIVE)
   completedAt DateTime?
-  /// "d:2026-11-10", "w:2026-W46" or "once": one claim per quest per period.
-  periodKey   String      @default("once")
-  claimedAt   DateTime?
-  xpAwarded   Int         @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([userId, questId, periodKey])
+  @@unique([userId, questId])
   @@index([questId])
 }
 
@@ -419,8 +642,137 @@ model LearningContent {
   rating   Float   @default(0)
   duration String?
 
+  /// Stable authoring key within a node, so the seed can be re-run.
+  key       String?
+  /// Where the material comes from, shown beside it ("MDN", "react.dev").
+  source    String?
+  minutes   Int     @default(10)
+  sortOrder Int     @default(0)
+
+  /// Who wrote it. Shown to students as a label.
+  origin        ContentOrigin @default(CURATED)
+  /// A DRAFT is invisible to students and never counts toward a node.
+  status        ContentStatus @default(PUBLISHED)
+  /// The "say it in your own words" prompt, and the answer it is judged against.
+  explainPrompt String?       @db.Text
+  modelAnswer   String?       @db.Text
+  reviewedAt    DateTime?
+
+  progress     UserContentProgress[]
+  checkpoint   LessonCheckpoint?
+  feedback     LessonFeedback[]
+  explanations LessonExplanation[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@unique([skillId, key])
+  @@index([skillId, sortOrder])
+  @@index([skillId, status])
+}
+
+enum ContentOrigin {
+  CURATED
+  NORTH
+  AI
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// One multiple-choice check at the end of a lesson.
+model LessonCheckpoint {
+  id          String          @id @default(cuid())
+  contentId   String          @unique
+  content     LearningContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  prompt      String          @db.Text
+  options     String[]
+  answerIndex Int
+  explanation String?         @db.Text
+
+  answers CheckpointAnswer[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+/// Only a learner's first answer is stored; it decides XP.
+model CheckpointAnswer {
+  id           String           @id @default(cuid())
+  userId       String
+  checkpointId String
+  user         User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  checkpoint   LessonCheckpoint @relation(fields: [checkpointId], references: [id], onDelete: Cascade)
+  chosenIndex  Int
+  correct      Boolean
+  createdAt    DateTime         @default(now())
+
+  @@unique([userId, checkpointId])
+  @@index([checkpointId])
+}
+
+model LessonFeedback {
+  id        String          @id @default(cuid())
+  userId    String
+  contentId String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   LearningContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  helpful   Boolean
+  reason    String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, contentId])
+  @@index([contentId])
+}
+
+/// A learner's own-words explanation. The latest attempt overwrites the last.
+model LessonExplanation {
+  id        String          @id @default(cuid())
+  userId    String
+  contentId String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content   LearningContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  text      String          @db.Text
+  gotIt     Boolean
+  xpAwarded Boolean         @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, contentId])
+  @@index([contentId])
+}
+
+/// One row per lesson a learner has finished. Finishing every lesson of a node
+/// clears it as a prerequisite; it does not mark the node done.
+model UserContentProgress {
+  id        String @id @default(cuid())
+  userId    String
+  contentId String
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content LearningContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+
+  completedAt DateTime @default(now())
+
+  @@unique([userId, contentId])
+  @@index([contentId])
+}
+
+// ─── Rate limiting ────────────────────────────────────────
+
+/// One row per limited key holding the count for its current window.
+/// Written only by `src/lib/api/rate-limit.ts`.
+model RateLimitWindow {
+  key     String   @id
+  count   Int
+  resetAt DateTime
+
+  @@index([resetAt])
 }
 
 // ─── Activity Log ─────────────────────────────────────────
@@ -450,8 +802,15 @@ model Community {
   description String
   createdAt   DateTime @default(now())
 
+  ownerId String?
+  owner   User?   @relation("communityOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  /// A label copied from the creator's profile. Not a gate until colleges are verified.
+  college String?
+
   members Membership[]
   posts   Post[]
+
+  @@index([ownerId])
 }
 
 model Membership {
@@ -486,6 +845,7 @@ model Post {
   comments Comment[]
   votes    PostVote[]
   reports  Report[]
+  awards   Award[]
 
   @@index([communityId, createdAt])
   @@index([createdAt])
@@ -514,6 +874,7 @@ model Comment {
 
   votes   CommentVote[]
   reports Report[]
+  awards  Award[]
 
   @@index([postId, createdAt])
   @@index([authorId])
@@ -579,8 +940,9 @@ model Report {
   post    Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
   comment Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
 
-  reporterId String
-  reporter   User   @relation("reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  /// Null means the automatic first pass filed it.
+  reporterId String?
+  reporter   User?   @relation("reporter", fields: [reporterId], references: [id], onDelete: Cascade)
 
   reason ReportReason
   note   String?
@@ -612,6 +974,9 @@ model Thread {
   createdAt     DateTime   @default(now())
   lastMessageAt DateTime   @default(now())
 
+  ownerId String?
+  owner   User?   @relation("threadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+
   participants ThreadParticipant[]
   messages     Message[]
 
@@ -628,6 +993,8 @@ model ThreadParticipant {
 
   lastReadMessageId String?
   joinedAt          DateTime @default(now())
+  /// A hub's progress board shows this member's numbers only when true.
+  sharesProgress    Boolean  @default(false)
 
   @@unique([threadId, userId])
   @@index([userId])
@@ -642,7 +1009,7 @@ model Message {
   sender User   @relation(fields: [senderId], references: [id], onDelete: Cascade)
 
   body      String   @db.Text
-  clientId  String? // optimistic-send dedupe
+  clientId  String? // optimistic-send dedupe, unique per thread and sender in SQL
   createdAt DateTime @default(now())
 
   @@index([threadId, createdAt])
@@ -699,6 +1066,7 @@ model Course {
 
   modules       CourseModule[]
   skills        CourseSkill[]
+  nodes         SkillNodeCourse[]
   prerequisites CoursePrerequisite[] @relation("course")
   dependents    CoursePrerequisite[] @relation("prerequisite")
 
@@ -993,8 +1361,6 @@ model AcademicResource {
 // is written to ActivityLog with this submission's id as its proof.
 
 enum SubmissionCategory {
-  /// Proof for an EVIDENCE quest (questId set).
-  QUEST
   /// A shipped project or demo.
   PROJECT
   /// A merged pull request to someone else's open-source repository.
@@ -1012,14 +1378,10 @@ enum SubmissionStatus {
 }
 
 model Submission {
-  id        String             @id @default(cuid())
-  userId    String
-  user      User               @relation("submitter", fields: [userId], references: [id], onDelete: Cascade)
-  category  SubmissionCategory
-  questId   String?
-  quest     Quest?             @relation(fields: [questId], references: [id], onDelete: SetNull)
-  /// Period the proof counts for, matching UserQuest.periodKey. Null outside quests.
-  periodKey String?
+  id       String             @id @default(cuid())
+  userId   String
+  user     User               @relation("submitter", fields: [userId], references: [id], onDelete: Cascade)
+  category SubmissionCategory
 
   title       String
   url         String
@@ -1039,5 +1401,156 @@ model Submission {
 
   @@index([status, createdAt])
   @@index([userId, createdAt])
-  @@index([questId])
+}
+
+// ─── Huddle: awards and blocks ────────────────────────────
+
+enum AwardKind {
+  HELPFUL
+  CLEAR
+  KIND
+}
+
+/// SQL-only constraints: exactly one target, no self award, one award per giver per target.
+model Award {
+  id         String @id @default(cuid())
+  giverId    String
+  receiverId String
+  giver      User   @relation("awardGiver", fields: [giverId], references: [id], onDelete: Cascade)
+  receiver   User   @relation("awardReceiver", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  postId    String?
+  commentId String?
+  post      Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment   Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  kind      AwardKind
+  createdAt DateTime  @default(now())
+
+  @@index([receiverId])
+  @@index([giverId, createdAt])
+  @@index([postId])
+  @@index([commentId])
+}
+
+model UserBlock {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  blocker   User     @relation("blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([blockerId, blockedId])
+  @@index([blockedId])
+}
+
+// ─── Play layer ─────────────────────────────────────────────
+
+enum PlayKind {
+  QUIZ
+  ECHO
+  PREDICT
+  BUG_HUNT
+  PARSONS
+  WAIT_FOR_IT
+  SWIPE_SORT
+  EVENT_LOOP
+  BIG_O
+  REGEX
+}
+
+/// One card shown to one learner. The answer key is stored before anything is shown.
+model PlayPrompt {
+  id         String     @id @default(cuid())
+  userId     String
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind       PlayKind
+  /// A Question.id for QUIZ and ECHO, an authored item key for the rest.
+  ref        String
+  variant    Int
+  /// Plain column: the node a card practises, for weighting and the recap.
+  skillId    String?
+  dealId     String?
+  deal       StackDeal? @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  position   Int?
+  /// The IST play day.
+  day        DateTime   @db.Date
+  /// What the client may see.
+  payload    Json
+  /// Server-only key.
+  answer     Json
+  issuedAt   DateTime?
+  windowMs   Int?
+  calm       Boolean    @default(false)
+  answeredAt DateTime?
+  response   Json?
+  correct    Boolean?
+  late       Boolean?
+  xpAwarded  Int        @default(0)
+  createdAt  DateTime   @default(now())
+
+  @@index([userId, day])
+  @@index([dealId, position])
+}
+
+/// The day's Stack: one per learner per play day.
+model StackDeal {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day        DateTime     @db.Date
+  finishedAt DateTime?
+  createdAt  DateTime     @default(now())
+  prompts    PlayPrompt[]
+
+  @@unique([userId, day])
+}
+
+model DailyPuzzle {
+  id       String               @id @default(cuid())
+  kind     PlayKind
+  day      DateTime             @db.Date
+  number   Int
+  ref      String
+  attempts DailyPuzzleAttempt[]
+
+  @@unique([kind, day])
+}
+
+model DailyPuzzleAttempt {
+  id         String      @id @default(cuid())
+  puzzleId   String
+  puzzle     DailyPuzzle @relation(fields: [puzzleId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  variant    Int
+  guesses    Json
+  tries      Int         @default(0)
+  solved     Boolean     @default(false)
+  finishedAt DateTime?
+  xpAwarded  Int         @default(0)
+  createdAt  DateTime    @default(now())
+
+  @@unique([puzzleId, userId])
+}
+
+/// Spaced recall for a passed node (Echo).
+model NodeMemory {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillId         String
+  skill           SkillNode @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  box             Int       @default(0)
+  dueAt           DateTime
+  lapses          Int       @default(0)
+  lastRecalledAt  DateTime?
+  /// The dueAt a 48 hour lapse was already counted for.
+  lapseCountedFor DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([userId, skillId])
+  @@index([userId, dueAt])
 }

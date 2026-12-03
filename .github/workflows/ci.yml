@@ -1,9 +1,7 @@
-# NOTE: The following repository secrets must be configured in GitHub →
-# Settings → Secrets and variables → Actions before this workflow will
-# succeed on environments that require them:
-#   - DATABASE_URL
-#   - DIRECT_URL
-#   - AUTH_SECRET
+# CI never talks to a real database.
+# Migrations are applied to a throwaway Postgres container, which also proves
+# the whole migration history applies cleanly from an empty database.
+# No repository secrets are required.
 
 name: CI
 
@@ -15,10 +13,40 @@ on:
     branches:
       - main
 
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   verify:
     name: Verify
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: north
+          POSTGRES_PASSWORD: north
+          POSTGRES_DB: north_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U north -d north_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://north:north@localhost:5432/north_ci
+      DIRECT_URL: postgresql://north:north@localhost:5432/north_ci
+      # Not a secret: a fixed value so the build and tests can sign sessions.
+      AUTH_SECRET: ci-only-placeholder-secret-not-used-anywhere-real
 
     steps:
       - name: Checkout repository
@@ -33,32 +61,139 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Validate Prisma schema
+        run: npx prisma validate
+
       - name: Lint
         run: npm run lint
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DIRECT_URL: ${{ secrets.DIRECT_URL }}
-          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
 
       - name: Type-check
         run: npx tsc --noEmit
-        env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DIRECT_URL: ${{ secrets.DIRECT_URL }}
-          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
 
-      - name: Test (if present)
-        run: npm run test --if-present
+      - name: Apply migrations to the CI database
+        run: npx prisma migrate deploy
+
+      - name: Test
+        run: npm test
+
+      # Route handlers, guards and the XP writer against the container above.
+      - name: Database tests
+        run: npm run test:db
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DIRECT_URL: ${{ secrets.DIRECT_URL }}
-          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          TEST_DATABASE_URL: postgresql://north:north@localhost:5432/north_ci
 
       # build:no-migrate on purpose: `npm run build` runs `prisma migrate deploy`,
       # and the database is shared, so every PR would apply its migrations to it.
       - name: Build
         run: npm run build:no-migrate
+
+  # The real app in a real browser, against a seeded throwaway database.
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16
         env:
-          DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          DIRECT_URL: ${{ secrets.DIRECT_URL }}
-          AUTH_SECRET: ${{ secrets.AUTH_SECRET }}
+          POSTGRES_USER: north
+          POSTGRES_PASSWORD: north
+          POSTGRES_DB: north_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U north -d north_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://north:north@localhost:5432/north_ci
+      DIRECT_URL: postgresql://north:north@localhost:5432/north_ci
+      # Not secrets: fixed values for a database that exists for one job.
+      AUTH_SECRET: ci-only-placeholder-secret-not-used-anywhere-real
+      SEED_PASSWORD: ci-only-seed-password
+      SEED_ADMIN_EMAIL: admin@north.dev
+      SEED_DEMO_CONTENT: "true"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Apply migrations to the CI database
+        run: npx prisma migrate deploy
+
+      - name: Seed the CI database
+        run: npm run db:seed
+
+      - name: Build
+        run: npm run build:no-migrate
+
+      - name: Browser tests
+        run: npm run test:e2e
+
+      - name: Upload the report when a test fails
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  # Submitted code runs in Piston, so its tests need a real runner: the same
+  # pinned image as docker-compose.yml, started on the hosted machine.
+  runner:
+    name: Runner tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    env:
+      PISTON_URL: http://127.0.0.1:2000
+      PISTON_IMAGE: ghcr.io/engineer-man/piston@sha256:2f66b7456189c4d713aa986d98eccd0b6ee16d26c7ec5f21b30e942756fd127a
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Start the runner
+        run: |
+          docker run -d --name runner --privileged -p 127.0.0.1:2000:2000 \
+            --tmpfs /tmp:exec -v runner-packages:/piston/packages "$PISTON_IMAGE"
+          for i in $(seq 1 60); do
+            curl -sf "$PISTON_URL/api/v2/runtimes" > /dev/null && exit 0
+            sleep 2
+          done
+          docker logs runner
+          exit 1
+
+      - name: Install the language runtimes
+        run: npx tsx scripts/runner-install.ts
+
+      - name: Runner tests
+        run: npm run test:runner
+
+      - name: Show the runner log when a test fails
+        if: failure()
+        run: docker logs runner | tail -50

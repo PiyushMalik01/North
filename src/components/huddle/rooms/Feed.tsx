@@ -23,7 +23,7 @@ export function Feed({ community }: { community?: string }) {
       ))}
 
       {!q.isLoading && posts.length === 0 && (
-        <p className="py-8 text-center text-sm text-[var(--text-muted)]">no posts here yet — start one.</p>
+        <p className="py-8 text-center text-sm text-[var(--text-muted)]">no posts here yet - start one.</p>
       )}
 
       {q.hasNextPage && (

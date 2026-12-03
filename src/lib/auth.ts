@@ -1,11 +1,17 @@
-import NextAuth, { CredentialsSignin, type NextAuthConfig } from 'next-auth';
+import NextAuth, { type NextAuthConfig } from 'next-auth';
 import { PrismaAdapter } from '@auth/prisma-adapter';
 import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { authBaseConfig } from '@/lib/auth.config';
-import { callerKey, check } from '@/lib/api/rate-limit';
+import { callerKey, checkShared } from '@/lib/api/rate-limit';
+import {
+  PLACEHOLDER_PASSWORD_HASH,
+  SIGN_IN_LIMIT_PER_CALLER,
+  SIGN_IN_LIMIT_PER_EMAIL,
+  SIGN_IN_WINDOW_MS,
+} from '@/lib/auth/timing';
 
 /** How long a role/status claim may be trusted before it is re-read from the DB. */
 const CLAIM_TTL_MS = 60_000;
@@ -15,21 +21,11 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-/** Password guessing budget: per account and per client, over 15 minutes. */
-const LOGIN_WINDOW_MS = 15 * 60_000;
-const LOGIN_LIMIT_PER_EMAIL = 10;
-const LOGIN_LIMIT_PER_CLIENT = 30;
-
-/** Surfaces as `res.code === 'rate_limited'` from `signIn(..., { redirect: false })`. */
-class LoginRateLimited extends CredentialsSignin {
-  code = 'rate_limited';
-}
-
 const googleId = process.env.GOOGLE_CLIENT_ID?.trim();
 const googleSecret = process.env.GOOGLE_CLIENT_SECRET?.trim();
 
-/** Only offer Google when it is actually configured — otherwise the button 500s. */
-export const googleEnabled = !!(googleId && googleSecret);
+/** Only offer Google when it is actually configured - otherwise the button 500s. */
+const googleEnabled = !!(googleId && googleSecret);
 
 const providers: NextAuthConfig['providers'] = [
   Credentials({
@@ -42,19 +38,21 @@ const providers: NextAuthConfig['providers'] = [
       const password = credentials?.password;
       if (typeof email !== 'string' || typeof password !== 'string') return null;
 
-      // Check the budget before bcrypt so a guessing run costs us nothing.
-      const perEmail = check(`login:e:${normalizeEmail(email)}`, LOGIN_LIMIT_PER_EMAIL, LOGIN_WINDOW_MS);
-      const perClient = check(`login:${callerKey(request)}`, LOGIN_LIMIT_PER_CLIENT, LOGIN_WINDOW_MS);
-      if (!perEmail.ok || !perClient.ok) throw new LoginRateLimited();
+      // Slow down password guessing. Counted per target email and per caller, so
+      // neither one account nor one address can be hammered. Over the limit the
+      // attempt fails exactly like a wrong password.
+      const byEmail = await checkShared(`signin:e:${normalizeEmail(email)}`, SIGN_IN_LIMIT_PER_EMAIL, SIGN_IN_WINDOW_MS);
+      const byCaller = await checkShared(`signin:${callerKey(request)}`, SIGN_IN_LIMIT_PER_CALLER, SIGN_IN_WINDOW_MS);
+      if (!byEmail.ok || !byCaller.ok) return null;
 
       const user = await prisma.user.findUnique({
         where: { email: normalizeEmail(email) },
         select: { id: true, email: true, name: true, image: true, password: true, status: true },
       });
 
-      // Compare against a dummy hash when the account has no password, so the
-      // response time does not reveal whether the email exists.
-      const hash = user?.password ?? '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidinv';
+      // Compare against a placeholder hash when the account has no password, so
+      // the response time does not reveal whether the email exists.
+      const hash = user?.password ?? PLACEHOLDER_PASSWORD_HASH;
       const valid = await bcrypt.compare(password, hash);
       if (!user?.password || !valid) return null;
       if (user.status === 'SUSPENDED') return null;
@@ -90,7 +88,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         select: { role: true, status: true },
       });
 
-      // Deleted or suspended — drop the session entirely.
+      // Deleted or suspended - drop the session entirely.
       if (!dbUser || dbUser.status === 'SUSPENDED') return null;
 
       token.role = dbUser.role;

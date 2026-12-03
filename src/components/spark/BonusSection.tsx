@@ -4,9 +4,9 @@ import { useState } from 'react';
 import { Code2, ExternalLink, GitPullRequest, Rocket, Trophy, type LucideIcon } from 'lucide-react';
 import { Section } from '@/components/app/ui/Page';
 import { PASTEL, type PastelKey } from '@/components/app/ui/palette';
-import { BONUS_XP, type BonusCategory } from '@/lib/quests/rules';
-import { useMySubmissions } from '@/lib/quests/hooks';
-import { CATEGORY_LABEL, type SubmissionDTO } from '@/lib/quests/types';
+import { BONUS_XP, type BonusCategory } from '@/lib/proofs/rules';
+import { useMySubmissions } from '@/lib/proofs/hooks';
+import { CATEGORY_LABEL, type SubmissionDTO } from '@/lib/proofs/types';
 import { cn } from '@/lib/utils';
 import { ProofDialog } from './ProofDialog';
 
@@ -57,7 +57,7 @@ export function BonusSection() {
   const [open, setOpen] = useState<BonusCategory | null>(null);
   const { data: mine = [] } = useMySubmissions();
   const active = BONUSES.find((b) => b.category === open);
-  const bonusSubs = mine.filter((s) => s.category !== 'QUEST');
+  const bonusSubs = mine;
 
   return (
     <Section

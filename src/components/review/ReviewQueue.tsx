@@ -6,7 +6,7 @@ import { Page } from '@/components/app/ui/Page';
 import { Pills } from '@/components/app/ui/Pills';
 import { EmptyState } from '@/components/app/ui/EmptyState';
 import { messageOf } from '@/components/app/ui/form';
-import { useReviewQueue } from '@/lib/quests/hooks';
+import { useReviewQueue } from '@/lib/proofs/hooks';
 import { ReviewCard } from './ReviewCard';
 
 type Tab = 'PENDING' | 'APPROVED' | 'REJECTED';

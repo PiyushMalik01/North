@@ -9,7 +9,7 @@ import { log } from './context';
  * The password is never hardcoded. It comes from `SEED_PASSWORD`, or a random
  * one is generated and printed once. The previous seed committed
  * `north1234` to git and applied it to six accounts including an ADMIN, which
- * meant anyone who read the repo owned the admin panel — and with it the
+ * meant anyone who read the repo owned the admin panel - and with it the
  * provider API key store.
  *
  * An admin is only created when `SEED_ADMIN_EMAIL` names one, so the default
@@ -53,7 +53,7 @@ export async function seedUsers(prisma: PrismaClient): Promise<SeededUsers> {
     const email = person.email.toLowerCase();
     const user = await prisma.user.upsert({
       where: { email },
-      // Do not reset an existing password on re-run — that would lock out
+      // Do not reset an existing password on re-run - that would lock out
       // whoever is already using the account.
       update: { name: person.name, role: person.role },
       create: {
@@ -61,7 +61,7 @@ export async function seedUsers(prisma: PrismaClient): Promise<SeededUsers> {
         name: person.name,
         role: person.role,
         password: hash,
-        profile: { create: {} },
+        profile: { create: { onboardingCompleted: true } },
       },
       select: { id: true },
     });
@@ -69,7 +69,7 @@ export async function seedUsers(prisma: PrismaClient): Promise<SeededUsers> {
     await prisma.userProfile.upsert({
       where: { userId: user.id },
       update: {},
-      create: { userId: user.id },
+      create: { userId: user.id, onboardingCompleted: true },
     });
     ids[email] = user.id;
   }

@@ -30,11 +30,22 @@ type Tx = Prisma.TransactionClient | PrismaClient;
 export const MATERIAL_XP = 10;
 
 export async function ensureProfile(tx: Tx, userId: string): Promise<void> {
-  await tx.userProfile.upsert({ where: { userId }, update: {}, create: { userId } });
+  // Lock first, insert second, on every path: the other order can deadlock.
+  await lockUser(tx, userId);
+  await tx.userProfile.createMany({ data: [{ userId }], skipDuplicates: true });
 }
 
 /**
- * Apply an XP delta, refresh the derived rank, and advance the day streak.
+ * Hold this learner's writes in a queue for the length of the transaction.
+ * Must be called on a transaction client: the lock is released when it ends.
+ */
+export async function lockUser(tx: Tx, userId: string): Promise<void> {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`skills:${userId}`}))`;
+}
+
+/**
+ * Apply an XP delta, refresh the derived rank, and advance the day streak
+ * (unless the delta is negative).
  * XP is floored at zero in the same statement that writes it, so it can never
  * be observed negative.
  */
@@ -43,6 +54,7 @@ export async function applyActivity(
   userId: string,
   args: { action: string; xp?: number; details?: Prisma.InputJsonValue }
 ): Promise<void> {
+  await lockUser(tx, userId);
   const now = new Date();
   const profile = await tx.userProfile.findUniqueOrThrow({
     where: { userId },
@@ -57,8 +69,13 @@ export async function applyActivity(
     data: {
       xp,
       rank: rankFromXp(xp),
-      dayStreak: nextStreak(profile.dayStreak, profile.lastActiveDate, now),
-      lastActiveDate: now,
+      // Taking XP back (an un-tick) is not activity, so it leaves the streak alone.
+      ...(xpDelta < 0
+        ? {}
+        : {
+            dayStreak: nextStreak(profile.dayStreak, profile.lastActiveDate, now),
+            lastActiveDate: now,
+          }),
     },
   });
 

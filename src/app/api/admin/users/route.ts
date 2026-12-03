@@ -76,32 +76,40 @@ export const PATCH = route(async (req: Request) => {
 
   if (role === undefined && status === undefined) throw badRequest('Nothing to update');
 
-  const target = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { id: true, role: true, status: true },
-  });
-  if (!target) throw notFound('User not found');
+  // One lock for every role or status change, taken first, so the read, the
+  // count and the write cannot interleave with another admin's change.
+  const updated = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('admin:last-admin'))`;
 
-  // Guard rails that keep an admin from locking everyone out, including
-  // themselves.
-  if (target.id === admin.id) {
-    if (status === 'SUSPENDED') throw forbidden('You cannot suspend your own account');
-    if (role && role !== 'ADMIN') throw forbidden('You cannot remove your own admin access');
-  }
-
-  const losingAdmin =
-    target.role === 'ADMIN' && ((role && role !== 'ADMIN') || status === 'SUSPENDED');
-  if (losingAdmin) {
-    const remaining = await prisma.user.count({
-      where: { role: 'ADMIN', status: 'ACTIVE', id: { not: target.id } },
+    const target = await tx.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true, status: true },
     });
-    if (remaining === 0) throw forbidden('That is the last active admin account');
-  }
+    if (!target) throw notFound('User not found');
 
-  const updated = await prisma.user.update({
-    where: { id: userId },
-    data: { ...(role ? { role } : {}), ...(status ? { status } : {}) },
-    select: { id: true, role: true, status: true, name: true, email: true },
+    // Guard rails that keep an admin from locking everyone out, including
+    // themselves.
+    if (target.id === admin.id) {
+      if (status === 'SUSPENDED') throw forbidden('You cannot suspend your own account');
+      if (role && role !== 'ADMIN') throw forbidden('You cannot remove your own admin access');
+    }
+
+    const losingAdmin =
+      target.status === 'ACTIVE' &&
+      target.role === 'ADMIN' &&
+      ((role && role !== 'ADMIN') || status === 'SUSPENDED');
+    if (losingAdmin) {
+      const remaining = await tx.user.count({
+        where: { role: 'ADMIN', status: 'ACTIVE', id: { not: target.id } },
+      });
+      if (remaining === 0) throw forbidden('That is the last active admin account');
+    }
+
+    return tx.user.update({
+      where: { id: userId },
+      data: { ...(role ? { role } : {}), ...(status ? { status } : {}) },
+      select: { id: true, role: true, status: true, name: true, email: true },
+    });
   });
 
   // An audit trail for privilege changes. `ActivityLog` existed and nothing

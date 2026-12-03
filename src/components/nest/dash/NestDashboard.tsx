@@ -11,13 +11,14 @@ import { ProfileRail } from './ProfileRail';
 import { NextStep } from './NextStep';
 import { FirstRun } from './FirstRun';
 import { AcademicsBand } from './AcademicsBand';
+import { ProgressFailed } from './ProgressFailed';
 
 /** Time of day never changes under us mid-session, so there is nothing to subscribe to. */
 const subscribeNever = () => () => {};
 const greetingOnServer = () => 'Welcome back';
 
 /**
- * nest — the home dashboard.
+ * nest - the home dashboard.
  *
  * The layout is the reference's: one content column plus a profile rail. What
  * changed is everything inside it. Every figure now comes from
@@ -50,12 +51,15 @@ export function NestDashboard() {
         </p>
       </motion.div>
 
-      <NextStep snap={snap} />
+      {/* Its fallback is a first-run guess, wrong for a learner whose progress is not here yet. */}
+      {snap.status === 'ready' && <NextStep snap={snap} />}
 
       {/* Coursework next to self-study: the two halves of the learning OS. */}
       <AcademicsBand />
 
-      {snap.isNewcomer ? (
+      {snap.status === 'failed' && <ProgressFailed />}
+
+      {snap.status === 'ready' && snap.isNewcomer ? (
         // FirstRun explains the loop and hands over three beginner picks. The
         // full shelf still follows it, so the catalog is reachable from the
         // dashboard on day one rather than only after the first course.
@@ -71,6 +75,8 @@ export function NestDashboard() {
 
 /** One sentence of orientation, true for this learner today. */
 function summarise(snap: ReturnType<typeof useSnapshot>): string {
+  if (snap.status === 'loading') return 'Loading your progress.';
+  if (snap.status === 'failed') return 'Your progress is not available right now.';
   if (snap.isNewcomer) {
     return `Nothing on your record yet. Your library has ${snap.courses.all.length} courses and your path has ${snap.nodes.total} skills. Here is how to start.`;
   }
@@ -79,9 +85,11 @@ function summarise(snap: ReturnType<typeof useSnapshot>): string {
   parts.push(
     snap.streak > 0
       ? `You are ${snap.streak} day${snap.streak === 1 ? '' : 's'} into a streak`
-      : 'Your streak is at zero'
+      : 'Your streak is at zero',
   );
-  parts.push(`${snap.nodes.done} of ${snap.nodes.total} skills proven`);
+  parts.push(
+    `${snap.nodes.done} of ${snap.nodes.total} skills proven`,
+  );
   if (snap.weekTotal.minutes > 0) {
     parts.push(`${formatMinutes(snap.weekTotal.minutes)} studied this week`);
   }

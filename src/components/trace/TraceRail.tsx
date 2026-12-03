@@ -15,10 +15,7 @@ import { formatMinutes, type Snapshot } from '@/lib/dashboard/metrics';
 export function TraceRail({ snap }: { snap: Snapshot }) {
   return (
     <>
-      <div
-        className="rounded-[24px] p-[18px]"
-        style={{ background: PASTEL.blue.fill, color: INK }}
-      >
+      <div className="rounded-[24px] p-[18px]" style={{ background: PASTEL.blue.fill, color: INK }}>
         <p
           className="text-[10px] font-bold uppercase tracking-[0.12em]"
           style={{ color: inkAlpha(0.55) }}
@@ -34,16 +31,18 @@ export function TraceRail({ snap }: { snap: Snapshot }) {
         </div>
         <p className="mt-3 text-[12px] leading-[1.5]" style={{ color: inkAlpha(0.66) }}>
           {snap.nextNode
-            ? `${snap.nodes.available.length} skill${snap.nodes.available.length === 1 ? ' is' : 's are'} open right now. The nearest is ${snap.nextNode.title}.`
-            : 'Nothing is open. Finish a course and its assessment to unlock the next skill.'}
+            ? `${snap.nodes.available.length} skill${snap.nodes.available.length === 1 ? ' is' : 's are'} open right now. The nearest is ${snap.nextNode.name}.`
+            : snap.nodes.cleared > snap.nodes.done
+              ? 'You have finished the lessons of every skill that is open. Assessments to prove them are on the way.'
+              : 'Nothing is open yet. Your skill path is still loading or has not been published.'}
         </p>
-        {snap.nextNode?.proveId && (
+        {snap.nextNode && (
           <Link
-            href={`/prove?a=${snap.nextNode.proveId}`}
+            href={`/skills/${snap.nextNode.slug}`}
             className="mt-4 flex w-fit items-center gap-2 rounded-full px-4 py-2.5 text-[12.5px] font-bold transition-transform hover:scale-[1.03]"
             style={{ background: INK, color: '#fff' }}
           >
-            Prove {snap.nextNode.title}
+            {snap.nextNode.state === 'in-progress' ? 'Continue' : 'Start'} {snap.nextNode.name}
             <ArrowRight size={14} strokeWidth={2.4} />
           </Link>
         )}
@@ -57,7 +56,8 @@ export function TraceRail({ snap }: { snap: Snapshot }) {
 
         {snap.courses.inProgress.length === 0 ? (
           <p className="mt-2 text-[12px] leading-[1.5] text-[var(--ink-2)]">
-            Nothing started yet. Open any course and tick off the first lesson — it will show up here.
+            Nothing started yet. Open any course and tick off the first lesson - it will show up
+            here.
           </p>
         ) : (
           <div className="mt-3 flex flex-col gap-3.5">
@@ -89,7 +89,7 @@ export function TraceRail({ snap }: { snap: Snapshot }) {
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[13px] font-bold text-[var(--ink)]">
-            {snap.proves.passed} of {snap.proves.total} assessments passed
+            {snap.proves.passed} of {snap.proves.total} skill tests passed
           </span>
           <span className="block text-[11.5px] leading-[1.4] text-[var(--ink-2)]">
             Assessments are what turn a finished course into a proven skill

@@ -9,7 +9,7 @@
  */
 export const INK = '#191A1D';
 
-export interface Pastel {
+interface Pastel {
   fill: string;
   deco: string;
   wash: string;
@@ -36,6 +36,6 @@ export function hueOf(seed: string): PastelKey {
   return KEYS[h % KEYS.length];
 }
 
-/** Ink at a given opacity — for secondary text sitting on a pastel block. */
+/** Ink at a given opacity - for secondary text sitting on a pastel block. */
 export const inkAlpha = (alpha: number) =>
   `rgba(25, 26, 29, ${Math.round(alpha * 100) / 100})`;

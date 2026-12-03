@@ -1,9 +1,9 @@
-import { MAIN_ZONES } from '@/components/nest/zones';
+import { MAIN_ZONES } from '@/constants/zones';
 
 /**
  * The canonical feature-flag list.
  *
- * Zone flags are derived from `components/nest/zones.ts` so the admin panel can
+ * Zone flags are derived from `constants/zones.ts` so the admin panel can
  * never describe a zone differently from the nav. The hand-written copy in the
  * old System panel disagreed with the real zone for seven of nine entries
  * (it called `perch` a recruiter profile and `flare` a leaderboard, for example).
@@ -11,7 +11,7 @@ import { MAIN_ZONES } from '@/components/nest/zones';
 
 export const MAINTENANCE_FLAG = 'maintenance';
 
-export interface FlagDefinition {
+interface FlagDefinition {
   key: string;
   enabled: boolean;
   description: string;

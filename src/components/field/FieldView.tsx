@@ -23,7 +23,7 @@ import { Explain } from '@/components/app/ui/Explain';
 import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
 
 /**
- * field — careers and the market.
+ * field - careers and the market.
  *
  * Three sub-routes rather than an in-page toggle sitting under a sub-nav that
  * pointed somewhere else entirely. The one genuinely computed number here is
@@ -292,7 +292,7 @@ function FieldRail() {
           {evidenced.size === 0
             ? 'None yet. Matching stays at zero until you finish your first course.'
             : best && best.pct > 0
-              ? `Your closest role right now is ${best.job.title} at ${best.job.company} — ${best.pct}% matched.`
+              ? `Your closest role right now is ${best.job.title} at ${best.job.company} - ${best.pct}% matched.`
               : 'No role matches these yet. Look at the demand tab to pick your next skill.'}
         </p>
       </div>

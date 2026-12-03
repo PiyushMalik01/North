@@ -3,7 +3,7 @@
  * (provider API keys, OAuth access/refresh tokens).
  *
  * AES-256-GCM with a random IV per value. The key comes from
- * `SECRETS_ENCRYPTION_KEY` — 32 bytes, base64 or hex encoded.
+ * `SECRETS_ENCRYPTION_KEY` - 32 bytes, base64 or hex encoded.
  * Generate one with:  node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
  *
  * Stored form: `v1.<iv-b64>.<tag-b64>.<ciphertext-b64>`. The version prefix lets
@@ -86,12 +86,7 @@ export function decrypt(stored: string | null): string | null {
   }
 }
 
-/** True when the stored value is already in encrypted form. */
-export function isEncrypted(stored: string | null): boolean {
-  return !!stored?.startsWith(`${PREFIX}.`);
-}
-
-/** Test seam — forget the cached key so a changed env var is picked up. */
+/** Test seam - forget the cached key so a changed env var is picked up. */
 export function resetKeyCache(): void {
   cachedKey = null;
 }

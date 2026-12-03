@@ -5,12 +5,9 @@
  * and the requested `callbackUrl`, never on the request object.
  */
 
-/** Roles that land on the admin surface rather than the student dashboard. */
-const ADMIN_ROLES = new Set(['ADMIN']);
-
-export const STUDENT_HOME = '/dashboard';
-export const ADMIN_HOME = '/admin';
-export const REVIEWER_HOME = '/review';
+const STUDENT_HOME = '/dashboard';
+const ADMIN_HOME = '/admin';
+const REVIEWER_HOME = '/review';
 
 /**
  * A `callbackUrl` is only honoured when it is a same-origin, single-slash path.
@@ -23,17 +20,9 @@ export const REVIEWER_HOME = '/review';
 export function safeInternalPath(value: string | null | undefined): string | null {
   if (!value) return null;
   if (!value.startsWith('/')) return null;
-  // The WHATWG URL parser silently strips tab, CR and LF, so `/\t/evil.com`
-  // becomes `//evil.com`. Refuse every control character and any backslash.
-  if (/[\u0000-\u001F\u007F\\]/.test(value)) return null;
   if (value.startsWith('//')) return null;
-  // Belt and braces: whatever the parser makes of it, it must stay on our origin.
-  const base = 'https://north.invalid';
-  try {
-    if (new URL(value, base).origin !== base) return null;
-  } catch {
-    return null;
-  }
+  // Control characters, whitespace and backslashes are stripped or rewritten by URL parsers.
+  if (/[\x00-\x20\x7f\\]/.test(value)) return null;
   // Never bounce back into the resolver: that is how you build a redirect loop.
   if (value === '/after-login' || value.startsWith('/after-login?')) return null;
   return value;
@@ -41,7 +30,7 @@ export function safeInternalPath(value: string | null | undefined): string | nul
 
 /** The default home for a role, used when there is no usable `callbackUrl`. */
 export function homeForRole(role: string | null | undefined): string {
-  if (role && ADMIN_ROLES.has(role)) return ADMIN_HOME;
+  if (role === 'ADMIN') return ADMIN_HOME;
   // Teachers come to North to review proof; their queue is their home.
   if (role === 'TEACHER') return REVIEWER_HOME;
   return STUDENT_HOME;

@@ -16,7 +16,7 @@ export interface Company {
   openRoles: number;
 }
 
-export interface SkillDemand {
+interface SkillDemand {
   skill: string;
   demand: number; // 0–100
   trend: 'up' | 'flat' | 'down';
@@ -101,7 +101,7 @@ export const companies: Company[] = [
   {
     id: 'c-1',
     name: 'Vercel',
-    blurb: 'The platform for frontend developers — deploy, scale, and iterate at the speed of thought.',
+    blurb: 'The platform for frontend developers - deploy, scale, and iterate at the speed of thought.',
     stack: ['Next.js', 'React', 'TypeScript', 'Edge Functions'],
     openRoles: 12,
   },
@@ -115,7 +115,7 @@ export const companies: Company[] = [
   {
     id: 'c-3',
     name: 'Supabase',
-    blurb: 'The open-source Firebase alternative. Postgres, Auth, Storage, Realtime — all in one.',
+    blurb: 'The open-source Firebase alternative. Postgres, Auth, Storage, Realtime - all in one.',
     stack: ['PostgreSQL', 'Deno', 'TypeScript', 'Go'],
     openRoles: 9,
   },
