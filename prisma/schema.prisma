@@ -226,6 +226,10 @@ model UserProfile {
   publicProfile    Boolean  @default(false)
   /// Listed in recruiter search. Needs publicProfile as well.
   recruiterVisible Boolean  @default(false)
+  /// Section 13: the signed-in app's own theme, kept on the profile so it follows the learner across devices.
+  appTheme         AppTheme @default(LIGHT)
+  /// Section 13: the accent for buttons and the active lens. One of APP_ACCENTS in src/lib/theme/accents.ts.
+  accent           String   @default("ink")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1577,4 +1581,10 @@ model FirmRole {
 
   @@id([firmId, roleId])
   @@index([roleId])
+}
+
+/// Section 13: the signed-in app's theme. LIGHT is the cream world it has always had.
+enum AppTheme {
+  LIGHT
+  DARK
 }
