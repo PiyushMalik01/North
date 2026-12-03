@@ -13,12 +13,14 @@ import {
   type CardDef,
   type Learner,
 } from '@/lib/play/cards';
-import { recordEcho } from '@/lib/play/choice';
+import { leastRecent, recordEcho } from '@/lib/play/choice';
+import { readDimAndAura } from '@/lib/play/state';
 import {
   bestRun,
   CALM_FACTOR,
   dayKey,
   isLate,
+  isRelightDay,
   playDay,
   playDayStart,
   PRACTICE_XP_CAP,
@@ -207,13 +209,43 @@ async function issueFirstWin(userId: string): Promise<IssuedPrompt> {
   });
 }
 
-/** One standalone card of `kind` (an Echo only for a node that is due). */
+/**
+ * An Echo for a dim node that is not due, on an IST Sunday only. The stored answer
+ * carries a `relight` marker, so the answer moves just the run and the dim mark and
+ * pays nothing. Asking again while one is unanswered hands back the same card.
+ */
+async function issueRelight(userId: string, skillId: string): Promise<IssuedPrompt> {
+  const now = new Date();
+  if (!isRelightDay(now)) throw conflict('Relight rounds are open on Sundays.');
+  return prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId); // two quick asks cannot both make a card
+    const mem = await tx.nodeMemory.findUnique({
+      where: { userId_skillId: { userId, skillId } },
+      select: { dimmedAt: true },
+    });
+    if (!mem?.dimmedAt) throw conflict('That node is not dim.');
+    const open = await tx.playPrompt.findFirst({
+      where: { userId, skillId, kind: 'ECHO', answeredAt: null, day: playDay(now), answer: { path: ['relight'], equals: true } },
+      select: { id: true },
+    });
+    if (open) return { promptId: open.id };
+    const [pick] = await leastRecent(userId, [skillId]);
+    if (!pick) throw conflict('Nothing to practise here yet.');
+    const variant = randomVariant();
+    const [card] = await cardOf('ECHO').build([{ ref: pick.ref, variant }]);
+    const answer = { ...(card.answer as object), relight: true };
+    return storeFree(userId, 'ECHO', { ...card, answer, ref: pick.ref, variant, skillId }, now, tx);
+  });
+}
+
+/** One standalone card of `kind` (an Echo only for a node that is due, or a dim one with `relight`). */
 export async function issuePrompt(
   userId: string,
   kind: PlayKind,
-  opts: { skill?: string; retryOf?: string; firstWin?: boolean } = {}
+  opts: { skill?: string; retryOf?: string; firstWin?: boolean; relight?: boolean } = {}
 ): Promise<IssuedPrompt> {
   if (opts.retryOf) return issueRetry(userId, opts.retryOf);
+  if (opts.relight && opts.skill) return issueRelight(userId, opts.skill);
   if (opts.firstWin) return issueFirstWin(userId);
   const skillId = opts.skill;
   const def = cardOf(kind);
@@ -294,8 +326,11 @@ export async function answerPrompt(
     // A retry pays the retry XP once, judged by the missed card it points to, not by
     // the day it is answered on. A normal card dealt again after a miss pays nothing.
     const retryOf = (p.answer as { retryOf?: unknown }).retryOf;
+    const relight = (p.answer as { relight?: boolean }).relight === true;
     let xp = 0;
-    if (correct && typeof retryOf === 'string') {
+    // A relight round is not due, so it pays nothing.
+    if (relight) xp = 0;
+    else if (correct && typeof retryOf === 'string') {
       const original = await tx.playPrompt.findFirst({
         where: { id: retryOf, userId, correct: false },
         select: { id: true },
@@ -323,7 +358,7 @@ export async function answerPrompt(
       },
     });
     if (p.kind === 'ECHO' && p.skillId)
-      await recordEcho(tx, userId, p.skillId, response, correct, now);
+      await recordEcho(tx, userId, p.skillId, response, correct, now, relight);
     return resultOf(tx, saved, def);
   });
 }
@@ -555,6 +590,8 @@ export async function readToday(userId: string): Promise<PlayToday> {
     CARDS.ECHO ? learnerOf(userId, now).then((l) => CARDS.ECHO!.candidates(l)) : [],
     readOneShotSummary(userId),
   ]);
+  // After the echo read above, which counts the overdue lapses this reads.
+  const state = await readDimAndAura(userId);
   return {
     day: dayKey(day),
     calm: profile?.calmMode ?? false,
@@ -568,5 +605,7 @@ export async function readToday(userId: string): Promise<PlayToday> {
       : null,
     echoesDue: echoes.length,
     oneShot,
+    ...state,
+    relightOpen: isRelightDay(now),
   };
 }

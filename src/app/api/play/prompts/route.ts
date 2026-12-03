@@ -15,9 +15,13 @@ const bodySchema = z
     skill: z.string().trim().min(1).max(64).optional(),
     retryOf: z.string().trim().min(1).max(64).optional(),
     firstWin: z.literal(true).optional(),
+    relight: z.literal(true).optional(),
   })
   .refine((b) => !b.retryOf || (b.kind === 'PARSONS' && !b.firstWin && !b.skill), {
     message: 'retryOf is only for a PARSONS retry',
+  })
+  .refine((b) => !b.relight || (b.kind === 'ECHO' && !!b.skill && !b.firstWin && !b.retryOf), {
+    message: 'relight is only for an ECHO with a skill',
   })
   .refine((b) => !b.firstWin || (b.kind === 'SWIPE_SORT' && !b.skill), {
     message: 'firstWin is only for SWIPE_SORT',
