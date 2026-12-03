@@ -12,12 +12,14 @@ const MAX_ROWS = 50;
  * SQL and add a cursor before they reach the thousands.
  */
 export async function listCommunities(userId: string, q?: string): Promise<CommunityDTO[]> {
+  // LIKE treats % and _ as wildcards; escape them so the term is literal.
+  const term = q?.replace(/[\\%_]/g, '\\$&');
   const rows = await prisma.community.findMany({
-    where: q
+    where: term
       ? {
           OR: [
-            { name: { contains: q, mode: 'insensitive' } },
-            { description: { contains: q, mode: 'insensitive' } },
+            { name: { contains: term, mode: 'insensitive' } },
+            { description: { contains: term, mode: 'insensitive' } },
           ],
         }
       : undefined,
@@ -43,7 +45,8 @@ export async function listCommunities(userId: string, q?: string): Promise<Commu
       (a, b) =>
         Number(b.joined) - Number(a.joined) ||
         b.memberCount - a.memberCount ||
-        a.name.localeCompare(b.name)
+        a.name.localeCompare(b.name) ||
+        a.id.localeCompare(b.id)
     )
     .slice(0, MAX_ROWS);
 }
