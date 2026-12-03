@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import { Client } from 'pg';
 
 /** Seeded accounts. See `prisma/seeds/users.ts` and the SEED_ variables. */
 export const STUDENT_EMAIL = 'rohan@north.dev';
@@ -49,12 +50,22 @@ export function watchErrors(page: Page): string[] {
  * local database (see playwright.config.ts).
  */
 export async function forgetStudentAttempts(): Promise<void> {
-  const { prisma } = await import('@/lib/prisma');
-  const user = await prisma.user.findUniqueOrThrow({
-    where: { email: STUDENT_EMAIL },
-    select: { id: true },
-  });
-  await prisma.assessmentAttempt.deleteMany({ where: { userId: user.id } });
-  // Starting a test is rate limited per learner; a re-run must not spend that budget.
-  await prisma.rateLimitWindow.deleteMany({ where: { key: { startsWith: `assessments:start:${user.id}` } } });
+  // Plain SQL through pg: the generated Prisma client is an ES module, which
+  // Playwright's loader cannot import on every Node version.
+  const client = new Client({ connectionString: process.env.DATABASE_URL });
+  await client.connect();
+  try {
+    const { rows } = await client.query<{ id: string }>('SELECT id FROM "User" WHERE email = $1', [
+      STUDENT_EMAIL,
+    ]);
+    const userId = rows[0]?.id;
+    if (!userId) throw new Error(`Seeded student ${STUDENT_EMAIL} not found`);
+    await client.query('DELETE FROM "AssessmentAttempt" WHERE "userId" = $1', [userId]);
+    // Starting a test is rate limited per learner; a re-run must not spend that budget.
+    await client.query('DELETE FROM "RateLimitWindow" WHERE key LIKE $1', [
+      `assessments:start:${userId}%`,
+    ]);
+  } finally {
+    await client.end();
+  }
 }
