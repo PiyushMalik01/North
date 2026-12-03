@@ -4,7 +4,6 @@ import { useCallback } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useOnboardingStore } from '@/store/onboardingStore';
 import { OnboardingProgress } from './OnboardingProgress';
-import { OnboardingTestNav } from './OnboardingTestNav';
 import { WelcomeStep } from './steps/WelcomeStep';
 import { CollegeStep } from './steps/CollegeStep';
 import { FindYourLoveStep } from './steps/FindYourLoveStep';
@@ -22,11 +21,10 @@ const stepVariants = {
 };
 
 export function OnboardingWizard() {
-  const { currentStep, nextStep, prevStep, setStep, reset } = useOnboardingStore();
+  const { currentStep, nextStep, prevStep, setStep } = useOnboardingStore();
 
   const handleNext = useCallback(() => nextStep(), [nextStep]);
   const handleBack = useCallback(() => prevStep(), [prevStep]);
-  const handleRestart = useCallback(() => reset(), [reset]);
 
   const steps = [
     <WelcomeStep key="welcome" onNext={handleNext} />,
@@ -78,15 +76,6 @@ export function OnboardingWizard() {
           </motion.div>
         </AnimatePresence>
       </div>
-
-      {/* Test nav — walk through every step regardless of gating */}
-      <OnboardingTestNav
-        currentStep={currentStep}
-        totalSteps={TOTAL_STEPS}
-        onPrev={handleBack}
-        onNext={handleNext}
-        onRestart={handleRestart}
-      />
     </div>
   );
 }
