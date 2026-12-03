@@ -90,7 +90,7 @@ describe('POST /api/skills/[id]/placement', () => {
     const started = (await res.json()) as PlacementStart;
     expect(started.questions).toHaveLength(5);
     expect(JSON.stringify(started)).not.toContain('answerIndex');
-    expect(started.questions[0]).not.toHaveProperty('answerIndex');
+    for (const q of started.questions) expect(Object.keys(q).sort()).toEqual(['id', 'options', 'prompt']);
 
     const out = await place(first.id, { action: 'submit', token: started.token, answers: [1, 1, 1, 1, 1] });
     expect(await out.json()).toMatchObject({ score: 100, passed: true });
@@ -111,7 +111,7 @@ describe('POST /api/skills/[id]/placement', () => {
     const { user, first, second } = await setup();
     const started = (await (await place(first.id, { action: 'start' })).json()) as PlacementStart;
     const out = await place(first.id, { action: 'submit', token: started.token, answers: [0, 0, 0, 0, null] });
-    expect(await out.json()).toEqual(expect.objectContaining({ score: 0, passed: false }));
+    expect(await out.json()).toEqual({ ok: true, score: null, passed: false });
 
     const row = await prisma.userSkillProgress.findUniqueOrThrow({
       where: { userId_skillId: { userId: user.id, skillId: first.id } },
@@ -119,6 +119,44 @@ describe('POST /api/skills/[id]/placement', () => {
     expect([row.placementScore, row.placedAt]).toEqual([0, null]);
     const [read] = await readTrees(user.id);
     expect(read.nodes.find((n) => n.id === second.id)!.state).toBe('locked');
+    // The stored score is not read back out either.
+    const claims = (await (await getKnown(getRequest('/api/skills/known'), NO_PARAMS)).json()) as {
+      claims: KnownClaim[];
+    };
+    expect(claims.claims[0].placementScore).toBeNull();
+  });
+
+  it('refuses a second hand-in of the same token', async () => {
+    const { first } = await setup();
+    const started = (await (await place(first.id, { action: 'start' })).json()) as PlacementStart;
+    const hand = (answers: number[]) => place(first.id, { action: 'submit', token: started.token, answers });
+    expect((await hand([0, 0, 0, 0, 0])).status).toBe(200);
+    expect((await hand([1, 1, 1, 1, 1])).status).toBe(429);
+  });
+
+  it('keeps a placed skill claimed when the claims are replaced', async () => {
+    const { user, first, second } = await setup();
+    const started = (await (await place(first.id, { action: 'start' })).json()) as PlacementStart;
+    await place(first.id, { action: 'submit', token: started.token, answers: [1, 1, 1, 1, 1] });
+
+    await put({ skills: [{ nodeId: second.id, level: 'beginner' }] });
+    const row = await prisma.userSkillProgress.findUniqueOrThrow({
+      where: { userId_skillId: { userId: user.id, skillId: first.id } },
+    });
+    expect(row.claimedLevel).not.toBeNull();
+    expect(row.placedAt).not.toBeNull();
+    const { claims } = (await (await getKnown(getRequest('/api/skills/known'), NO_PARAMS)).json()) as {
+      claims: KnownClaim[];
+    };
+    expect(claims.find((c) => c.nodeId === first.id)).toMatchObject({ placed: true, placementScore: 100 });
+  });
+
+  it('refuses a hand-in once the claim has been removed', async () => {
+    const { first, second } = await setup();
+    const started = (await (await place(first.id, { action: 'start' })).json()) as PlacementStart;
+    await put({ skills: [{ nodeId: second.id, level: 'beginner' }] });
+    const out = await place(first.id, { action: 'submit', token: started.token, answers: [1, 1, 1, 1, 1] });
+    expect(out.status).toBe(409);
   });
 
   it('refuses a node the learner did not claim, a thin bank and a stolen token', async () => {

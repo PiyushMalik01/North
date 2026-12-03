@@ -27,9 +27,10 @@ const bodySchema = z.discriminatedUnion('action', [
  * `startPlacement`. The reply carries prompts and options, or a score: never
  * an answer.
  *
- * shortcut: a token can be handed in again inside its 15 minutes, bounded only
- * by the 3-hand-ins-per-day limit in `submitPlacement`; upgrade to a stored
- * attempt row if placement ever pays anything.
+ * shortcut: one hand-in per token is enforced with a rate-limit window, not a
+ * stored attempt, so it is only as durable as that window (the token lifetime)
+ * and the 3-hand-ins-per-day limit in `submitPlacement`; a miss returns no
+ * score. Upgrade to a stored attempt row if placement ever pays anything.
  */
 export const POST = route(async (req: Request, ctx: SkillRouteContext) => {
   const user = await requireUser();

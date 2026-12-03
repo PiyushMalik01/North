@@ -5,7 +5,7 @@ import { enforce } from '@/lib/api/rate-limit';
 import { lockUser } from '@/lib/progress/service';
 import { shuffle } from '@/lib/assessments/scoring';
 import { findNode } from '@/lib/skills/service';
-import { signPlacement, verifyPlacement } from '@/lib/skills/placementToken';
+import { TOKEN_TTL_MS, signPlacement, verifyPlacement } from '@/lib/skills/placementToken';
 import type {
   KnownClaim,
   PlacementResult,
@@ -36,7 +36,7 @@ export async function readClaims(userId: string): Promise<KnownClaim[]> {
   return rows.map((r) => ({
     nodeId: r.skillId,
     level: FROM_DB[r.claimedLevel!],
-    placementScore: r.placementScore,
+    placementScore: r.placedAt ? r.placementScore : null,
     placed: r.placedAt !== null,
   }));
 }
@@ -60,7 +60,8 @@ export async function replaceClaims(
     if (live !== ids.length) throw badRequest('One of those skills does not exist.');
 
     await tx.userSkillProgress.updateMany({
-      where: { userId, claimedLevel: { not: null }, skillId: { notIn: ids } },
+      // A placed skill stays claimed: the pass was earned on that claim.
+      where: { userId, claimedLevel: { not: null }, placedAt: null, skillId: { notIn: ids } },
       data: { claimedLevel: null },
     });
     for (const s of skills) {
@@ -128,6 +129,8 @@ export async function submitPlacement(
   // One hand-in per start: the score is feedback, so replaying a token with other
   // answers would read the right ones out of it.
   await enforce(`placement-submit:${userId}:${node.id}`, 3, 24 * 60 * 60_000);
+  // And one hand-in per token, so a second one cannot probe other answers.
+  await enforce(`placement-token:${token.split('.')[1]}`, 1, TOKEN_TTL_MS);
 
   const [questions, skill] = await Promise.all([
     prisma.question.findMany({
@@ -144,10 +147,13 @@ export async function submitPlacement(
 
   await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
-    await tx.userSkillProgress.update({
-      where: { userId_skillId: { userId, skillId: node.id } },
+    // Guarded: a claim removed mid-submit, or two hand-ins at once, write nothing.
+    const { count } = await tx.userSkillProgress.updateMany({
+      where: { userId, skillId: node.id, claimedLevel: { not: null }, placedAt: null, completedAt: null },
       data: { placementScore: score, ...(passed ? { placedAt: new Date() } : {}) },
     });
+    if (count === 0) throw conflict('This check can no longer be handed in.');
   });
-  return { score, passed };
+  // A miss reveals nothing: the score would show how close the guesses were.
+  return passed ? { score, passed } : { score: null, passed };
 }

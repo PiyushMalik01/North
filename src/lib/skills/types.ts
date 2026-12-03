@@ -62,7 +62,8 @@ export interface PlacementStart {
 }
 
 export interface PlacementResult {
-  score: number;
+  /** Only on a pass: a miss would show how close the guesses were. */
+  score: number | null;
   passed: boolean;
 }
 
