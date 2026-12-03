@@ -253,12 +253,12 @@ function PathTile({ snap }: { snap: Snapshot }) {
         {snap.nextNode ? (
           <>
             <Unlock size={12} strokeWidth={2.3} />
-            Next open node: {snap.nextNode.title}
+            Next open skill: {snap.nextNode.name}
           </>
         ) : (
           <>
             <Lock size={12} strokeWidth={2.3} />
-            Nothing open — finish a node to unlock more
+            Nothing open. Finish the lessons of a skill to unlock more
           </>
         )}
       </p>

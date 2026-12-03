@@ -38,7 +38,7 @@ export function TraceView() {
 
   const lead =
     tab === 'map'
-      ? 'Every skill North tracks, and what each one is waiting on. Proving a skill opens the ones below it.'
+      ? 'Every skill North tracks, and what each one is waiting on. Finishing the lessons of a skill opens the ones below it.'
       : tab === 'courses'
         ? 'The full library. Pick anything — a course is a short set of lessons that ends in an assessment.'
         : 'A roadmap is a set of courses in a fixed order. Follow one and you never have to guess what comes next.';
