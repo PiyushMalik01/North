@@ -106,6 +106,9 @@ function applySnapshot(snapshot: ProgressResponse): ServerProgress {
   };
 }
 
+/** Bumped by every hydrate and clear, so a late response can tell it is stale. */
+let epoch = 0;
+
 export const useProgressStore = create<ProgressState>()(
   devtools(
     persist(
@@ -118,17 +121,19 @@ export const useProgressStore = create<ProgressState>()(
 
         hydrate: async (userId) => {
           const { ownerId, loading } = get();
-          if (loading) return;
+          if (loading && ownerId === userId) return;
+          const mine = ++epoch;
 
           set({
             loading: true,
-            // A different account is signing in on this browser - the persisted
-            // local-only state is not theirs.
-            ...(ownerId && ownerId !== userId ? EMPTY_LOCAL : {}),
+            // A different account is signing in on this browser - neither the
+            // persisted local-only state nor the old server values are theirs.
+            ...(ownerId && ownerId !== userId ? { ...EMPTY_SERVER, ...EMPTY_LOCAL, hydrated: false } : {}),
             ownerId: userId,
           });
 
           const snapshot = await fetchProgress();
+          if (mine !== epoch) return; // another account or a sign-out took over
           set({
             ...(snapshot ? applySnapshot(snapshot) : {}),
             loading: false,
@@ -138,7 +143,10 @@ export const useProgressStore = create<ProgressState>()(
 
         absorb: (snapshot) => set(applySnapshot(snapshot)),
 
-        clear: () => set({ ...EMPTY_SERVER, ...EMPTY_LOCAL, ownerId: null, hydrated: false }),
+        clear: () => {
+          epoch++;
+          set({ ...EMPTY_SERVER, ...EMPTY_LOCAL, ownerId: null, loading: false, hydrated: false });
+        },
 
         toggleMaterial: async (materialId) => {
           const snapshot = await progressMutate({ op: 'toggleMaterial', materialId });
