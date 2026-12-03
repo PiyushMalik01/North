@@ -3,7 +3,7 @@
 import type { LessonOrigin } from '@/lib/skills/types';
 import type { AdminLesson } from '@/lib/skills/admin';
 import { Input } from '@/components/ui/input';
-import { Field, NativeSelect } from './fields';
+import { Field, NativeSelect, TextArea } from './fields';
 import type { LessonForm } from './lessonForm';
 
 interface LessonExtraFieldsProps {
@@ -52,6 +52,18 @@ export function LessonExtraFields({ form, set }: LessonExtraFieldsProps) {
           maxLength={300}
           value={form.modelAnswer}
           onChange={(e) => set('modelAnswer', e.target.value)}
+        />
+      </Field>
+      <Field
+        id="l-rubric"
+        label="Marking points"
+        hint="Optional. One per line, up to 4 of 200 characters. The AI marks the first answer against these; empty uses the model answer."
+      >
+        <TextArea
+          id="l-rubric"
+          rows={3}
+          value={form.explainRubric}
+          onChange={(e) => set('explainRubric', e.target.value)}
         />
       </Field>
     </>

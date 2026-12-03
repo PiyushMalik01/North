@@ -59,6 +59,7 @@ export interface AdminLesson {
   status: 'DRAFT' | 'PUBLISHED';
   explainPrompt: string | null;
   modelAnswer: string | null;
+  explainRubric: string[];
   checkpoint: AdminCheckpoint | null;
 }
 
@@ -163,6 +164,7 @@ export async function readAdminTrees(): Promise<AdminTree[]> {
         status: c.status,
         explainPrompt: c.explainPrompt,
         modelAnswer: c.modelAnswer,
+        explainRubric: c.explainRubric,
         checkpoint: c.checkpoint && {
           prompt: c.checkpoint.prompt,
           options: c.checkpoint.options,

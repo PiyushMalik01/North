@@ -251,6 +251,9 @@ describe('admin skills: lessons', () => {
     for (const bad of [
       { explainPrompt: 'x'.repeat(301) },
       { modelAnswer: 'x'.repeat(301) },
+      { explainRubric: ['a', 'b', 'c', 'd', 'e'] },
+      { explainRubric: ['x'.repeat(201)] },
+      { explainRubric: ['  '] },
       { origin: 'HUMAN' },
       { body: 'x'.repeat(20001) },
     ]) {
@@ -259,9 +262,10 @@ describe('admin skills: lessons', () => {
     const ok = await post({
       op: 'lesson.update',
       id,
-      data: { body: 'x'.repeat(20000), status: 'PUBLISHED' },
+      data: { body: 'x'.repeat(20000), status: 'PUBLISHED', explainRubric: [' one ', 'two'] },
     });
     expect(ok.status).toBe(200);
+    expect((await prisma.learningContent.findUniqueOrThrow({ where: { id } })).explainRubric).toEqual(['one', 'two']);
   });
 
   it('sets, replaces and removes a checkpoint, and validates its shape', async () => {
