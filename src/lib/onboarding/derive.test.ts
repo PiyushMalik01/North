@@ -88,7 +88,7 @@ describe('deriveProfile', () => {
     expect(p.goal).toContain('ship something real');
   });
 
-  it('is deterministic — the same answers always produce the same profile', () => {
+  it('is deterministic - the same answers always produce the same profile', () => {
     const input: OnboardingProfile = {
       ...blank,
       buildStyle: 'ship',

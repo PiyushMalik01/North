@@ -43,7 +43,7 @@ export function ReportButton({
       });
       setDone(true);
       setOpen(false);
-      toast.success('Reported — a moderator will take a look.');
+      toast.success('Reported - a moderator will take a look.');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Could not send that report.');
     } finally {

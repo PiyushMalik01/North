@@ -57,6 +57,11 @@ export function nameKey(name: string): string {
   return name.toLowerCase().replace(/\s+/g, '');
 }
 
+/** Escapes LIKE wildcards so a search term matches literally. */
+export function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
 export const reportSchema = z
   .object({
     postId: id.optional(),

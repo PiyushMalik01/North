@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/huddle/session';
-import { userSearchSchema } from '@/lib/huddle/schemas';
+import { escapeLike, userSearchSchema } from '@/lib/huddle/schemas';
 import { route } from '@/lib/api/errors';
 import { enforce } from '@/lib/api/rate-limit';
 import type { PersonDTO } from '@/lib/huddle/types';
@@ -15,8 +15,7 @@ export const GET = route(async (req: Request) => {
     where: {
       status: 'ACTIVE',
       id: { not: me.id },
-      // LIKE treats % and _ as wildcards; escape them so the term is literal.
-      name: { contains: q.replace(/[\\%_]/g, '\\$&'), mode: 'insensitive' },
+      name: { contains: escapeLike(q), mode: 'insensitive' },
       blocking: { none: { blockedId: me.id } },
     },
     select: { id: true, name: true, college: true },

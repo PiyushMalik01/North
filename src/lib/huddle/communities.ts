@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import type { CommunityDTO } from '@/lib/huddle/types';
+import { escapeLike } from '@/lib/huddle/schemas';
 
 const MAX_ROWS = 50;
 
@@ -12,8 +13,7 @@ const MAX_ROWS = 50;
  * SQL and add a cursor before they reach the thousands.
  */
 export async function listCommunities(userId: string, q?: string): Promise<CommunityDTO[]> {
-  // LIKE treats % and _ as wildcards; escape them so the term is literal.
-  const term = q?.replace(/[\\%_]/g, '\\$&');
+  const term = q && escapeLike(q);
   const rows = await prisma.community.findMany({
     where: term
       ? {
