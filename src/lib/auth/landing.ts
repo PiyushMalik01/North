@@ -5,9 +5,6 @@
  * and the requested `callbackUrl`, never on the request object.
  */
 
-/** Roles that land on the admin surface rather than the student dashboard. */
-const ADMIN_ROLES = new Set(['ADMIN']);
-
 export const STUDENT_HOME = '/dashboard';
 export const ADMIN_HOME = '/admin';
 
@@ -30,7 +27,7 @@ export function safeInternalPath(value: string | null | undefined): string | nul
 
 /** The default home for a role, used when there is no usable `callbackUrl`. */
 export function homeForRole(role: string | null | undefined): string {
-  return role && ADMIN_ROLES.has(role) ? ADMIN_HOME : STUDENT_HOME;
+  return role === 'ADMIN' ? ADMIN_HOME : STUDENT_HOME;
 }
 
 /**
