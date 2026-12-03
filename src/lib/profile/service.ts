@@ -25,6 +25,11 @@ export interface UserProfileView {
   personalitySummary: string | null;
   onboardingCompleted: boolean;
   leaderboardOptIn: boolean;
+  location: string | null;
+  gender: string | null;
+  pronouns: string | null;
+  branch: string | null;
+  weeklyHours: number | null;
   attributes: {
     depth: number;
     execution: number;
@@ -59,6 +64,11 @@ export async function loadProfile(userId: string): Promise<UserProfileView> {
           personalitySummary: true,
           onboardingCompleted: true,
           leaderboardOptIn: true,
+          location: true,
+          gender: true,
+          pronouns: true,
+          branch: true,
+          weeklyHours: true,
           depth: true,
           execution: true,
           consistency: true,
@@ -93,6 +103,11 @@ export async function loadProfile(userId: string): Promise<UserProfileView> {
     personalitySummary: user.profile?.personalitySummary ?? null,
     onboardingCompleted: user.profile?.onboardingCompleted ?? false,
     leaderboardOptIn: user.profile?.leaderboardOptIn ?? false,
+    location: user.profile?.location ?? null,
+    gender: user.profile?.gender ?? null,
+    pronouns: user.profile?.pronouns ?? null,
+    branch: user.profile?.branch ?? null,
+    weeklyHours: user.profile?.weeklyHours ?? null,
     attributes: {
       depth: user.profile?.depth ?? 0,
       execution: user.profile?.execution ?? 0,

@@ -178,6 +178,20 @@ model UserProfile {
   /// nobody appears in public standings without choosing to.
   leaderboardOptIn Boolean @default(false)
 
+  /// Personal details, all optional and set from Settings.
+  location    String?
+  /// One of woman, man, non_binary, self_described, prefer_not_to_say.
+  gender      String?
+  pronouns    String?
+  /// Field of study.
+  branch      String?
+  /// Avatar choices (a later pull request fills this).
+  avatar      Json?
+  /// Hours the student can give per week, 1 to 80 (CHECK in the migration).
+  weeklyHours Int?
+  /// Ordered skill node ids of a saved custom track (a later pull request).
+  track       String[] @default([])
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
@@ -334,6 +348,12 @@ model UserSkillProgress {
   startedAt       DateTime?
   completedAt     DateTime?
   lastPracticedAt DateTime?
+
+  /// Level the student says they are at, before any placement test.
+  claimedLevel   Difficulty?
+  /// Score from the placement test for this skill.
+  placementScore Int?
+  placedAt       DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

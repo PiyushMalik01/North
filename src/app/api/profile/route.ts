@@ -16,6 +16,16 @@ export const dynamic = 'force-dynamic';
  * Streak: 3 days" as literal JSX, with a note saying editing would arrive
  * "once authentication is connected" — which it already was.
  */
+/** An empty string from a form clears the field. */
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .transform((v) => v || null)
+    .nullable()
+    .optional();
+
 const patchSchema = z
   .object({
     name: z.string().trim().min(1).max(80).optional(),
@@ -24,6 +34,14 @@ const patchSchema = z
     year: z.number().int().min(1).max(8).nullable().optional(),
     goal: z.string().trim().max(200).nullable().optional(),
     leaderboardOptIn: z.boolean().optional(),
+    location: optionalText(120),
+    gender: z
+      .enum(['woman', 'man', 'non_binary', 'self_described', 'prefer_not_to_say'])
+      .nullable()
+      .optional(),
+    pronouns: optionalText(40),
+    branch: optionalText(120),
+    weeklyHours: z.number().int().min(1).max(80).nullable().optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: 'Nothing to update' });
 
@@ -53,6 +71,11 @@ export const PATCH = route(async (req: Request) => {
       ...(patch.leaderboardOptIn !== undefined
         ? { leaderboardOptIn: patch.leaderboardOptIn }
         : {}),
+      ...(patch.location !== undefined ? { location: patch.location } : {}),
+      ...(patch.gender !== undefined ? { gender: patch.gender } : {}),
+      ...(patch.pronouns !== undefined ? { pronouns: patch.pronouns } : {}),
+      ...(patch.branch !== undefined ? { branch: patch.branch } : {}),
+      ...(patch.weeklyHours !== undefined ? { weeklyHours: patch.weeklyHours } : {}),
     };
     if (Object.keys(profileFields).length > 0) {
       await tx.userProfile.upsert({
