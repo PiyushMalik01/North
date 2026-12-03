@@ -21,6 +21,48 @@ describe('question bank', () => {
     }
   });
 
+  it('numbers choice and reasoning keys without gaps', () => {
+    for (const set of questionBank) {
+      const pad = (n: number) => String(n + 1).padStart(2, '0');
+      set.choice.forEach((q, i) => {
+        expect(q.key).toMatch(new RegExp(`^${set.skill}:q\\d{2}$`));
+        expect(q.key).toBe(`${set.skill}:q${pad(i)}`);
+      });
+      set.reasoning.forEach((q, i) => {
+        expect(q.key).toMatch(new RegExp(`^${set.skill}:r\\d{2}$`));
+        expect(q.key).toBe(`${set.skill}:r${pad(i)}`);
+      });
+    }
+  });
+
+  it('does not let length give the answer away', () => {
+    let uniquelyLongest = 0;
+    for (const set of questionBank) {
+      for (const q of set.choice) {
+        const lengths = q.options.map((o) => o.length);
+        const keyed = lengths[q.answer];
+        const others = lengths.filter((_, i) => i !== q.answer);
+        if (others.every((n) => n < keyed)) uniquelyLongest += 1;
+        const mean = others.reduce((a, b) => a + b, 0) / others.length;
+        expect(keyed / mean, `${q.key} keyed option is too long`).toBeLessThanOrEqual(1.4);
+      }
+    }
+    expect(uniquelyLongest).toBeLessThanOrEqual(90);
+  });
+
+  it('does not make code formatting the giveaway', () => {
+    for (const set of questionBank) {
+      for (const q of set.choice) {
+        if (!q.options[q.answer].includes('`')) continue;
+        const others = q.options.filter((_, i) => i !== q.answer);
+        expect(
+          others.some((o) => o.includes('`')),
+          `${q.key} only the keyed option uses backticks`
+        ).toBe(true);
+      }
+    }
+  });
+
   describe.each(questionBank.map((set) => [set.skill, set] as const))('%s', (_slug, set) => {
     it('has enough questions of each kind', () => {
       expect(set.choice.filter((q) => q.kind === 'QUIZ').length).toBeGreaterThanOrEqual(6);
