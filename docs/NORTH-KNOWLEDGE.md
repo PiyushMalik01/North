@@ -918,7 +918,8 @@ Code: `src/lib/lessons/reviews.ts`, `src/components/admin/LessonReviewQueue.tsx`
 
 **Seeded content.**
 `prisma/seeds/data/lesson-extras.ts`, applied by `prisma/seeds/skills.ts`, adds 25 North notes (key `north-note`, origin `NORTH`), 21 YouTube videos and 119 checkpoints.
-The seed can be run again without changing anything.
+The seed can be run again without duplicating anything.
+It resets the seeded notes and videos to the seed values, but it keeps checkpoints and their stored answers, so admin edits to a checkpoint survive.
 
 **Tests.**
 Database tests: `src/app/api/lessons/practice.db.test.ts`, `src/app/api/admin/lessons/lessons.db.test.ts`, `src/app/api/admin/skills/route.db.test.ts` and the seed test.
