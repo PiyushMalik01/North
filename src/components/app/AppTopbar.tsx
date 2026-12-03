@@ -69,7 +69,7 @@ export function AppTopbar() {
       <button
         type="button"
         onClick={() => inputRef.current?.focus()}
-        aria-label="Search North"
+        aria-label="Open search"
         className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform hover:scale-105"
         style={{ background: PASTEL.pink.fill, color: INK }}
       >
