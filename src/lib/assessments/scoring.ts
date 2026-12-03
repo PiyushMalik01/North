@@ -20,7 +20,10 @@ export function countCorrect(
   );
 }
 
-/** Whole-test percent. Weights that do not add up to 100 are normalised by their sum. */
+/**
+ * Whole-test percent, rounded down so 69.75 never counts as a pass mark of 70.
+ * Weights that do not add up to 100 are normalised by their sum.
+ */
 export function scorePercent(sections: readonly WeightedScore[]): number {
   const total = sections.reduce((sum, s) => sum + s.weight, 0);
   if (total === 0) return 0;
@@ -28,7 +31,8 @@ export function scorePercent(sections: readonly WeightedScore[]): number {
     (sum, s) => sum + (s.maxScore > 0 ? (s.weight * (s.score ?? 0)) / s.maxScore : 0),
     0
   );
-  return Math.round((earned * 100) / total);
+  // The epsilon keeps an exact whole number from flooring to the one below.
+  return Math.floor((earned * 100) / total + 1e-9);
 }
 
 /** XP still owed: the share of the node's XP earned by the best pass, less what was paid before. */

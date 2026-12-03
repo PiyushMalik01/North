@@ -12,7 +12,8 @@ describe('assessment scoring', () => {
       { weight: 25, score: 2, maxScore: 4 },
       { weight: 50, score: 100, maxScore: 100 },
     ];
-    expect(scorePercent(full)).toBe(88);
+    expect(scorePercent(full)).toBe(87);
+    expect(scorePercent([{ weight: 100, score: 70, maxScore: 100 }])).toBe(70);
     expect(
       scorePercent([
         { weight: 1, score: 1, maxScore: 2 },
