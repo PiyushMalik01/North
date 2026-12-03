@@ -1,12 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { reviewSection } from '@/lib/assessments/grading';
+import { scoreReasoning } from '@/lib/assessments/rubric';
 import type { AssessmentSummary, AttemptDTO, OpenedSection } from '@/lib/assessments/types';
 import { GET as getSummary, POST as postStart } from './route';
 import { GET as getAttempt } from './attempts/[id]/route';
 import { POST as postSection } from './attempts/[id]/sections/route';
 import { NO_PARAMS, createSkillTree, createUser, getRequest, jsonRequest } from '@/test/db/helpers';
 import { signInAs, signOut } from '@/test/db/session';
+
+vi.mock('@/lib/assessments/rubric', () => ({ scoreReasoning: vi.fn() }));
+const ai = vi.mocked(scoreReasoning);
+let lastSubmit: Response;
 
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const TEXT = 'x'.repeat(250);
@@ -59,7 +64,7 @@ async function sit(skill: string, quizRight: number, rapidRight: number) {
     await section(attempt.id, { kind, action: 'submit', answers: answers(4, right) });
   }
   await section(attempt.id, { kind: 'REASONING', action: 'open' });
-  await section(attempt.id, { kind: 'REASONING', action: 'submit', answers: TEXT });
+  lastSubmit = await section(attempt.id, { kind: 'REASONING', action: 'submit', answers: TEXT });
   return attempt.id;
 }
 
@@ -78,6 +83,10 @@ const isDone = async (userId: string, skillId: string) =>
     ?.completedAt;
 
 describe('assessment routes', () => {
+  beforeEach(() => {
+    ai.mockReset().mockResolvedValue(null);
+  });
+
   it('refuse an anonymous caller', async () => {
     const { first } = await seed();
     signOut();
@@ -325,5 +334,65 @@ describe('assessment routes', () => {
     expect(
       await prisma.activityLog.count({ where: { userId: user.id, action: 'assessment.passed' } })
     ).toBe(1);
+  });
+
+  describe('AI first pass on the written answer', () => {
+    const verdict = (confidence: number) => ({ scorePercent: 100, confidence, feedback: 'Solid.' });
+    const reasoningRow = (attemptId: string) =>
+      prisma.attemptSection.findFirstOrThrow({ where: { attemptId, kind: 'REASONING' } });
+
+    it('grades the attempt and completes the node on a confident mark', async () => {
+      ai.mockResolvedValue(verdict(0.9));
+      const { first } = await seed();
+      const user = await createUser();
+      signInAs(user);
+      const id = await sit(first.id, 4, 4);
+      const { attempt } = (await lastSubmit.json()) as { attempt: AttemptDTO };
+      expect(attempt).toMatchObject({ status: 'GRADED', scorePercent: 100, passed: true });
+      expect(await reasoningRow(id)).toMatchObject({
+        score: 100,
+        confidence: 0.9,
+        needsReview: false,
+        reviewedById: null,
+      });
+      expect(await isDone(user.id, first.id)).toBe(true);
+      expect(await xpOf(user.id)).toBe(first.xp);
+    });
+
+    it('keeps a doubtful mark as a note and leaves the attempt pending', async () => {
+      ai.mockResolvedValue({ scorePercent: 60, confidence: 0.69, feedback: 'Unsure.' });
+      const { first } = await seed();
+      signInAs(await createUser());
+      const id = await sit(first.id, 4, 4);
+      const { attempt } = (await lastSubmit.json()) as { attempt: AttemptDTO };
+      expect(attempt.status).toBe('PENDING_REVIEW');
+      expect(await reasoningRow(id)).toMatchObject({
+        score: null,
+        confidence: 0.69,
+        needsReview: true,
+        feedback: 'Suggested score 60/100. Unsure.',
+      });
+    });
+
+    it('leaves the answer untouched when there is no verdict', async () => {
+      const { first } = await seed();
+      signInAs(await createUser());
+      const id = await sit(first.id, 4, 4);
+      expect(await reasoningRow(id)).toMatchObject({
+        score: null,
+        confidence: null,
+        feedback: null,
+        needsReview: true,
+      });
+    });
+
+    it('still accepts the submit when the grader fails', async () => {
+      ai.mockRejectedValue(new Error('down'));
+      const { first } = await seed();
+      signInAs(await createUser());
+      const id = await sit(first.id, 4, 4);
+      expect(lastSubmit.status).toBe(200);
+      expect((await reasoningRow(id)).needsReview).toBe(true);
+    });
   });
 });
