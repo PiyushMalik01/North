@@ -21,16 +21,21 @@ export async function playRequest<T>(url: string, body?: unknown): Promise<T> {
   } catch {
     throw new PlayError(0, 'network');
   }
-  if (!res.ok) throw new PlayError(res.status, 'http');
+  if (!res.ok) {
+    // The server's own sentence, when it sent one: a 409 explains itself.
+    const said = await res.json().then((b: { error?: unknown }) => b.error, () => undefined);
+    throw new PlayError(res.status, typeof said === 'string' ? said : 'http');
+  }
   return (await res.json()) as T;
 }
 
-export type PlayCall = 'load' | 'open' | 'answer';
+export type PlayCall = 'load' | 'open' | 'answer' | 'issue';
 
 const WHAT: Record<PlayCall, string> = {
   load: 'load your Stack',
   open: 'open this card',
   answer: 'send your answer',
+  issue: 'start this card',
 };
 
 /** What to tell the learner for each status and call, and whether trying again can help. */

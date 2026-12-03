@@ -9,22 +9,17 @@ import { PageHeader } from '@/components/app/ui/PageHeader';
 import { Panel } from '@/components/app/ui/Panel';
 import { Meter } from '@/components/app/ui/Meter';
 import { EmptyState } from '@/components/app/ui/EmptyState';
-import { CARDS } from './cards';
 import { UnavailableCard } from './cards/UnavailableCard';
-import { Clock } from './Clock';
 import { Recap } from './Recap';
-import { Verdict } from './Verdict';
+import { BUTTON, PromptBody } from './PromptBody';
 import { describeError } from './api';
 import { isTyping } from './keys';
 import { useStackPlayer } from './useStackPlayer';
 
-const BUTTON =
-  'mt-3 min-h-11 rounded-full bg-[var(--active)] px-5 text-[13px] font-bold text-[var(--active-fg)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--active)]';
-
 /** Today's Stack: one card at a time, nothing moves on by itself. */
 export function StackPlayer() {
   const p = useStackPlayer();
-  const { load, card, slot, canNext, next } = p;
+  const { load, canNext, next } = p;
 
   const go = useRef(next);
   useEffect(() => {
@@ -105,11 +100,6 @@ export function StackPlayer() {
       </Page>
     );
 
-  const Card = card ? CARDS[card.kind] : undefined;
-  const error = slot?.error;
-  const fault = error ? describeError(error.cause, error.at) : null;
-  const inFlight = !slot?.opened && !error && Card;
-
   return (
     <Page>
       {header}
@@ -121,39 +111,16 @@ export function StackPlayer() {
         className="mb-3"
       />
       <Panel>
-        {slot?.opened && !slot.result && <div className="mb-3"><Clock opened={slot.opened} offset={slot.offset ?? 0} /></div>}
-        {!Card && <UnavailableCard />}
-        {inFlight && <p role="status" className="text-[13px] text-[var(--ink-2)]">Opening the card...</p>}
-        {Card && slot?.opened && card && (
-          <div role="group" aria-label="Current card">
-          <Card
-            key={card.promptId}
-            payload={slot.opened.payload}
-            calm={slot.opened.calm}
-            locked={!!slot.sending || !!slot.result}
-            reveal={slot.result?.reveal ?? null}
-            onRespond={(r) => void p.respond(r)}
-          />
-          </div>
-        )}
-        {slot?.result && <Verdict result={slot.result} onNext={next} />}
-        {fault && (
-          <div role="alert" className="mt-4 text-[13.5px] font-semibold text-[var(--ink)]">
-            <p>{fault.text}</p>
-            {error?.cause.status === 401 && (
-              <Link href={ROUTES.LOGIN} className={`${BUTTON} inline-flex items-center`}>Sign in</Link>
-            )}
-            {fault.retry && (
-              <button type="button" onClick={error?.at === 'open' ? p.retryOpen : p.retryAnswer} className={BUTTON}>
-                Try again
-              </button>
-            )}
-          </div>
-        )}
-        {canNext && !slot?.result && (
-          <button type="button" onClick={next} className={BUTTON}>Skip this card</button>
+        {p.playable ? (
+          <PromptBody play={p.play} retry={p.retry} onNext={p.next} onSkip={p.canNext ? p.next : undefined} />
+        ) : (
+          <>
+            <UnavailableCard />
+            <button type="button" onClick={p.next} className={BUTTON}>Skip this card</button>
+          </>
         )}
       </Panel>
+
     </Page>
   );
 }
