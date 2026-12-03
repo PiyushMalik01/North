@@ -14,6 +14,18 @@ describe('cutLongCode', () => {
     expect(cutLongCode(list)).toBe(list);
   });
 
+  it('keeps a loose list continuation, cuts a run at line 0, ignores blank-ish lines', () => {
+    const nl = String.fromCharCode(10);
+    const join = (...l: string[]) => l.join(nl);
+    const loose = join('- Step', '', '    a', '    b', '    c', '    d');
+    expect(cutLongCode(loose)).toBe(loose);
+    const numbered = join('1. Step', '', '    a', '    b', '    c', '    d');
+    expect(cutLongCode(numbered)).toBe(numbered);
+    expect(cutLongCode(join('    a', '    b', '    c', '    d', 'x'))).toBe(join(CODE_HIDDEN, 'x'));
+    const blankish = join('Try:', '', '    a', '    ', '    b', '    c', '    d');
+    expect(cutLongCode(blankish)).toBe(blankish);
+  });
+
   it('keeps prose and short blocks', () => {
     const t = 'Try this:\n```js\nlet a = 1;\nlet b = 2;\nlet c = 3;\n```\nWhat happens?';
     expect(cutLongCode(t)).toBe(t);
