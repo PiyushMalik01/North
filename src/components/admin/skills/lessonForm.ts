@@ -12,6 +12,7 @@ export const EMPTY_LESSON = {
   status: 'PUBLISHED' as AdminLesson['status'],
   explainPrompt: '',
   modelAnswer: '',
+  explainRubric: '',
   cpPrompt: '',
   cpOptions: ['', '', '', ''],
   cpAnswer: 0,
@@ -31,6 +32,7 @@ export const lessonToForm = (l: AdminLesson): LessonForm => ({
   status: l.status,
   explainPrompt: l.explainPrompt ?? '',
   modelAnswer: l.modelAnswer ?? '',
+  explainRubric: l.explainRubric.join('\n'),
   cpPrompt: l.checkpoint?.prompt ?? '',
   cpOptions: l.checkpoint?.options ?? ['', '', '', ''],
   cpAnswer: l.checkpoint?.answerIndex ?? 0,
@@ -49,6 +51,10 @@ export const formToData = (f: LessonForm) => ({
   status: f.status,
   explainPrompt: f.explainPrompt.trim() || null,
   modelAnswer: f.modelAnswer.trim() || null,
+  explainRubric: f.explainRubric
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean),
   // An empty question removes the checkpoint.
   checkpoint: f.cpPrompt.trim()
     ? {

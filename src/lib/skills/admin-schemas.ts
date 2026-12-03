@@ -52,6 +52,8 @@ const lessonFields = {
   status: z.enum(['DRAFT', 'PUBLISHED']).optional(),
   explainPrompt: z.string().trim().min(1).max(300).nullable().optional(),
   modelAnswer: z.string().trim().min(1).max(300).nullable().optional(),
+  /** What the AI marks a Say it straight answer against; empty falls back to the model answer. */
+  explainRubric: z.array(z.string().trim().min(1).max(200)).max(4).optional(),
   /** null removes the checkpoint, absent leaves it alone. */
   checkpoint: checkpointSchema.nullable().optional(),
 };

@@ -81,6 +81,7 @@ model User {
   stackDeals          StackDeal[]
   dailyPuzzleAttempts DailyPuzzleAttempt[]
   nodeMemories        NodeMemory[]
+  norMessages         NorMessage[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -652,6 +653,8 @@ model LearningContent {
   checkpoint   LessonCheckpoint?
   feedback     LessonFeedback[]
   explanations LessonExplanation[]
+  /// Say it straight rubric points for the AI mark. Empty: the model answer is the only point.
+  explainRubric String[] @default([])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -729,6 +732,11 @@ model LessonExplanation {
   text      String          @db.Text
   gotIt     Boolean
   xpAwarded Boolean         @default(false)
+  /// The one AI mark, made before the model answer is shown. Null: no usable mark.
+  aiScore    Int?
+  aiFeedback String?   @db.Text
+  aiPassed   Boolean?
+  aiMarkedAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1372,4 +1380,28 @@ model NodeMemory {
 
   @@unique([userId, skillId])
   @@index([userId, dueAt])
+}
+
+enum NorRole {
+  USER
+  ASSISTANT
+}
+
+enum NorMode {
+  ASSIST
+  ASSESSMENT
+}
+
+/// One learner's running conversation with Nor. The latest 100 are kept until
+/// the learner clears them; admins have no reader for it.
+model NorMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      NorRole
+  content   String   @db.Text
+  mode      NorMode  @default(ASSIST)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
 }

@@ -15,7 +15,7 @@ export interface LessonFeedbackDTO {
 export async function requireVisibleLesson(contentId: string) {
   const lesson = await prisma.learningContent.findFirst({
     where: { id: contentId, status: 'PUBLISHED' },
-    select: { id: true, skillId: true, modelAnswer: true },
+    select: { id: true, skillId: true, modelAnswer: true, explainPrompt: true, explainRubric: true },
   });
   const skill = lesson ? await findNode(lesson.skillId) : null;
   if (!lesson || !skill) throw notFound('Lesson not found');
