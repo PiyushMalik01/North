@@ -21,7 +21,7 @@ export const ROUTES = {
   SKILLS: '/skills',
   PROVE: '/prove',
   PROVE_TEST: '/prove/test',
-  CODESPACES: '/codespaces',
+  PROVE_CODE: '/prove/code',
 
   // admin
   ADMIN: '/admin',

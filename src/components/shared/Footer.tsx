@@ -5,7 +5,7 @@ const links = {
   product: [
     { name: 'Features', href: '/#features' },
     { name: 'Skill Trees', href: '/skills' },
-    { name: 'CodeSpaces', href: '/codespaces' },
+    { name: 'Coding challenges', href: '/prove/code' },
   ],
   company: [
     { name: 'Blog', href: '/blog' },

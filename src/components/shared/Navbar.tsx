@@ -21,7 +21,7 @@ export const Navbar = () => {
   const pathname = usePathname();
   const { shouldAnimate, markAnimationComplete } = useLogoAnimation();
   const { theme } = useThemeStore();
-  const isPlatform = pathname?.startsWith('/codespaces') || pathname?.startsWith('/dashboard');
+  const isPlatform = pathname?.startsWith('/dashboard');
   const isLanding = pathname === '/' || pathname === '/blog';
   const overHero = !scrolled && isLanding;
 
