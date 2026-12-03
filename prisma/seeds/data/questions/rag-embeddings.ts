@@ -56,7 +56,7 @@ export const questions: SkillQuestionSet = {
       options: [
         'Raise the embedding dimensions',
         'Lower the model temperature',
-        'Add hybrid search that combines vector and keyword matching',
+        'Add hybrid vector and keyword search',
         'Switch to a larger chat model',
       ],
       answer: 2,
@@ -84,7 +84,7 @@ export const questions: SkillQuestionSet = {
       prompt: 'What does a reranker do in a RAG pipeline?',
       options: [
         'It replaces the embedding model entirely',
-        'It re-scores the top retrieved chunks with a finer model before the LLM sees them',
+        'It re-scores the top chunks with a finer model',
         'It compresses vectors to save storage',
         'It rewrites the question into several questions',
       ],
