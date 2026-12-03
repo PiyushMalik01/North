@@ -24,7 +24,7 @@ test('an exercise is a practice space: no fake submit, a sandboxed preview that 
   await expect(page.locator('.view-lines').first()).toContainText(/\w/);
   await page.locator('.monaco-editor').first().click();
   await page.keyboard.press('Control+End');
-  await page.keyboard.type("console.log('hello from the preview')");
+  await page.keyboard.type("console.log('hello from the preview')", { delay: 40 });
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(page.getByRole('log', { name: 'Preview console' })).toContainText(
     'hello from the preview',
@@ -38,7 +38,7 @@ test('an exercise is a practice space: no fake submit, a sandboxed preview that 
   // An edit marks the preview out of date until Run is pressed again.
   await page.getByRole('textbox', { name: 'Code: index.ts' }).focus();
   await page.keyboard.press('Control+End');
-  await page.keyboard.type(';throw new Error("boom")');
+  await page.keyboard.type(';throw new Error("boom")', { delay: 40 });
   await expect(page.getByText('(out of date)')).toBeVisible();
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(page.getByRole('log', { name: 'Preview console' })).toContainText('boom', {
