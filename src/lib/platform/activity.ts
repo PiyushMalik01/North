@@ -81,21 +81,6 @@ export function isActive(day: DayActivity): boolean {
   return day.xp > 0 || day.materials > 0 || day.proves > 0 || day.quests > 0;
 }
 
-/** Add one day's worth of activity to the log, without mutating it. */
-export function record(log: ActivityLog, delta: Partial<DayActivity>, key = dayKey()): ActivityLog {
-  const cur = dayOf(log, key);
-  return {
-    ...log,
-    [key]: {
-      xp: cur.xp + (delta.xp ?? 0),
-      materials: cur.materials + (delta.materials ?? 0),
-      proves: cur.proves + (delta.proves ?? 0),
-      quests: cur.quests + (delta.quests ?? 0),
-      minutes: cur.minutes + (delta.minutes ?? 0),
-    },
-  };
-}
-
 /**
  * Consecutive active days ending today.
  *
