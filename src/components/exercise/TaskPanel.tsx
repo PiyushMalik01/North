@@ -4,12 +4,12 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ChevronLeft, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { ExerciseSpec } from '@/data/curriculum';
+import type { SkillExercise } from '@/lib/skills/types';
 
 interface TaskPanelProps {
   skillName: string;
   skillSlug: string;
-  exercise: ExerciseSpec;
+  exercise: SkillExercise;
 }
 
 export function TaskPanel({ skillName, skillSlug, exercise }: TaskPanelProps) {
