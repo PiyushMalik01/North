@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-query';
 import { apiGet, apiPost, apiSend, qk, qkChat } from './client';
 import type {
+  AwardKind,
   CommentDTO,
   CommunityDTO,
   HuddleUser,
@@ -216,6 +217,20 @@ export function useVote(affected: QueryKey[]) {
     },
     onError: (_e, _v, ctx) => {
       ctx?.snaps.forEach((s) => qc.setQueryData(s.key, s.data));
+    },
+    // The author's points moved on the server; read them back.
+    onSuccess: () => affected.forEach((key) => qc.invalidateQueries({ queryKey: key })),
+  });
+}
+
+/** Give an award, then refresh what shows it and the awards left today. */
+export function useAward(affected: QueryKey[]) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { postId?: string; commentId?: string; kind: AwardKind }) =>
+      apiPost<{ kind: AwardKind; awardsLeftToday: number }>('/api/huddle/award', v),
+    onSuccess: () => {
+      [...affected, qk.me].forEach((key) => qc.invalidateQueries({ queryKey: key }));
     },
   });
 }
