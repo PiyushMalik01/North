@@ -57,7 +57,9 @@ test('history lists an earlier submission, loads it into the editor and download
     await expect(page.locator('.monaco-editor').first()).toBeVisible({ timeout: 30_000 });
 
     await page.getByText('History', { exact: true }).click();
-    const row = page.getByRole('listitem').filter({ hasText: '1 of 3 tests' });
+    // Newest first, so the row inserted above is the first one even if a killed run left others.
+    const row = page.getByRole('listitem').filter({ hasText: /tests|Passed/ }).first();
+    await expect(row).toContainText('1 of 3 tests');
     await expect(row).toContainText('Python');
     await row.getByRole('button', { name: 'Load' }).click();
 
