@@ -20,13 +20,16 @@ export function isPreviewable(files: PreviewFile[]): boolean {
   return exts.some((e) => ['html', 'css', 'js', 'ts'].includes(e));
 }
 
+/** A real head tag, not `<header>`. */
+const HEAD_TAG = /<head(\s[^>]*)?>/i;
+
 /** File content can not close the tag it is placed in. */
 const inScript = (code: string) => code.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 const inStyle = (css: string) => css.replace(/<\/(style)/gi, '<\\/$1');
 
 /** Runs first in the document: forwards console output and errors to the parent as plain text. */
 const BRIDGE = `(function(){
-  function send(level, text){ parent.postMessage({ northPreview: true, level: level, text: String(text) }, '*'); }
+  function send(level, text){ parent.postMessage({ northPreview: true, level: level, text: String(text).slice(0, ${MAX_TEXT}) }, '*'); }
   function show(v){ try { var s = typeof v === 'string' ? v : JSON.stringify(v); return s === undefined ? String(v) : s; } catch (e) { return String(v); } }
   ['log', 'warn', 'error'].forEach(function(level){
     console[level] = function(){ send(level, Array.prototype.map.call(arguments, show).join(' ')); };
@@ -51,7 +54,7 @@ export function buildPreviewDoc(files: PreviewFile[]): string {
     return `<!doctype html><html><head><meta charset="utf-8">${head}</head><body>${scripts}</body></html>`;
   }
   // Replacement functions, so `$` in the learner's files is never read as a pattern.
-  const withHead = /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, (m) => m + head) : head + html;
+  const withHead = HEAD_TAG.test(html) ? html.replace(HEAD_TAG, (m) => m + head) : head + html;
   return /<\/body>/i.test(withHead)
     ? withHead.replace(/<\/body>/i, () => `${scripts}</body>`)
     : withHead + scripts;

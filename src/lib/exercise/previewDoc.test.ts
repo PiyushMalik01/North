@@ -29,6 +29,15 @@ describe('buildPreviewDoc', () => {
     expect(doc.match(/<\/style>/g)).toHaveLength(1);
   });
 
+  it('does not mistake <header> for <head>', () => {
+    const doc = buildPreviewDoc([
+      { filename: 'index.html', content: '<header>top</header><p>x</p>' },
+      { filename: 'a.css', content: 'p{color:red}' },
+    ]);
+    expect(doc.startsWith('<script>')).toBe(true);
+    expect(doc).toContain('<header>top</header>');
+  });
+
   it('keeps dollar patterns in learner code as written', () => {
     const doc = buildPreviewDoc([
       { filename: 'index.html', content: '<head></head><body></body>' },
