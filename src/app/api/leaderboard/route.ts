@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { prisma } from '@/lib/prisma';
-import { currentUser } from '@/lib/api/guard';
+import { requireUser } from '@/lib/api/guard';
 import { route } from '@/lib/api/errors';
 import { levelFromXp } from '@/lib/progress/service';
 
@@ -36,7 +36,8 @@ export interface LeaderboardResponse {
  * "standings are opt-in" underneath. Only users who actually opted in appear.
  */
 export const GET = route(async (req: Request) => {
-  const viewer = await currentUser();
+  // Standings carry names, so they are for signed-in users only.
+  const viewer = await requireUser();
   const range = new URL(req.url).searchParams.get('range') === 'this-week' ? 'this-week' : 'all-time';
 
   const viewerProfile = viewer

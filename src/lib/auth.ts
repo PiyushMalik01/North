@@ -5,6 +5,13 @@ import Google from 'next-auth/providers/google';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { authBaseConfig } from '@/lib/auth.config';
+import { callerKey, check } from '@/lib/api/rate-limit';
+import {
+  PLACEHOLDER_PASSWORD_HASH,
+  SIGN_IN_LIMIT_PER_CALLER,
+  SIGN_IN_LIMIT_PER_EMAIL,
+  SIGN_IN_WINDOW_MS,
+} from '@/lib/auth/timing';
 
 /** How long a role/status claim may be trusted before it is re-read from the DB. */
 const CLAIM_TTL_MS = 60_000;
@@ -26,19 +33,26 @@ const providers: NextAuthConfig['providers'] = [
       email: { label: 'Email', type: 'email' },
       password: { label: 'Password', type: 'password' },
     },
-    async authorize(credentials) {
+    async authorize(credentials, request) {
       const email = credentials?.email;
       const password = credentials?.password;
       if (typeof email !== 'string' || typeof password !== 'string') return null;
+
+      // Slow down password guessing. Counted per target email and per caller, so
+      // neither one account nor one address can be hammered. Over the limit the
+      // attempt fails exactly like a wrong password.
+      const byEmail = check(`signin:e:${normalizeEmail(email)}`, SIGN_IN_LIMIT_PER_EMAIL, SIGN_IN_WINDOW_MS);
+      const byCaller = check(`signin:${callerKey(request)}`, SIGN_IN_LIMIT_PER_CALLER, SIGN_IN_WINDOW_MS);
+      if (!byEmail.ok || !byCaller.ok) return null;
 
       const user = await prisma.user.findUnique({
         where: { email: normalizeEmail(email) },
         select: { id: true, email: true, name: true, image: true, password: true, status: true },
       });
 
-      // Compare against a dummy hash when the account has no password, so the
-      // response time does not reveal whether the email exists.
-      const hash = user?.password ?? '$2a$12$invalidinvalidinvalidinvalidinvalidinvalidinvalidinvalidinv';
+      // Compare against a placeholder hash when the account has no password, so
+      // the response time does not reveal whether the email exists.
+      const hash = user?.password ?? PLACEHOLDER_PASSWORD_HASH;
       const valid = await bcrypt.compare(password, hash);
       if (!user?.password || !valid) return null;
       if (user.status === 'SUSPENDED') return null;
