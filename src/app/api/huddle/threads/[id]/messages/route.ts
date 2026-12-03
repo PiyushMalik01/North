@@ -79,14 +79,6 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ id: stri
 
   const { body, clientId } = sendMessageSchema.parse(await readJson(req));
 
-  // Blocks only close direct chats; a group carries on without the pair.
-  const thread = await prisma.thread.findUnique({
-    where: { id },
-    select: { type: true, participants: { select: { userId: true } } },
-  });
-  const other = thread?.participants.find((p) => p.userId !== me.id);
-  if (thread?.type === 'DM' && other && (await blockedBetween(me.id, other.userId))) throw refused();
-
   const include = { sender: { select: { id: true, name: true } } };
   // A repeated clientId from the same sender is a retry: answer with the stored message.
   const findStored = () =>
@@ -101,6 +93,16 @@ export const POST = route(async (req: Request, ctx: { params: Promise<{ id: stri
   let msg;
   try {
     msg = await prisma.$transaction(async (tx) => {
+      // Blocks only close direct chats; a group carries on without the pair.
+      // Checked inside the write so a block committed a moment ago still counts.
+      const thread = await tx.thread.findUnique({
+        where: { id },
+        select: { type: true, participants: { select: { userId: true } } },
+      });
+      const other = thread?.participants.find((p) => p.userId !== me.id);
+      if (thread?.type === 'DM' && other && (await blockedBetween(me.id, other.userId, tx))) {
+        throw refused();
+      }
       const created = await tx.message.create({
         data: { threadId: id, senderId: me.id, body, clientId },
         include,

@@ -59,6 +59,17 @@ describe('start a chat', () => {
     expect(await prisma.thread.count()).toBe(1);
   });
 
+  it('answers 200 for every reopen of an existing chat, spending no budget', async () => {
+    const { b } = await pair();
+    for (let i = 0; i < 11; i++) expect((await start({ userIds: [b.id] })).status).toBe(200);
+  });
+
+  it('makes a group only from two or more people', async () => {
+    const [a, b] = [await createUser(), await createUser()];
+    signInAs(a);
+    expect((await start({ userIds: [b.id], name: 'Crew' })).status).toBe(400);
+  });
+
   it('makes one thread from two simultaneous requests', async () => {
     const a = await createUser();
     const b = await createUser();
@@ -169,7 +180,7 @@ describe('people search', () => {
     const b = await createUser();
     await prisma.user.update({ where: { id: b.id }, data: { college: 'NIT' } });
     signInAs(a);
-    expect((await search('T')).status).toBe(400);
+    expect((await search('Te')).status).toBe(400);
     const rows = await (await search('test%20user')).json();
     expect(rows).toEqual([{ id: b.id, name: b.name, college: 'NIT' }]);
   });
@@ -188,6 +199,7 @@ describe('message dedupe', () => {
     ]);
     expect(both.every((r) => r.status < 300)).toBe(true);
     expect(await prisma.message.count()).toBe(2);
+    expect((await send(thread.id, { body: 'x', clientId: '' })).status).toBe(400);
   });
 });
 

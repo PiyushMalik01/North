@@ -37,15 +37,14 @@ export const POST = route(async (req: Request) => {
   const me = await getCurrentUser();
   const { userIds, name } = startThreadSchema.parse(await readJson(req));
   if (userIds.includes(me.id)) throw badRequest('Pick someone other than yourself');
-  await enforce(`chat-new:${me.id}`, 10, 3_600_000);
-  await assertCanChatWith(me.id, userIds);
-
-  const isGroup = userIds.length > 1 || !!name;
+  const isGroup = userIds.length > 1;
   const { thread, created } = await prisma.$transaction(async (tx) => {
     if (!isGroup) {
       // One lock per pair, so two simultaneous requests cannot both create a chat.
       const pair = [me.id, userIds[0]].sort().join(':');
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`dm:${pair}`}))`;
+      // Checked under the lock, so a block committed a moment ago still stops the chat.
+      await assertCanChatWith(me.id, userIds, tx);
       const existing = await tx.thread.findFirst({
         where: {
           type: 'DM',
@@ -57,7 +56,11 @@ export const POST = route(async (req: Request) => {
         include: threadInclude,
       });
       if (existing) return { thread: existing, created: false };
+    } else {
+      await assertCanChatWith(me.id, userIds, tx);
     }
+    // Reopening a chat is free; only a new thread spends the hourly budget.
+    await enforce(`chat-new:${me.id}`, 10, 3_600_000);
     const made = await tx.thread.create({
       data: {
         type: isGroup ? 'GROUP' : 'DM',
