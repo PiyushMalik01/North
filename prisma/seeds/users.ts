@@ -56,7 +56,7 @@ export async function seedUsers(prisma: PrismaClient): Promise<SeededUsers> {
         name: person.name,
         role: person.role,
         password: hash,
-        profile: { create: {} },
+        profile: { create: { onboardingCompleted: true } },
       },
       select: { id: true },
     });
@@ -64,7 +64,7 @@ export async function seedUsers(prisma: PrismaClient): Promise<SeededUsers> {
     await prisma.userProfile.upsert({
       where: { userId: user.id },
       update: {},
-      create: { userId: user.id },
+      create: { userId: user.id, onboardingCompleted: true },
     });
     ids[email] = user.id;
   }

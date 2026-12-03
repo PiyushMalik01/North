@@ -80,9 +80,18 @@ export const POST = route(async (req: Request) => {
       },
     });
 
+    // Interests and goal have their own guards; spreading them with the personality would undo those.
+    const { interests, goal, ...personality } = derived;
     await tx.userProfile.update({
       where: { userId: user.id },
-      data: { ...derived, onboardingCompleted: true },
+      // Write each part only if it was answered, so a retake from an empty
+      // browser or with skipped steps cannot wipe what an earlier run stored.
+      data: {
+        ...(interests.length ? { interests } : {}),
+        ...(goal ? { goal } : {}),
+        ...(personality.personalityType ? personality : {}),
+        onboardingCompleted: true,
+      },
     });
 
     // Re-running onboarding must not award the bonus twice.
@@ -90,7 +99,7 @@ export const POST = route(async (req: Request) => {
       await applyActivity(tx, user.id, {
         action: 'onboarding.completed',
         xp: 50,
-        details: { personalityType: derived.personalityType },
+        details: derived.personalityType ? { personalityType: derived.personalityType } : {},
       });
     }
   });

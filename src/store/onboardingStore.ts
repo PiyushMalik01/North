@@ -60,7 +60,7 @@ export const useOnboardingStore = create<OnboardingState>()(
       setNorAnswer: (key, value) =>
         set((s) => ({ data: { ...s.data, norAnswers: { ...s.data.norAnswers, [key]: value } } })),
 
-      markCompleted: () => set({ completed: true }),
+      markCompleted: () => set({ completed: true, currentStep: 0 }),
 
       reset: () => set({ currentStep: 0, data: { ...initialData }, known: {}, completed: false }),
     }),
