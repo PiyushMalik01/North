@@ -790,7 +790,7 @@ When a build breaks or a bundle is huge, that knowledge is what gets you unstuck
 ## Why Vite feels fast
 
 - In development, Vite serves your source as native ES modules. The browser asks only for the files it needs, so start-up does not grow with app size.
-- Dependencies are pre-bundled once with esbuild, which is written in Go and very fast.
+- Dependencies are pre-bundled once with a fast native bundler, so the dev server starts quickly.
 - **HMR** (hot module replacement) swaps just the edited module in the running page, keeping state.
 - Production builds use Rollup, with Rolldown replacing it in newer releases.
 
@@ -828,7 +828,7 @@ packages:
     },
     explain: {
       prompt: 'In one sentence, why does Vite start fast in development?',
-      modelAnswer: 'Vite serves your source as native ES modules on demand and pre-bundles only dependencies with esbuild, so it never bundles the whole app before starting.',
+      modelAnswer: 'Vite serves your source as native ES modules on demand and pre-bundles only dependencies, so it never bundles the whole app before starting.',
     },
     checkpoints: {
       l1: {
@@ -840,7 +840,7 @@ packages:
           'It serves source files as native ES modules on demand instead of bundling everything first',
         ],
         answerIndex: 3,
-        explanation: 'The browser requests modules as it needs them, and Vite transforms each on request. Only dependencies are pre-bundled, with esbuild.',
+        explanation: 'The browser requests modules as it needs them, and Vite transforms each on request. Only dependencies are pre-bundled, once.',
       },
       l2: {
         prompt: 'What does `"@acme/ui": "workspace:*"` mean in a pnpm package.json?',
@@ -2243,7 +2243,7 @@ You call a model like any other async function, then stream, structure or extend
 
 - \`generateText\`: send a prompt, get the full text back.
 - \`streamText\`: get tokens as they are produced. Pair it with \`useChat\` on the client for a chat UI.
-- \`generateObject\`: get JSON that matches a Zod schema. Newer versions can also do this through \`generateText\` with an output setting.
+- \`generateObject\`: get JSON that matches a Zod schema. Newer SDK versions prefer \`generateText\` with an \`output\` setting for this, so check the docs for the version you use.
 - Switching provider means changing the \`model\` you pass, not rewriting your code.
 
 ~~~ts
