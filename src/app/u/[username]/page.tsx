@@ -8,6 +8,8 @@ import { readReportByUsername } from '@/lib/careers/report';
 import { proofOfWork } from '@/lib/challenges/read';
 import { USERNAME_RE } from '@/lib/careers/username';
 import { CredentialList } from '@/components/credentials/CredentialList';
+import { ProfileQr } from '@/components/profile-public/ProfileQr';
+import { siteUrl } from '@/lib/site-url';
 import { syncCredentials } from '@/lib/credentials/issue';
 import { prisma } from '@/lib/prisma';
 
@@ -50,7 +52,12 @@ export default async function PublicProfilePage({ params }: Props) {
     <PublicShell>
       <ReportView
         report={report}
-        challenges={proofs.map((p) => ({ title: p.title, slug: p.slug, winner: p.winner, at: p.reviewedAt?.toISOString() ?? '' }))}
+        challenges={proofs.map((p) => ({
+          title: p.title,
+          slug: p.slug,
+          winner: p.winner,
+          at: p.reviewedAt?.toISOString() ?? '',
+        }))}
         actions={
           <Link
             href={`/u/${report.username}/resume`}
@@ -68,6 +75,7 @@ export default async function PublicProfilePage({ params }: Props) {
           issuedAt: c.issuedAt.toISOString(),
         }))}
       />
+      <ProfileQr url={`${siteUrl()}/u/${report.username}`} />
     </PublicShell>
   );
 }

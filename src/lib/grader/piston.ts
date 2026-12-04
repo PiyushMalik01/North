@@ -151,7 +151,10 @@ async function runTest(
 
 export const pistonGrader: Grader = {
   async grade(source, language, challenge: CodingChallenge): Promise<GraderResult> {
-    const timeoutMs = Math.min(challenge.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS, DEFAULT_RUN_TIMEOUT_MS);
+    const timeoutMs = Math.min(
+      challenge.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS,
+      DEFAULT_RUN_TIMEOUT_MS
+    );
     const total = challenge.tests.length;
     const [first, ...rest] = challenge.tests;
     const head = await runTest(source, language, first, timeoutMs);
@@ -183,3 +186,39 @@ export const pistonGrader: Grader = {
     };
   },
 };
+
+/** One free run with the learner's own input, for the playground. Nothing is compared or scored. */
+export interface FreeRun {
+  status: 'ok' | 'compile-error' | 'time-limit' | 'runtime-error';
+  stdout: string;
+  stderr: string;
+  exitCode: number | null;
+  /** Compiler output, when the program did not compile. */
+  compileOutput?: string;
+}
+
+export async function runOnce(source: string, language: Language, stdin: string): Promise<FreeRun> {
+  const { run, compile } = await execute(source, language, stdin, DEFAULT_RUN_TIMEOUT_MS);
+  const compileFailed = Boolean(compile && (compile.code !== 0 || compile.status));
+  const javaLaunchFailed =
+    !compile && language === 'java' && run.code !== 0 && run.stderr.includes(JAVA_COMPILE_FAILED);
+  if (compileFailed || javaLaunchFailed) {
+    const text = compile
+      ? compile.stderr || compile.stdout || (compile.status ? 'Compilation timed out.' : '')
+      : run.stderr;
+    return {
+      status: 'compile-error',
+      stdout: '',
+      stderr: '',
+      exitCode: null,
+      compileOutput: cut(text || 'Compilation failed.'),
+    };
+  }
+  const failed = run.status != null || run.code !== 0;
+  return {
+    status: !failed ? 'ok' : run.status === 'TO' ? 'time-limit' : 'runtime-error',
+    stdout: cut(run.stdout),
+    stderr: cut(run.stderr),
+    exitCode: run.code,
+  };
+}
