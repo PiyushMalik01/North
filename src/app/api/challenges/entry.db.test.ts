@@ -89,7 +89,7 @@ describe('submitting', () => {
 describe('voting', () => {
   it('needs a verified member, not the author', async () => {
     const college = await createCollege('v.edu.in');
-    const c = await createChallenge(null);
+    const c = await createChallenge(null, 'judging');
     const author = await createUser();
     const sub = await createSubmission(c.id, author.id);
     signInAs(await createUser());
@@ -122,11 +122,45 @@ describe('voting', () => {
 
   it('counts duplicate concurrent votes once', async () => {
     const college = await createCollege('d.edu.in');
-    const c = await createChallenge(null);
+    const c = await createChallenge(null, 'judging');
     const sub = await createSubmission(c.id, (await createUser()).id);
     signInAs(await addMember(college.id));
     const res = await Promise.all([ballot(sub.id), ballot(sub.id)]);
     expect(res.map((r) => r.status).sort()).toEqual([201, 409]);
+  });
+});
+
+describe('voting phases', () => {
+  it('is refused while open, and entrants see only their own entry', async () => {
+    const college = await createCollege('p.edu.in');
+    const c = await createChallenge(college.id, 'open');
+    const a = await addMember(college.id);
+    const b = await addMember(college.id);
+    const sa = await createSubmission(c.id, a.id);
+    await createSubmission(c.id, b.id);
+    signInAs(b);
+    expect((await ballot(sa.id)).status).toBe(409);
+    const body = await (await see(c.slug)).json();
+    expect(body.submissions).toHaveLength(1);
+    expect(body.submissions[0].author.id).toBe(b.id);
+  });
+
+  it('shows all entries to eligible voters in judging, with vote counts only for the poster', async () => {
+    const college = await createCollege('q.edu.in');
+    const c = await createChallenge(college.id, 'judging');
+    const a = await addMember(college.id);
+    const sa = await createSubmission(c.id, a.id);
+    const voter = await addMember(college.id);
+    signInAs(voter);
+    expect((await ballot(sa.id)).status).toBe(201);
+    let body = await (await see(c.slug)).json();
+    expect(body.submissions).toHaveLength(1);
+    expect(body.submissions[0]).toMatchObject({ votes: null, iVoted: true, repoUrl: 'https://github.com/a/b' });
+    signInAs(await addPending(college.id));
+    expect((await (await see(c.slug)).json()).submissions).toHaveLength(0);
+    signInAs(await createUser('ADMIN'));
+    body = await (await see(c.slug)).json();
+    expect(body.submissions[0].votes).toBe(1);
   });
 });
 

@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { notFound } from '@/lib/api/errors';
 import { prisma } from '@/lib/prisma';
-import { canEnter, canSee, isPoster, loadViewer, visibleWhere } from './access';
+import { canEnter, canSee, canVote, isPoster, loadViewer, visibleWhere } from './access';
 import { deriveState } from './state';
 
 const PAGE = 30;
@@ -49,8 +49,9 @@ export async function getChallenge(viewerId: string, slug: string) {
   const poster = isPoster(viewer, c);
   const judged = c.judgedAt !== null;
   const showVotes = poster || judged;
+  const seeAll = poster || (c.judgedAt === null && new Date() >= c.closesAt && canVote(viewer, c));
   const subs = await prisma.challengeSubmission.findMany({
-    where: poster ? { challengeId: c.id } : { challengeId: c.id, OR: [{ userId: viewerId }, ...(judged ? [{ status: 'ACCEPTED' as const }] : [])] },
+    where: seeAll ? { challengeId: c.id } : { challengeId: c.id, OR: [{ userId: viewerId }, ...(judged ? [{ status: 'ACCEPTED' as const }] : [])] },
     orderBy: [{ winner: 'desc' }, { createdAt: 'asc' }],
     select: {
       id: true, repoUrl: true, demoUrl: true, note: true, status: true, winner: true, reviewedAt: true, createdAt: true,

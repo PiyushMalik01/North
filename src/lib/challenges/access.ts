@@ -64,3 +64,7 @@ export async function lockedAny(tx: Db, slug: string) {
   await lockChallenge(tx, slug);
   return tx.challenge.findUniqueOrThrow({ where: { slug } });
 }
+
+/** A verified (ACTIVE) member; for a college challenge, of that college. */
+export const canVote = (v: Viewer, c: Pick<Scoped, 'collegeId'>) =>
+  v.member?.status === 'ACTIVE' && (c.collegeId === null || v.member.collegeId === c.collegeId);

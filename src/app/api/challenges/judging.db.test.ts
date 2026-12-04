@@ -72,11 +72,11 @@ describe('closing judging and what each viewer sees', () => {
     expect((await mark(s.sb.id, { status: 'ACCEPTED' })).status).toBe(409);
   });
 
-  it('shows entrants only their own work before judging, and accepted work after', async () => {
+  it('shows verified members all entries in judging without counts, and accepted work after', async () => {
     const s = await setup();
     signInAs(s.a);
     let body = await view(s.c.slug);
-    expect(body.submissions.map((x: { id: string }) => x.id)).toEqual([s.sa.id]);
+    expect(body.submissions).toHaveLength(2);
     expect(body.submissions[0].votes).toBeNull();
     signInAs(s.admin);
     body = await view(s.c.slug);

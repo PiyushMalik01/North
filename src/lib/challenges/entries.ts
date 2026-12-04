@@ -1,6 +1,6 @@
 import { conflict, forbidden, notFound } from '@/lib/api/errors';
 import { prisma } from '@/lib/prisma';
-import { canEnter, canSee, loadViewer, lockedVisible } from './access';
+import { canEnter, canSee, canVote, loadViewer, lockedVisible } from './access';
 import type { SubmissionInput } from './schemas';
 
 const isUnique = (e: unknown) => (e as { code?: unknown })?.code === 'P2002';
@@ -33,7 +33,7 @@ export async function slugOfSubmission(submissionId: string): Promise<string> {
   return s.challenge.slug;
 }
 
-/** Vote or unvote: a verified member, not the author, while the challenge is open or in judging. */
+/** Vote or unvote: a verified member, not the author, during judging only. */
 async function ballot(userId: string, submissionId: string, cast: boolean) {
   const slug = await slugOfSubmission(submissionId);
   await prisma.$transaction(async (tx) => {
@@ -41,10 +41,9 @@ async function ballot(userId: string, submissionId: string, cast: boolean) {
     const c = await lockedVisible(tx, viewer, slug);
     const s = await tx.challengeSubmission.findUnique({ where: { id: submissionId }, select: { userId: true } });
     if (!s || !canSee(viewer, c)) throw notFound('Submission not found');
-    const verified = viewer.member?.status === 'ACTIVE' && (c.collegeId === null || viewer.member.collegeId === c.collegeId);
-    if (!verified) throw forbidden('Only verified members can vote');
+    if (!canVote(viewer, c)) throw forbidden('Only verified members can vote');
     if (s.userId === userId) throw forbidden('You cannot vote on your own submission');
-    if (c.judgedAt || new Date() < c.opensAt) throw conflict('Voting is closed');
+    if (c.judgedAt || new Date() < c.closesAt) throw conflict('Voting is open only during judging');
     if (cast) {
       try {
         await tx.challengeVote.create({ data: { submissionId, userId } });
