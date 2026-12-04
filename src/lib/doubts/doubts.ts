@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { badRequest, conflict, forbidden } from '@/lib/api/errors';
+import { readableTrees } from '@/lib/skills/access';
 import { activeMembership, lockDoubt, readableDoubt, type Viewer } from '@/lib/doubts/access';
 import { decodeCursor, encodeCursor } from '@/lib/doubts/cursor';
 import type { AskInput, ListQuery } from '@/lib/doubts/schemas';
@@ -11,7 +12,14 @@ const ROLE_LABEL = { STUDENT: 'Student', TEACHER: 'Teacher', COLLEGE_ADMIN: 'Col
 
 export async function askDoubt(userId: string, input: AskInput) {
   const m = await activeMembership(userId);
-  if (input.nodeId && !(await prisma.skillNode.findUnique({ where: { id: input.nodeId }, select: { id: true } }))) {
+  // A node in a tree the asker may not read answers exactly like one that does not exist.
+  const node =
+    input.nodeId &&
+    (await prisma.skillNode.findFirst({
+      where: { id: input.nodeId, retiredAt: null, tree: await readableTrees(userId) },
+      select: { id: true },
+    }));
+  if (input.nodeId && !node) {
     throw badRequest('Unknown skill node');
   }
   const d = await prisma.doubt.create({
