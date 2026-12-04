@@ -86,9 +86,9 @@ test('an admin adds a college, then adds and removes a domain', async ({ page })
   tags.push(t);
   await page.goto('/admin/colleges');
   await page.getByRole('button', { name: 'Add college' }).click();
-  await page.getByLabel('Name').fill(`Orchard ${t}`);
+  await page.getByLabel('Name', { exact: true }).fill(`Orchard ${t}`);
   await page.getByLabel('City').fill('Pune');
-  await page.getByLabel('Domains').fill(`main-${t}.example-college.org`);
+  await page.getByLabel('Domains', { exact: true }).fill(`main-${t}.example-college.org`);
   await page.getByRole('dialog').getByRole('button', { name: 'Add college' }).click();
 
   await page.getByRole('tab', { name: 'Approved' }).click();

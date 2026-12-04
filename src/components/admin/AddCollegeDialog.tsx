@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 
 import { adminWrite } from '@/lib/admin/client';
@@ -31,7 +31,7 @@ export function AddCollegeDialog({
   const [domains, setDomains] = useState('');
   const [saving, setSaving] = useState(false);
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     if (saving) return;
     setSaving(true);

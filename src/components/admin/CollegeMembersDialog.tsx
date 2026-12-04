@@ -21,7 +21,7 @@ export function CollegeMembersDialog({ college, onClose }: { college: AdminColle
 
   const load = useCallback(async () => {
     if (!slug) return;
-    const body = await adminGet<{ items: CollegeMemberRow[] }>(`/api/colleges/${slug}/members`).catch((e: unknown) => {
+    const body = await adminGet<{ items: CollegeMemberRow[] }>(url).catch((e: unknown) => {
       setError(e instanceof Error ? e.message : 'Could not load members.');
       return null;
     });
@@ -29,7 +29,7 @@ export function CollegeMembersDialog({ college, onClose }: { college: AdminColle
       setRows(body.items);
       setError(null);
     }
-  }, [slug]);
+  }, [slug, url]);
 
   useEffect(() => {
     const timer = setTimeout(() => void load(), 0);

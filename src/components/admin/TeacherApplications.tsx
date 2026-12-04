@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { AdminHeader } from '@/components/admin/AdminHeader';
@@ -16,12 +16,15 @@ export default function TeacherApplications() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
+  const latest = useRef(0);
+
   const load = useCallback(async () => {
+    const seq = ++latest.current;
     const body = await adminGet<{ items: TeacherApplication[] }>(URL).catch((err: unknown) => {
-      setError(err instanceof Error ? err.message : 'Could not load applications.');
+      if (seq === latest.current) setError(err instanceof Error ? err.message : 'Could not load applications.');
       return null;
     });
-    if (body) {
+    if (body && seq === latest.current) {
       setItems(body.items);
       setError(null);
     }

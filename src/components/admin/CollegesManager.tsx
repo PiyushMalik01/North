@@ -13,7 +13,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { adminGet, adminWrite } from '@/lib/admin/client';
 import type { AdminCollege, AdminCollegesResponse, CollegeStatus } from '@/lib/admin/colleges';
 
-const URL = '/api/admin/colleges';
+const COLLEGES_URL = '/api/admin/colleges';
 const TABS: { value: CollegeStatus; label: string }[] = [
   { value: 'PENDING', label: 'Pending' },
   { value: 'APPROVED', label: 'Approved' },
@@ -31,11 +31,13 @@ export default function CollegesManager() {
   const [managing, setManaging] = useState<AdminCollege | null>(null);
   // A response for a tab the admin has already left must not overwrite the current one.
   const latest = useRef(0);
+  // The tab on screen now, so a write that finishes later reloads it, not the tab it started on.
+  const tabRef = useRef<CollegeStatus>('PENDING');
 
   const load = useCallback(async (status: CollegeStatus, cursor?: string | null) => {
     const seq = ++latest.current;
     const qs = new URLSearchParams({ status, ...(cursor ? { cursor } : {}) });
-    const body = await adminGet<AdminCollegesResponse>(`${URL}?${qs}`).catch((e: unknown) => {
+    const body = await adminGet<AdminCollegesResponse>(`${COLLEGES_URL}?${qs}`).catch((e: unknown) => {
       if (seq === latest.current) setError(e instanceof Error ? e.message : 'Could not load colleges.');
       return null;
     });
@@ -58,9 +60,9 @@ export default function CollegesManager() {
   async function write(college: AdminCollege, body: object, done: string): Promise<boolean> {
     if (busy) return false;
     setBusy(college.id);
-    const result = await adminWrite<{ ok: true }>(`${URL}/${college.id}`, body);
+    const result = await adminWrite<{ ok: true }>(`${COLLEGES_URL}/${college.id}`, body);
     if (result) toast.success(done);
-    await load(tab);
+    await load(tabRef.current);
     setBusy(null);
     return !!result;
   }
@@ -86,7 +88,10 @@ export default function CollegesManager() {
         </Button>
       </AdminHeader>
 
-      <Tabs value={tab} onValueChange={(v) => setTab(v as CollegeStatus)}>
+      <Tabs value={tab} onValueChange={(v) => {
+          tabRef.current = v as CollegeStatus;
+          setTab(v as CollegeStatus);
+        }}>
         <TabsList className="mb-4">
           {TABS.map((t) => (
             <TabsTrigger key={t.value} value={t.value}>
@@ -105,7 +110,7 @@ export default function CollegesManager() {
           <div className="flex h-32 items-center justify-center text-sm text-muted-foreground">Nothing here.</div>
         )}
         {items?.map((c) => (
-          <CollegeCard key={c.id} college={c} busy={busy === c.id} actions={actions} />
+          <CollegeCard key={c.id} college={c} busy={busy !== null} actions={actions} />
         ))}
         {next && (
           <Button variant="outline" size="sm" onClick={() => void load(tab, next)}>
@@ -114,7 +119,7 @@ export default function CollegesManager() {
         )}
       </div>
 
-      <AddCollegeDialog open={adding} onOpenChange={setAdding} onCreated={() => void load(tab)} />
+      <AddCollegeDialog open={adding} onOpenChange={setAdding} onCreated={() => void load(tabRef.current)} />
       <CollegeMembersDialog key={managing?.id} college={managing} onClose={() => setManaging(null)} />
     </div>
   );
