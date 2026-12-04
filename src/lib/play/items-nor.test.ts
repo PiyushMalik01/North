@@ -53,6 +53,15 @@ describe('stitch items', () => {
     expect(ascii(item)).toBe(true);
   });
 
+  it.each(STITCH_ITEMS.map((i) => [i.key, i] as const))('%s: the correct reply is not the longest or an outlier', (_, item) => {
+    const lens = item.replies.map((r) => r.length);
+    const right = lens[item.correct];
+    const others = lens.filter((_, i) => i !== item.correct);
+    const mean = others.reduce((a, b) => a + b, 0) / others.length;
+    expect(right).toBeLessThan(Math.max(...others));
+    expect(Math.abs(right - mean)).toBeLessThanOrEqual(mean * 0.25);
+  });
+
   it('puts the correct reply in more than one position', () => {
     expect(new Set(STITCH_ITEMS.map((i) => i.correct)).size).toBe(4);
   });

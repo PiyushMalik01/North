@@ -6,12 +6,15 @@ import { GET } from './route';
 
 const roast = (id: string) => GET(getRequest(`/api/roast?submission=${id}`), NO_PARAMS);
 
-async function submission(userId: string, data: { passed?: boolean; language?: string | null; source?: string } = {}) {
+async function submission(
+  userId: string,
+  data: { passed?: boolean; language?: string | null; source?: string; challengeId?: string } = {}
+) {
   return prisma.codeSubmission.create({
     data: {
       userId,
-      challengeId: 'c1',
-      source: data.source ?? 'var total = 1;\nconsole.log(total);',
+      challengeId: data.challengeId ?? 'c1',
+      source: data.source ?? 'var total = 1;\nconsole.log(total);\nreturn total;',
       language: data.language === undefined ? 'javascript' : data.language,
       passed: data.passed ?? true,
     },
@@ -34,6 +37,19 @@ describe('GET /api/roast', () => {
     expect(await (await roast(row.id)).json()).toEqual(body);
   });
 
+  it('reads an older row with no language from the challenge starter', async () => {
+    const user = await createUser();
+    signInAs(user);
+    const row = await submission(user.id, {
+      language: null,
+      challengeId: 'sum-array',
+      source: 'function sumArray(nums) {\n  var total = 0;\n  return total;\n}',
+    });
+    const res = await roast(row.id);
+    expect(res.status).toBe(200);
+    expect((await res.json()).lines[0]).toMatchObject({ rule: 'var', line: 2 });
+  });
+
   it('is clean for tidy code', async () => {
     const user = await createUser();
     signInAs(user);
@@ -52,6 +68,8 @@ describe('GET /api/roast', () => {
     expect((await roast((await submission(owner.id, { passed: false })).id)).status).toBe(409);
     expect((await roast((await submission(owner.id, { language: 'python' })).id)).status).toBe(409);
     expect((await roast((await submission(owner.id, { language: null })).id)).status).toBe(409);
+    const python = { language: null, challengeId: 'sum-array', source: 'def sum_array(nums):\n    return sum(nums)' };
+    expect((await roast((await submission(owner.id, python)).id)).status).toBe(409);
     expect((await GET(getRequest('/api/roast'), NO_PARAMS)).status).toBe(400);
     signOut();
     expect((await roast(mine.id)).status).toBe(401);

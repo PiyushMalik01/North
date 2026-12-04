@@ -53,7 +53,7 @@ export const DUET_ITEMS: DuetItem[] = [
   {
     key: 'duet:blocked-lookup',
     skill: JS,
-    task: 'Keep only the users whose id is not in the blocked list.',
+    task: 'Keep only the users whose id is not in the blocked list (assume the list is large).',
     a: `function visible(users, blocked) {
   return users.filter((u) => !blocked.includes(u.id));
 }`,
@@ -147,7 +147,7 @@ export const DUET_ITEMS: DuetItem[] = [
   {
     key: 'duet:profiles-parallel',
     skill: JS,
-    task: 'Load the profile for each id in the list.',
+    task: 'Load the profile for each id in the list (assume the API has no rate limit).',
     a: `async function loadAll(ids) {
   const out = [];
   for (const id of ids) {
@@ -227,7 +227,7 @@ export const DUET_ITEMS: DuetItem[] = [
   {
     key: 'duet:poll-job',
     skill: JS,
-    task: 'Check a job every 5 seconds and show its state until it is done.',
+    task: 'Check a job every 5 seconds and show its state until it is done (assume getJob never rejects).',
     a: `function watchJob(id, render) {
   setInterval(async () => {
     render(await getJob(id));
