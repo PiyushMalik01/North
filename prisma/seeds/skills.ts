@@ -7,6 +7,7 @@ import {
 } from './data/curriculum';
 import { lessonExtras } from './data/lesson-extras';
 import { log } from './context';
+import { PRIMARY_TREE_SLUG } from '../../src/lib/skills/primary';
 
 /**
  * The skill tree and the quest catalogue.
@@ -21,7 +22,7 @@ import { log } from './context';
  * are retired, not deleted, because deleting a node cascades into results.
  */
 
-export const TREE_SLUG = 'web-development';
+export const TREE_SLUG = PRIMARY_TREE_SLUG;
 
 /** Earlier slug -> the curriculum node that replaces it. */
 export const LEGACY_RENAMES: Record<string, string> = {

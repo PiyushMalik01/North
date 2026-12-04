@@ -2,6 +2,8 @@ import type { ContentType, Difficulty, Prisma, TreeKind } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { conflict, notFound } from '@/lib/api/errors';
+import { PUBLIC_TREE, readableTrees, readableTreesOf } from '@/lib/skills/access';
+import { PRIMARY_TREE_SLUG } from '@/lib/skills/primary';
 import { applyActivity, ensureProfile, lockUser } from '@/lib/progress/service';
 import {
   computeStandings,
@@ -204,26 +206,32 @@ async function standingsFor(db: Db, userId: string | null, treeIds: string[]) {
 /** Enough for any catalogue North will hold; stops the read being unbounded. */
 const MAX_TREES = 100;
 
-/** The learner's nodes that are not locked (open, in progress or done), on published trees. */
-export async function readOpenNodes(userId: string): Promise<{ id: string; slug: string }[]> {
+/** The learner's nodes that are not locked (open, in progress or done), on trees they may read. */
+export async function readOpenNodes(
+  userId: string,
+  kind: TreeKind = 'SKILL'
+): Promise<{ id: string; slug: string; treeSlug: string }[]> {
   const trees = await prisma.skillTree.findMany({
-    where: { published: true },
+    where: await readableTreesOf(userId, kind),
     take: MAX_TREES,
-    select: { id: true },
+    select: { id: true, slug: true },
   });
-  const { byId } = await standingsFor(
+  const { byTree } = await standingsFor(
     prisma,
     userId,
     trees.map((t) => t.id)
   );
-  return [...byId.values()]
-    .filter((n) => n.state !== 'locked')
-    .map((n) => ({ id: n.id, slug: n.slug }));
+  return trees.flatMap((t) =>
+    (byTree.get(t.id) ?? [])
+      .filter((n) => n.state !== 'locked')
+      .map((n) => ({ id: n.id, slug: n.slug, treeSlug: t.slug }))
+  );
 }
 
-export async function readTrees(userId: string, kind?: TreeKind): Promise<SkillTreeDTO[]> {
+/** The trees of one kind the learner may read, with their standing on every node. */
+export async function readTrees(userId: string, kind: TreeKind = 'SKILL'): Promise<SkillTreeDTO[]> {
   const trees = await prisma.skillTree.findMany({
-    where: { published: true, ...(kind ? { kind } : {}) },
+    where: await readableTreesOf(userId, kind),
     orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     take: MAX_TREES,
     select: {
@@ -264,25 +272,20 @@ export async function readTrees(userId: string, kind?: TreeKind): Promise<SkillT
   });
 }
 
-/** Trees a signed-out visitor may read: published and owned by the platform.
- *  A college's tree is for its members, so it is never served without a session. */
-const PUBLIC_TREE = { published: true, ownerType: 'PLATFORM' } as const;
-
 /**
- * Find a node by its id or by its slug. Slugs repeat across trees, so a slug
- * can be narrowed with the tree's slug; without one, the first tree wins.
- * With `publicOnly` the search is limited to what a visitor may read.
+ * Find a live node by its id, or by its slug inside one tree, on a tree the
+ * viewer may read (`null` is a signed-out visitor). Slugs repeat across trees,
+ * so a slug without `treeSlug` resolves in the primary skill tree only.
  */
-export async function findNode(ref: string, treeSlug?: string, publicOnly = false) {
-  const tree = publicOnly ? PUBLIC_TREE : { published: true };
+export async function findNode(userId: string | null, ref: string, treeSlug?: string) {
+  const tree = await readableTrees(userId);
   const byId = await prisma.skillNode.findFirst({
     where: { id: ref, ...ACTIVE, tree },
     select: { id: true, treeId: true },
   });
   if (byId) return byId;
   return prisma.skillNode.findFirst({
-    where: { slug: ref, ...ACTIVE, tree: { ...tree, ...(treeSlug ? { slug: treeSlug } : {}) } },
-    orderBy: [{ tree: { sortOrder: 'asc' } }, { id: 'asc' }],
+    where: { slug: ref, ...ACTIVE, tree: { AND: [tree, { slug: treeSlug ?? PRIMARY_TREE_SLUG }] } },
     select: { id: true, treeId: true },
   });
 }
@@ -296,7 +299,7 @@ export async function readNode(
   ref: string,
   treeSlug?: string
 ): Promise<SkillNodeDetail> {
-  const found = await findNode(ref, treeSlug, userId === null);
+  const found = await findNode(userId, ref, treeSlug);
   if (!found) throw notFound('Skill not found');
 
   const [node, { byId }, done] = await Promise.all([
@@ -383,8 +386,8 @@ export async function readNode(
 }
 
 /** The node, or a 404. */
-async function requireNode(ref: string, treeSlug?: string) {
-  const found = await findNode(ref, treeSlug);
+async function requireNode(userId: string, ref: string, treeSlug?: string) {
+  const found = await findNode(userId, ref, treeSlug);
   if (!found) throw notFound('Skill not found');
   return found;
 }
@@ -430,7 +433,7 @@ async function markStarted(tx: Prisma.TransactionClient, userId: string, skillId
 }
 
 export async function startNode(userId: string, ref: string, treeSlug?: string): Promise<string> {
-  const node = await requireNode(ref, treeSlug);
+  const node = await requireNode(userId, ref, treeSlug);
   await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     await assertUnlocked(tx, userId, node);
@@ -453,7 +456,7 @@ export async function setLesson(
   done: boolean,
   treeSlug?: string
 ): Promise<string> {
-  const node = await requireNode(ref, treeSlug);
+  const node = await requireNode(userId, ref, treeSlug);
   const lesson = await prisma.learningContent.findFirst({
     where: { id: contentId, skillId: node.id, ...PUBLISHED },
     select: { id: true },
@@ -488,12 +491,12 @@ export async function setLesson(
   return node.id;
 }
 
-/** Slugs of every skill a signed-out visitor can open, for the sitemap. The
- *  same rule as the public page, so the two can never disagree. */
+/** Slugs of every skill a signed-out visitor can open by slug alone, for the
+ *  sitemap: the primary skill tree, the same rule as the public page. */
 export async function listPublicSlugs(): Promise<{ slug: string; hasExercise: boolean }[]> {
   const nodes = await prisma.skillNode.findMany({
-    where: { ...ACTIVE, tree: PUBLIC_TREE },
-    orderBy: [{ tree: { sortOrder: 'asc' } }, { sortOrder: 'asc' }],
+    where: { ...ACTIVE, tree: { ...PUBLIC_TREE, slug: PRIMARY_TREE_SLUG } },
+    orderBy: { sortOrder: 'asc' },
     select: { slug: true, exercise: true },
     take: 2000,
   });

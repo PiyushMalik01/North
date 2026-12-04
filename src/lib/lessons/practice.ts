@@ -45,7 +45,7 @@ export async function readCheckpointAnswer(
   userId: string,
   contentId: string
 ): Promise<CheckpointResultDTO | null> {
-  await requireVisibleLesson(contentId);
+  await requireVisibleLesson(userId, contentId);
   const checkpoint = await prisma.lessonCheckpoint.findUnique({ where: { contentId } });
   if (!checkpoint) return null;
   const stored = await prisma.checkpointAnswer.findUnique({
@@ -71,7 +71,7 @@ export async function submitCheckpoint(
   contentId: string,
   choice: number
 ): Promise<CheckpointResultDTO> {
-  const lesson = await requireVisibleLesson(contentId);
+  const lesson = await requireVisibleLesson(userId, contentId);
 
   // One transaction, so the grade and the stored row come from the same read.
   let result: CheckpointResultDTO;
@@ -126,7 +126,7 @@ export async function submitExplanation(
   contentId: string,
   input: { text: string; gotIt: boolean }
 ): Promise<ExplainResultDTO> {
-  const lesson = await requireVisibleLesson(contentId);
+  const lesson = await requireVisibleLesson(userId, contentId);
   if (!lesson.modelAnswer) throw notFound('This lesson has no explain prompt');
   const { text, gotIt } = input;
 

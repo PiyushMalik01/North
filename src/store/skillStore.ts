@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { devtools } from 'zustand/middleware';
 import { fetchSkillTrees } from '@/lib/platform/sync';
+import { PRIMARY_TREE_SLUG } from '@/lib/skills/primary';
 import type { SkillTreeDTO } from '@/lib/skills/types';
 
 /**
@@ -15,9 +16,6 @@ import type { SkillTreeDTO } from '@/lib/skills/types';
  * A response is only kept if it is the newest request and still belongs to
  * the signed-in account; anything slower or older is dropped.
  */
-
-/** The tree every learner follows today. Subject trees join it later. */
-const PRIMARY_TREE_SLUG = 'web-development';
 
 /** Counts requests and sign-outs, so a late response can tell it is stale. */
 let generation = 0;
