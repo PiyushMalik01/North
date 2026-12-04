@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useSession } from 'next-auth/react';
-import { Settings } from 'lucide-react';
+import { LogIn, Settings } from 'lucide-react';
 import { NAV_SECTIONS, PASTEL, type NavItem } from './nav';
 import { springIndicator } from './motion';
 import { INK } from './ui/palette';
@@ -110,18 +110,24 @@ export function AppIconRail() {
           <FootLink href="/settings" open={open} label="Settings">
             <Settings size={18} strokeWidth={1.8} />
           </FootLink>
-          <FootLink href="/halo" open={open} label={name} sub="Your profile">
-            {avatar ? (
-              <BuiltAvatar value={avatar} size={26} />
-            ) : (
-              <span
-                className="flex h-[26px] w-[26px] items-center justify-center rounded-full text-[12px] font-bold"
-                style={{ background: PASTEL.purple.fill, color: INK }}
-              >
-                {initial}
-              </span>
-            )}
-          </FootLink>
+          {session?.user ? (
+            <FootLink href="/halo" open={open} label={name} sub="Your profile">
+              {avatar ? (
+                <BuiltAvatar value={avatar} size={26} />
+              ) : (
+                <span
+                  className="flex h-[26px] w-[26px] items-center justify-center rounded-full text-[12px] font-bold"
+                  style={{ background: PASTEL.purple.fill, color: INK }}
+                >
+                  {initial}
+                </span>
+              )}
+            </FootLink>
+          ) : (
+            <FootLink href="/login" open={open} label="Sign in" sub="Keep your progress">
+              <LogIn size={18} strokeWidth={1.8} />
+            </FootLink>
+          )}
         </div>
       </motion.aside>
     </div>

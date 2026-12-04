@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useSession } from 'next-auth/react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Sparkles } from 'lucide-react';
 import { NorPanel } from './NorPanel';
@@ -14,6 +15,7 @@ import { NorPanel } from './NorPanel';
  * request, no stream, no provider call.
  */
 export function NorDock() {
+  const { data: session } = useSession();
   const [open, setOpen] = useState(false);
 
   // The panel takes the whole lower half on a phone; stop the page behind it
@@ -27,6 +29,9 @@ export function NorDock() {
       document.body.style.overflow = previous;
     };
   }, [open]);
+
+  // Nor answers a signed-in learner; the public skill pages show no dock.
+  if (!session?.user) return null;
 
   return (
     <div className="pointer-events-none fixed bottom-4 right-4 z-50 print:hidden flex flex-col items-end gap-3 sm:bottom-5 sm:right-5">
