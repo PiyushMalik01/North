@@ -13,7 +13,7 @@ const link =
   'inline-flex min-h-[44px] items-center rounded-full px-5 text-[13px] font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]';
 
 /** A finished sitting: the score, what it means for its type, then the sections and, where the engine returns it, the review. */
-export function SittingResult({ attempt }: { attempt: AttemptDTO }) {
+export function SittingResult({ attempt, from }: { attempt: AttemptDTO; from: { branch: string | null; tree: string | null } }) {
   const kicker = resultKicker(attempt);
   const graded = attempt.status === 'GRADED';
   const score = Math.round(attempt.scorePercent ?? 0);
@@ -37,8 +37,8 @@ export function SittingResult({ attempt }: { attempt: AttemptDTO }) {
           {graded && type === 'BOSS' && (
             <p className="mt-2 text-[13px] leading-[1.5] opacity-80">The pass mark is 70%.</p>
           )}
-          {graded && type === 'BOSS' && attempt.title && (
-            <BossOutcome title={attempt.title} passed={attempt.passed === true} />
+          {graded && type === 'BOSS' && (
+            <BossOutcome attemptId={attempt.id} branch={from.branch} tree={from.tree} passed={attempt.passed === true} />
           )}
           {graded && sprint && (
             <p className="mt-2 text-[13px] leading-[1.5] opacity-80">

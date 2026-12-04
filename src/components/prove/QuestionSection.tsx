@@ -8,6 +8,7 @@ import { OptionList } from './OptionList';
 import { PrimaryButton } from './PrimaryButton';
 import { isTimeUp } from './deadline';
 import { useCountdown } from './useCountdown';
+import { seedAnswers } from './seedAnswers';
 import { answersKey, useStoredState } from './useStoredState';
 
 type Answers = (number | null)[];
@@ -19,7 +20,7 @@ interface QuestionSectionProps {
   offsetMs: number;
   /** Resolves true when the server took the answers. */
   onSubmit: (answers: Answers) => Promise<boolean>;
-  /** Timed sittings only: told of every change, and once on load if some answers were kept. */
+  /** Timed sittings only: told of every change the learner makes (never on load). */
   onChange?: (answers: Answers) => void;
 }
 
@@ -28,7 +29,7 @@ export function QuestionSection({ attemptId, section, offsetMs, onSubmit, onChan
   const n = section.questions.length;
   const [answers, setAnswers] = useStoredState<Answers>(
     answersKey(attemptId, section.kind),
-    Array<null>(n).fill(null),
+    seedAnswers(section.saved, n),
     (v): v is Answers =>
       Array.isArray(v) && v.length === n && v.every((x) => x === null || Number.isInteger(x))
   );
@@ -61,11 +62,6 @@ export function QuestionSection({ attemptId, section, offsetMs, onSubmit, onChan
     onChange?.(next);
   };
 
-  // Answers kept across a refresh are not on the server yet: hand them over once.
-  const keep = useEffectEvent(() => {
-    if (answers.some((a) => a !== null)) onChange?.(answers);
-  });
-  useEffect(() => keep(), []);
 
   return (
     <div className="space-y-4">

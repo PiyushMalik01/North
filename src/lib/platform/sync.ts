@@ -285,9 +285,13 @@ async function assessmentCall<T>(url: string, init?: RequestInit): Promise<Outco
   }
 }
 
+/** A read or an open that gets no answer in this long ends as a fault with a retry, never a spinner. */
+const READ_TIMEOUT_MS = 15_000;
+
 /** Writes toast only the faults a screen cannot explain better itself. */
-async function assessmentWrite<T>(path: string, body: unknown): Promise<Outcome<T>> {
+async function assessmentWrite<T>(path: string, body: unknown, signal?: AbortSignal): Promise<Outcome<T>> {
   const out = await assessmentCall<T>(path, {
+    signal,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -306,7 +310,9 @@ export async function readAssessmentSummary(ref: string): Promise<Outcome<Assess
 
 /** One attempt, with scores and the review once it is graded. */
 export async function readAttempt(id: string): Promise<Outcome<AttemptDTO>> {
-  const out = await assessmentCall<{ attempt: AttemptDTO }>(`/attempts/${encodeURIComponent(id)}`);
+  const out = await assessmentCall<{ attempt: AttemptDTO }>(`/attempts/${encodeURIComponent(id)}`, {
+    signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+  });
   return out.ok ? { ok: true, value: out.value.attempt } : out;
 }
 
@@ -323,7 +329,8 @@ export async function openAssessmentSection(
 ): Promise<Outcome<OpenedSection>> {
   const out = await assessmentWrite<{ section: OpenedSection }>(
     `/attempts/${encodeURIComponent(attemptId)}/sections`,
-    { kind, action: 'open' }
+    { kind, action: 'open' },
+    AbortSignal.timeout(READ_TIMEOUT_MS)
   );
   return out.ok ? { ok: true, value: out.value.section } : out;
 }
@@ -351,6 +358,7 @@ export function saveAssessmentSection(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ kind, action: 'save', answers }),
+    signal: AbortSignal.timeout(READ_TIMEOUT_MS),
   });
 }
 

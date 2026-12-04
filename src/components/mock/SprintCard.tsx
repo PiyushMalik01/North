@@ -17,18 +17,19 @@ export function SprintCard({ sprint, onConflict }: { sprint: SprintInfo; onConfl
         </Chip>
       </div>
       <p className="text-[13px] leading-[1.55] text-[var(--ink-2)]">
-        A short sitting on the topics past papers ask most. It pays no XP: afterwards you get a sheet of what you got
-        wrong, by topic.
+        A short sitting on a spread of this subject&apos;s topics. It pays no XP: afterwards you get a sheet of what you
+        got wrong, by topic.
       </p>
 
       {sprint.topics.length > 0 && (
         <div className="space-y-2">
-          <p className="text-[12px] font-bold text-[var(--ink)]">Drawn from these topics</p>
+          <p className="text-[12px] font-bold text-[var(--ink)]">Topics this sprint draws from</p>
           <ul className="flex flex-wrap gap-1.5">
             {sprint.topics.map((t) => (
               <li key={t.skillId}>
                 <Chip className="max-w-full whitespace-normal break-words">
-                  {t.name} <span className="tabular-nums">{t.count}</span>
+                  {t.name}
+                  {t.count > 0 && <span className="tabular-nums"> ({t.count} in past papers)</span>}
                 </Chip>
               </li>
             ))}

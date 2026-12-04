@@ -45,8 +45,8 @@ export type BossRow = {
   tone: 'quiet' | 'ready' | 'done';
 };
 
-/** The one line and the one button a branch's boss row shows. Every sentence comes from the entry. */
-export function bossRow(e: BossEntry, now: number): BossRow {
+/** The one line and the one button a branch's boss row shows. Every sentence comes from the entry, never from the device clock. */
+export function bossRow(e: BossEntry): BossRow {
   switch (e.state) {
     case 'locked':
       return {
@@ -57,7 +57,7 @@ export function bossRow(e: BossEntry, now: number): BossRow {
     case 'running':
       return { text: 'Boss fight in progress', action: 'resume', tone: 'ready' };
     case 'cooling':
-      if (e.nextAt && Date.parse(e.nextAt) <= now) return { text: 'Boss ready for another try', action: 'start', tone: 'ready' };
+      // Whether it is open again is the server's call (`state`); nextAt is only for showing.
       return {
         text: e.nextAt ? `Next try opens ${whenText(e.nextAt, true)}` : 'Next try opens later',
         action: null,

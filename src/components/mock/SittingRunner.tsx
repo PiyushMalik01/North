@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
 import { ROUTES } from '@/constants';
 import { Page } from '@/components/app/ui/Page';
@@ -22,6 +23,7 @@ const KEEP_BREAKS = '[&_legend]:whitespace-pre-wrap [&_label>span:last-child]:wh
 /** A timed sitting (mock, sprint or boss) by attempt id: sections in order under one clock, then the result. */
 export default function SittingRunner({ id }: { id: string }) {
   const r = useSittingRunner(id);
+  const params = useSearchParams();
   const { phase, closing, closeOut } = r;
   const run = phase.name === 'run' ? phase : null;
   const left = useSittingLeft(run?.attempt.deadlineAt ?? null, run?.offsetMs ?? 0);
@@ -50,7 +52,7 @@ export default function SittingRunner({ id }: { id: string }) {
         lead={
           current && run
             ? `Section ${done + 1} of ${run.attempt.sections.length}: ${SECTION_LABEL[current.kind]}. The clock is the server's and keeps running if you leave.`
-            : 'One clock for the whole sitting. When it reaches zero, what you saved is handed in and marked.'
+            : 'One clock for the whole sitting. At zero the quiz answers you have saved are marked. Code counts only if you submit its section first.'
         }
       />
       <p role="status" aria-live="polite" className="sr-only">
@@ -62,19 +64,21 @@ export default function SittingRunner({ id }: { id: string }) {
           <p className="text-[13px] font-semibold text-[var(--ink-2)]">Loading your sitting</p>
         )}
         {phase.name === 'fail' && <SittingFailure why={phase.why} onRetry={r.reload} />}
-        {phase.name === 'result' && <SittingResult attempt={phase.attempt} />}
+        {phase.name === 'result' && <SittingResult attempt={phase.attempt} from={{ branch: params.get('branch'), tree: params.get('tree') }} />}
         {run && left !== null && (
           <>
-            <SittingClock left={left} lengthSec={sittingLengthSec(run.attempt.startedAt, run.attempt.deadlineAt ?? run.attempt.startedAt)} />
+            <SittingClock save={r.saveState} left={left} lengthSec={sittingLengthSec(run.attempt.startedAt, run.attempt.deadlineAt ?? run.attempt.startedAt)} />
             {closing || timeUp ? (
               <Panel className="space-y-3 p-5">
                 <PanelTitle>Time is up</PanelTitle>
                 <p role="status" className="text-[13px] leading-[1.55] text-[var(--ink-2)]">
                   {closing?.stuck
-                    ? 'The server has not finished marking yet. Your answers are saved: check again in a moment.'
-                    : 'Handing in what you saved. Your result appears here in a few seconds.'}
+                    ? r.saveState === 'retrying' || r.saveState === 'saving'
+                      ? 'Your latest answers have not reached the server yet, and it has not finished marking. Check your connection and try again.'
+                      : 'The server has not finished marking yet. Your answers reached it: try again in a moment.'
+                    : 'Marking what you saved. Your result appears here in a few seconds. Code you had not submitted is not marked.'}
                 </p>
-                {closing?.stuck && <PrimaryButton onClick={r.checkAgain}>Check again</PrimaryButton>}
+                {closing?.stuck && <PrimaryButton onClick={r.checkAgain}>Try again</PrimaryButton>}
               </Panel>
             ) : current ? (
               <div className={KEEP_BREAKS}>

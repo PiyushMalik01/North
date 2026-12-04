@@ -1,16 +1,17 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { readAttempt, saveAssessmentSection, type FailKind } from '@/lib/platform/sync';
+import { readAttempt, type FailKind, type Outcome } from '@/lib/platform/sync';
 import { clockOffsetMs } from '@/components/prove/deadline';
 import { clearStoredAnswers } from '@/components/prove/useStoredState';
 import { sittingPhase, sittingSecondsLeft } from '@/lib/assessments/sitting';
+import { useAutosave, useLife } from '@/lib/assessments/useAutosave';
 import { useProgressStore } from '@/store/progressStore';
 import { useQuestStore } from '@/store/questStore';
 import { useSkillStore } from '@/store/skillStore';
-import type { AttemptDTO, SectionKind } from '@/lib/assessments/types';
+import type { AttemptDTO } from '@/lib/assessments/types';
 
-export type SittingFailure = 'notfound' | 'unauthorized' | 'error';
+export type SittingFailure = 'notfound' | 'unauthorized' | 'busy' | 'error';
 
 type Phase =
   | { name: 'loading' }
@@ -21,12 +22,10 @@ type Phase =
 const LOADING: Phase = { name: 'loading' };
 const CLOSE_POLL_MS = 3000;
 const CLOSE_POLLS = 14;
-const SAVE_DELAY_MS = 1200;
+const FLUSH_BEFORE_POLL_MS = 10_000;
 
-const failure = (kind: FailKind): SittingFailure =>
-  kind === 'notfound' || kind === 'unauthorized' ? kind : 'error';
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const failure = (out: Extract<Outcome<unknown>, { ok: false }>): SittingFailure =>
+  out.kind === 'notfound' || out.kind === 'unauthorized' ? out.kind : out.status === 429 ? 'busy' : 'error';
 
 /** Whole seconds left to the server's deadline, recomputed from timestamps each second and when the tab wakes. Null when there is none. */
 export function useSittingLeft(deadlineAt: string | null, offsetMs: number): number | null {
@@ -56,21 +55,24 @@ export function useSittingRunner(id: string) {
   const [nonce, setNonce] = useState(0);
   const idRef = useRef(id);
   const closingFor = useRef<string | null>(null);
-  const pending = useRef<{ id: string; kind: SectionKind; answers: (number | null)[] } | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  const sending = useRef(false);
+  const refused = useRef<{ onRefused: (attemptId: string, kind: FailKind) => void }>({ onRefused: () => {} });
+  const life = useLife(id);
+  const save = useAutosave(id, life, refused);
   const phase = view.id === id ? view.phase : LOADING;
 
   const show = useCallback((forId: string, next: Phase) => {
     if (forId === idRef.current) setView({ id: forId, phase: next });
   }, []);
 
+  const { drop } = save;
   /** Move on with the attempt the server sent. */
   const settle = useCallback(
     (attempt: AttemptDTO, message?: string) => {
       if (attempt.id !== idRef.current) return;
       const where = sittingPhase(attempt);
       if (message) setAnnounce(message);
+      // A section that is in needs no save: a queued one would only meet a 409.
+      drop(attempt.sections.filter((s) => s.submitted).map((s) => s.kind));
       if (where === 'run') {
         const offsetMs = attempt.now ? clockOffsetMs(attempt.now, Date.now()) : 0;
         show(attempt.id, { name: 'run', attempt, offsetMs });
@@ -81,7 +83,6 @@ export function useSittingRunner(id: string) {
         return;
       }
       clearStoredAnswers(attempt.id);
-      pending.current = null;
       show(attempt.id, { name: 'result', attempt });
       if (attempt.status === 'GRADED') {
         // XP, rank and quests may all have moved.
@@ -91,31 +92,33 @@ export function useSittingRunner(id: string) {
         if (ownerId) void hydrate(ownerId);
       }
     },
-    [show]
+    [show, drop]
   );
 
-  /** The sitting moved on without this screen (closed by the server, a section already in): ask where it is now. */
+  /** The sitting moved on without this screen: ask the server where it is now. `quiet` for a refused save, which is not news. */
   const recover = useCallback(
-    async (attemptId: string, kind: FailKind) => {
+    async (attemptId: string, kind: FailKind, quiet = false) => {
       if (attemptId !== idRef.current) return;
       if (kind === 'unauthorized') return show(attemptId, { name: 'fail', why: 'unauthorized' });
       const out = await readAttempt(attemptId);
-      if (out.ok) settle(out.value, 'This sitting had already moved on, so you are where it left off');
-      else show(attemptId, { name: 'fail', why: failure(out.kind) });
+      if (out.ok) settle(out.value, quiet ? undefined : 'This sitting had already moved on, so you are where it left off');
+      else show(attemptId, { name: 'fail', why: failure(out) });
     },
     [settle, show]
   );
 
   useEffect(() => {
+    refused.current = { onRefused: (attemptId, kind) => void recover(attemptId, kind, true) };
+  }, [recover]);
+
+  useEffect(() => {
     idRef.current = id;
     closingFor.current = null;
-    pending.current = null;
-    window.clearTimeout(timer.current);
     let live = true;
     void readAttempt(id).then((out) => {
       if (!live) return;
       if (out.ok) settle(out.value);
-      else show(id, { name: 'fail', why: failure(out.kind) });
+      else show(id, { name: 'fail', why: failure(out) });
     });
     return () => {
       live = false;
@@ -127,51 +130,28 @@ export function useSittingRunner(id: string) {
     setNonce((n) => n + 1);
   }, [id]);
 
-  const send = useCallback(async () => {
-    if (sending.current) return;
-    sending.current = true;
-    // A change that arrives while one save is out is sent right after it, latest only.
-    for (let job = pending.current; job; job = pending.current) {
-      pending.current = null;
-      const out = await saveAssessmentSection(job.id, job.kind, job.answers);
-      if (job.id !== idRef.current) break;
-      // 409: the server closed it. A plain fault (network, 429) is retried by the next change.
-      if (!out.ok && out.kind !== 'error') {
-        void recover(job.id, out.kind);
-        break;
-      }
-    }
-    sending.current = false;
-  }, [recover]);
-
-  /** The learner changed a quiz answer: save it a moment later, latest only. */
-  const onAnswers = useCallback(
-    (kind: SectionKind, answers: (number | null)[]) => {
-      pending.current = { id: idRef.current, kind, answers };
-      window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => void send(), SAVE_DELAY_MS);
-    },
-    [send]
-  );
-
-  /** The clock reached zero: save what is on screen, then wait for the server to close and grade it. Once per sitting. */
+  const { flush } = save;
+  const { gen, pause } = life;
+  /** The clock reached zero: finish saving, then wait for the server to close and grade it. Once per sitting. */
   const closeOut = useCallback(async () => {
     const forId = idRef.current;
+    const mine = gen.current;
+    const live = () => idRef.current === forId && gen.current === mine;
     if (closingFor.current === forId) return;
     closingFor.current = forId;
     setClosing({ id: forId, stuck: false });
-    window.clearTimeout(timer.current);
-    await send();
-    for (let i = 0; i < CLOSE_POLLS; i++) {
-      await sleep(CLOSE_POLL_MS);
-      if (idRef.current !== forId) return;
+    // The in-flight save and the queued one go first, but a dead network must not hold the polling back.
+    await Promise.race([flush(), pause(FLUSH_BEFORE_POLL_MS)]);
+    for (let i = 0; i < CLOSE_POLLS && live(); i++) {
+      await pause(CLOSE_POLL_MS);
+      if (!live()) return;
       const out = await readAttempt(forId);
-      if (idRef.current !== forId) return;
+      if (!live()) return;
       if (out.ok && sittingPhase(out.value) !== 'run') return settle(out.value, 'Time is up. Your sitting was handed in');
       if (!out.ok && out.kind !== 'error') return void recover(forId, out.kind);
     }
-    setClosing({ id: forId, stuck: true });
-  }, [send, settle, recover]);
+    if (live()) setClosing({ id: forId, stuck: true });
+  }, [flush, gen, pause, settle, recover]);
 
   const checkAgain = useCallback(() => {
     closingFor.current = null;
@@ -182,10 +162,11 @@ export function useSittingRunner(id: string) {
     phase,
     announce,
     closing: closing?.id === id ? closing : null,
+    saveState: save.state,
     reload,
     settle,
     recover,
-    onAnswers,
+    onAnswers: save.queueAnswers,
     closeOut,
     checkAgain,
   };

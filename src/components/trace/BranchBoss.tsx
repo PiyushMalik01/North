@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
 import { Swords } from 'lucide-react';
 import { ROUTES } from '@/constants';
@@ -12,9 +11,9 @@ import { START_BUTTON } from '@/components/mock/StartControl';
 /** The boss row of one branch, between its meter and its skills. The text and the one button come from the server's entry. */
 export function BranchBoss({ entry, onChanged }: { entry: BossEntry; onChanged: () => void }) {
   const { start, busy, error } = useStartSitting(onChanged);
-  const [now] = useState(() => Date.now());
-  const row = bossRow(entry, now);
+  const row = bossRow(entry);
   const name = `the ${entry.branch.name} boss`;
+  const from = `?branch=${encodeURIComponent(entry.branch.slug)}&tree=${encodeURIComponent(entry.tree)}`;
 
   return (
     <div className="mt-3.5 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] bg-[var(--panel-2)] px-3 py-2.5">
@@ -24,7 +23,7 @@ export function BranchBoss({ entry, onChanged }: { entry: BossEntry; onChanged: 
       </p>
       {row.action === 'resume' && entry.attemptId ? (
         <Link
-          href={`${ROUTES.CHART_MOCK_ATTEMPT}/${encodeURIComponent(entry.attemptId)}`}
+          href={`${ROUTES.CHART_MOCK_ATTEMPT}/${encodeURIComponent(entry.attemptId)}${from}`}
           aria-label={`Resume ${name}`}
           className={START_BUTTON}
         >
@@ -36,7 +35,7 @@ export function BranchBoss({ entry, onChanged }: { entry: BossEntry; onChanged: 
             type="button"
             disabled={busy}
             aria-label={`Start ${name}`}
-            onClick={() => void start('/api/boss', { branch: entry.branch.slug })}
+            onClick={() => void start('/api/boss', { branch: entry.branch.slug }, from)}
             className={START_BUTTON}
           >
             {busy ? 'Starting' : 'Start'}

@@ -39,6 +39,17 @@ export function SittingFailure({ why, onRetry }: { why: Why; onRetry: () => void
       </Panel>
     );
   }
+  if (why === 'busy') {
+    return (
+      <Panel className="space-y-3 p-5">
+        <PanelTitle>Too many requests</PanelTitle>
+        <p className="text-[13px] leading-[1.55] text-[var(--ink-2)]">
+          The server asked us to slow down. Wait a minute, then try again. The clock is the server&apos;s and keeps running.
+        </p>
+        <PrimaryButton onClick={onRetry}>Try again</PrimaryButton>
+      </Panel>
+    );
+  }
   return (
     <Panel className="space-y-3 p-5">
       <PanelTitle>The sitting did not load</PanelTitle>

@@ -27,14 +27,14 @@ export function useStartSitting(onConflict?: () => void) {
   const [error, setError] = useState<string | null>(null);
 
   const start = useCallback(
-    async (url: string, body: unknown) => {
+    async (url: string, body: unknown, query = '') => {
       if (running.current) return;
       running.current = true;
       setBusy(true);
       setError(null);
       try {
         const { attempt } = await perchRequest<{ attempt: AttemptDTO }>(url, { method: 'POST', body });
-        router.push(`${ROUTES.CHART_MOCK_ATTEMPT}/${encodeURIComponent(attempt.id)}`);
+        router.push(`${ROUTES.CHART_MOCK_ATTEMPT}/${encodeURIComponent(attempt.id)}${query}`);
       } catch (e) {
         setError(startFault(e));
         if (e instanceof PerchError && e.status === 409) onConflict?.();
