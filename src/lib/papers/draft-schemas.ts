@@ -10,8 +10,6 @@ export const draftItem = z
   })
   .refine((q) => new Set(q.options.map(norm)).size === 4, 'Options must be distinct');
 
-export type DraftItem = z.infer<typeof draftItem>;
-
 /** Letters and digits only, lowercased: the form two prompts are compared in. */
 export function norm(s: string): string {
   return s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
