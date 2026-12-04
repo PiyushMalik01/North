@@ -78,6 +78,26 @@ test('the three boards load for the seeded student, and the pills switch the boa
   expect(errors).toEqual([]);
 });
 
+test('pill rows follow the tabs keyboard pattern and keep a 44px hit area', async ({ page }) => {
+  await signIn(page, STUDENT_EMAIL);
+  await page.goto('/perch');
+  const scopes = page.getByRole('tablist', { name: 'Who to compare with' }).getByRole('tab');
+  const first = scopes.first();
+  const last = scopes.last();
+  expect(await scopes.evaluateAll((els) => els.filter((e) => e.tabIndex === 0).length)).toBe(1);
+  await first.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(last).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(last).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(first).toBeFocused();
+  const hit = await first.evaluate((el) => parseFloat(getComputedStyle(el, '::after').height));
+  expect(hit).toBeGreaterThanOrEqual(44);
+});
+
 test('a new learner sees the alone, no college and not opted in states', async ({ page }, info) => {
   const errors = watchErrors(page);
   learners = await createLearners(tag(), ["Solo"]);

@@ -1,5 +1,6 @@
 'use client';
 
+import { useRef, type KeyboardEvent } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import type { LucideIcon } from 'lucide-react';
@@ -46,14 +47,43 @@ export function Pills({
   className,
 }: PillsProps) {
   const pad = size === 'md' ? 'px-4 py-2 text-[13px]' : 'px-3 py-1.5 text-[12px]';
+  // Hit area grows to 44px with an overlay, so the visual size and layout stay as they were.
+  const reach = size === 'md' ? 'after:-inset-y-1' : 'after:-inset-y-[7px]';
+  const ref = useRef<HTMLDivElement>(null);
+  // The selected tab is the only tab stop; with no match the first one stays reachable.
+  const stop = Math.max(0, options.findIndex((o) => o.value === value));
+
+  // WAI-ARIA tabs, manual activation: arrows only move focus (Enter or Space
+  // activates), so a row of links does not navigate on every arrow press.
+  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
+    const tabs = Array.from(ref.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []);
+    const at = tabs.indexOf(document.activeElement as HTMLElement);
+    if (at < 0) return;
+    const to =
+      e.key === 'ArrowRight' ? (at + 1) % tabs.length
+      : e.key === 'ArrowLeft' ? (at - 1 + tabs.length) % tabs.length
+      : e.key === 'Home' ? 0
+      : e.key === 'End' ? tabs.length - 1
+      : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    tabs[to].focus();
+  }
 
   return (
     <div
+      ref={ref}
       role="tablist"
       aria-label={ariaLabel}
-      className={cn('no-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1', className)}
+      onKeyDown={onKeyDown}
+      className={cn(
+        'no-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1',
+        // Room for the enlarged hit area inside the scroller, cancelled out so layout is unchanged.
+        size === 'md' ? 'py-1 -my-1' : 'py-[7px] -my-[7px]',
+        className,
+      )}
     >
-      {options.map((opt) => {
+      {options.map((opt, i) => {
         const active = opt.value === value;
         const Icon = opt.icon;
         const inner = (
@@ -87,6 +117,8 @@ export function Pills({
 
         const classes = cn(
           'relative flex shrink-0 items-center gap-1.5 rounded-full font-semibold transition-colors',
+          'after:absolute after:inset-x-0 after:content-[""]',
+          reach,
           pad,
         );
         const style = { color: active ? 'var(--active-fg)' : 'var(--ink)' };
@@ -97,6 +129,7 @@ export function Pills({
             href={opt.href}
             role="tab"
             aria-selected={active}
+            tabIndex={i === stop ? 0 : -1}
             className={classes}
             style={style}
           >
@@ -108,6 +141,7 @@ export function Pills({
             type="button"
             role="tab"
             aria-selected={active}
+            tabIndex={i === stop ? 0 : -1}
             onClick={() => onChange?.(opt.value)}
             className={classes}
             style={style}
