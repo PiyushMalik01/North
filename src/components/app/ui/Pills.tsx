@@ -47,10 +47,11 @@ export function Pills({
   className,
 }: PillsProps) {
   const pad = size === 'md' ? 'px-4 py-2 text-[13px]' : 'px-3 py-1.5 text-[12px]';
-  // Hit area: a 44px overlay centred on each tab. The list pads itself so the scroller does
-  // not clip the overlay, and its negative margin hands that room back, so the wrapper (which
-  // takes the caller's classes) stays exactly as tall as a pill.
+  // Hit area of 44px or more: an overlay reaches past each tab by exactly the list's padding,
+  // so the scroller never clips it. The list's negative margin hands that room back, so the
+  // wrapper (which takes the caller's classes) stays exactly as tall as a pill.
   const room = size === 'md' ? '-my-[5px] py-[5px]' : '-my-[7px] py-[7px]';
+  const reach = size === 'md' ? 'after:-inset-y-[5px]' : 'after:-inset-y-[7px]';
   const ref = useRef<HTMLDivElement>(null);
   // The selected tab is the only tab stop; with no match the first one stays reachable.
   const stop = Math.max(0, options.findIndex((o) => o.value === value));
@@ -121,7 +122,8 @@ export function Pills({
 
           const classes = cn(
             'relative flex shrink-0 items-center gap-1.5 rounded-full font-semibold transition-colors',
-            'after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-[""]',
+            'after:absolute after:inset-x-0 after:content-[""]',
+          reach,
             pad,
           );
           const style = { color: active ? 'var(--active-fg)' : 'var(--ink)' };
