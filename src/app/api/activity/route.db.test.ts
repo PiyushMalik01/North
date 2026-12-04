@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { GET } from './route';
 import { NO_PARAMS, createCourse, createUser, getRequest } from '@/test/db/helpers';
-import { signInAs } from '@/test/db/session';
+import { signInAs, signOut } from '@/test/db/session';
 import { dayKey, playDay, playDayStart } from '@/lib/play/rules';
 
 describe('GET /api/activity', () => {
@@ -158,5 +158,10 @@ describe('GET /api/activity', () => {
       minutes: ticked.minutes,
       materials: 0,
     });
+  });
+
+  it('refuses a signed-out caller', async () => {
+    signOut();
+    expect((await GET(getRequest('/api/activity'), NO_PARAMS)).status).toBe(401);
   });
 });

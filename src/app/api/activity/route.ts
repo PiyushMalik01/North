@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { prisma } from '@/lib/prisma';
-import { currentUser } from '@/lib/api/guard';
+import { requireUser } from '@/lib/api/guard';
 import { route } from '@/lib/api/errors';
 import { dayKey, playDay, playDayStart } from '@/lib/play/rules';
 
@@ -79,22 +79,10 @@ const emptyDay = (day: string): ActivityDay => ({
  * aggregated anything, and stays correct if a material's length is edited.
  */
 export const GET = route(async () => {
-  const user = await currentUser();
+  const user = await requireUser();
   const now = new Date();
   const days = windowDays(now);
   const today = days[days.length - 1];
-
-  if (!user) {
-    return NextResponse.json<ActivityResponse>({
-      calendar: days.map((day) => ({ day, count: 0 })),
-      days: days.map(emptyDay),
-      trail: [],
-      today,
-      totalEvents: 0,
-      questsClaimed: 0,
-      frozen: [],
-    });
-  }
 
   const since = playDayStart(new Date(`${days[0]}T12:00:00.000Z`));
 
