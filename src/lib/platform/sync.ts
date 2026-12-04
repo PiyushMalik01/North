@@ -341,6 +341,19 @@ export async function submitAssessmentSection(
   return out.ok ? { ok: true, value: out.value.attempt } : out;
 }
 
+/** Autosave a timed sitting's choices. Silent: a failed save is retried by the next change, never toasted. */
+export function saveAssessmentSection(
+  attemptId: string,
+  kind: SectionKind,
+  answers: (number | null)[]
+): Promise<Outcome<unknown>> {
+  return assessmentCall(`/attempts/${encodeURIComponent(attemptId)}/sections`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ kind, action: 'save', answers }),
+  });
+}
+
 // ─── Known skills and placement ───────────────────────────────────────────────
 
 /** The learner's claims, each with any placement result. */

@@ -19,10 +19,12 @@ interface QuestionSectionProps {
   offsetMs: number;
   /** Resolves true when the server took the answers. */
   onSubmit: (answers: Answers) => Promise<boolean>;
+  /** Timed sittings only: told of every change, and once on load if some answers were kept. */
+  onChange?: (answers: Answers) => void;
 }
 
 /** A quiz or a rapid-fire round: every question on one page, answers kept across a refresh. */
-export function QuestionSection({ attemptId, section, offsetMs, onSubmit }: QuestionSectionProps) {
+export function QuestionSection({ attemptId, section, offsetMs, onSubmit, onChange }: QuestionSectionProps) {
   const n = section.questions.length;
   const [answers, setAnswers] = useStoredState<Answers>(
     answersKey(attemptId, section.kind),
@@ -53,7 +55,17 @@ export function QuestionSection({ attemptId, section, offsetMs, onSubmit }: Ques
     }
   }, [timeUp]);
 
-  const choose = (i: number, j: number) => setAnswers(answers.map((a, k) => (k === i ? j : a)));
+  const choose = (i: number, j: number) => {
+    const next = answers.map((a, k) => (k === i ? j : a));
+    setAnswers(next);
+    onChange?.(next);
+  };
+
+  // Answers kept across a refresh are not on the server yet: hand them over once.
+  const keep = useEffectEvent(() => {
+    if (answers.some((a) => a !== null)) onChange?.(answers);
+  });
+  useEffect(() => keep(), []);
 
   return (
     <div className="space-y-4">
