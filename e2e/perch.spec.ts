@@ -78,6 +78,41 @@ test('the three boards load for the seeded student, and the pills switch the boa
   expect(errors).toEqual([]);
 });
 
+test('pill rows follow the tabs keyboard pattern and keep a 44px hit area', async ({ page }) => {
+  await signIn(page, STUDENT_EMAIL);
+  await page.goto('/perch');
+  const scopes = page.getByRole('tablist', { name: 'Who to compare with' }).getByRole('tab');
+  const first = scopes.first();
+  const last = scopes.last();
+  expect(await scopes.evaluateAll((els) => els.filter((e) => e.tabIndex === 0).length)).toBe(1);
+  await first.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(last).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(first).toBeFocused();
+  await page.keyboard.press('End');
+  await expect(last).toBeFocused();
+  await page.keyboard.press('Home');
+  await expect(first).toBeFocused();
+  const hit = await first.evaluate((el) => parseFloat(getComputedStyle(el, '::after').height));
+  expect(hit).toBeGreaterThanOrEqual(44);
+  // The larger hit area must not make the row taller or scroll it up and down.
+  const list = page.getByRole('tablist', { name: 'Who to compare with' });
+  const box = await list.evaluate((el) => {
+    const tab = el.querySelector('[role="tab"]')!;
+    const at = tab.getBoundingClientRect();
+    return {
+      grew: el.parentElement!.getBoundingClientRect().height - at.height,
+      scrolls: el.scrollHeight - el.clientHeight,
+      // A tap just above the pill still lands on it: the overlay is not clipped.
+      above: document.elementFromPoint(at.left + at.width / 2, at.top - 3)?.closest('[role="tab"]') === tab,
+    };
+  });
+  expect(Math.abs(box.grew)).toBeLessThan(1);
+  expect(box.scrolls).toBeLessThanOrEqual(0);
+  expect(box.above).toBe(true);
+});
+
 test('a new learner sees the alone, no college and not opted in states', async ({ page }, info) => {
   const errors = watchErrors(page);
   learners = await createLearners(tag(), ["Solo"]);
