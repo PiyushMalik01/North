@@ -13,9 +13,19 @@ describe('voice explain helpers', () => {
     expect(joinSpeech('', 'abc', 400)).toBe('abc');
     expect(joinSpeech('', 'a'.repeat(500), 400)).toHaveLength(400);
   });
+  it('cuts on code points, never inside an emoji', () => {
+    const out = joinSpeech('', '\u{1F600}'.repeat(5), 3);
+    expect(Array.from(out)).toHaveLength(3);
+    expect(out).toBe('\u{1F600}'.repeat(3));
+  });
   it('words every error and stays quiet on abort', () => {
     expect(speechErrorText('aborted')).toBeNull();
     expect(speechErrorText('not-allowed')).toMatch(/type/);
     expect(speechErrorText('weird')).toMatch(/type/);
+    for (const c of ['no-speech', 'network', 'audio-capture', 'service-not-allowed'])
+      expect(speechErrorText(c)).toMatch(/type/);
+    expect(speechErrorText('network')).toMatch(/connection/);
+    expect(speechErrorText('audio-capture')).toMatch(/microphone/);
+    expect(speechErrorText('service-not-allowed')).toMatch(/blocked/);
   });
 });

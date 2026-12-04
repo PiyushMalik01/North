@@ -5,9 +5,9 @@ import { PlayError, fetchRoast, type RoastDTO } from '@/components/play/api';
 
 type State = { status: 'loading' } | { status: 'done'; roast: RoastDTO } | { status: 'failed'; text: string };
 
-function faultText(e: unknown): string {
-  const status = e instanceof PlayError ? e.status : 0;
-  if (status === 409 && e instanceof PlayError && e.message !== 'http') return e.message;
+/** What to tell the learner for a failed roast; a 409 carries the server's own sentence. */
+export function faultText(status: number, message = ''): string {
+  if (status === 409 && message && message !== 'http') return message;
   if (status === 404) return 'This submission is gone, so there is nothing to roast.';
   if (status === 429) return 'Too many roasts in a short time. Wait a while, then try again.';
   if (status === 401) return 'Your session ended. Sign in again to carry on.';
@@ -26,7 +26,12 @@ export function RoastPanel({ submissionId, onClose }: { submissionId: string; on
     let live = true;
     fetchRoast(submissionId).then(
       (roast) => live && setState({ status: 'done', roast }),
-      (e: unknown) => live && setState({ status: 'failed', text: faultText(e) })
+      (e: unknown) =>
+        live &&
+        setState({
+          status: 'failed',
+          text: e instanceof PlayError ? faultText(e.status, e.message) : faultText(0),
+        })
     );
     return () => {
       live = false;

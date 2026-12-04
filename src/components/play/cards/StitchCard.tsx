@@ -2,6 +2,7 @@
 
 import { useId, useState } from 'react';
 import type { StitchPayload, StitchReveal } from '@/lib/play/types';
+import { STITCH_TYPED_OFF } from '@/lib/play/stitch-messages';
 import { cn } from '@/lib/utils';
 import { RadioRow } from './RadioRow';
 import { CardTitle, Explain, FOCUS, PRIMARY, read } from './parts';
@@ -18,7 +19,8 @@ export function StitchCard({ payload, locked, reveal, failed, onRespond }: CardP
   const card = read<StitchPayload>(payload, (p) => typeof p.take === 'string' && Array.isArray(p.replies));
   const answer = read<StitchReveal>(reveal, (r) => typeof r.answerIndex === 'number');
   // The server says typed answers are off: drop to the replies and keep the text where it is.
-  if (failed === 409 && own && !off) {
+  const code = failed?.status;
+  if (code === 409 && failed?.message === STITCH_TYPED_OFF && own && !off) {
     setOff(true);
     setOwn(false);
   }
@@ -28,7 +30,8 @@ export function StitchCard({ payload, locked, reveal, failed, onRespond }: CardP
   const offered = card.typed && !off;
   const writing = offered && own;
   const done = locked || !!answer;
-  const ready = !done && (writing ? typed.ok : reply !== null);
+  const used = writing && code === 429;
+  const ready = !done && !used && (writing ? typed.ok : reply !== null);
   const send = () => {
     if (!ready) return;
     onRespond(writing ? { stitch: typed.text } : { reply });
@@ -77,7 +80,12 @@ export function StitchCard({ payload, locked, reveal, failed, onRespond }: CardP
           <p id={`${id}-count`} className={cn('mt-1 text-[12.5px]', typed.ok ? 'text-[var(--ink-2)]' : 'font-semibold text-[var(--ink)]')}>
             {typed.hint}
           </p>
-          {failed === 503 && !done && (
+          {used && !done && (
+            <p role="alert" className="mt-2 text-[13px] font-semibold text-[var(--ink)]">
+              You have used this hour&apos;s typed corrections. Pick a reply instead.
+            </p>
+          )}
+          {code === 503 && !done && (
             <p role="alert" className="mt-2 text-[13px] font-semibold text-[var(--ink)]">
               The marker is unavailable right now. Your text is kept: send it again, or switch off Write your own and pick a reply.
             </p>
@@ -106,7 +114,7 @@ export function StitchCard({ payload, locked, reveal, failed, onRespond }: CardP
 
       {!answer && (
         <button type="button" aria-disabled={!ready} onClick={send} className={cn(PRIMARY, 'mt-4')}>
-          {locked ? (writing ? 'Marking...' : 'Checking...') : failed === 503 && writing ? 'Send again' : 'Send answer'}
+          {locked ? (writing ? 'Marking...' : 'Checking...') : code === 503 && writing ? 'Send again' : 'Send answer'}
         </button>
       )}
       {answer && own && typed.text && (

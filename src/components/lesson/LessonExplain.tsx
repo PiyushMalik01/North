@@ -8,6 +8,7 @@ import { explainMax, explainVia } from '@/lib/lessons/voice';
 import { useAbsorbXp } from './useAbsorbXp';
 import { EXPLAIN_BUTTON, LessonExplainResult } from './LessonExplainResult';
 import { VoiceInput } from './VoiceInput';
+import { useSpeechSupported } from './useSpeechInput';
 
 // Neutral copy on purpose: a lesson without AI is slow for other reasons too.
 const SLOW_MS = 1500;
@@ -25,6 +26,8 @@ export function LessonExplain({ lessonId, prompt }: { lessonId: string; prompt: 
   // True once speech has filled the box in this attempt; it lifts the length limit to the spoken one.
   const [spoke, setSpoke] = useState(false);
   const max = explainMax(spoke);
+  const [listening, setListening] = useState(false);
+  const voice = useSpeechSupported();
   const [modelAnswer, setModelAnswer] = useState<string | null>(null);
   const [verdict, setVerdict] = useState<{ gotIt: boolean; xp: number } | null>(null);
   const [ai, setAi] = useState<ExplainResultDTO['ai'] | null>(null);
@@ -90,7 +93,8 @@ export function LessonExplain({ lessonId, prompt }: { lessonId: string; prompt: 
         value={text}
         maxLength={max}
         rows={4}
-        readOnly={modelAnswer !== null || busy}
+        readOnly={modelAnswer !== null || busy || listening}
+        aria-busy={listening}
         onChange={(e) => {
           setText(e.target.value);
           if (!e.target.value) setSpoke(false);
@@ -101,7 +105,9 @@ export function LessonExplain({ lessonId, prompt }: { lessonId: string; prompt: 
         className="mt-3 w-full resize-none rounded-md border border-[var(--border-color)] bg-transparent px-3 py-2 text-sm text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus-visible:border-[var(--accent)]"
       />
       <div className="mt-1 flex items-start justify-between gap-3 text-xs text-[var(--text-muted)]">
-        <span>Type it yourself. Pasting is off, because the point is your own words.</span>
+        <span>
+          {voice ? 'Say it or type it yourself.' : 'Type it yourself.'} Pasting is off, because the point is your own words.
+        </span>
         <span className="shrink-0 tabular-nums" aria-live="off">
           {text.length}/{max}
         </span>
@@ -110,6 +116,7 @@ export function LessonExplain({ lessonId, prompt }: { lessonId: string; prompt: 
       <VoiceInput
         text={text}
         disabled={busy || modelAnswer !== null}
+        onListening={setListening}
         onTranscript={(next) => {
           setText(next);
           setSpoke(true);

@@ -8,6 +8,9 @@ describe('stitchText', () => {
     expect(stitchText('a'.repeat(600)).ok).toBe(true);
     expect(stitchText('a'.repeat(601)).ok).toBe(false);
   });
+  it('treats whitespace only as empty', () => {
+    expect(stitchText(' \n\t ')).toMatchObject({ ok: false, length: 0, text: '' });
+  });
   it('says how far off it is', () => {
     expect(stitchText('abc').hint).toContain('37 more');
     expect(stitchText('a'.repeat(605)).hint).toContain('5 too many');

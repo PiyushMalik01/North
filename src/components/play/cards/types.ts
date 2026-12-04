@@ -13,7 +13,7 @@ export interface CardProps {
   /** The server's kind-specific answer, once the card is answered. */
   reveal: JsonValue | null;
   /** Status of the last answer that failed, until the next send; null otherwise. */
-  failed?: number | null;
+  failed?: { status: number; message: string } | null;
   /** Hand the learner's response to the player. Called once per card. */
   onRespond: (response: JsonValue) => void;
 }

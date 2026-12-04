@@ -6,6 +6,7 @@ import { ROUTES } from '@/constants';
 import { CARDS } from './cards';
 import { Clock } from './Clock';
 import { Verdict } from './Verdict';
+import { STITCH_TYPED_OFF } from '@/lib/play/stitch-messages';
 import { describeError } from './api';
 import type { PromptPlay, RetryState } from './usePromptSlot';
 
@@ -35,7 +36,9 @@ export function PromptBody({ play, retry, onNext, onSkip, pending, plain, childr
   const cardSays =
     opened?.kind === 'STITCH' &&
     error?.at === 'answer' &&
-    (error.cause.status === 409 || error.cause.status === 503) &&
+    (error.cause.status === 503 ||
+      error.cause.status === 429 ||
+      (error.cause.status === 409 && error.cause.message === STITCH_TYPED_OFF)) &&
     !!slot?.response && typeof slot.response === 'object' && 'stitch' in slot.response;
   const fault = error && !cardSays ? describeError(error.cause, error.at, !!onSkip) : null;
   const result = slot?.result;
@@ -56,7 +59,7 @@ export function PromptBody({ play, retry, onNext, onSkip, pending, plain, childr
             calm={opened.calm}
             locked={!!slot.sending || !!result}
             reveal={result?.reveal ?? null}
-            failed={error?.at === 'answer' ? error.cause.status : null}
+            failed={error?.at === 'answer' ? { status: error.cause.status, message: error.cause.message } : null}
             onRespond={(r) => void play.respond(r)}
           />
         </div>

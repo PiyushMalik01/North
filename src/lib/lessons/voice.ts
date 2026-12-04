@@ -11,7 +11,7 @@ export const explainMax = (spoke: boolean): number => (spoke ? EXPLAIN_MAX_VOICE
 
 /** What the box shows while listening: what was there before, then the words heard so far. */
 export function joinSpeech(base: string, spoken: string, max: number): string {
-  return [base.trim(), spoken.trim()].filter(Boolean).join(' ').slice(0, max);
+  return Array.from([base.trim(), spoken.trim()].filter(Boolean).join(' ')).slice(0, max).join('');
 }
 
 /** A plain sentence for a recognition error code, or null when nothing needs saying. */

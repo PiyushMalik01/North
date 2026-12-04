@@ -112,7 +112,7 @@ export function CodeHistory({
                 >
                   Load
                 </button>
-                {row.passed && (
+                {row.passed && row.language === 'javascript' && (
                   <button
                     type="button"
                     aria-expanded={roasting === row.id}

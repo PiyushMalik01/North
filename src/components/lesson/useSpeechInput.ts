@@ -29,9 +29,12 @@ function ctor(): RecognitionCtor | null {
 const noop = () => () => {};
 const supports = () => ctor() !== null;
 
+/** True when this browser has speech recognition. False on the server, so the first paint matches. */
+export const useSpeechSupported = () => useSyncExternalStore(noop, supports, () => false);
+
 /** Hold-to-talk speech to text. `onSpeech` gets everything heard in this go, interim words included. */
 export function useSpeechInput(onSpeech: (spoken: string) => void) {
-  const supported = useSyncExternalStore(noop, supports, () => false);
+  const supported = useSpeechSupported();
   const [listening, setListening] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const rec = useRef<Recognition | null>(null);
@@ -79,8 +82,10 @@ export function useSpeechInput(onSpeech: (spoken: string) => void) {
   useEffect(() => {
     const hide = () => document.hidden && stop();
     document.addEventListener('visibilitychange', hide);
+    window.addEventListener('blur', stop);
     return () => {
       document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('blur', stop);
       const r = rec.current;
       rec.current = null;
       if (r) {
