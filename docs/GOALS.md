@@ -257,7 +257,8 @@ Built in three layers and described in chapter 26 of `docs/NORTH-KNOWLEDGE.md`.
 - [ ] Real college exam papers: the `COLLEGE_EXAM` source exists and an admin can add one, but none is seeded
 - [ ] A topic page for the nodes of a subject
 - [ ] More bosses than one
-- [ ] Browser tests for the subject, paper, mock, boss and sprint screens
+- [x] Browser tests for the subject, paper, sprint, admin paper and play wave 3 screens (`e2e/chart-*.spec.ts`, `e2e/admin-papers.spec.ts`, `e2e/play-wave3.spec.ts`)
+- [ ] A browser test for a Branch boss sitting
 
 ---
 

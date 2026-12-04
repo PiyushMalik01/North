@@ -2216,7 +2216,7 @@ An admin can write and publish past papers with questions at `/admin/papers`, an
 - `AssessmentType` gained `MOCK`, `BOSS` and `SPRINT`.
 - `PlayKind` gained `DUET` and `STITCH`.
 - New: `PaperSource` (`NORTH_PRACTICE`, `COLLEGE_EXAM`), `PaperQuestionKind` (`CHOICE`, `WRITTEN`) and `DraftStatus` (`PENDING`, `APPROVED`, `REJECTED`).
-- `TreeKind` (`SKILL`, `SUBJECT`) and `TreeOwner` (`PLATFORM`, `COLLEGE`) existed since Section 1; Section 11 is what seeds `SUBJECT` trees.
+- `TreeKind` (`SKILL`, `SUBJECT`) and `TreeOwner` (`PLATFORM`, `COLLEGE`) were already in the schema; Section 11 is what seeds `SUBJECT` trees.
 
 **Changed tables.**
 
@@ -2443,7 +2443,7 @@ All routes need a signed-in caller unless stated.
 | `POST /api/sprint` | user | Body `{ treeSlug }`; returns `{ attempt }`. 10 an hour. |
 | `GET /api/sprint/[attemptId]/misses` | user | The sheet of misses by topic, with `score` and `maxScore`. |
 | `GET /api/assessments/attempts/[id]` | user | The attempt of any assessment, mock, boss and sprint included. |
-| `POST /api/assessments/attempts/[id]/sections` | user | Body `{ kind, action: open \| save \| run \| submit, ... }` for a section (`open` and `run` are for the coding section). Save 30 a minute, run 20 a minute. |
+| `POST /api/assessments/attempts/[id]/sections` | user | Body `{ kind, action: open \| save \| run \| submit, ... }` for a section (`run` is for the coding section; `open` works for any section). Save 30 a minute, run 20 a minute. |
 | `GET /api/papers?tree=<slug>` | user | `{ papers }` of one readable subject. |
 | `GET /api/papers/[slug]` | user | `{ paper }`; add `?solutions=1` for keys, explanations and rubrics (409 during a running attempt). |
 | `POST /api/papers/[slug]/attempts` | user | Start or resume, returns `{ attempt }`. 10 new attempts an hour. |
@@ -2465,7 +2465,7 @@ All routes need a signed-in caller unless stated.
 ### Screens
 
 - `/chart`: the subjects (`src/components/chart/`): follow and unfollow, topics with links to each topic's test, and links to past papers and mock exams.
-  The follow button is disabled at the cap with the message "You follow 12 subjects, the most allowed. Unfollow one to follow another."
+  The follow button is disabled at the cap, and its message tells the learner to unfollow one subject before following another.
 - `/chart/pyqs?tree=<slug>`: the paper list; `/chart/pyqs/[slug]`: the paper with Print and the attempt button; `/chart/pyqs/attempt/[id]`: the runner, the review and the self-marking step (`src/components/papers/`, `src/lib/papers/usePaperAttempt.ts`, which autosaves 800 ms after the last edit and retries after 4 seconds).
 - `/chart/mock`: the mock list with the sprint card; `/chart/mock/attempt/[id]`: the sitting runner for a mock, a boss and a sprint; `/chart/mock/sprint/[attemptId]`: the misses sheet (`src/components/mock/`, `src/lib/assessments/useSittingRunner.ts`).
 - The skill map shows the boss row of a branch (`src/components/trace/BranchBoss.tsx`, read by `SkillMap.tsx`).
@@ -2505,7 +2505,8 @@ All routes need a signed-in caller unless stated.
 Tests are `npm test` (unit), `npm run test:db` (database, needs `npm run db:up`) and `npm run test:e2e` (browser).
 Unit tests for this section: `src/lib/assessments/sitting.test.ts`, `src/lib/subjects/logic.test.ts`, `src/lib/papers/form.test.ts`, `logic.test.ts` and `schemas.test.ts`, `src/lib/play/roast.test.ts`, `src/lib/play/items-nor.test.ts`, `src/lib/lessons/voice.test.ts`, and the data tests `prisma/seeds/data/subjects/subjects.test.ts` and `prisma/seeds/data/papers/papers.test.ts`.
 Database tests: `src/app/api/subjects/subjects.db.test.ts`, `src/app/api/mocks/mocks.db.test.ts`, `src/app/api/boss/boss.db.test.ts`, `src/app/api/sprint/sprint.db.test.ts`, `src/app/api/papers/papers.db.test.ts`, `src/app/api/admin/papers/drafts/drafts.db.test.ts`, `src/app/api/roast/roast.db.test.ts`, `src/app/api/play/nor.db.test.ts`, `src/app/api/lessons/practice.db.test.ts`, `src/lib/skills/access.db.test.ts`, `src/test/db/seed-subjects.db.test.ts` and `src/test/db/seed-papers.db.test.ts`.
-There is no browser spec for this section yet.
+Browser specs for these screens are in `e2e/`: `chart-subjects`, `chart-papers`, `chart-mock` (the sprint and its misses sheet), `admin-papers` and `play-wave3`.
+No browser spec covers a Branch boss sitting.
 
 ### Known limits and shortcuts
 
