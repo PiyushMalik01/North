@@ -108,22 +108,30 @@ export function route<C = unknown>(handler: Handler<C>): Handler<C> {
   };
 }
 
-/** Parse a JSON body, turning a malformed payload into a clean 400. */
-export async function readJson(req: Request): Promise<unknown> {
+/** Postgres text cannot hold a NUL character, so a string with one would fail later as a 500. */
+function parseBody(text: string): unknown {
+  let hasNul = false;
+  let value: unknown;
   try {
-    return await req.json();
+    value = JSON.parse(text, (key, v) => {
+      if (key.includes('\0') || (typeof v === 'string' && v.includes('\0'))) hasNul = true;
+      return v;
+    });
   } catch {
     throw badRequest('Body must be valid JSON');
   }
+  if (hasNul) throw badRequest('Body must not contain NUL characters');
+  return value;
+}
+
+/** Parse a JSON body, turning a malformed payload into a clean 400. */
+export async function readJson(req: Request): Promise<unknown> {
+  return parseBody(await req.text());
 }
 
 /** Like `readJson`, for endpoints whose body may be left out entirely. */
 export async function readOptionalJson(req: Request): Promise<unknown> {
   const text = await req.text();
   if (!text.trim()) return {};
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw badRequest('Body must be valid JSON');
-  }
+  return parseBody(text);
 }
