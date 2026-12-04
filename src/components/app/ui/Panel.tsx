@@ -31,8 +31,8 @@ interface PanelProps {
 /**
  * The one card surface in the app: a flat rounded block. White by default,
  * cream when nested inside a white panel, or a solid pastel when the card is
- * carrying a headline number. No glass, no gradients, no drop shadows - the
- * cream canvas does the separating.
+ * carrying a headline number. No glass, no gradients; a white card gets a
+ * hairline and one soft shadow so it sits on the cream like paper.
  */
 export function Panel({
   tone = 'white',
@@ -55,7 +55,8 @@ export function Panel({
     <Comp
       whileHover={interactive && !reduce ? { y: -3 } : undefined}
       transition={{ type: 'spring', stiffness: 300, damping: 26 }}
-      className={cn('relative overflow-hidden', padded && 'p-[18px]', className)}
+      className={cn('relative overflow-hidden', padded && 'p-5',
+        tone === 'white' && 'shadow-[0_1px_2px_rgba(27,25,23,0.04),0_14px_28px_-22px_rgba(27,25,23,0.28)]', className)}
       style={{
         background,
         borderRadius: radius,
@@ -78,6 +79,6 @@ export function PanelTitle({
   className?: string;
 }) {
   return (
-    <h3 className={cn('text-[15px] font-bold tracking-[-0.01em]', className)}>{children}</h3>
+    <h3 className={cn('text-[16px] font-bold tracking-[-0.015em]', className)}>{children}</h3>
   );
 }
