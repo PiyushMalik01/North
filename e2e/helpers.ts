@@ -500,6 +500,7 @@ export interface TestCollege {
   slug: string;
   name: string;
 }
+export type College = TestCollege;
 
 /** An APPROVED college for one test, with one email domain. `forgetColleges` removes it with its members and doubts. */
 export async function seedCollege(tag: string): Promise<TestCollege> {
@@ -523,7 +524,7 @@ export async function seedCollege(tag: string): Promise<TestCollege> {
 export async function seedMember(
   learner: Learner,
   college: TestCollege,
-  role: 'STUDENT' | 'TEACHER' | 'COLLEGE_ADMIN',
+  role: 'STUDENT' | 'TEACHER' | 'COLLEGE_ADMIN' = 'STUDENT',
   status: 'ACTIVE' | 'PENDING' = 'ACTIVE'
 ): Promise<void> {
   await withDb((db) =>
@@ -538,4 +539,48 @@ export async function seedMember(
 /** Removes every college a browser test made for this tag, including one requested through the screen. */
 export async function forgetColleges(tag: string): Promise<void> {
   await withDb((db) => db.query('DELETE FROM "College" WHERE slug LIKE $1', [`e2e-${tag}-%`]));
+}
+
+/** Challenges are restricted from deleting their college, and events and challenges are the test's own. */
+export async function forgetCollege(college: College): Promise<void> {
+  await withDb(async (db) => {
+    await db.query('DELETE FROM "Event" WHERE "collegeId" = $1', [college.id]);
+    await db.query('DELETE FROM "Challenge" WHERE "collegeId" = $1', [college.id]);
+    await db.query('DELETE FROM "College" WHERE id = $1', [college.id]);
+  });
+}
+
+/** A public (or college) event starting `hours` from now. Returns its title. */
+export async function seedEvent(
+  tag: string,
+  opts: { hours?: number; capacity?: number | null; college?: College; kind?: string } = {}
+): Promise<string> {
+  const title = `E2E Event ${tag}`;
+  await withDb((db) =>
+    db.query(
+      `INSERT INTO "Event" (id, slug, kind, title, host, blurb, tags, "startsAt", capacity, audience, "collegeId")
+       VALUES ($1, $1, $2::"EventKind", $3, 'E2E Host', 'An event made by a browser test.', ARRAY['e2e']::text[],
+               now() + ($4 || ' hours')::interval, $5, $6::"EventAudience", $7)`,
+      [`e2e-ev-${tag}`, opts.kind ?? 'WORKSHOP', title, String(opts.hours ?? 1), opts.capacity ?? null, opts.college ? 'COLLEGE' : 'PUBLIC', opts.college?.id ?? null]
+    )
+  );
+  return title;
+}
+
+export async function registerFor(tag: string, learner: Learner): Promise<void> {
+  await withDb((db) =>
+    db.query(`INSERT INTO "EventRegistration" (id, "eventId", "userId") VALUES ($1, $2, $3)`, [`e2e-reg-${tag}-${learner.id}`, `e2e-ev-${tag}`, learner.id])
+  );
+}
+
+/** Removes the events a test seeded or created through the screen, whatever their audience. */
+export async function forgetEvents(tags: string[]): Promise<void> {
+  await withDb((db) => db.query('DELETE FROM "Event" WHERE id = ANY($1)', [tags.map((t) => `e2e-ev-${t}`)]));
+}
+
+/** Moves a challenge's deadline into the past, so it is in judging without waiting. */
+export async function endChallenge(title: string): Promise<void> {
+  await withDb((db) =>
+    db.query(`UPDATE "Challenge" SET "opensAt" = now() - interval '2 days', "closesAt" = now() - interval '1 hour' WHERE title = $1`, [title])
+  );
 }

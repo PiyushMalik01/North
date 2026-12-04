@@ -30,6 +30,8 @@ export const ROUTES = {
   SKILL_MAP: '/trace/map',
   HUDDLE_COLLEGE: '/huddle/college',
   HUDDLE_DOUBTS: '/huddle/doubts',
+  FLARE: '/flare',
+  FLARE_CHALLENGES: '/flare/challenges',
 
   // admin
   ADMIN: '/admin',

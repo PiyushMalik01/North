@@ -6,7 +6,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 export class PerchError extends Error {
   constructor(
     readonly status: number,
-    message: string
+    message: string,
+    /** Field messages of a 400, by field path. */
+    readonly fields?: Record<string, string[]>
   ) {
     super(message);
   }
@@ -29,8 +31,8 @@ export async function perchRequest<T>(
     throw new PerchError(0, 'network');
   }
   if (!res.ok) {
-    const said = await res.json().then((b: { error?: unknown }) => b.error, () => undefined);
-    throw new PerchError(res.status, typeof said === 'string' ? said : '');
+    const body = await res.json().then((b: { error?: unknown; fields?: Record<string, string[]> }) => b, () => undefined);
+    throw new PerchError(res.status, typeof body?.error === 'string' ? body.error : '', body?.fields);
   }
   return (await res.json()) as T;
 }
@@ -39,6 +41,8 @@ export async function perchRequest<T>(
 export function describe(error: unknown, what: string): string {
   const status = error instanceof PerchError ? error.status : 0;
   const said = error instanceof PerchError ? error.message : '';
+  const field = error instanceof PerchError ? Object.entries(error.fields ?? {})[0] : undefined;
+  if (status === 400 && field) return `${field[0] === '_' ? '' : `${field[0]}: `}${field[1][0]}`;
   if (status === 0) return `Could not ${what}: no answer from the server. Check your connection.`;
   if (status === 401) return 'Your session ended. Sign in again to carry on.';
   if (status === 429) return 'Too many requests, try again in a moment.';
