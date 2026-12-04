@@ -1,6 +1,7 @@
 import { NextResponse, after } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, requireCommunityMember } from '@/lib/huddle/session';
+import { readableCommunity, readablePost } from '@/lib/huddle/access';
 import {
   createPostSchema,
   decodeCursor,
@@ -23,8 +24,8 @@ export const GET = route(async (req: Request) => {
 
   const rows = await prisma.post.findMany({
     where: {
-      removedAt: null,
-      ...(slug ? { community: { slug } } : {}),
+      ...readablePost(me.id),
+      ...(slug ? { community: { AND: [readableCommunity(me.id), { slug }] } } : {}),
       ...olderThan(cursor),
     },
     // Tie-break on id so rows sharing a timestamp are never skipped.
@@ -68,8 +69,8 @@ export const POST = route(async (req: Request) => {
 
   const { communitySlug, title, body } = createPostSchema.parse(await readJson(req));
 
-  const community = await prisma.community.findUnique({
-    where: { slug: communitySlug },
+  const community = await prisma.community.findFirst({
+    where: { slug: communitySlug, archivedAt: null },
     select: { id: true, slug: true, name: true },
   });
   if (!community) throw notFound('Community not found');

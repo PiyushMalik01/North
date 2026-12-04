@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
+import { readablePost } from '@/lib/huddle/access';
 import { getCurrentUser } from '@/lib/huddle/session';
 import { awardSchema } from '@/lib/huddle/schemas';
 import { AWARD_POINTS, AWARDS_PER_DAY } from '@/lib/huddle/points';
@@ -16,8 +17,8 @@ export const POST = route(async (req: Request) => {
   const { postId, commentId, kind } = awardSchema.parse(await readJson(req));
 
   const target = postId
-    ? await prisma.post.findFirst({ where: { id: postId, removedAt: null }, select: { authorId: true } })
-    : await prisma.comment.findFirst({ where: { id: commentId, removedAt: null }, select: { authorId: true } });
+    ? await prisma.post.findFirst({ where: { id: postId, ...readablePost(me.id) }, select: { authorId: true } })
+    : await prisma.comment.findFirst({ where: { id: commentId, removedAt: null, post: readablePost(me.id) }, select: { authorId: true } });
   if (!target) throw notFound('Nothing to award here');
   if (target.authorId === me.id) throw forbidden('You cannot award your own content');
 

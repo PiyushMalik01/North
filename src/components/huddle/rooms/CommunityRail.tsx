@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Check, Plus } from 'lucide-react';
+import { Check, GraduationCap, Lock, Plus } from 'lucide-react';
 import { useCommunities, useMembership } from '@/lib/huddle/hooks';
 import { Chip } from '@/components/app/ui/Chip';
 import { EmptyState } from '@/components/app/ui/EmptyState';
@@ -96,9 +96,19 @@ export function CommunityRail({
           >
             <span className="min-w-0 flex-1">
               <span className="block truncate font-medium text-[var(--text-primary)]">{c.name}</span>
-              {(c.owned || c.college) && (
+              {(c.owned || c.college || c.visibility !== 'OPEN') && (
                 <span className="mt-1 flex flex-wrap gap-1">
                   {c.owned && <Chip variant="ink">Yours</Chip>}
+                  {c.visibility === 'PRIVATE' && (
+                    <Chip>
+                      <Lock size={10} aria-hidden /> Private
+                    </Chip>
+                  )}
+                  {c.visibility === 'COLLEGE' && (
+                    <Chip>
+                      <GraduationCap size={10} aria-hidden /> College
+                    </Chip>
+                  )}
                   {c.college && <Chip className="max-w-full truncate" title={c.college}>{c.college}</Chip>}
                 </span>
               )}

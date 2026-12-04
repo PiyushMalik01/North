@@ -34,6 +34,7 @@ The migrations, in order.
 | `20261215000200_broadcast_reminded` | Section 10: `Broadcast.remindedAt` (set when the reminder fan-out has finished) and a partial index on `remindAt` for broadcasts not yet reminded. Additive. |
 | `20261215000300_college_trees` | Section 11: `SkillTree_owner_college_check`, a CHECK that a tree is college-owned (`ownerType` COLLEGE) exactly when it has a `collegeId`, for the trees a college's staff create. Additive, no data change. |
 | `20261220000000_password_reset` | Forgot password: `PasswordReset` (only a SHA-256 of each token, CHECK on its format and on expiry after creation, RLS) and `User.passwordChangedAt`, which drops sessions issued before a reset. Additive. |
+| `20261220000100_community_gaps` | Community gaps: `CommunityVisibility` (OPEN, PRIVATE, COLLEGE) with `Community.visibility`, `collegeId`, `inviteCode` and `archivedAt` (CHECKs tie the code to private and the college to college-only); chat message reports (`Report.messageId`, exactly-one-target CHECK, a per-reporter unique index) and `Message.removedAt`; the daily cap on vote points (`SocialPointDay`, RLS) and `PostVote.points` / `CommentVote.points`, backfilled from existing votes. Additive. |
 
 ## A fresh database
 

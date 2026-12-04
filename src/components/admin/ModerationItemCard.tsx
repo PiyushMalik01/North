@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Check, Trash2, Flag, MessageSquare, FileText, Undo2, ExternalLink } from 'lucide-react';
+import { Check, Trash2, Flag, MessageSquare, MessagesSquare, FileText, Undo2, ExternalLink } from 'lucide-react';
 
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -33,9 +33,12 @@ export function ModerationItemCard({
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {item.kind === 'post' ? (
             <FileText className="h-4 w-4 shrink-0 text-muted-foreground" />
+          ) : item.kind === 'message' ? (
+            <MessagesSquare className="h-4 w-4 shrink-0 text-muted-foreground" />
           ) : (
             <MessageSquare className="h-4 w-4 shrink-0 text-muted-foreground" />
           )}
+          {item.kind === 'message' && <Badge variant="secondary">Chat message</Badge>}
           <span className="font-medium text-foreground">{item.author}</span>
           {item.reasons.map((r) => (
             <ReasonBadge key={r} reason={r} />

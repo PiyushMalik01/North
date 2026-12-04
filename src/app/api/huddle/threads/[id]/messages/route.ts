@@ -11,26 +11,10 @@ import { route, readJson } from '@/lib/api/errors';
 import { blockedBetween, pairOther, refused } from '@/lib/huddle/blocks';
 import { enforce } from '@/lib/api/rate-limit';
 import type { MessageDTO, Page } from '@/lib/huddle/types';
+import { toMessageDTO as toDTO } from '@/lib/huddle/messages';
 
 const PAGE = 30;
 
-function toDTO(m: {
-  id: string;
-  body: string;
-  senderId: string;
-  createdAt: Date;
-  clientId: string | null;
-  sender: { name: string | null };
-}): MessageDTO {
-  return {
-    id: m.id,
-    body: m.body,
-    senderId: m.senderId,
-    senderName: m.sender.name ?? 'anon',
-    createdAt: m.createdAt.toISOString(),
-    clientId: m.clientId,
-  };
-}
 
 export const GET = route(async (req: Request, ctx: { params: Promise<{ id: string }> }) => {
   const me = await getCurrentUser();
@@ -55,14 +39,7 @@ export const GET = route(async (req: Request, ctx: { params: Promise<{ id: strin
   const items: MessageDTO[] = slice
     .slice()
     .reverse()
-    .map((m) => ({
-      id: m.id,
-      body: m.body,
-      senderId: m.senderId,
-      senderName: m.sender.name ?? 'anon',
-      createdAt: m.createdAt.toISOString(),
-      clientId: m.clientId,
-    }));
+    .map(toDTO);
 
   const page: Page<MessageDTO> = {
     items,

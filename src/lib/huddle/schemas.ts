@@ -33,10 +33,30 @@ export const sendMessageSchema = z.object({
 
 export const readSchema = z.object({ messageId: id });
 
+export const visibilitySchema = z.enum(['OPEN', 'PRIVATE', 'COLLEGE']);
+
 export const createCommunitySchema = z.object({
   name: z.string().trim().min(3).max(50),
   description: z.string().trim().min(1).max(300),
   forCollege: z.boolean().optional(),
+  visibility: visibilitySchema.optional(),
+});
+
+/** The owner's or an admin's edit. Every field is optional; send only what changes. */
+export const updateCommunitySchema = z
+  .strictObject({
+    name: z.string().trim().min(3).max(50).optional(),
+    description: z.string().trim().min(1).max(300).optional(),
+    visibility: visibilitySchema.optional(),
+    /** Make a new invite code for a private community; the old link stops working. */
+    rotateCode: z.literal(true).optional(),
+    /** Admins only: bring an archived community back. */
+    restore: z.literal(true).optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to change');
+
+export const joinSchema = z.strictObject({
+  code: z.string().trim().regex(/^[A-Za-z0-9_-]{12,32}$/).optional(),
 });
 
 export const communitySearchSchema = z.object({
@@ -66,11 +86,12 @@ export const reportSchema = z
   .object({
     postId: id.optional(),
     commentId: id.optional(),
+    messageId: id.optional(),
     reason: z.enum(['SPAM', 'HARASSMENT', 'HATE', 'SELF_PROMO', 'OFF_TOPIC', 'OTHER']),
     note: z.string().trim().max(500).optional(),
   })
-  .refine((v) => !!v.postId !== !!v.commentId, {
-    message: 'Provide exactly one of postId or commentId',
+  .refine((v) => [v.postId, v.commentId, v.messageId].filter(Boolean).length === 1, {
+    message: 'Provide exactly one of postId, commentId or messageId',
   });
 
 export const awardSchema = z

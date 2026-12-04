@@ -16,8 +16,10 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import type { Visibility } from '@/lib/huddle/communityHooks';
+import { VisibilityPicker } from './VisibilityPicker';
 
-/** "New community": a small dialog. The typed input survives a server error. */
+/** "New community". The typed input survives a server error. */
 export function NewCommunity({ onCreated }: { onCreated: (slug: string) => void }) {
   const { data: me } = useMe();
   const create = useCreateCommunity();
@@ -25,6 +27,7 @@ export function NewCommunity({ onCreated }: { onCreated: (slug: string) => void 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [forCollege, setForCollege] = useState(false);
+  const [visibility, setVisibility] = useState<Visibility>('OPEN');
 
   const ready = name.trim().length >= 3 && description.trim().length > 0;
 
@@ -32,12 +35,13 @@ export function NewCommunity({ onCreated }: { onCreated: (slug: string) => void 
     e.preventDefault();
     if (!ready || create.isPending) return;
     create.mutate(
-      { name, description, forCollege: forCollege && !!me?.college },
+      { name, description, forCollege: visibility === 'OPEN' && forCollege && !!me?.college, visibility },
       {
         onSuccess: (community) => {
           setName('');
           setDescription('');
           setForCollege(false);
+          setVisibility('OPEN');
           setOpen(false);
           onCreated(community.slug);
         },
@@ -60,11 +64,11 @@ export function NewCommunity({ onCreated }: { onCreated: (slug: string) => void 
           </Button>
         }
       />
-      <DialogContent className="napp">
-        <form onSubmit={submit} className="grid gap-4">
+      <DialogContent className="napp w-[85vw] max-w-4xl p-6 sm:max-w-4xl">
+        <form onSubmit={submit} className="grid gap-6">
           <DialogHeader>
             <DialogTitle>New community</DialogTitle>
-            <DialogDescription>You own it and join it. Anyone on North can find and join it.</DialogDescription>
+            <DialogDescription>You own it and join it. You can change the name, description and who can join later.</DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-1.5">
@@ -87,7 +91,8 @@ export function NewCommunity({ onCreated }: { onCreated: (slug: string) => void 
               rows={3}
             />
           </div>
-          {me?.college && (
+          <VisibilityPicker value={visibility} onChange={setVisibility} college={me?.verifiedCollege ?? null} />
+          {visibility === 'OPEN' && me?.college && (
             <label className="flex items-center gap-2 text-sm">
               <input
                 type="checkbox"
@@ -95,7 +100,7 @@ export function NewCommunity({ onCreated }: { onCreated: (slug: string) => void 
                 onChange={(e) => setForCollege(e.target.checked)}
                 className="h-4 w-4 accent-[var(--text-primary)]"
               />
-              For my college ({me.college})
+              Label it with my college ({me.college}). Anyone can still join.
             </label>
           )}
 

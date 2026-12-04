@@ -39,9 +39,10 @@ model User {
   /// Community standing. Only ever written inside the transaction of the vote, award or report decision that changes it.
   socialPoints Int @default(0)
 
-  accounts       Account[]
-  sessions       Session[]
-  passwordResets PasswordReset[]
+  accounts        Account[]
+  sessions        Session[]
+  passwordResets  PasswordReset[]
+  socialPointDays SocialPointDay[]
 
   profile          UserProfile?
   skillProgress    UserSkillProgress[]
@@ -898,6 +899,13 @@ model ActivityLog {
 
 // ─── Huddle: Communities (rooms) ──────────────────────────
 
+/// Who can see a community's posts and join it.
+enum CommunityVisibility {
+  OPEN
+  PRIVATE
+  COLLEGE
+}
+
 model Community {
   id          String   @id @default(cuid())
   slug        String   @unique
@@ -910,11 +918,22 @@ model Community {
   /// A label copied from the creator's profile. Not a gate until colleges are verified.
   college String?
 
+  /// Who can see the posts and join. OPEN to everyone; PRIVATE by invite code; COLLEGE to verified members of `collegeId`.
+  visibility CommunityVisibility @default(OPEN)
+  /// The college a COLLEGE community belongs to. Null after that college is deleted, which closes it to new members.
+  collegeId  String?
+  collegeRef College?            @relation(fields: [collegeId], references: [id], onDelete: SetNull)
+  /// The code a PRIVATE community's owner shares. Unique; null for other kinds.
+  inviteCode String?             @unique
+  /// Set when the owner or an admin archives it: it leaves every list and takes no new posts.
+  archivedAt DateTime?
+
   members Membership[]
   posts   Post[]
   events  Event[]
 
   @@index([ownerId])
+  @@index([collegeId])
 }
 
 model Membership {
@@ -997,6 +1016,8 @@ model PostVote {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
 
+  /// Social points this vote actually gave the author (-1, 0 or 1), after the daily cap. Taken back exactly when the vote changes.
+  points    Int      @default(0)
   createdAt DateTime @default(now())
 
   @@unique([userId, postId])
@@ -1012,10 +1033,23 @@ model CommentVote {
   user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade)
 
+  /// Social points this vote actually gave the author (-1, 0 or 1), after the daily cap. Taken back exactly when the vote changes.
+  points    Int      @default(0)
   createdAt DateTime @default(now())
 
   @@unique([userId, commentId])
   @@index([commentId])
+}
+
+/// Social points from votes one learner gained and lost on one IST day, so votes cannot move anyone more than the daily cap.
+model SocialPointDay {
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  day    DateTime @db.Date
+  gained Int      @default(0)
+  lost   Int      @default(0)
+
+  @@id([userId, day])
 }
 
 // ─── Huddle: Moderation ───────────────────────────────────
@@ -1041,8 +1075,11 @@ model Report {
   postId    String?
   commentId String?
 
-  post    Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
-  comment Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  post      Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment   Comment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  /// A chat message, reported by someone in its conversation.
+  messageId String?
+  message   Message? @relation(fields: [messageId], references: [id], onDelete: Cascade)
 
   /// Null means the automatic first pass filed it.
   reporterId String?
@@ -1061,6 +1098,7 @@ model Report {
   @@index([status, createdAt])
   @@index([postId])
   @@index([commentId])
+  @@index([messageId])
   @@index([reporterId])
 }
 
@@ -1112,9 +1150,13 @@ model Message {
   thread Thread @relation(fields: [threadId], references: [id], onDelete: Cascade)
   sender User   @relation(fields: [senderId], references: [id], onDelete: Cascade)
 
-  body      String   @db.Text
+  body      String    @db.Text
   clientId  String? // optimistic-send dedupe, unique per thread and sender in SQL
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
+  /// Set when a moderator upholds a report. The row stays for audit; readers see a placeholder.
+  removedAt DateTime?
+
+  reports Report[]
 
   @@index([threadId, createdAt])
   @@index([senderId])
@@ -1625,6 +1667,8 @@ model College {
 
   domains             CollegeDomain[]
   members             CollegeMember[]
+  /// Communities limited to this college's verified members.
+  communities         Community[]
   teacherApplications TeacherApplication[]
   events              Event[]
   challenges          Challenge[]

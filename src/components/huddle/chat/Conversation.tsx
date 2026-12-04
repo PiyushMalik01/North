@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { useBlocks, useMe, useMessages, useSendMessage, useSetBlock, flattenMessages } from '@/lib/huddle/hooks';
 import type { ThreadDTO } from '@/lib/huddle/types';
 import { apiPost } from '@/lib/huddle/client';
+import { useThreadStream } from '@/lib/huddle/useThreadStream';
 import { MessageList } from './MessageList';
 import { Composer } from './Composer';
 import { Avatar } from '../Avatar';
@@ -22,7 +23,8 @@ export function Conversation({
   const blocked = !!useBlocks().data?.some((b) => b.id === thread.otherUserId);
   const setBlock = useSetBlock();
   const { data: me } = useMe();
-  const mq = useMessages(threadId);
+  const live = useThreadStream(threadId);
+  const mq = useMessages(threadId, live);
   const messages = flattenMessages(mq.data);
   const send = useSendMessage(threadId, me);
 

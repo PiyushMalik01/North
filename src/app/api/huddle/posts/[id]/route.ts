@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/huddle/session';
+import { readablePost } from '@/lib/huddle/access';
 import { requireUser } from '@/lib/api/guard';
 import { route, notFound, forbidden } from '@/lib/api/errors';
 import { DAILY_BUG_POST_PREFIX } from '@/lib/play/dailybug';
@@ -15,7 +16,7 @@ export const GET = route(async (_req: Request, ctx: { params: Promise<{ id: stri
   const { id } = await ctx.params;
 
   const post = await prisma.post.findFirst({
-    where: { id, removedAt: null },
+    where: { id, ...readablePost(me.id) },
     include: {
       author: { select: { id: true, name: true, socialPoints: true } },
       community: { select: { slug: true, name: true } },
