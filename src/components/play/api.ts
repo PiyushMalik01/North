@@ -1,3 +1,5 @@
+import type { RoastLine } from '@/lib/play/roast';
+
 /** A failed call to `/api/play/**`. `status` is 0 when the request never reached the server. */
 export class PlayError extends Error {
   constructor(
@@ -8,11 +10,11 @@ export class PlayError extends Error {
   }
 }
 
-export async function playRequest<T>(url: string, body?: unknown): Promise<T> {
+export async function playRequest<T>(url: string, body?: unknown, method?: 'GET'): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, {
-      method: body === undefined && /\/(today|oneshot|dailybug|speedboard|ranked|run)$/.test(url) ? 'GET' : 'POST',
+      method: method ?? (body === undefined && /\/(today|oneshot|dailybug|speedboard|ranked|run)$/.test(url) ? 'GET' : 'POST'),
       headers: { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       // A call that hangs is shown as a network failure, so it ends in a retry and never a spinner.
@@ -95,3 +97,13 @@ export function readFault(error: PlayError, what: string): string {
       return `Something went wrong on our side while loading ${what}.`;
   }
 }
+
+export interface RoastDTO {
+  lines: RoastLine[];
+  clean: boolean;
+  note?: string;
+}
+
+/** GET /api/roast for one of the learner's own passed submissions. */
+export const fetchRoast = (submission: string) =>
+  playRequest<RoastDTO>(`/api/roast?submission=${encodeURIComponent(submission)}`, undefined, 'GET');

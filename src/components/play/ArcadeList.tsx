@@ -12,6 +12,8 @@ export const ARCADE_KINDS: { kind: PlayKind; name: string; line: string }[] = [
   { kind: 'EVENT_LOOP', name: 'Event loop', line: 'Drop each call into sync, microtask or macrotask.' },
   { kind: 'BIG_O', name: 'Big O', line: 'Watch what the code touches and pick how its work grows.' },
   { kind: 'REGEX', name: 'Regex', line: 'Decide which strings a pattern matches.' },
+  { kind: 'DUET', name: 'Duet', line: 'Two versions of the same code: pick the one to merge, and say why.' },
+  { kind: 'STITCH', name: 'Stitch Nor', line: 'Someone says something wrong about code. Set them straight.' },
 ];
 
 const ECHO = { kind: 'ECHO' as const, name: 'Echoes', line: 'Recall something you learned a few days ago.' };
