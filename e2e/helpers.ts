@@ -642,3 +642,28 @@ export async function passStudentSubmissions(challengeId: string): Promise<void>
     await db.query('DELETE FROM "RateLimitWindow" WHERE key = $1', [`roast:${userId}`]);
   });
 }
+
+/** A published subject owned by a seeded college, for a test that needs one to exist. Removed by `forgetCollegeContent`. */
+export async function seedCollegeTree(college: TestCollege, name: string): Promise<void> {
+  await withDb((db) =>
+    db.query(
+      `INSERT INTO "SkillTree" (id, slug, name, description, category, kind, "ownerType", "collegeId", published, "updatedAt")
+       VALUES ($1, $2, $3, 'A subject made by a browser test.', 'Testing', 'SUBJECT', 'COLLEGE', $4, true, now())`,
+      [`e2e-tree-${college.slug}`, `${college.slug}-seeded`, name, college.id]
+    )
+  );
+}
+
+/**
+ * Removes the subjects and past papers of every college a test made for this tag. Run it before
+ * `forgetColleges`: papers go first, then the trees (a tree's college id is a plain column, so the
+ * college's own delete does not reach them), whose units and topics go with them.
+ */
+export async function forgetCollegeContent(tag: string): Promise<void> {
+  await withDb(async (db) => {
+    const { rows } = await db.query<{ id: string }>('SELECT id FROM "College" WHERE slug LIKE $1', [`e2e-${tag}-%`]);
+    const ids = rows.map((r) => r.id);
+    await db.query('DELETE FROM "Paper" WHERE "collegeId" = ANY($1)', [ids]);
+    await db.query('DELETE FROM "SkillTree" WHERE "collegeId" = ANY($1)', [ids]);
+  });
+}
