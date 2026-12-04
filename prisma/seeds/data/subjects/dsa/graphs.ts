@@ -192,7 +192,7 @@ export const topic: SubjectTopic = {
       prompt: 'A directed graph has edges 1 to 2, 1 to 3, 2 to 4 and 3 to 4. Which is a valid topological order?',
       options: ['1, 3, 2, 4', '1, 4, 2, 3', '2, 1, 3, 4', '4, 2, 3, 1'],
       answer: 0,
-      explanation: 'Every edge must go forward in the order, and only 1, 3, 2, 4 keeps 1 before 2 and 3, and both before 4.',
+      explanation: 'Every edge must go forward in the order, and of these options only 1, 3, 2, 4 keeps 1 before 2 and 3, and both before 4.',
     },
     {
       key: 'dsa:graphs:p04',

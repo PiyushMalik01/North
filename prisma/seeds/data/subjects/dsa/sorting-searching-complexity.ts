@@ -62,7 +62,7 @@ export const topic: SubjectTopic = {
         'A tree with n leaves must have height at least n',
         'n! leaves are needed, so the decision tree height is at least log2(n!)',
         'Every element has to be compared with every other element',
-        'Merge sort is the fastest known, so nothing can beat it',
+        'Each of the n elements needs log2(n) comparisons to be placed',
       ],
       answer: 1,
       explanation: 'Each of the n! orderings needs its own leaf, a binary tree with n! leaves has height at least log2(n!), and that is Omega(n log n).',

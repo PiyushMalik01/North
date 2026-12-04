@@ -135,7 +135,7 @@ export const topic: SubjectTopic = {
       prompt:
         'Explain why a plain BST can degrade to the speed of a linked list, and how a self-balancing tree such as an AVL tree prevents it. Include the idea of a balance factor, rotations and the resulting complexities.',
       rubric: [
-        'Shows that inserting sorted keys builds a chain of height n, so search, insert and delete take O(n)',
+        'Shows that inserting sorted keys builds a chain of n nodes (height n - 1), so search, insert and delete take O(n)',
         'Defines the balance factor as the height difference of the two subtrees and keeps it within -1 to 1',
         'Restores balance after an insert or delete with single or double rotations along the affected path',
         'States that height stays O(log n), so all three operations take O(log n) worst case',
@@ -148,7 +148,7 @@ export const topic: SubjectTopic = {
       rubric: [
         'Passes a permitted range (low, high) down the recursion, or checks that an inorder traversal is strictly increasing',
         'Explains that comparing only with the parent misses a deeper node that violates an ancestor bound',
-        'Gives a small example, such as a right-subtree node smaller than the root but larger than its parent',
+        'Gives a small example, such as 5 as the left child of 15 under root 10: fine against its parent, wrong against the root',
         'States O(n) time and O(h) extra space for the recursion stack',
       ],
     },
