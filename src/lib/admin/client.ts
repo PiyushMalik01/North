@@ -120,7 +120,7 @@ export interface AdminFlagsResponse {
 
 export interface ModerationItem {
   key: string;
-  kind: 'post' | 'comment';
+  kind: 'post' | 'comment' | 'message';
   targetId: string;
   author: string;
   excerpt: string;

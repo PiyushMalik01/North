@@ -15,7 +15,7 @@ export const POST = route(async (req: Request) => {
   const { postId, parentId, body } = createCommentSchema.parse(await readJson(req));
 
   const post = await prisma.post.findFirst({
-    where: { id: postId, removedAt: null },
+    where: { id: postId, removedAt: null, community: { archivedAt: null } },
     select: { id: true, communityId: true },
   });
   if (!post) throw notFound('Post not found');

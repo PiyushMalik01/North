@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser } from '@/lib/huddle/session';
 import { listCommunities } from '@/lib/huddle/communities';
+import { newInviteCode, verifiedCollegeId } from '@/lib/huddle/access';
 import {
   communitySearchSchema,
   createCommunitySchema,
@@ -40,6 +41,13 @@ export const POST = route(async (req: Request) => {
   const me = await getCurrentUser();
   const input = createCommunitySchema.parse(await readJson(req));
 
+  const visibility = input.visibility ?? 'OPEN';
+  let collegeId: string | null = null;
+  if (visibility === 'COLLEGE') {
+    collegeId = await verifiedCollegeId(me.id);
+    if (!collegeId) throw badRequest('Verify your college membership first');
+  }
+
   let college: string | null = null;
   if (input.forCollege) {
     const user = await prisma.user.findUnique({ where: { id: me.id }, select: { college: true } });
@@ -68,9 +76,13 @@ export const POST = route(async (req: Request) => {
         name: input.name,
         description: input.description,
         college,
+        visibility,
+        collegeId,
+        inviteCode: visibility === 'PRIVATE' ? newInviteCode() : null,
         ownerId: me.id,
         members: { create: { userId: me.id } },
       },
+      include: { collegeRef: { select: { name: true } } },
     });
   });
 
@@ -84,6 +96,8 @@ export const POST = route(async (req: Request) => {
     memberCount: 1,
     postCount: 0,
     joined: true,
+    visibility: created.visibility,
+    collegeName: created.collegeRef?.name ?? null,
   };
   return NextResponse.json(dto, { status: 201 });
 });

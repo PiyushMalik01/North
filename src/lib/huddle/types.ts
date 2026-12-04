@@ -10,6 +10,8 @@ export interface HuddleUser {
 /** The caller: the public user plus the college they set on their profile. */
 export interface MeDTO extends HuddleUser {
   college: string | null;
+  /** The college the caller is a verified member of, if any. Needed to start a college community. */
+  verifiedCollege: string | null;
   points: number;
   awardsLeftToday: number;
 }
@@ -24,6 +26,21 @@ export interface CommunityDTO {
   memberCount: number;
   postCount: number;
   joined: boolean;
+  /** Who can see the posts and join: OPEN, PRIVATE (invite code) or COLLEGE (verified members). */
+  visibility: 'OPEN' | 'PRIVATE' | 'COLLEGE';
+  /** The verified college of a COLLEGE community. */
+  collegeName: string | null;
+}
+
+/** One community for its own page header and the owner's settings. */
+export interface CommunityDetailDTO extends CommunityDTO {
+  /** True for the owner and admins. */
+  canManage: boolean;
+  /** Only sent to those who can manage a private community. */
+  inviteCode: string | null;
+  archived: boolean;
+  /** False when the caller may not read the posts (a private or college community they have not joined). */
+  canRead: boolean;
 }
 
 export type AwardKind = 'HELPFUL' | 'CLEAR' | 'KIND';
@@ -85,6 +102,8 @@ export interface MessageDTO {
   createdAt: string;
   clientId?: string | null;
   pending?: boolean; // client-only: optimistic message not yet confirmed
+  /** Removed by a moderator: the body is empty and the bubble shows a placeholder. */
+  removed?: boolean;
 }
 
 export interface Page<T> {

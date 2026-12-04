@@ -19,7 +19,7 @@ export function toThreadDTO(t: ThreadRow, meId: string): ThreadDTO {
     type: t.type,
     title: t.type === 'GROUP' ? (t.name ?? 'group') : (others[0]?.name ?? 'chat'),
     lastMessageAt: t.lastMessageAt.toISOString(),
-    preview: last?.body ?? null,
+    preview: last ? (last.removedAt ? 'Message removed' : last.body) : null,
     unread: !!last && last.senderId !== meId && mine?.lastReadMessageId !== last.id,
     participants: others,
     owned: t.type === 'GROUP' && t.ownerId === meId,

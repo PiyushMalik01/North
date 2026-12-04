@@ -19,13 +19,14 @@ const PAGE = 50;
  * exactly where it was.
  */
 
-type Target = { kind: 'post' | 'comment'; id: string };
+type Kind = 'post' | 'comment' | 'message';
+type Target = { kind: Kind; id: string };
 
 // The exact shape `nextCursor` emits: the target's latest report time, then its key.
 const cursorSchema = z
   .string()
   .max(100)
-  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z\|(post|comment):[A-Za-z0-9_-]{1,40}$/);
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z\|(post|comment|message):[A-Za-z0-9_-]{1,40}$/);
 
 const querySchema = z.object({
   status: z.enum(['APPROVED', 'REMOVED', 'PENDING']).optional().catch(undefined),
@@ -36,6 +37,7 @@ interface TargetRow {
   key: string;
   postId: string | null;
   commentId: string | null;
+  messageId: string | null;
   reports: number;
   auto: boolean;
   latest: Date;
@@ -56,17 +58,17 @@ export const GET = route(async (req: Request) => {
   const [cursorTime, cursorKey] = cursor ? cursor.split('|') : [];
   const targets = await prisma.$queryRaw<TargetRow[]>(Prisma.sql`
     SELECT
-      CASE WHEN "postId" IS NOT NULL THEN 'post:' || "postId" ELSE 'comment:' || "commentId" END AS key,
-      "postId", "commentId",
+      CASE WHEN "postId" IS NOT NULL THEN 'post:' || "postId" WHEN "commentId" IS NOT NULL THEN 'comment:' || "commentId" ELSE 'message:' || "messageId" END AS key,
+      "postId", "commentId", "messageId",
       COUNT(*)::int AS reports,
       bool_or("reporterId" IS NULL) AS auto,
       MAX("createdAt") AS latest
     FROM "Report"
     ${status ? Prisma.sql`WHERE "status" = ${status}::"ReportStatus"` : Prisma.empty}
-    GROUP BY "postId", "commentId"
+    GROUP BY "postId", "commentId", "messageId"
     ${
       cursor
-        ? Prisma.sql`HAVING (MAX("createdAt"), CASE WHEN "postId" IS NOT NULL THEN 'post:' || "postId" ELSE 'comment:' || "commentId" END)
+        ? Prisma.sql`HAVING (MAX("createdAt"), CASE WHEN "postId" IS NOT NULL THEN 'post:' || "postId" WHEN "commentId" IS NOT NULL THEN 'comment:' || "commentId" ELSE 'message:' || "messageId" END)
             < (${cursorTime}::timestamp, ${cursorKey})`
         : Prisma.empty
     }
@@ -78,10 +80,14 @@ export const GET = route(async (req: Request) => {
   const page = hasMore ? targets.slice(0, PAGE) : targets;
   const postIds = page.flatMap((t) => (t.postId ? [t.postId] : []));
   const commentIds = page.flatMap((t) => (t.commentId ? [t.commentId] : []));
+  const messageIds = page.flatMap((t) => (t.messageId ? [t.messageId] : []));
 
   const reports = page.length
     ? await prisma.report.findMany({
-        where: { ...where, OR: [{ postId: { in: postIds } }, { commentId: { in: commentIds } }] },
+        where: {
+          ...where,
+          OR: [{ postId: { in: postIds } }, { commentId: { in: commentIds } }, { messageId: { in: messageIds } }],
+        },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         select: {
           id: true,
@@ -91,6 +97,10 @@ export const GET = route(async (req: Request) => {
           status: true,
           postId: true,
           commentId: true,
+          messageId: true,
+          message: {
+            select: { body: true, removedAt: true, sender: { select: { name: true, email: true } } },
+          },
           post: {
             select: {
               title: true,
@@ -113,7 +123,7 @@ export const GET = route(async (req: Request) => {
 
   const byKey = new Map<string, (typeof reports)[number][]>();
   for (const r of reports) {
-    const key = r.postId ? `post:${r.postId}` : `comment:${r.commentId}`;
+    const key = r.postId ? `post:${r.postId}` : r.commentId ? `comment:${r.commentId}` : `message:${r.messageId}`;
     byKey.set(key, [...(byKey.get(key) ?? []), r]);
   }
 
@@ -121,15 +131,19 @@ export const GET = route(async (req: Request) => {
     const rs = byKey.get(t.key);
     const first = rs?.[0]; // the newest report
     if (!rs || !first) return [];
-    const content = first.post ?? first.comment;
+    const content = first.post ?? first.comment ?? first.message;
     if (!content) return [];
-    const author = content.author.name ?? content.author.email;
-    const excerpt = first.post ? `${first.post.title} - ${first.post.body}` : first.comment!.body;
+    const person = 'author' in content ? content.author : content.sender;
+    const author = person.name ?? person.email;
+    const excerpt = first.post
+      ? `${first.post.title} - ${first.post.body}`
+      : (first.comment?.body ?? first.message!.body);
+    const kind: Kind = first.post ? 'post' : first.comment ? 'comment' : 'message';
     return [
       {
         key: t.key,
-        kind: first.post ? ('post' as const) : ('comment' as const),
-        targetId: (t.postId ?? t.commentId)!,
+        kind,
+        targetId: (t.postId ?? t.commentId ?? t.messageId)!,
         author,
         excerpt: excerpt.slice(0, 280),
         removed: !!content.removedAt,
@@ -140,6 +154,7 @@ export const GET = route(async (req: Request) => {
         auto: t.auto,
         autoNote: rs.find((r) => r.reporterId === null)?.note ?? null,
         firstReportedAt: t.latest.toISOString(),
+        // A chat message has no public page to open.
         postId: first.post ? t.postId : (first.comment?.postId ?? null),
       },
     ];
@@ -161,7 +176,7 @@ export const GET = route(async (req: Request) => {
 });
 
 const resolveSchema = z.object({
-  kind: z.enum(['post', 'comment']),
+  kind: z.enum(['post', 'comment', 'message']),
   targetId: z.string().min(1).max(64),
   action: z.enum(['approve', 'remove', 'restore']),
 });
@@ -174,11 +189,16 @@ export const PATCH = route(async (req: Request) => {
   const exists =
     kind === 'post'
       ? await prisma.post.findUnique({ where: { id: targetId }, select: { authorId: true } })
-      : await prisma.comment.findUnique({ where: { id: targetId }, select: { authorId: true } });
+      : kind === 'comment'
+        ? await prisma.comment.findUnique({ where: { id: targetId }, select: { authorId: true } })
+        : await prisma.message
+            .findUnique({ where: { id: targetId }, select: { senderId: true } })
+            .then((m) => m && { authorId: m.senderId });
   if (!exists) throw notFound(`${kind} not found`);
 
   const now = new Date();
-  const reportWhere = kind === 'post' ? { postId: targetId } : { commentId: targetId };
+  const reportWhere =
+    kind === 'post' ? { postId: targetId } : kind === 'comment' ? { commentId: targetId } : { messageId: targetId };
 
   // Flip removedAt only if it is not already in that state, so the points move once.
   const setRemoved = async (tx: Prisma.TransactionClient, removedAt: Date | null) => {
@@ -186,7 +206,9 @@ export const PATCH = route(async (req: Request) => {
     const { count } =
       kind === 'post'
         ? await tx.post.updateMany({ where, data: { removedAt } })
-        : await tx.comment.updateMany({ where, data: { removedAt } });
+        : kind === 'comment'
+          ? await tx.comment.updateMany({ where, data: { removedAt } })
+          : await tx.message.updateMany({ where, data: { removedAt } });
     if (count === 1) {
       await tx.user.update({
         where: { id: exists.authorId },
