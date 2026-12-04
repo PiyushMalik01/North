@@ -1710,6 +1710,7 @@ model College {
   doubts              Doubt[]
   broadcasts          Broadcast[]
   papers              Paper[]
+  placementSeasons    PlacementSeason[]
 
   @@index([status])
 }
@@ -1942,6 +1943,87 @@ enum BroadcastKind {
 
 /// Written by college admins and teachers. Delivered through Section 9's
 /// notifications; `sentAt` stays null until that layer exists.
+// ─── College analytics: campus placement records ─────────────────────────
+
+/// How an offer was made, as the placement cell reports it.
+enum PlacementKind {
+  INTERN
+  FTE
+  INTERN_FTE
+  PPO
+  OTHER
+}
+
+/// One placement season of one college, imported from the college's placement
+/// records. Aggregates only: no student is named anywhere in these tables.
+model PlacementSeason {
+  id              String                @id @default(cuid())
+  collegeId       String
+  college         College               @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  /// e.g. "2025-26"
+  session         String
+  /// Where the records came from.
+  source          String?
+  /// When the source last changed, as the source says.
+  sourceUpdatedAt DateTime?
+  /// The headline figures exactly as the placement cell publishes them.
+  summary         Json
+  importedAt      DateTime              @default(now())
+
+  companies PlacementCompany[]
+  branches  PlacementBranchStat[]
+
+  @@unique([collegeId, session])
+}
+
+model PlacementCompany {
+  id       String           @id @default(cuid())
+  seasonId String
+  season   PlacementSeason  @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  name     String
+  offers   PlacementOffer[]
+
+  @@unique([seasonId, name])
+}
+
+/// One role a company offered in a season, with how many were selected.
+model PlacementOffer {
+  id               String           @id @default(cuid())
+  companyId        String
+  company          PlacementCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  role             String
+  kind             PlacementKind
+  /// The type as the source wrote it.
+  kindLabel        String
+  noticeDate       DateTime?
+  /// Cost to company in lakh per year; the upper end of a range.
+  ctcLPA           Float?
+  ctcLabel         String?
+  stipendPerMonth  Int?
+  stipendLabel     String?
+  eligibleBranches String[]         @default([])
+  cgpaCutoff       Float?
+  /// Null while results are pending.
+  selected         Int?
+  /// Selected counts per branch code, when the source gives them.
+  selectedByBranch Json?
+  location         String?
+
+  @@index([companyId])
+}
+
+/// Offers per branch against the branch's batch size. Offers, not students:
+/// one student can hold more than one.
+model PlacementBranchStat {
+  seasonId      String
+  season        PlacementSeason @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  branch        String
+  offers        Int
+  batchStrength Int?
+
+  @@id([seasonId, branch])
+}
+
 model Broadcast {
   id        String        @id @default(cuid())
   collegeId String
