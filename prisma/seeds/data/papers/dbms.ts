@@ -90,30 +90,30 @@ export const paper: SeedPaper = {
       kind: 'CHOICE',
       topic: 'indexing-and-file-organisation',
       prompt:
-        'Blocks are 4096 bytes. A B+ tree uses 8-byte keys and 8-byte pointers and no block header. An internal node holds up to n tree pointers and n - 1 keys. What is the maximum number of keys in an internal node?',
-      options: ['256', '511', '204', '255'],
+        'A file has 7000 records and a dense secondary index on a non-ordering key. An index entry takes 16 bytes and a block holds 1024 bytes. Each higher index level is sparse, with one entry per block of the level below and the same entry size, until a level fits in one block. How many block accesses fetch one record by its key, counting every index level and the one data block?',
+      options: ['3', '5', '8', '4'],
       answer: 3,
-      explanation: 'The condition is 8n + 8(n - 1) <= 4096, so 16n <= 4104 and n = 256 pointers. That leaves 255 keys.',
+      explanation: 'A block holds 1024 / 16 = 64 entries. Level 1 has ceil(7000 / 64) = 110 blocks, level 2 has ceil(110 / 64) = 2 blocks and level 3 has 1 block. That is 3 index accesses plus 1 data access, so 4.',
       marks: 1,
     },
     {
       kind: 'CHOICE',
       topic: 'indexing-and-file-organisation',
       prompt:
-        'A sorted file holds 8000 records of 120 bytes each, stored unspanned in blocks of 1000 bytes. What is the worst-case number of block accesses for a binary search on the sort key?',
-      options: ['1000', '10', '13', '9'],
+        'An extendible hash file indexes keys by the low-order bits of their binary form. Each bucket holds at most 2 keys. It starts with global depth 1 and two empty buckets of local depth 1. A full bucket with local depth below the global depth splits without doubling the directory. The keys 4, 8, 6 and 12 are inserted in this order. How many directory entries and how many distinct buckets exist at the end?',
+      options: ['4 entries, 4 buckets', '8 entries, 4 buckets', '8 entries, 8 buckets', '4 entries, 3 buckets'],
       answer: 1,
-      explanation: 'A block holds floor(1000 / 120) = 8 records, so the file takes 1000 blocks. Binary search needs ceil(log2 1000) = 10 block accesses.',
+      explanation: 'Inserting 6 overflows the even bucket {4, 8}, so the directory doubles to depth 2 and gives {4, 8} and {6}. Inserting 12 overflows {4, 8, 12} at local depth 2, so the directory doubles to depth 3 with 8 entries. The buckets are {8}, {4, 12}, {6} and the untouched odd bucket, which is 4.',
       marks: 1,
     },
     {
       kind: 'CHOICE',
       topic: 'query-processing-and-recovery',
       prompt:
-        'Relation R occupies 100 blocks and relation S occupies 20 blocks. A block nested-loop join has 12 buffer blocks: one for output, one for the inner relation and ten for the outer. Choosing the cheaper outer relation, how many block reads does the join need?',
-      options: ['220', '300', '120', '2020'],
-      answer: 0,
-      explanation: 'With S as the outer relation the cost is 20 + ceil(20 / 10) * 100 = 220. With R outer it would be 100 + 10 * 20 = 300.',
+        'R(A, B) has 1000 rows and S(B, C) has 2400 rows. Column B has 50 distinct values in R and 120 distinct values in S. Assume values are spread uniformly and every value of the smaller set also occurs in the larger set. Using the estimate |R| * |S| / max(V(R, B), V(S, B)), how many rows does the natural join R JOIN S have?',
+      options: ['400', '48000', '20000', '2400000'],
+      answer: 2,
+      explanation: 'The estimate is 1000 * 2400 / max(50, 120) = 2,400,000 / 120 = 20,000 rows. Dividing by 50 gives 48,000, dividing by 50 * 120 gives 400, and no division gives the cross product.',
       marks: 1,
     },
     {
@@ -145,13 +145,13 @@ export const paper: SeedPaper = {
       kind: 'WRITTEN',
       topic: 'functional-dependencies-and-normalisation',
       prompt:
-        'R(P, Q, R, S, T) satisfies PQ -> R, R -> S and S -> T. (a) Find the candidate key. (b) Decompose R into BCNF, showing each step and the dependency that forces it. (c) Argue that the decomposition is lossless. (d) Check whether it preserves the dependencies.',
+        'W(P, Q, R, S, T) satisfies PQ -> R, R -> S and S -> T. (a) Find the candidate key. (b) Decompose W into BCNF, showing each step and the dependency that forces it. (c) Argue that the decomposition is lossless. (d) Check whether it preserves the dependencies.',
       modelAnswer:
-        'The closure of PQ is {P, Q, R, S, T}, and P and Q appear on no right-hand side, so PQ is the only candidate key. R -> S violates BCNF because R is not a superkey; its closure is {R, S, T}. Split into R1(R, S, T) and R2(P, Q, R). In R1, R is the key and S -> T violates BCNF because S is not a superkey. Split R1 into (S, T) and (R, S). The final schemas are (P, Q, R), (R, S) and (S, T). Each split is lossless because the shared attribute is a key of one part: R is a key of R1, and S is a key of (S, T). Every dependency sits inside one schema: PQ -> R in (P, Q, R), R -> S in (R, S) and S -> T in (S, T), so all are preserved.',
+        'The closure of PQ is {P, Q, R, S, T}, and P and Q appear on no right-hand side, so PQ is the only candidate key. R -> S violates BCNF because R is not a superkey; its closure is {R, S, T}. Split W into W1(R, S, T) and W2(P, Q, R). In W1, R is the key and S -> T violates BCNF because S is not a superkey. Split W1 into (S, T) and (R, S). The final schemas are (P, Q, R), (R, S) and (S, T). Starting with S -> T instead gives (S, T) and (P, Q, R, S), and then R -> S gives the same three schemas. Each split is lossless because the shared attribute is a key of one part: R is a key of W1, and S is a key of (S, T). Every dependency sits inside one schema, so all are preserved.',
       rubric: [
         'Candidate key PQ with a closure argument.',
-        'Identifies R -> S as the first BCNF violation and splits into (R, S, T) and (P, Q, R).',
-        'Splits again on S -> T to reach (P, Q, R), (R, S), (S, T).',
+        'Identifies a violating dependency (R -> S or S -> T, in either order) and splits on it correctly.',
+        'Reaches the schemas (P, Q, R), (R, S), (S, T).',
         'Lossless because the common attribute is a key of one side at each split.',
         'Dependency preservation checked for all three dependencies.',
       ],

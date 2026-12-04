@@ -40,10 +40,10 @@ export const paper: SeedPaper = {
       kind: 'CHOICE',
       topic: 'css',
       prompt:
-        'A box has box-sizing: border-box, width: 240px, padding: 0 20px and border: 4px solid. What is the width of its content area?',
-      options: ['200px', '192px', '232px', '240px'],
+        'A flex container is 600px wide with no gap. It holds three items with flex-basis: 100px and flex-grow values of 1, 2 and 3, and no padding, border or margin. The free space is shared in proportion to flex-grow. How wide is the third item?',
+      options: ['150px', '250px', '300px', '200px'],
       answer: 1,
-      explanation: 'With border-box the width includes padding and border: 240 - 2 * 20 - 2 * 4 = 192px.',
+      explanation: 'The free space is 600 - 3 * 100 = 300px, and the third item takes 3/6 of it, which is 150px, on top of its basis of 100px: 250px. The value 150px forgets the basis and 300px applies the ratio to the whole width.',
       marks: 1,
     },
     {
@@ -60,10 +60,10 @@ export const paper: SeedPaper = {
       kind: 'CHOICE',
       topic: 'javascript-in-the-browser',
       prompt:
-        'Consider: var out = []; for (var i = 0; i < 4; i++) { setTimeout(function () { out.push(i * 2); }, 0); } After every timer callback has run, what does out hold?',
-      options: ['[0, 2, 4, 6]', '[6, 6, 6, 6]', '[8, 6, 4, 2]', '[8, 8, 8, 8]'],
+        'What does this expression evaluate to? [1, 2, 3, 4, 5].filter(n => n % 2 === 1).map(n => n * n).reduce((a, b) => a + b, 10)',
+      options: ['35', '19', '30', '45'],
       answer: 3,
-      explanation: 'var is function scoped, so all four callbacks share one i. They run after the loop ends, when i is 4, so each pushes 8.',
+      explanation: 'The filter keeps 1, 3 and 5, the map gives 1, 9 and 25, and the reduce adds them to the start value 10: 10 + 35 = 45. The value 35 forgets the start value, 19 skips the map and 30 filters the even numbers.',
       marks: 1,
     },
     {

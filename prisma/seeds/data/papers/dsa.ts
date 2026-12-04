@@ -80,11 +80,10 @@ export const paper: SeedPaper = {
     {
       kind: 'CHOICE',
       topic: 'trees-and-bst',
-      prompt: 'A binary tree has preorder A B D E C F and inorder D B E A F C. What is its postorder traversal?',
-      options: ['D B E F C A', 'D E B F C A', 'E D B F C A', 'D E B C F A'],
+      prompt: 'Two binary search trees are different when their shapes differ, whatever the key values. How many different shapes can a binary search tree on 4 distinct keys have?',
+      options: ['24', '14', '12', '16'],
       answer: 1,
-      explanation:
-        'A is the root. The left subtree has root B with children D and E, and the right subtree has root C with left child F. Postorder visits left, right, root: D E B F C A.',
+      explanation: 'The count is the Catalan number C4 = (1 / 5) * C(8, 4) = 70 / 5 = 14. The 24 insertion orders of 4 keys overcount, because different orders can build the same shape.',
       marks: 1,
     },
     {
@@ -149,12 +148,13 @@ export const paper: SeedPaper = {
       prompt:
         'Show that any sorting algorithm that works only by comparing elements needs at least log2(n!) comparisons in the worst case. Then show that this is Omega(n log n), and compute the smallest possible worst-case number of comparisons for n = 4.',
       modelAnswer:
-        'Model the algorithm as a binary decision tree: each internal node is one comparison and each leaf is one output order. Every one of the n! permutations of distinct keys must reach its own leaf, so the tree has at least n! leaves. A binary tree of height h has at most 2^h leaves, so 2^h >= n!, which means h >= log2(n!). The height is the worst-case number of comparisons. For the bound, n! >= (n/2)^(n/2), because the top n/2 factors are each at least n/2. Taking logs gives log2(n!) >= (n/2) log2(n/2), which is Omega(n log n). For n = 4, 4! = 24 and 2^4 = 16 < 24 <= 32 = 2^5, so at least 5 comparisons are needed.',
+        'Model the algorithm as a binary decision tree: each internal node is one comparison and each leaf is one output order. Every one of the n! permutations of distinct keys must reach its own leaf, so the tree has at least n! leaves. A binary tree of height h has at most 2^h leaves, so 2^h >= n!, which means h >= log2(n!). The height is the worst-case number of comparisons. For the bound, n! >= (n/2)^(n/2), because the top n/2 factors are each at least n/2. Taking logs gives log2(n!) >= (n/2) log2(n/2), which is Omega(n log n). For n = 4, 4! = 24 and 2^4 = 16 < 24 <= 32 = 2^5, so at least 5 comparisons are needed. Five is enough: sort three elements in 3 comparisons, then insert the fourth by binary search over the sorted three, which takes 2 comparisons.',
       rubric: [
         'Uses a decision tree where internal nodes are comparisons and leaves are orderings.',
         'Argues at least n! leaves and at most 2^h leaves, giving h >= log2(n!).',
         'Bounds n! below by (n/2)^(n/2) to reach Omega(n log n).',
         'Computes ceil(log2 24) = 5 for n = 4.',
+        'Shows 5 is achieved: sort three in 3 comparisons, then binary-insert the fourth in 2.',
       ],
       marks: 7,
     },
@@ -177,14 +177,14 @@ export const paper: SeedPaper = {
       kind: 'WRITTEN',
       topic: 'arrays-and-strings',
       prompt:
-        'A dynamic array starts with capacity 1 and doubles its capacity whenever an append finds it full, copying every existing element into the new storage. (a) How many element copies happen in total during 17 appends? (b) Show that the total copying cost for n appends is less than 2n, so the amortised cost of an append is O(1). (c) Explain why growing the capacity by a fixed 10 slots instead of doubling gives a worse amortised cost.',
+        'The array a = [3, -1, 4, 1, 5, -9, 2, 6] is indexed from 0. (a) Build the prefix-sum array p of length 9, with p[0] = 0 and p[i + 1] = p[i] + a[i]. (b) Use p to find the sum of a[2..5], both ends included, and state the general formula for a[l..r]. (c) Compare the total cost of answering q such range-sum queries on an array of n elements with and without the prefix array. (d) What happens to p if a[3] is later changed, and what does repairing it cost?',
       modelAnswer:
-        'Resizes happen when the array holds 1, 2, 4, 8 and 16 elements, copying that many each time. The total is 1 + 2 + 4 + 8 + 16 = 31 copies for 17 appends, plus 17 writes, so 48 element writes, about 2.8 per append. In general, if the last resize copies 2^k elements then 2^k < n, and the sum 1 + 2 + ... + 2^k = 2^(k+1) - 1 < 2n. So n appends cost n writes plus fewer than 2n copies, below 3n in all, which is O(1) amortised. With a fixed growth of 10, resizes occur at sizes 10, 20, 30, and so on, so the copies total about 10 * (1 + 2 + ... + n/10) = n^2/20 roughly. That is O(n) per append amortised, much worse than doubling.',
+        'Each entry adds one element to the one before: p = [0, 3, 2, 6, 7, 12, 3, 5, 11]. The sum of a[l..r] is p[r + 1] - p[l], because p[r + 1] holds everything before index r + 1 and p[l] holds everything before l, so the difference leaves exactly a[l..r]. For a[2..5] this is p[6] - p[2] = 3 - 2 = 1, which matches 4 + 1 + 5 - 9. Building p costs O(n) once and each query then costs O(1), so q queries cost O(n + q). Summing each range directly costs up to O(n) per query, so O(nq) in all. If a[3] changes, every entry from p[4] to p[8] changes by the same difference, so repairing p costs O(n) per update. Prefix sums therefore suit data that is static or rarely updated.',
       rubric: [
-        'Counts 31 copies for 17 appends (1 + 2 + 4 + 8 + 16).',
-        'Shows the geometric sum 2^(k+1) - 1 is less than 2n.',
-        'Concludes total cost below 3n, so O(1) amortised per append.',
-        'Shows fixed growth copies about n^2 over a constant, so O(n) amortised.',
+        'Prefix array [0, 3, 2, 6, 7, 12, 3, 5, 11] is correct.',
+        'Range sum is p[r + 1] - p[l], giving 1 for a[2..5].',
+        'O(n + q) with the prefix array against O(nq) without it.',
+        'A change at a[3] alters p[4] to p[8], so repair costs O(n) per update.',
       ],
       marks: 7,
     },

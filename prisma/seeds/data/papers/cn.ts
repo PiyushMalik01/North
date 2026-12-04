@@ -40,10 +40,10 @@ export const paper: SeedPaper = {
       kind: 'CHOICE',
       topic: 'data-link-layer',
       prompt:
-        'A sender transmits a frame in 2 ms and the one-way propagation delay is 9 ms. Acknowledgements are tiny, so their transmission time and any processing time are ignored. What is the smallest window, in frames, that lets the sender transmit without ever pausing?',
-      options: ['19', '10', '20', '11'],
+        'A Go-Back-N sender with a window of 6 sends frames 0 to 5 back to back and has no further data. Frame 2 is lost and the other frames arrive. The receiver discards out-of-order frames and sends cumulative acknowledgements. After the timeout for frame 2, how many frames does the sender retransmit?',
+      options: ['6', '4', '1', '3'],
       answer: 1,
-      explanation: 'The window must cover one frame time plus the round trip: 1 + 2 * 9 / 2 = 10 frames.',
+      explanation: 'Go-Back-N resends the lost frame and every frame sent after it: frames 2, 3, 4 and 5, which is 4. Resending all 6 ignores that frames 0 and 1 were acknowledged, and 1 would be Selective Repeat.',
       marks: 1,
     },
     {
@@ -61,9 +61,9 @@ export const paper: SeedPaper = {
       topic: 'medium-access-lans',
       prompt:
         'In a pure ALOHA system the offered load is G = 0.5 frames per frame time. Using S = G * e^(-2G), what is the throughput S, to three decimal places?',
-      options: ['0.303', '0.500', '0.092', '0.184'],
+      options: ['0.303', '0.368', '0.092', '0.184'],
       answer: 3,
-      explanation: 'S = 0.5 * e^(-1) = 0.5 * 0.3679, which is about 0.184. The value 0.303 would be slotted ALOHA at the same load.',
+      explanation: 'S = 0.5 * e^(-1) = 0.5 * 0.3679, which is about 0.184. The value 0.303 would be slotted ALOHA at the same load, and 0.368 is e^(-1) without the factor G.',
       marks: 1,
     },
     {
@@ -79,10 +79,10 @@ export const paper: SeedPaper = {
       kind: 'CHOICE',
       topic: 'network-layer-ip',
       prompt:
-        'An IPv4 datagram of 4000 bytes in total, including a 20-byte header, must cross a link with an MTU of 1500 bytes. Each fragment carries as much data as possible in a multiple of 8 bytes. What is the fragment offset field of the third fragment?',
-      options: ['185', '2960', '370', '1480'],
+        'An IPv4 datagram has a header length (IHL) field of 7 and a total length field of 1000. How many bytes of data does the datagram carry after its header?',
+      options: ['944', '980', '972', '993'],
       answer: 2,
-      explanation: 'Each fragment carries 1480 data bytes, which is a multiple of 8. The third fragment starts at byte 2960, and the offset field counts 8-byte units, so 2960 / 8 = 370.',
+      explanation: 'The IHL counts 4-byte words, so the header is 7 * 4 = 28 bytes and the data is 1000 - 28 = 972. Counting IHL in bytes gives 993, assuming the 20-byte default gives 980, and 8-byte words give 944.',
       marks: 1,
     },
     {
@@ -149,14 +149,14 @@ export const paper: SeedPaper = {
       kind: 'WRITTEN',
       topic: 'routing',
       prompt:
-        'Routers A, B and C are in a line A - B - C with every link at cost 1, and all use distance-vector routing with periodic exchange. The link B - C fails. (a) Show the first four cost values for C that appear in the tables of B and A, assuming B receives A vector before B tells A about the failure. (b) Name the problem and say why it happens. (c) Show how split horizon with poisoned reverse stops it in this case. (d) State what limit RIP uses to end it.',
+        'Five routers A to E run link-state routing. The link costs are A-B 2, A-C 4, B-C 3, B-D 5, C-D 1, C-E 4 and D-E 2. (a) Run Dijkstra from A, showing the settled order and the distances. (b) Give the shortest-path tree and the forwarding table of A, as destination and next hop. (c) The link C-D now fails. Which distances and next hops at A change? (d) Why do all routers compute consistent trees, and what must be flooded for that?',
       modelAnswer:
-        'Before the failure, A reaches C at cost 2 through B. When B - C fails, B marks C as unreachable but then receives A advertisement of C at cost 2, so B accepts it and sets C = 3 via A. Next A hears B and sets C = 4 via B. Then B sets 5 and A sets 6, so the sequence of values is 3, 4, 5, 6 and so on. This is count to infinity: neither router knows that the advertised route runs back through itself, so they keep raising each other. With poisoned reverse, A reaches C through B, so it advertises C = infinity to B. B ignores that route, finds no alternative and keeps C unreachable immediately. RIP treats a cost of 16 as infinity, so the count stops after a bounded number of exchanges.',
+        'Start with A at 0. Settle A, giving B = 2 and C = 4. Settle B: C stays 4 because 2 + 3 = 5, and D = 7. Settle C: D drops to 5 and E = 8. Settle D: E drops to 7. Settle E. The order is A, B, C, D, E with distances 2, 4, 5 and 7. The tree uses A-B, A-C, C-D and D-E, so A sends to B directly and to C, D and E with next hop C. If C-D fails, D is reachable only through B, at distance 7, so its next hop becomes B. E is reached by the direct link C-E at 8, so its next hop stays C but its distance rises from 7 to 8. Every router floods its own link costs to all others, so all hold the same database and run the same Dijkstra, which keeps the trees consistent.',
       rubric: [
-        'Shows B = 3 via A, then A = 4, then B = 5, then A = 6.',
-        'Names count to infinity and explains the loop: each router relies on a route through the other.',
-        'Poisoned reverse: A advertises C as infinite to B because its route to C goes through B.',
-        'RIP limit of 16 hops as infinity.',
+        'Settled order A, B, C, D, E with distances 2, 4, 5 and 7.',
+        'Tree A-B, A-C, C-D, D-E and the forwarding table: B via B, and C, D, E via C.',
+        'After the failure D is 7 via B and E is 8 via C, with no other next hop changing.',
+        'Each router floods its link costs, so all hold one database and run the same algorithm.',
       ],
       marks: 7,
     },
@@ -164,13 +164,14 @@ export const paper: SeedPaper = {
       kind: 'WRITTEN',
       topic: 'transport-application',
       prompt:
-        'A client with initial sequence number 500 opens a TCP connection to a server with initial sequence number 7000. (a) Write the three handshake segments with their flags, sequence numbers and acknowledgement numbers. (b) The client then sends 300 bytes and the server replies with 100 bytes. Give the sequence and acknowledgement numbers of those segments and of their acknowledgements. (c) Explain why a two-way handshake is not enough.',
+        'A client with initial sequence number 500 opens a TCP connection to a server with initial sequence number 7000. (a) Write the three handshake segments with their flags, sequence numbers and acknowledgement numbers. (b) The client then sends 300 bytes, and the server replies with 100 bytes in one segment that also acknowledges the client data. Give the sequence and acknowledgement numbers of both data segments and of the final acknowledgement from the client. (c) Explain why a two-way handshake is not enough.',
       modelAnswer:
-        'The client sends SYN with seq = 500. The server answers SYN+ACK with seq = 7000 and ack = 501, because a SYN uses up one sequence number. The client sends ACK with seq = 501 and ack = 7001. The client then sends 300 bytes with seq = 501, and the server acknowledges with ack = 801. The server sends its 100 bytes with seq = 7001, and the client acknowledges with ack = 7101. A two-way handshake is not enough for two reasons. The server must learn that the client received its own initial number, which only the third segment confirms, and each side must confirm the other chosen number. Also, an old delayed duplicate SYN could arrive and make the server open a connection that the client never wanted. The third segment lets the client reject it with a reset.',
+        'The client sends SYN with seq = 500. The server answers SYN+ACK with seq = 7000 and ack = 501, because a SYN uses up one sequence number. The client sends ACK with seq = 501 and ack = 7001. The client then sends its 300 bytes with seq = 501 and ack = 7001. The server replies with its 100 bytes in a segment with seq = 7001 and ack = 801, so the acknowledgement of the client data travels in the same segment. The client then acknowledges with seq = 801 and ack = 7101. A two-way handshake is not enough for two reasons. The server must learn that the client received its own initial number, which only the third segment confirms, and each side must confirm the other chosen number. Also, an old delayed duplicate SYN could arrive and make the server open a connection that the client never wanted. The third segment lets the client reject it with a reset.',
       rubric: [
         'SYN seq = 500, SYN+ACK seq = 7000 ack = 501, ACK seq = 501 ack = 7001.',
         'Notes that SYN consumes one sequence number.',
         'Data segment seq = 501 acknowledged by 801, reply seq = 7001 acknowledged by 7101.',
+        'Gives the ack field of each data segment: 7001 on the client data and 801 on the server reply.',
         'Explains the need to confirm both initial numbers and to reject old duplicate SYNs.',
       ],
       marks: 7,

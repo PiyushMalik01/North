@@ -71,10 +71,10 @@ export const paper: SeedPaper = {
       kind: 'CHOICE',
       topic: 'memory-management',
       prompt:
-        'A system pages with 1024-byte pages. A process has logical page 3 in physical frame 7. What is the physical address, in decimal, that corresponds to logical address 3125?',
-      options: ['10293', '7221', '7168', '3125'],
+        'A machine has 1 GB (2^30 bytes) of physical memory and 4 KB pages. It uses an inverted page table with one 8-byte entry for each physical frame. How large is the inverted page table?',
+      options: ['1 MB', '2 MB', '4 MB', '256 KB'],
       answer: 1,
-      explanation: 'Logical address 3125 is page 3 with offset 3125 - 3072 = 53. The physical address is 7 * 1024 + 53 = 7221.',
+      explanation: 'There are 2^30 / 2^12 = 2^18 frames. At 8 bytes each the table takes 2^21 bytes, which is 2 MB.',
       marks: 1,
     },
     {
@@ -121,10 +121,10 @@ export const paper: SeedPaper = {
       kind: 'CHOICE',
       topic: 'file-systems-and-disk-scheduling',
       prompt:
-        'An inode has 10 direct pointers, one single-indirect pointer and one double-indirect pointer. Blocks are 4 KB and a pointer takes 4 bytes. What is the largest file size that the direct and single-indirect pointers alone can address?',
-      options: ['4096 KB', '1034 KB', '4136 KB', '40 KB'],
+        'A FAT file system on an 8 GB partition (1 GB = 2^30 bytes) uses 4 KB clusters. The FAT holds one 4-byte entry for every cluster. How large is the FAT?',
+      options: ['64 MB', '2 MB', '8 MB', '16 MB'],
       answer: 2,
-      explanation: 'A 4 KB block holds 1024 pointers, so the addressable blocks are 10 + 1024 = 1034, and 1034 * 4 KB = 4136 KB.',
+      explanation: 'The partition has 2^33 / 2^12 = 2^21 clusters. At 4 bytes each the FAT takes 2^23 bytes, which is 8 MB.',
       marks: 1,
     },
     {
@@ -133,7 +133,7 @@ export const paper: SeedPaper = {
       prompt:
         'Four processes P1, P2, P3 and P4 all arrive at time 0, in this order, with CPU bursts of 9, 2, 3 and 1 ms. (a) Find the average waiting time under first-come first-served and under non-preemptive shortest-job-first. (b) Name the effect that makes the first value so large. (c) Explain why shortest-job-first gives the smallest possible average waiting time, and give one drawback of using it.',
       modelAnswer:
-        'Under FCFS the order is P1, P2, P3, P4, so the waits are 0, 9, 11 and 14. The average is 34 / 4 = 8.5 ms. Under SJF the order is P4, P2, P3, P1, with waits 0, 1, 3 and 6, so the average is 10 / 4 = 2.5 ms. The large FCFS value is the convoy effect: short jobs queue behind one long job. SJF is optimal because of an exchange argument. If a longer job a sits directly before a shorter job b, swapping them cuts the wait of b by the length of a and raises the wait of a by only the length of b, so the total falls. Repeating the swap sorts the jobs by length. One drawback is starvation of long jobs when short ones keep arriving, and the next burst length must be predicted, for example by exponential averaging.',
+        'Under FCFS the order is P1, P2, P3, P4, so the waits are 0, 9, 11 and 14. The average is 34 / 4 = 8.5 ms. Under SJF the order is P4, P2, P3, P1, with waits 0, 1, 3 and 6, so the average is 10 / 4 = 2.5 ms. The large FCFS value is the convoy effect: short jobs queue behind one long job. SJF is optimal when all jobs arrive at the same time, as here, because of an exchange argument. If a longer job a sits directly before a shorter job b, swapping them cuts the wait of b by the length of a and raises the wait of a by only the length of b, so the total falls. Repeating the swap sorts the jobs by length. One drawback is starvation of long jobs when short ones keep arriving, and the next burst length must be predicted, for example by exponential averaging.',
       rubric: [
         'FCFS average 8.5 ms with waits 0, 9, 11, 14.',
         'SJF average 2.5 ms with order P4, P2, P3, P1.',
@@ -163,11 +163,11 @@ export const paper: SeedPaper = {
       kind: 'WRITTEN',
       topic: 'virtual-memory',
       prompt:
-        'A machine has 32-bit virtual addresses, 4 KB pages and 4-byte page-table entries. (a) How large is a single-level page table, and why is that a problem? (b) For a two-level scheme, give the split of the address bits and show that each second-level table fits in one page. (c) A process uses one contiguous 8 MB region starting at virtual address 0. How much memory do its page tables take in the two-level scheme?',
+        'A machine has 32-bit virtual addresses, 1 GB (2^30 bytes) of physical memory, 4 KB pages and 4-byte page-table entries. (a) How many bits does a frame number need, and how many bits of each page-table entry are left for flag bits? (b) For a two-level scheme, give the split of the address bits and show that each second-level table fits in one page. (c) A process uses one contiguous 8 MB region starting at virtual address 0. How much memory do its page tables take in the two-level scheme?',
       modelAnswer:
-        'The offset needs 12 bits for 4 KB pages, leaving 20 bits for the page number. A single-level table therefore has 2^20 entries of 4 bytes, which is 4 MB for every process, even a tiny one, and it must sit in contiguous memory. In the two-level scheme the 20 bits split into 10 and 10. A second-level table holds 2^10 = 1024 entries of 4 bytes, which is exactly 4 KB, one page, and the top level also has 1024 entries. Each second-level table maps 1024 pages, which is 4 MB. The 8 MB region needs 2048 pages, so 2 second-level tables are used. Adding the one top-level table gives 3 tables of 4 KB, which is 12 KB, instead of 4 MB. Unused regions need no second-level tables.',
+        'The offset needs 12 bits for 4 KB pages, leaving 20 bits for the page number. Physical memory of 2^30 bytes holds 2^18 frames, so a frame number needs 18 bits. A 4-byte entry has 32 bits, so 14 bits remain for valid, dirty, protection and similar flags. A flat table of 2^20 entries would take 4 MB for every process, even a tiny one. In the two-level scheme the 20 bits split into 10 and 10. A second-level table holds 2^10 = 1024 entries of 4 bytes, which is exactly 4 KB, one page, and the top level also has 1024 entries. Each second-level table maps 1024 pages, which is 4 MB. The 8 MB region needs 2048 pages, so 2 second-level tables are used. Adding the one top-level table gives 3 tables of 4 KB, which is 12 KB, instead of 4 MB. Unused regions need no second-level tables.',
       rubric: [
-        'Single-level table is 2^20 entries times 4 bytes, which is 4 MB per process.',
+        'Frame number needs 18 bits, leaving 14 bits of each 32-bit entry for flags.',
         'Address split is 10 + 10 + 12 bits.',
         'Second-level table is 1024 entries times 4 bytes, which is exactly one page.',
         'An 8 MB region needs 2048 pages, so 2 second-level tables plus 1 top-level, 12 KB.',
@@ -181,12 +181,12 @@ export const paper: SeedPaper = {
       prompt:
         'Consider: int x = 10; pid = fork(); if (pid == 0) { x = x + 5; print(x); } else { wait(NULL); print(x); }. (a) State the output of the two processes and the order in which it appears. (b) Explain why the parent still sees 10. (c) Now suppose that the child is a second thread of the same process instead, doing x = x + 5, and the main thread prints x after joining it. What does the main thread print, and why? (d) Give one reason that thread creation is cheaper than process creation.',
       modelAnswer:
-        'The child prints 15. The parent calls wait, so it prints only after the child ends, and it prints 10. The order is 15 then 10. After fork, the child receives its own copy of the address space, usually copy-on-write, so the child writing x creates a private page and the parent copy of x stays at 10. If the child were a thread of the same process, both would share one address space and one variable x. The thread adds 5 to the shared x, so the main thread prints 15 after the join. Without the join or other synchronisation, the order of the update and the print would not be guaranteed. Creating a thread is cheaper because it needs no new address space or page tables and no copy of the open file table, only a stack and a register context.',
+        'The child prints 15. The parent calls wait, so it prints only after the child ends, and it prints 10. The order is 15 then 10. After fork, the child receives its own copy of the address space, usually copy-on-write, so the child writing x creates a private page and the parent copy of x stays at 10. If the child were a thread of the same process, both would share one address space and one variable x. The thread adds 5 to the shared x, so the main thread prints 15 after the join. Creating a thread is cheaper because it needs no new address space or page tables and no copy of the open file table, only a stack and a register context.',
       rubric: [
         'Output is 15 from the child, then 10 from the parent after wait.',
         'Separate address spaces after fork, usually copy-on-write.',
         'Threads share the address space, so the shared x becomes 15 for both.',
-        'Notes the race: without synchronisation the order of update and read is not fixed.',
+        'Explains that wait in the parent makes the child output appear first, so the order is 15 then 10.',
         'Thread creation avoids a new address space and copying, needing only a stack and registers.',
       ],
       marks: 7,
