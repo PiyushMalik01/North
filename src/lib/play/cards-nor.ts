@@ -9,7 +9,7 @@ import type { DuetResponse, DuetReveal, StitchReveal } from '@/lib/play/types';
 
 /** DUET and STITCH: two cards where the learner judges code or corrects Nor. */
 
-// ── DUET ────────────────────────────────────────────────────────────────────
+// --- 
 
 const duetItem = finder(DUET_ITEMS);
 
@@ -49,7 +49,7 @@ export const duetCard: CardDef<DuetResponse> = {
   },
 };
 
-// ── STITCH ──────────────────────────────────────────────────────────────────
+// --- 
 
 export const stitchItem = finder(STITCH_ITEMS);
 
