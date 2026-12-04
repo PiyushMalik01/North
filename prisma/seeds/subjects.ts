@@ -12,7 +12,8 @@ import { log } from './context';
  * Idempotent, and it never touches another tree. Question keys carry the tree
  * slug, so node slugs may repeat across trees. Like the web tree, the bank is
  * owned by the seed (re-seeding overwrites an edit), while tests and their
- * sections are created once. The tree's `published` flag is left to admins.
+ * sections are created once. A new tree is created unpublished and published once
+ * its subject is fully seeded; an existing tree keeps its `published` flag (admins own it).
  * shortcut: a topic dropped from the data is not retired here; do that by hand.
  */
 const DIFFICULTY: Record<'beginner' | 'intermediate' | 'advanced', Difficulty> = {
@@ -30,10 +31,11 @@ async function seedSubject(prisma: PrismaClient, subject: SubjectData, order: nu
     kind: 'SUBJECT' as const,
     ownerType: 'PLATFORM' as const,
   };
+  const existing = await prisma.skillTree.findUnique({ where: { slug: subject.slug }, select: { id: true } });
   const tree = await prisma.skillTree.upsert({
     where: { slug: subject.slug },
     update: treeFields,
-    create: { ...treeFields, slug: subject.slug },
+    create: { ...treeFields, slug: subject.slug, published: false },
   });
 
   const nodeIds = new Map<string, string>();
@@ -102,6 +104,7 @@ async function seedSubject(prisma: PrismaClient, subject: SubjectData, order: nu
   }
 
   await ensureSkillTests(prisma, nodes);
+  if (!existing) await prisma.skillTree.update({ where: { id: tree.id }, data: { published: true } });
   return questions;
 }
 
