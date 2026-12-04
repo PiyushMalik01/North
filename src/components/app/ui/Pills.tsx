@@ -123,7 +123,7 @@ export function Pills({
           const classes = cn(
             'relative flex shrink-0 items-center gap-1.5 rounded-full font-semibold transition-colors',
             'after:absolute after:inset-x-0 after:content-[""]',
-          reach,
+            reach,
             pad,
           );
           const style = { color: active ? 'var(--active-fg)' : 'var(--ink)' };
