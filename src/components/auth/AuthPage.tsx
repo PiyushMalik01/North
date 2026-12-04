@@ -9,6 +9,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { AnimatedLogo } from '@/components/shared/AnimatedLogo';
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
+import { FieldBlock, authInputClass as inputClass } from '@/components/auth/fields';
 
 const quotes = [
   { text: 'Direction is more important than speed.', author: null },
@@ -193,9 +194,9 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
                     label="Password"
                     htmlFor="auth-password"
                     trailing={isLogin ? (
-                      <button type="button" className="text-xs text-[var(--accent-text)] hover:text-[var(--accent)] transition-colors">
+                      <Link href="/forgot-password" className="text-xs text-[var(--accent-text)] hover:text-[var(--accent)] transition-colors">
                         Forgot?
-                      </button>
+                      </Link>
                     ) : undefined}
                   >
                     <div className="relative">
@@ -355,26 +356,6 @@ export default function AuthPage({ initialMode }: AuthPageProps) {
 }
 
 /* ---------- Sub-components ---------- */
-
-const inputClass = cn(
-  'w-full h-10 px-3 rounded-lg text-sm',
-  'bg-[var(--surface-1)] border border-[var(--border-color)]',
-  'text-[var(--text-primary)] placeholder:text-[var(--text-muted)]',
-  'focus:outline-none focus:border-[var(--accent)]/50 focus:ring-1 focus:ring-[var(--accent)]/20',
-  'transition-colors duration-150'
-);
-
-function FieldBlock({ label, htmlFor, trailing, children }: { label: string; htmlFor: string; trailing?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-1.5">
-        <label htmlFor={htmlFor} className="text-xs font-medium text-[var(--text-secondary)] tracking-[0.02em]">{label}</label>
-        {trailing}
-      </div>
-      {children}
-    </div>
-  );
-}
 
 function SocialButton({
   icon,

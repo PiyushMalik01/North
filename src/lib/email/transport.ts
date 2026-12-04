@@ -37,6 +37,9 @@ export const logTransport: EmailTransport = {
     if (outbox.length > OUTBOX_MAX) outbox.shift();
     const masked = message.to.replace(/^(.).*(@.*)$/, '$1***$2');
     console.info(`[email:log] to=${masked} subject="${message.subject}"`);
+    // On a developer's machine, print the body so links (a password reset, an
+    // unsubscribe) can be followed without an email provider. Never in production.
+    if (process.env.NODE_ENV === 'development') console.info(message.text);
     return `log-${Date.now()}-${outbox.length}`;
   },
 };

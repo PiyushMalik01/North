@@ -29,6 +29,8 @@ const { auth } = NextAuth(authBaseConfig);
 const PUBLIC_PREFIXES = [
   '/login',
   '/signup',
+  '/forgot-password',
+  '/reset-password',
   '/intro',
   '/blog',
   // The skill catalogue is static, prerendered, and the main public surface
