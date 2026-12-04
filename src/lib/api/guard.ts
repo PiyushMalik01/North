@@ -7,7 +7,8 @@
  */
 
 import { auth } from '@/lib/auth';
-import type { Role } from '@prisma/client';
+import type { CollegeMember, CollegeRole, Role } from '@prisma/client';
+import { prisma } from '@/lib/prisma';
 import { forbidden, unauthorized } from '@/lib/api/errors';
 
 interface SessionUser {
@@ -46,4 +47,22 @@ export async function requireAdmin(): Promise<SessionUser> {
   const user = await requireUser();
   if (user.role !== 'ADMIN') throw forbidden('Admin access required');
   return user;
+}
+
+/**
+ * The signed-in user if they are an ACTIVE member of this college with one of
+ * `roles`. A platform admin always passes (`member` may then be null).
+ */
+export async function requireCollegeRole(
+  collegeId: string,
+  roles: CollegeRole[]
+): Promise<{ user: SessionUser; member: CollegeMember | null }> {
+  const user = await requireUser();
+  const found = await prisma.collegeMember.findUnique({ where: { userId: user.id } });
+  const member = found?.collegeId === collegeId ? found : null;
+  if (user.role === 'ADMIN') return { user, member };
+  if (!member || member.status !== 'ACTIVE' || !roles.includes(member.role)) {
+    throw forbidden('College access required');
+  }
+  return { user, member };
 }
