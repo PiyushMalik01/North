@@ -96,6 +96,14 @@ test('pill rows follow the tabs keyboard pattern and keep a 44px hit area', asyn
   await expect(first).toBeFocused();
   const hit = await first.evaluate((el) => parseFloat(getComputedStyle(el, '::after').height));
   expect(hit).toBeGreaterThanOrEqual(44);
+  // The larger hit area must not make the row taller or scroll it up and down.
+  const list = page.getByRole('tablist', { name: 'Who to compare with' });
+  const box = await list.evaluate((el) => ({
+    grew: el.getBoundingClientRect().height - el.querySelector('[role="tab"]')!.getBoundingClientRect().height,
+    scrolls: el.scrollHeight - el.clientHeight,
+  }));
+  expect(Math.abs(box.grew)).toBeLessThan(1);
+  expect(box.scrolls).toBeLessThanOrEqual(0);
 });
 
 test('a new learner sees the alone, no college and not opted in states', async ({ page }, info) => {
