@@ -176,8 +176,8 @@ export const topic: SubjectTopic = {
       key: 'os:processes-and-threads:p02',
       kind: 'QUIZ',
       prompt:
-        'Which threading model lets threads run in parallel on a multicore CPU and blocks only the calling thread on a blocking system call?',
-      options: ['One-to-one', 'Many-to-one', 'Two-level only', 'Process-to-process'],
+        'Which threading model gives each user thread its own kernel thread, so threads run in parallel on a multicore CPU and a blocking system call blocks only the caller?',
+      options: ['One-to-one', 'Many-to-one', 'Many-to-many', 'Two-level'],
       answer: 0,
       explanation: 'With one kernel thread per user thread, the kernel schedules each thread separately, so one can block while others run on other cores.',
     },

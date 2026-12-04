@@ -141,7 +141,7 @@ export const topic: SubjectTopic = {
         'Says SSTF picks the nearest request, giving a short average seek but possible starvation of far requests',
         'Says SCAN moves in one direction serving requests, then reverses at the end, like an elevator',
         'Says C-SCAN serves in one direction only and returns without serving, which gives a more uniform wait than SCAN',
-        'Notes that SCAN and C-SCAN do not starve requests, and that LOOK variants reverse at the last request',
+        'Notes that SCAN and C-SCAN do not starve requests, unlike SSTF',
       ],
     },
   ],
