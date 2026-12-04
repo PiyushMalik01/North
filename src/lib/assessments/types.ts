@@ -97,8 +97,8 @@ export interface AttemptDTO {
   passed: boolean | null;
   xpAwarded: number;
   sections: AttemptSectionDTO[];
-  /** Set on a mock only; a skill test's attempt has none of these. */
-  type?: 'MOCK';
+  /** Set on a timed sitting (mock, boss, sprint) only; a skill test's attempt has none of these. */
+  type?: 'MOCK' | 'BOSS' | 'SPRINT';
   title?: string;
   /** The server's clock closes the attempt here (plus a 10 s grace); `now` is the server's time when it answered. */
   deadlineAt?: string | null;
@@ -127,4 +127,43 @@ export interface MockEntry {
 export interface MockList {
   tree: { slug: string; name: string; kind: 'SKILL' | 'SUBJECT' };
   mocks: MockEntry[];
+}
+
+/** One boss in `GET /api/boss`. */
+export interface BossEntry {
+  branch: { slug: string; name: string };
+  tree: string;
+  state: 'locked' | 'ready' | 'running' | 'cooling' | 'defeated';
+  /** Live nodes of the branch not yet proven. */
+  remaining: number;
+  /** When the next attempt opens, while cooling. */
+  nextAt: string | null;
+  attemptId: string | null;
+  best: number | null;
+  defeatedAt: string | null;
+}
+
+/** `GET /api/sprint`. */
+export interface SprintInfo {
+  tree: string;
+  topics: { skillId: string; slug: string; name: string; count: number }[];
+  minutes: number;
+  questions: number;
+  canStart: boolean;
+  reason: string | null;
+  attemptId: string | null;
+  last: { attemptId: string; score: number; maxScore: number; at: string } | null;
+}
+
+/** `GET /api/sprint/[attemptId]/misses`. */
+export interface SprintMisses {
+  score: number;
+  maxScore: number;
+  topics: {
+    skillId: string;
+    slug: string;
+    name: string;
+    missed: number;
+    questions: { prompt: string; options: string[]; answerIndex: number; chosen: number | null; explanation: string | null }[];
+  }[];
 }

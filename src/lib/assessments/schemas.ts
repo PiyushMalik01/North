@@ -65,6 +65,12 @@ export const mockStartBody = z.union([
   z.object({ treeSlug: z.string().min(1).max(64) }).strict(),
 ]);
 
+/** Start the boss of one branch; the branch is a slug from the boss list. */
+export const bossStartBody = z.object({ branch: z.string().min(1).max(64) }).strict();
+
+export const sprintStartBody = z.object({ treeSlug: z.string().min(1).max(64) }).strict();
+export const sprintQuery = z.object({ tree: z.string().min(1).max(64) });
+
 export const mockListQuery = z.object({ tree: z.string().min(1).max(64).optional() });
 
 export type QuestionSectionBody = z.infer<typeof questionBody>;

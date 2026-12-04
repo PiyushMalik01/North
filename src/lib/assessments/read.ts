@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { notFound } from '@/lib/api/errors';
 import { settleIfExpired } from '@/lib/assessments/clock';
 import { drawChallenge } from '@/lib/assessments/coding';
+import { isSitting } from '@/lib/assessments/defaults';
 import { RESUME_WINDOW_MS, resolveNode } from '@/lib/assessments/node';
 import { readableTrees } from '@/lib/skills/access';
 import type {
@@ -24,7 +25,7 @@ type Db = Prisma.TransactionClient | typeof prisma;
 export async function loadOwned(db: Db, userId: string, attemptId: string) {
   const tree = await readableTrees(userId, db);
   const attempt = await db.assessmentAttempt.findFirst({
-    where: { id: attemptId, userId, assessment: { OR: [{ skill: { tree } }, { tree }] } },
+    where: { id: attemptId, userId, assessment: { OR: [{ skill: { tree } }, { tree }, { branch: { tree } }] } },
     include: {
       sections: true,
       assessment: {
@@ -140,7 +141,7 @@ export async function readAttempt(userId: string, attemptId: string): Promise<At
   await settleIfExpired(userId, attemptId);
   const attempt = await loadOwned(prisma, userId, attemptId);
   const graded = attempt.status === 'GRADED';
-  const mock = attempt.assessment.type === 'MOCK';
+  const mock = isSitting(attempt.assessment.type);
   const specs = new Map(attempt.assessment.sections.map((s) => [s.kind, s]));
 
   const questions = graded
@@ -208,7 +209,7 @@ export async function readAttempt(userId: string, attemptId: string): Promise<At
     sections,
     ...(mock
       ? {
-          type: 'MOCK' as const,
+          type: attempt.assessment.type as 'MOCK' | 'BOSS' | 'SPRINT',
           title: attempt.assessment.title,
           deadlineAt: attempt.deadlineAt?.toISOString() ?? null,
           now: new Date().toISOString(),

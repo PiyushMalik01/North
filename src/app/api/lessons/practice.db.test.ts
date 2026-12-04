@@ -305,3 +305,38 @@ describe('AI-marked Say it straight', () => {
     expect(mark).not.toHaveBeenCalled();
   });
 });
+
+describe('Say it straight by voice', () => {
+  const spoken = 'word '.repeat(70).trim();
+
+  it('takes a 20 second transcript, keeps it as text and logs how it arrived', async () => {
+    const { user, id } = await setup();
+    expect(spoken.length).toBeGreaterThan(200);
+    expect((await explain(id, { text: spoken, gotIt: false })).status).toBe(400);
+    expect((await explain(id, { text: 'x'.repeat(401), gotIt: false, via: 'voice' })).status).toBe(400);
+    expect((await explain(id, { text: 'x', gotIt: false, via: 'phone' })).status).toBe(400);
+    expect((await explain(id, { text: spoken, gotIt: false, via: 'voice' })).status).toBe(200);
+    expect((await (await explain(id, { text: 'again', gotIt: true, via: 'voice' })).json()).xp).toBe(2);
+    expect(await xpOf(user.id)).toBe(2);
+    const log = await prisma.activityLog.findFirstOrThrow({ where: { userId: user.id, action: 'lesson.explain' } });
+    expect(log.details).toMatchObject({ via: 'voice' });
+  });
+
+  it('marks it the same way and logs the AI pass with its route', async () => {
+    const { user, id } = await setup();
+    mark.mockResolvedValue({ scorePercent: 80, confidence: 0.9, feedback: 'Close.' });
+    const first = await (await explain(id, { text: spoken, gotIt: false, via: 'voice' })).json();
+    expect(first).toMatchObject({ xp: 5, ai: { passed: true } });
+    expect(mark.mock.calls[0][0].answer).toBe(spoken);
+    const log = await prisma.activityLog.findFirstOrThrow({ where: { userId: user.id, action: 'lesson.explain.ai' } });
+    expect(log.details).toMatchObject({ via: 'voice' });
+  });
+
+  it('logs text when via is left out', async () => {
+    const { user, id } = await setup();
+    await explain(id, { text: 'x', gotIt: false });
+    await explain(id, { text: 'x', gotIt: true });
+    const log = await prisma.activityLog.findFirstOrThrow({ where: { userId: user.id, action: 'lesson.explain' } });
+    expect(log.details).toMatchObject({ via: 'text' });
+  });
+});

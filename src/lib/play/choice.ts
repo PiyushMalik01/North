@@ -121,9 +121,11 @@ export async function syncMemory(userId: string, now: Date): Promise<void> {
   }
   const overdue = await prisma.nodeMemory.findMany({
     where: { userId, dueAt: { lt: now } },
-    select: { id: true, dueAt: true, lapses: true, lapseCountedFor: true, rightInARow: true, dimmedAt: true },
+    select: { id: true, skillId: true, dueAt: true, lapses: true, lapseCountedFor: true, rightInARow: true, dimmedAt: true },
   });
   const counted = overdue.filter((m) => lapses(m, false, now));
+  // A node never passed (a sprint's missed topic) keeps its schedule but is never dimmed.
+  const proven = await provenAmong(userId, counted.map((m) => m.skillId));
   // The dueAt guard makes a racing second read (or an answer that moved the date) a no-op.
   await prisma.$transaction(
     counted.map((m) =>
@@ -133,10 +135,29 @@ export async function syncMemory(userId: string, now: Date): Promise<void> {
           dueAt: m.dueAt,
           OR: [{ lapseCountedFor: null }, { lapseCountedFor: { not: m.dueAt } }],
         },
-        data: { lapses: { increment: 1 }, lapseCountedFor: m.dueAt, ...dimAfter(m, 'lapse', now) },
+        data: {
+          lapses: { increment: 1 },
+          lapseCountedFor: m.dueAt,
+          ...undimmedUnless(proven.has(m.skillId), dimAfter(m, 'lapse', now)),
+        },
       })
     )
   );
+}
+
+/** Which of these nodes the learner has passed. */
+async function provenAmong(userId: string, skillIds: string[]): Promise<Set<string>> {
+  if (skillIds.length === 0) return new Set();
+  const rows = await prisma.userSkillProgress.findMany({
+    where: { userId, skillId: { in: skillIds }, completedAt: { not: null } },
+    select: { skillId: true },
+  });
+  return new Set(rows.map((r) => r.skillId));
+}
+
+/** An unproven node's update never writes `dimmedAt` (undefined is skipped), so it stays null. */
+function undimmedUnless<T extends { dimmedAt: Date | null }>(proven: boolean, update: T) {
+  return proven ? update : { ...update, dimmedAt: undefined };
 }
 
 /** Due nodes, oldest due first, each with the question shown least recently in play. */
@@ -227,8 +248,12 @@ export async function recordEcho(
   }
   if (mem.dueAt > now) return;
   const { confidence } = echoResponse.parse(response);
+  const done = await tx.userSkillProgress.findFirst({
+    where: { userId, skillId, completedAt: { not: null } },
+    select: { id: true },
+  });
   await tx.nodeMemory.update({
     where: { id: mem.id },
-    data: echoAfter(mem, correct, confidence, now),
+    data: undimmedUnless(done !== null, echoAfter(mem, correct, confidence, now)),
   });
 }
