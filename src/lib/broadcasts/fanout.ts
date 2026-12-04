@@ -36,9 +36,7 @@ export async function fanOut(b: Fan, reminder = false): Promise<number> {
     const rows = await Promise.all(
       members.map((m) => notify(m.userId, { kind, title, body, link: '/huddle/college', key }))
     );
-    const made = rows.filter(Boolean).length;
-    sent += made;
-    // Nothing new in a full batch means a duplicate-only loop: stop instead of spinning.
-    if (made === 0) return sent;
+    sent += rows.filter(Boolean).length;
+    // A keyed user drops out of the query, so each pass shrinks the candidates until it is empty.
   }
 }

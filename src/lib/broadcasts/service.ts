@@ -1,6 +1,6 @@
 import type { Role } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { forbidden, notFound } from '@/lib/api/errors';
+import { conflict, forbidden, notFound } from '@/lib/api/errors';
 import { decodeCursor, encodeCursor } from '@/lib/doubts/cursor';
 import { fanOut } from './fanout';
 import type { BroadcastInput } from './schemas';
@@ -32,8 +32,16 @@ export async function createBroadcast(actor: Actor, collegeId: string, input: Br
     s.role === 'COLLEGE_ADMIN' ||
     (s.role === 'TEACHER' && input.kind === 'RESEARCH_HELP');
   if (!ok) throw forbidden('You cannot post this kind of broadcast');
-  const row = await prisma.broadcast.create({
-    data: { collegeId, authorId: actor.id, kind: input.kind, title: input.title, body: input.body, remindAt: input.remindAt ?? null },
+  const row = await prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'broadcast:post:' + actor.id}))`;
+    const dup = await tx.broadcast.findFirst({
+      where: { authorId: actor.id, collegeId, title: input.title, body: input.body, createdAt: { gt: new Date(Date.now() - 60_000) } },
+      select: { id: true },
+    });
+    if (dup) throw conflict('You just posted this');
+    return tx.broadcast.create({
+      data: { collegeId, authorId: actor.id, kind: input.kind, title: input.title, body: input.body, remindAt: input.remindAt ?? null },
+    });
   });
   try {
     await fanOut(row);
@@ -86,29 +94,53 @@ export async function deleteBroadcast(actor: Actor, collegeId: string, id: strin
 }
 
 const STALE_MS = 2 * 60 * 1000;
-const REMIND_WINDOW_MS = 48 * 60 * 60 * 1000;
 const PER_RUN = 5;
+// Look past this many so a few failing broadcasts cannot fill every slot.
+const SCAN = 25;
 
-/** Cron work: finish stuck fan-outs, then send due reminders. Safe to run twice. */
+/** Run one section of the cron; a failure is logged and the next section still runs. */
+async function guarded<T>(name: string, fallback: T, job: () => Promise<T>): Promise<T> {
+  try {
+    return await job();
+  } catch (err) {
+    console.error(`[broadcast:${name}]`, err);
+    return fallback;
+  }
+}
+
+/** Cron work: finish stuck fan-outs, then send due reminders. Safe to run twice; one bad broadcast never blocks the rest. */
 export async function runBroadcastJobs(now: Date = new Date()) {
   const stuck = await prisma.broadcast.findMany({
     where: { sentAt: null, createdAt: { lt: new Date(now.getTime() - STALE_MS) } },
     orderBy: { createdAt: 'asc' },
-    take: PER_RUN,
+    take: SCAN,
   });
   let finished = 0;
   for (const b of stuck) {
-    await fanOut(b);
-    await prisma.broadcast.updateMany({ where: { id: b.id, sentAt: null }, data: { sentAt: new Date() } });
-    finished++;
+    if (finished >= PER_RUN) break;
+    finished += await guarded(`finish:${b.id}`, 0, async () => {
+      await fanOut(b);
+      await prisma.broadcast.updateMany({ where: { id: b.id, sentAt: null }, data: { sentAt: new Date() } });
+      return 1;
+    });
   }
-  // shortcut: a reminder is only retried for 48h after remindAt, so a longer outage skips it.
-  const due = await prisma.broadcast.findMany({
-    where: { sentAt: { not: null }, remindAt: { lte: now, gt: new Date(now.getTime() - REMIND_WINDOW_MS) } },
-    orderBy: { remindAt: 'asc' },
-    take: PER_RUN,
-  });
+  const due = await guarded('due', [], () =>
+    prisma.broadcast.findMany({
+      where: { sentAt: { not: null }, remindedAt: null, remindAt: { lte: now } },
+      orderBy: { remindAt: 'asc' },
+      take: SCAN,
+    })
+  );
   let reminded = 0;
-  for (const b of due) reminded += await fanOut(b, true);
+  let done = 0;
+  for (const b of due) {
+    if (done >= PER_RUN) break;
+    reminded += await guarded(`remind:${b.id}`, 0, async () => {
+      const n = await fanOut(b, true);
+      await prisma.broadcast.update({ where: { id: b.id }, data: { remindedAt: new Date() } });
+      done++;
+      return n;
+    });
+  }
   return { finished, reminded };
 }

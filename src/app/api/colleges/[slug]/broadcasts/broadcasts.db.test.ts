@@ -14,7 +14,13 @@ const req = (method: string, url = '/x', body?: unknown) =>
   new Request(`http://localhost${url}`, { method, headers: { 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
 const valid = { kind: 'ANNOUNCEMENT', title: 'Exam week', body: 'Exams start on Monday.' };
 
-const post = (u: User, c: C, body: unknown = valid) => {
+let n = 0;
+// Every call gets its own title so the duplicate guard does not fire by accident.
+const post = (u: User, c: C, body: Record<string, unknown> = valid) => {
+  signInAs(u);
+  return POST(req('POST', '/x', { ...body, title: `${body.title as string} ${++n}` }), ctx(c.slug));
+};
+const postExact = (u: User, c: C, body: unknown) => {
   signInAs(u);
   return POST(req('POST', '/x', body), ctx(c.slug));
 };
@@ -55,12 +61,23 @@ describe('posting', () => {
 
   it('validates the body', async () => {
     const { college, admin } = await setup();
-    expect((await post(admin, college, { ...valid, title: 'x' })).status).toBe(400);
+    expect((await postExact(admin, college, { ...valid, title: 'x' })).status).toBe(400);
     expect((await post(admin, college, { ...valid, kind: 'OTHER' })).status).toBe(400);
     expect((await post(admin, college, { ...valid, remindAt: new Date(Date.now() - 1000) })).status).toBe(400);
     expect((await post(admin, college, { ...valid, remindAt: new Date(Date.now() + 61 * 86_400_000) })).status).toBe(400);
     expect((await post(admin, college, { ...valid, remindAt: new Date(Date.now() + 86_400_000) })).status).toBe(201);
     expect((await POST(req('POST', '/x', valid), ctx('nope'))).status).toBe(404);
+  });
+
+  it('refuses the same broadcast twice within a minute, per author', async () => {
+    const { college, admin } = await setup();
+    const other = await addMember(college.id, 'COLLEGE_ADMIN');
+    expect((await postExact(admin, college, valid)).status).toBe(201);
+    expect((await postExact(admin, college, valid)).status).toBe(409);
+    expect((await postExact(other, college, valid)).status).toBe(201);
+    expect(await prisma.broadcast.count({ where: { authorId: admin.id } })).toBe(1);
+    await prisma.broadcast.updateMany({ data: { createdAt: new Date(Date.now() - 61_000) } });
+    expect((await postExact(admin, college, valid)).status).toBe(201);
   });
 
   it('rate limits at 10 a day', async () => {

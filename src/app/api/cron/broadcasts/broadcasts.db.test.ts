@@ -1,3 +1,4 @@
+import * as service from '@/lib/notifications/service';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { GET } from './route';
 import { fanOut } from '@/lib/broadcasts/fanout';
@@ -19,7 +20,10 @@ async function college() {
 }
 
 describe('/api/cron/broadcasts', () => {
-  afterEach(() => vi.unstubAllEnvs());
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
 
   it('refuses without the secret', async () => {
     vi.stubEnv('CRON_SECRET', '');
@@ -62,7 +66,40 @@ describe('/api/cron/broadcasts', () => {
     const rows = await prisma.notification.findMany({ where: { key: `broadcast-remind:${due.id}` } });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ userId: student.id, kind: 'REMINDER' });
+    expect((await prisma.broadcast.findUniqueOrThrow({ where: { id: due.id } })).remindedAt).not.toBeNull();
     expect(await prisma.notification.count({ where: { key: { startsWith: 'broadcast-remind:' } } })).toBe(1);
+  });
+
+  it('reaches every member of a college larger than one batch, then sets sentAt', async () => {
+    const { c, admin } = await college();
+    const users = Array.from({ length: 230 }, (_, i) => ({ email: `bulk${i}-${Date.now()}@test.local`, name: `Bulk ${i}` }));
+    await prisma.user.createMany({ data: users });
+    const ids = await prisma.user.findMany({ where: { email: { startsWith: 'bulk' } }, select: { id: true } });
+    await prisma.collegeMember.createMany({
+      data: ids.map((u) => ({ userId: u.id, collegeId: c.id, status: 'ACTIVE' as const, verifiedBy: 'PLATFORM_ADMIN' as const, verifiedAt: new Date() })),
+    });
+    const b = await prisma.broadcast.create({ data: { collegeId: c.id, authorId: admin.id, title: 'All', body: 'a body that is long', createdAt: new Date(Date.now() - 5 * MIN) } });
+    vi.stubEnv('CRON_SECRET', 's3');
+    await run();
+    expect(await prisma.notification.count({ where: { key: `broadcast:${b.id}` } })).toBe(231);
+    expect((await prisma.broadcast.findUniqueOrThrow({ where: { id: b.id } })).sentAt).not.toBeNull();
+  });
+
+  it('a failing broadcast does not block the others and is retried later', async () => {
+    vi.stubEnv('CRON_SECRET', 's3');
+    const { c, admin, student } = await college();
+    const old = new Date(Date.now() - 5 * MIN);
+    const poison = await prisma.broadcast.create({ data: { collegeId: c.id, authorId: admin.id, title: 'Bad', body: 'a body that is long', createdAt: new Date(old.getTime() - 1000) } });
+    const good = await prisma.broadcast.create({ data: { collegeId: c.id, authorId: admin.id, title: 'Good', body: 'a body that is long', createdAt: old } });
+    const real = service.notify;
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(service, 'notify').mockImplementation((u, i) => (i.key === `broadcast:${poison.id}` ? Promise.reject(new Error('boom')) : real(u, i)));
+    expect(await (await run()).json()).toMatchObject({ finished: 1 });
+    expect(await prisma.notification.count({ where: { userId: student.id, key: `broadcast:${good.id}` } })).toBe(1);
+    expect((await prisma.broadcast.findUniqueOrThrow({ where: { id: poison.id } })).sentAt).toBeNull();
+    vi.restoreAllMocks();
+    await run();
+    expect((await prisma.broadcast.findUniqueOrThrow({ where: { id: poison.id } })).sentAt).not.toBeNull();
   });
 
   it('tells registrants of an event starting within a day, once', async () => {

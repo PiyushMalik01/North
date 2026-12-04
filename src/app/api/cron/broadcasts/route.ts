@@ -11,5 +11,11 @@ export const maxDuration = 60;
 export const GET = route(async (req: Request) => {
   requireCron(req);
   const jobs = await runBroadcastJobs();
-  return NextResponse.json({ ...jobs, eventsSoon: await sendEventsSoon() });
+  let eventsSoon = 0;
+  try {
+    eventsSoon = await sendEventsSoon();
+  } catch (err) {
+    console.error('[broadcast:events-soon]', err);
+  }
+  return NextResponse.json({ ...jobs, eventsSoon });
 });
