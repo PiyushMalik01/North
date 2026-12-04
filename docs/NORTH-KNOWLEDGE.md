@@ -1929,7 +1929,8 @@ Nobody becomes a teacher on their own: they apply (`POST /api/teachers/applicati
 They approve pending members, set the roles `STUDENT`, `TEACHER` and `CLUB_OWNER`, remove members, decide teacher applications of their college, host college events, post college challenges and judge them, answer doubts, and post both kinds of broadcast.
 A college admin cannot touch another college admin.
 
-**A platform admin** (site-wide `ADMIN`) approves or rejects college requests, adds colleges directly, appoints and removes college admins, decides teacher applications that name no college, features events, and passes every college check without being a member.
+**A platform admin** (site-wide `ADMIN`) approves or rejects college requests, adds colleges directly, appoints and removes college admins, decides teacher applications that name no college, features events, and passes the college checks for managing members, applications, events, challenges and broadcasts without being a member.
+Answering doubts still needs an `ACTIVE` teacher or college admin role in that college.
 The pages are `/admin/colleges` and `/admin/teachers`.
 
 ### How verification works
@@ -2056,9 +2057,9 @@ College admins (and platform admins) post either kind; teachers post research he
 The title is 3 to 140 characters and the body 10 to 2000.
 An optional `remindAt` must lie in the next 60 days.
 Posting the same text twice within a minute answers 409.
-Members and platform admins read the list; the author or a college admin deletes.
+Members and platform admins read the list; the author, a college admin or a platform admin deletes.
 
-Posting sends an inbox message to every `ACTIVE` member through `notify()` in batches of 100, and then sets `sentAt`.
+Posting sends an inbox message to every `ACTIVE` member except the author through `notify()` in batches of 100, and then sets `sentAt`.
 `ANNOUNCEMENT` is delivered as kind `SYSTEM`, `RESEARCH_HELP` as `SOCIAL`, and a reminder as `REMINDER`.
 Fan-out skips anyone who already holds the key, so a repeat or a racing run is harmless.
 
