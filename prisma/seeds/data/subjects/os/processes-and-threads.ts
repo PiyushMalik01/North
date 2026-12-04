@@ -1,0 +1,227 @@
+import type { SubjectTopic } from '../types';
+
+export const topic: SubjectTopic = {
+  slug: 'processes-and-threads',
+  name: 'Processes, threads and system calls',
+  description:
+    'What a process is, how it moves between states, what the kernel saves on a context switch, how threads differ from processes, and how user code reaches the kernel.',
+  whyNow:
+    'Every other part of an operating system schedules, protects or shares processes, so you need the process model before anything else.',
+  difficulty: 'beginner',
+  estimatedHours: 6,
+  syllabus: [
+    'The process: program in execution, address space layout and the process control block',
+    'The five-state process model and the transitions between states',
+    'Context switch: what is saved and restored, and why it is overhead',
+    'Process creation with fork, exec, wait, and zombie and orphan processes',
+    'Threads: what they share and what they keep private, user and kernel threads, threading models',
+    'User mode and kernel mode, privileged instructions, traps and system calls',
+  ],
+  prerequisites: [],
+  choice: [
+    {
+      key: 'os:processes-and-threads:q01',
+      kind: 'QUIZ',
+      prompt: 'A running process issues a read on a disk file and must wait for the data. Which state does it move to?',
+      options: ['Ready, in the ready queue', 'Waiting (blocked)', 'Terminated, once read', 'New, as a fresh job'],
+      answer: 1,
+      explanation: 'A process that waits for an I/O event leaves the CPU and sits in the waiting state until the I/O completes, then it becomes ready.',
+    },
+    {
+      key: 'os:processes-and-threads:q02',
+      kind: 'QUIZ',
+      prompt:
+        'A program calls fork() three times in a row, with no conditions, and then prints "hi". How many times is "hi" printed in total?',
+      options: ['3', '6', '8', '9'],
+      answer: 2,
+      explanation: 'Each fork() doubles the number of processes, so three calls give 2^3 = 8 processes, and each prints once.',
+    },
+    {
+      key: 'os:processes-and-threads:q03',
+      kind: 'QUIZ',
+      prompt: 'On a context switch, where does the kernel save the CPU state of the process that is leaving the CPU?',
+      options: [
+        'In the PCB of that process',
+        'In the page table of the next process',
+        'At the head of the ready queue',
+        'In the swap area on the disk',
+      ],
+      answer: 0,
+      explanation: 'The program counter, registers and other CPU state go into the outgoing process PCB so it can resume exactly where it stopped.',
+    },
+    {
+      key: 'os:processes-and-threads:q04',
+      kind: 'QUIZ',
+      prompt:
+        'A process uses the many-to-one threading model with user-level threads. One thread makes a blocking system call. What happens?',
+      options: [
+        'Only that thread blocks and the others keep running',
+        'The whole process blocks, because the kernel sees one thread',
+        'The kernel creates a new kernel thread for the others',
+        'The other threads move to a second CPU core',
+      ],
+      answer: 1,
+      explanation: 'The kernel schedules the whole process as one unit, so a blocking call by one user thread blocks every thread in it.',
+    },
+    {
+      key: 'os:processes-and-threads:q05',
+      kind: 'QUIZ',
+      prompt: 'Which of these is private to each thread of a process, rather than shared with its other threads?',
+      options: ['Open file descriptors', 'Global variables', 'The heap', 'The stack'],
+      answer: 3,
+      explanation: 'Each thread has its own stack and registers; code, global data, heap and open files are shared by all threads of the process.',
+    },
+    {
+      key: 'os:processes-and-threads:q06',
+      kind: 'QUIZ',
+      prompt: 'Which of these instructions is privileged, so that it may run only in kernel mode?',
+      options: [
+        'Add two registers',
+        'Push a value on the user stack',
+        'Set the value of the hardware timer',
+        'Branch to a label in the same program',
+      ],
+      answer: 2,
+      explanation: 'Changing the timer would let a user program escape preemption, so it is privileged; the other instructions are ordinary user-mode operations.',
+    },
+    {
+      key: 'os:processes-and-threads:q07',
+      kind: 'RAPID_FIRE',
+      prompt: 'A timer interrupt ends the quantum of the running process. Which state does it enter?',
+      options: ['Ready', 'Waiting', 'Terminated', 'New'],
+      answer: 0,
+      explanation: 'The process is still able to run, it only lost the CPU, so it goes back to the ready queue.',
+    },
+    {
+      key: 'os:processes-and-threads:q08',
+      kind: 'RAPID_FIRE',
+      prompt: 'What does fork() return in the child process?',
+      options: ['The child PID', '0', '-1', 'The parent PID'],
+      answer: 1,
+      explanation: 'fork() returns 0 in the child and the child PID in the parent; -1 means the call failed.',
+    },
+    {
+      key: 'os:processes-and-threads:q09',
+      kind: 'RAPID_FIRE',
+      prompt: 'How does a user program ask the kernel for a service such as reading a file?',
+      options: ['A plain function call', 'A page fault', 'A device interrupt', 'A system call'],
+      answer: 3,
+      explanation: 'A system call executes a trap instruction that switches to kernel mode at a fixed entry point.',
+    },
+    {
+      key: 'os:processes-and-threads:q10',
+      kind: 'RAPID_FIRE',
+      prompt: 'A child has terminated but its parent has not yet called wait(). The child is called a',
+      options: ['Orphan', 'Zombie', 'Daemon', 'Idle task'],
+      answer: 1,
+      explanation: 'The child entry stays in the process table until the parent collects its exit status, and such a process is a zombie.',
+    },
+    {
+      key: 'os:processes-and-threads:q11',
+      kind: 'RAPID_FIRE',
+      prompt: 'How many states does the classic Silberschatz process model have?',
+      options: ['3', '4', '6', '5'],
+      answer: 3,
+      explanation: 'The states are new, ready, running, waiting and terminated.',
+    },
+    {
+      key: 'os:processes-and-threads:q12',
+      kind: 'RAPID_FIRE',
+      prompt: 'What does the exec() family of calls do?',
+      options: [
+        'Creates a new child process now',
+        'Waits for a child to finish up',
+        'Replaces its own image with a new program',
+        'Ends the calling process at once',
+      ],
+      answer: 2,
+      explanation: 'exec() loads a new program into the calling process; the PID stays the same and the old code is gone.',
+    },
+  ],
+  reasoning: [
+    {
+      key: 'os:processes-and-threads:r01',
+      prompt:
+        'Describe what the kernel does during a context switch from process A to process B. Say why a context switch is called pure overhead, and name one factor that makes it slower.',
+      rubric: [
+        'States that the CPU state of A (program counter, registers, stack pointer) is saved in the PCB of A',
+        'States that the saved state of B is loaded from its PCB and B is dispatched, with the address space switched',
+        'Explains that no user work is done during the switch, so time spent there is overhead',
+        'Names a factor such as many registers, a TLB flush, cold caches or a large PCB',
+      ],
+    },
+    {
+      key: 'os:processes-and-threads:r02',
+      prompt:
+        'Compare a process and a thread. Say what threads of one process share and what each keeps private, and give one advantage and one risk of using threads.',
+      rubric: [
+        'Says threads of a process share code, global data, heap and open files, while each has its own stack, registers and program counter',
+        'Says a process has its own address space, so processes are isolated from each other',
+        'Gives an advantage such as cheaper creation and switching, or easy sharing of data',
+        'Gives a risk such as race conditions on shared data, or one faulty thread bringing down the whole process',
+      ],
+    },
+  ],
+  practice: [
+    {
+      key: 'os:processes-and-threads:p01',
+      kind: 'QUIZ',
+      prompt:
+        'Consider: if (fork() == 0) { fork(); } print("X"). Counting the original process, how many times is "X" printed?',
+      options: ['2', '4', '3', '1'],
+      answer: 2,
+      explanation: 'The parent prints once; the child forks a grandchild, and both child and grandchild print, so the total is 3.',
+    },
+    {
+      key: 'os:processes-and-threads:p02',
+      kind: 'QUIZ',
+      prompt:
+        'Which threading model lets threads run in parallel on a multicore CPU and blocks only the calling thread on a blocking system call?',
+      options: ['One-to-one', 'Many-to-one', 'Two-level only', 'Process-to-process'],
+      answer: 0,
+      explanation: 'With one kernel thread per user thread, the kernel schedules each thread separately, so one can block while others run on other cores.',
+    },
+    {
+      key: 'os:processes-and-threads:p03',
+      kind: 'QUIZ',
+      prompt: 'Why is the time spent on a context switch described as pure overhead?',
+      options: [
+        'It uses the disk, which is slow',
+        'The switch must run in user mode',
+        'It needs a new page table for every thread',
+        'No process makes useful progress during it',
+      ],
+      answer: 3,
+      explanation: 'While the kernel saves and restores state, neither the old nor the new process executes its own instructions.',
+    },
+    {
+      key: 'os:processes-and-threads:p04',
+      kind: 'RAPID_FIRE',
+      prompt: 'Which scheduler controls the degree of multiprogramming?',
+      options: ['Short-term', 'Medium-term', 'Long-term', 'Dispatcher'],
+      answer: 2,
+      explanation: 'The long-term (job) scheduler decides which jobs are admitted to memory, so it sets how many processes are in memory.',
+    },
+    {
+      key: 'os:processes-and-threads:p05',
+      kind: 'RAPID_FIRE',
+      prompt: 'What does the wait() call do for a parent process?',
+      options: [
+        'Blocks it until a child terminates',
+        'Pauses it for a fixed time',
+        'Kills all of its children',
+        'Gives it a new priority',
+      ],
+      answer: 0,
+      explanation: 'wait() suspends the parent until one child ends, and returns the exit status of that child.',
+    },
+    {
+      key: 'os:processes-and-threads:p06',
+      kind: 'RAPID_FIRE',
+      prompt: 'A newly created process admitted by the OS first enters which queue?',
+      options: ['Device queue', 'Ready queue', 'Job spool', 'Zombie list'],
+      answer: 1,
+      explanation: 'After admission the process is in the ready state, waiting in the ready queue for the CPU.',
+    },
+  ],
+};
