@@ -10,10 +10,7 @@ export const broadcastSchema = z.object({
   body: text(10, 2000),
   remindAt: z.coerce
     .date()
-    .refine(
-      (d) => d.getTime() > Date.now() && d.getTime() <= Date.now() + 60 * DAY,
-      'Pick a time in the next 60 days'
-    )
+    .refine((d) => d.getTime() > Date.now() && d.getTime() <= Date.now() + 60 * DAY, 'Pick a time in the next 60 days')
     .optional(),
 });
 
