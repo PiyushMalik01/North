@@ -525,10 +525,10 @@ This is the most important table in the document.
 | Surface | Status | Detail |
 |---|---|---|
 | Auth, roles, suspension | Real | |
-| Course catalog, roadmaps (`/trace`, `/trace/courses`, `/trace/course/[id]`) | Real | 10 courses, 7 providers, from the database. |
+| Course catalog, roadmaps (`/trace`, `/trace/courses`, `/trace/course/[id]`) | Real | 47 courses from 30 providers, from the database; 37 free courses carry North's own study notes and links to free videos and texts (chapter 27). |
 | Lesson and course progress, XP, level, rank, streak | Real | Server-owned. |
 | Activity history, dashboard chart, time studied | Real | A 35-day window. |
-| Coding challenges (`/prove/code`) | Real where a runner is configured | Three challenges for one skill, in five languages, graded in the Piston runner. Without `PISTON_URL` grading answers 503. A History panel with Load and Download is on each challenge screen. |
+| Coding challenges (`/prove/code`) | Real where a runner is configured | 19 challenges across 12 skills in two trees, graded in the Piston runner (three challenges skip Java, chapter 27). Without `PISTON_URL` grading answers 503. A History panel with Load and Download is on each challenge screen. |
 | Huddle: communities (create, search, join), posts, nested comments, votes, awards, reports, direct and group chat, blocks, hubs | Real | Polling, not push. Social points come from votes and awards. Hubs show a shared progress board for members who opt in. An automatic first pass files reports when an AI provider is connected. |
 | Nor assistant (with stored history, test-aware hints, page and code context), onboarding chat | Real | Needs an AI provider connected. |
 | Settings: personal details, avatar builder, skills you know, retake personality | Real | Saved through `PATCH /api/profile` and `PUT /api/skills/known`. The avatar shows in the settings preview and the app rail only. |
@@ -537,22 +537,26 @@ This is the most important table in the document.
 | Onboarding gate | Real | Zones, settings and profile need finished onboarding; public skill and exercise pages do not. |
 | Admin: users, moderation, content, flags, AI, stats, health | Real | |
 | Halo profile, gleams (badges), ping personal items | Derived | Computed from real progress and activity. |
-| Skill tree, skill map (`/trace/map`), `/skills/[slug]` | Real | 25 skills from the database; state computed on the server. A skill is done when its test is passed. |
+| Skill tree, skill map (`/trace/map`), `/skills/[slug]` | Real | Three skill tracks (web development, Python and data science, cloud and DevOps), 45 skills from the database; state computed on the server. A skill is done when its test is passed. |
 | Skill tests (`/prove`, `/prove/test/[skill]`, `/prove/test/[skill]/result`) | Real | One test per skill, graded on the server; needs the question bank seeded. The skill page has a "Take the test" button. Quiz, rapid-fire and written sections, plus a coding section when a runner is configured and the skill has a challenge. |
 | Spark quests (`/spark`) | Real | Seven quests counted and paid on the server. |
 | Practice cards: Stack, arcade, Daily One-Shot (`/spark/stack`, `/spark/arcade`, `/spark/daily`) | Real | Graded on the server, paid once per item per day under a 150 XP daily cap. Authored cards exist for `js-modern` only. Needs the practice pool seeded for quiz cards. |
 | Echoes (spaced recall of passed nodes), calm mode, the first win | Real | Echoes come due 1, 3, 7, 21 and 60 days apart; calm mode triples the windows; the first win is one short round in onboarding. |
 | Ghost runs on coding practice | Real, private | The learner's own best earlier sitting, from stored submissions; the times are measured in the browser. |
-| Perch leaderboard | Mock | Shows hardcoded people (`adminUsers`). The real `/api/leaderboard` and the opt-in setting are not connected to it. |
+| Perch leaderboard | Real | Reads `/api/leaderboard` with friends, college and opt-in all-learner boards (chapter 21). |
 | Ping inbox (`/ping`) | Real | Stored notifications sent by `notify()`, admin announcements from `/admin/announcements`, and the learner's own activity log. Read state is stored on the server. |
 | Study timetable (`/chart/timetable`), life planner (`/chart/planner`) | Real | Built from the learner's own plan and weekday hours; missed days repair themselves on read. |
 | Field zone (`/field`, `/field/market`, `/field/firms`) | Real | Curated roles, skill demand and companies from the database, edited at `/admin/market`; each role shows the learner's match from passed tests. Figures are labelled estimates with a source and date. |
-| Drift feed, flare events, chart subjects, past papers, mocks | Static | Flare events are dated June. Chart shows every student the same grades. |
-| Dive playground | Real, browser only | Runs code on the page with no timeout; nothing is saved. |
+| Drift feed (`/drift`) | Real | Built on each visit from events, open challenges, peer pass counts (shown from 3 up), market and placement figures, new courses and college announcements (chapter 27). |
+| Flare events, chart subjects, past papers, mocks | Real | Chapters 25 and 26. |
+| College library (`/huddle/college/library`) | Real, members only | Thapar's subjects for years 1 to 3 with links to notes, past papers, books and videos (chapter 27). |
+| College analytics (`/huddle/college/analytics`) | Real | Cohort progress for staff, the college's published placement aggregates for members, CSV export (chapter 27). |
+| Signed credentials, profile QR code | Real | Ed25519 credentials checkable at a public URL; a QR code on `/u/[username]` (chapter 27). |
+| Dive playground | Real where a runner is configured | Runs any of five languages in the Piston runner with standard input, ungraded and never stored; drafts stay in the browser (chapter 27). |
 | Skill exercises (`/skills/[slug]/exercise`) | Practice only | A practice space: editor tabs, paste allowed, and a live preview in a sandboxed frame for HTML, CSS, JavaScript and TypeScript files, rebuilt when the learner presses Run (Ctrl+Enter). Nothing is graded, awarded or sent to the server; a draft is kept in the browser tab. It links to the skill test and, when the skill has one, a graded challenge. |
 | `/codespaces` | Redirect | Sends the old address to the real practice list at `/prove/code`. |
-| Teacher, college and recruiter features, public profiles, resume, crest | Not built | |
-| Team and hub play mechanics, wave 2 card kinds | Not built | A hub is still a group chat with a progress board. |
+| Teacher, college and recruiter features, public profiles, resume | Real | Chapters 23 and 25. |
+| Play wave 3 social mechanics (duels, squads, college league, study raid) | Not built | Deferred; see chapter 27. |
 
 ### The skill-tree problem (resolved 2026-12-03)
 
@@ -754,27 +758,19 @@ Lint, type-check, tests and the production build all pass afterwards.
 
 ## 13. Where the project stands
 
-The foundation is solid and honest: auth, authorization, a migrated schema, server-owned progress, a real catalog, a working community with chat, hubs and awards, an admin panel and an AI assistant.
-That covers Milestones 0 to 3 and most of 5, 6, 7 and 8 in `GOALS.md`.
-The skill tree is a single database-backed model with server-computed state.
-The assessment engine (Milestone 4) is built: passing a skill's test marks the skill done and pays XP, and quests are counted on the server.
-The play layer's first wave (short practice cards, spaced recall and a daily puzzle, section 19) is built on top of it.
+Every section of the plan, 0 to 14, is built, and the final push (chapter 27) closed the promises the report makes.
+Auth, authorization, a migrated schema, server-owned progress, three skill tracks, skill tests with a coding section, a community with live chat, colleges, careers, recruiters and the play layer are all backed by the database.
+No zone reads a hard-coded fixture any more.
 
-The core promise, "prove a skill and it counts", is delivered for quiz, rapid-fire and written answers, and for code on the one skill that has a challenge, wherever a runner is configured.
-Production has no runner yet.
-Courses and standalone coding challenges still do not update skill nodes.
-Several zones are still static showcases (drift, flare, chart subjects, perch).
-Teacher, college and recruiter features (Milestones 9 and 10) have not started beyond roles in the schema.
+What is left is mostly setup that only the owner can do:
 
-Suggested order of work:
+1. Production environment: `AUTH_SECRET`, Google OAuth, an AI provider key, `SECRETS_ENCRYPTION_KEY` (credentials and stored provider keys), and `PISTON_URL` with a hosted runner.
+2. Email through Resend (`RESEND_API_KEY`, `EMAIL_FROM` on a verified domain) for password resets, reminders and the newsletter.
+3. `CRON_SECRET` and the cron entries in `vercel.json` for reminders, the newsletter and broadcast reminders.
+4. Seeding production once with `npm run db:seed`.
+5. One real Google sign-in with a college address.
 
-1. Choose a free host for the production code runner and put a token-checking proxy in front of it.
-2. Write coding challenges for more skills.
-3. Wire perch to `/api/leaderboard`.
-4. Connect course completion and coding challenges to skill nodes.
-5. Add handler-level tests for the gate, the guards and the other untested handlers.
-6. Stop CI builds from migrating the shared database.
-(Done since the first version of this list: the one skill model, the assessment engine, the coding section and the runner, the toast container, and quests and quiz passes on the server.)
+Deferred by choice: the social play mechanics of wave 3 (duels, squads, the college league, study raid), share cards and Wrapped, and college SSO.
 
 ---
 
@@ -2634,3 +2630,67 @@ Tests: `src/lib/college-content/logic.test.ts`, `src/app/api/colleges/content.db
 - A request makes one tree operation, so a change that spans several (a unit and then a topic) is several requests, and one can fail after another succeeded.
 - Retiring a topic deletes its prerequisite links, both ways, for good; restoring it does not bring them back.
 - A topic is retired, never deleted.
+
+---
+
+## 27. Final push: the report's remaining promises (2026-12-04)
+
+Nine promises from the final report were missing or fake.
+All nine are now built, each behind its own tests.
+
+### Signed credentials
+
+Passing a skill test issues a credential signed with Ed25519, in the shape of a W3C Verifiable Credential.
+The private half of the issuer key is stored encrypted through `src/lib/crypto/secrets.ts`, so production needs `SECRETS_ENCRYPTION_KEY`.
+Anyone can check a credential at its public page `/c/[id]` or its status endpoint, and the holder or an admin can revoke one with a reason.
+Credentials are issued lazily, when the learner lists their own (`GET /api/credentials`) or their public profile is first viewed.
+Suspected copies are listed for admins at `/admin/similarity`.
+
+### QR code on the public profile
+
+`/u/[username]` ends with a QR code for its own URL, drawn on the server as SVG.
+The encoder in `src/lib/qr/encode.ts` is written in the repo rather than added as a package: byte mode, error correction level M, versions 1 to 10, all eight masks with the standard penalty.
+It was checked by decoding its output with two OpenCV decoders, and a unit test pins one decoded symbol.
+
+### College analytics
+
+`/huddle/college/analytics` shows cohort progress (skills passed, test pass rates, a placement-readiness score) to college admins and teachers, and the college's published placement aggregates to every verified member.
+Both can be exported as CSV.
+Thapar's 2025-26 placement season is imported as aggregates only: companies, roles, CTC bands, months and branch figures, with no student named.
+
+### Broadcast read receipts and the similarity panel
+
+The sender of a college broadcast sees how many recipients have read it.
+An admin reviewing coding submissions sees pairs of similar submissions side by side at `/admin/similarity`; similarity stays a signal and never changes a verdict.
+
+### Two more skill tracks
+
+Python and data science, and cloud and DevOps, are full skill trees with tests, seeded from `prisma/seeds/data/tracks/`.
+The map, Prove and the test runner have a track switcher.
+A skill slug that is unique across readable trees resolves without naming its tree.
+
+### More coding challenges
+
+16 challenges were added for 11 more skills, bringing the bank to 19 challenges across 12 skills.
+Each has a whole reference program per language, kept in a test-only file and run against Piston in CI, and every starter is checked to fail as given.
+Java compiles inside the 3 second limit on Piston, so `lru-cache`, `shape-areas` and `parse-request-line` offer no Java.
+
+### The drift feed and the dive playground
+
+drift is built on every visit from North's own data (`src/lib/drift/feed.ts`): events and open challenges under their own visibility rules, peer pass counts shown only from 3 up and never naming anyone, market and placement figures, new courses and college announcements.
+dive runs code in the Piston runner through `POST /api/dive/run`: five languages, standard input, 20 runs a minute, ungraded and never stored.
+Every coding challenge is a starting point, with its public view only.
+
+### Content
+
+- 37 free courses with North's own study notes (`Course.notes`, loaded on demand) and links to free videos, playlists and texts, plus seven free roadmaps.
+- A college library: `AcademicSubject` and `AcademicResource`, with 132 Thapar subjects for years 1 to 3 and 5,412 links to notes, past papers, books and videos.
+  Only links are stored, never a copy of a book, and every link must be https.
+  The library is for verified members of the college.
+
+### Not done
+
+- The social mechanics of play wave 3: duels and Duel Hour, squads, the college league, study raid, Lantern tier, peer review and meme cards.
+- Share cards and Wrapped.
+- College SSO.
+

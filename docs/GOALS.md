@@ -426,11 +426,13 @@ Described in chapter 25 of `docs/NORTH-KNOWLEDGE.md`.
 ## Milestone 10: Career & Recruiter Features (Week 22-24)
 
 - [x] Career surface: the field zone with roles, firms and market demand
-- [ ] Public skill profile page (`/u/[username]`)
+- [x] Public skill profile page (`/u/[username]`), opt-in, with a QR code for its URL
+- [x] Resume generated from skill data (`/u/[username]/resume`)
+- [x] Recruiter search over consenting learners (`/recruit`)
+- [x] Signed skill credentials (Ed25519, W3C Verifiable Credential shape), checkable at `/c/[id]` and revocable
+- [x] College analytics with placement aggregates and CSV export (chapter 27 of `docs/NORTH-KNOWLEDGE.md`)
 - [ ] Skill graph visualization on a public profile
-- [ ] Resume auto-generation from skill data
-- [ ] Recruiter search/filter API
-- [ ] Company dashboard
+- [ ] A company dashboard beyond recruiter search
 
 ---
 
