@@ -24,7 +24,7 @@ export default function SubjectsView() {
     <>
       <PageHeader
         zone="chart"
-        title="Your subjects"
+        title="Subjects"
         lead="Follow the subjects you are studying. Their past papers, mock exams and sprint show up here."
       />
       <ZoneTabs />
