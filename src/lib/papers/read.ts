@@ -81,7 +81,6 @@ export async function readPaper(userId: string, slug: string, opts: { solutions:
   const paper = await prisma.paper.findFirst({
     where: { AND: [{ slug }, await readablePapers(userId)] },
     select: {
-      id: true,
       ...paperMeta,
       questions: { select: questionSelect, orderBy: { position: 'asc' } },
     },
@@ -91,13 +90,12 @@ export async function readPaper(userId: string, slug: string, opts: { solutions:
     const running = await prisma.paperAttempt.count({
       where: {
         userId,
-        paperId: paper.id,
+        paper: { slug },
         status: 'IN_PROGRESS',
         deadlineAt: { gte: new Date(Date.now() - GRACE_MS) },
       },
     });
     if (running) throw conflict('Hand in your attempt before you read the solutions.');
   }
-  const { id: _id, questions, ...meta } = paper;
-  return { ...meta, questions: questions.map((q) => questionDto(q, opts.solutions)) };
+  return { ...paper, questions: paper.questions.map((q) => questionDto(q, opts.solutions)) };
 }

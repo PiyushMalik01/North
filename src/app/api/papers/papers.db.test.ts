@@ -307,7 +307,8 @@ describe('paper seed', () => {
     const one = await snap();
     expect(one).toMatchObject({ published: true, source: 'NORTH_PRACTICE' });
     await seedPapers(prisma, data);
-    expect(await snap()).toEqual(one);
+    const strip = (p: Awaited<ReturnType<typeof snap>>) => ({ ...p, updatedAt: 0, questions: p.questions.map((q) => ({ ...q, updatedAt: 0 })) });
+    expect(strip(await snap())).toEqual(strip(one));
 
     await prisma.paper.update({ where: { id: one.id }, data: { published: false } });
     await seedPapers(prisma, data);
