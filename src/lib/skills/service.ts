@@ -172,7 +172,7 @@ function summarise(
  * The nodes of these trees, grouped by tree, with this learner's standing on
  * each. Three queries however many trees are asked for.
  */
-async function standingsFor(db: Db, userId: string | null, treeIds: string[]) {
+export async function standingsFor(db: Db, userId: string | null, treeIds: string[]) {
   const rows = await db.skillNode.findMany({
     where: { treeId: { in: treeIds }, ...ACTIVE },
     orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
