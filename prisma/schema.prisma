@@ -90,6 +90,23 @@ model User {
   // ranked sets
   rankedEntries RankedEntry[]
 
+  // colleges (Section 10)
+  collegeMembership    CollegeMember?
+  collegesRequested    College[]             @relation("collegeRequester")
+  collegesDecided      College[]             @relation("collegeDecider")
+  membersVerified      CollegeMember[]       @relation("memberVerifier")
+  teacherApplications  TeacherApplication[]  @relation("teacherApplicant")
+  teacherDecisions     TeacherApplication[]  @relation("teacherDecider")
+  eventsCreated        Event[]
+  eventRegistrations   EventRegistration[]
+  challengesPosted     Challenge[]
+  challengeSubmissions ChallengeSubmission[] @relation("submitter")
+  submissionsReviewed  ChallengeSubmission[] @relation("submissionReviewer")
+  challengeVotes       ChallengeVote[]
+  doubts               Doubt[]
+  doubtAnswers         DoubtAnswer[]
+  broadcasts           Broadcast[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -225,6 +242,8 @@ model UserProfile {
   streakFreezes Int       @default(0)
   /// When the five attributes were last derived from real signals.
   attributesAt  DateTime?
+  /// Earned when a learner marks a teacher's answer to their doubt helpful, 5 a doubt. Never negative (CHECK).
+  mentorPoints  Int       @default(0)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -328,6 +347,7 @@ model SkillNode {
   content     LearningContent[]
   courses     SkillNodeCourse[]
   memories    NodeMemory[]
+  doubts      Doubt[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -820,6 +840,7 @@ model Community {
 
   members Membership[]
   posts   Post[]
+  events  Event[]
 
   @@index([ownerId])
 }
@@ -1475,4 +1496,308 @@ model RankedEntry {
   finishedAt   DateTime?
 
   @@unique([userId, week])
+}
+
+// ─── Colleges (Section 10) ──────────────────────────────────
+
+enum CollegeStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// A role inside one college. The site-wide `Role` is separate.
+enum CollegeRole {
+  STUDENT
+  TEACHER
+  COLLEGE_ADMIN
+  CLUB_OWNER
+}
+
+enum MemberStatus {
+  PENDING
+  ACTIVE
+}
+
+/// How a membership was proven.
+enum MemberVerification {
+  GOOGLE_DOMAIN
+  EMAIL_CODE
+  COLLEGE_ADMIN
+  PLATFORM_ADMIN
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// Anyone signed in may request one; it stays PENDING until a platform admin decides.
+model College {
+  id            String        @id @default(cuid())
+  slug          String        @unique
+  name          String
+  city          String?
+  status        CollegeStatus @default(PENDING)
+  requestedById String?
+  requestedBy   User?         @relation("collegeRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+  decidedById   String?
+  decidedBy     User?         @relation("collegeDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt     DateTime?
+  createdAt     DateTime      @default(now())
+
+  domains             CollegeDomain[]
+  members             CollegeMember[]
+  teacherApplications TeacherApplication[]
+  events              Event[]
+  challenges          Challenge[]
+  doubts              Doubt[]
+  broadcasts          Broadcast[]
+
+  @@index([status])
+}
+
+/// An email domain of a college, lowercase (CHECK in the migration). One college per domain.
+model CollegeDomain {
+  id        String   @id @default(cuid())
+  collegeId String
+  college   College  @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  domain    String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([collegeId])
+}
+
+/// One college per person. PENDING waits for a college admin; ACTIVE is verified.
+model CollegeMember {
+  id           String              @id @default(cuid())
+  collegeId    String
+  college      College             @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  userId       String              @unique
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role         CollegeRole         @default(STUDENT)
+  status       MemberStatus        @default(PENDING)
+  verifiedBy   MemberVerification?
+  verifiedById String?
+  verifier     User?               @relation("memberVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  verifiedAt   DateTime?
+  createdAt    DateTime            @default(now())
+
+  @@index([collegeId, status])
+}
+
+/// A request to teach. With a college, its college admin decides and the member
+/// becomes TEACHER; without one, a platform admin decides and the site-wide role
+/// becomes TEACHER. One pending application per person (partial unique index).
+model TeacherApplication {
+  id          String            @id @default(cuid())
+  userId      String
+  user        User              @relation("teacherApplicant", fields: [userId], references: [id], onDelete: Cascade)
+  collegeId   String?
+  college     College?          @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  note        String
+  status      ApplicationStatus @default(PENDING)
+  decidedById String?
+  decidedBy   User?             @relation("teacherDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  decidedAt   DateTime?
+  createdAt   DateTime          @default(now())
+
+  @@index([userId])
+  @@index([collegeId, status])
+}
+
+// ─── Events (flare) ─────────────────────────────────────────
+
+enum EventKind {
+  HACKATHON
+  CONTEST
+  WORKSHOP
+  MEETUP
+}
+
+enum EventAudience {
+  PUBLIC
+  COLLEGE
+  COMMUNITY
+}
+
+/// Events pay no XP. COLLEGE needs `collegeId`, COMMUNITY needs `communityId` (CHECK).
+model Event {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  kind        EventKind
+  title       String
+  host        String
+  blurb       String
+  tags        String[]      @default([])
+  startsAt    DateTime
+  endsAt      DateTime?
+  location    String?
+  url         String?
+  /// Null means no limit.
+  capacity    Int?
+  /// Plain text; North pays nothing.
+  prize       String?
+  featured    Boolean       @default(false)
+  audience    EventAudience @default(PUBLIC)
+  collegeId   String?
+  college     College?      @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  communityId String?
+  community   Community?    @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdBy   User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime      @default(now())
+
+  registrations EventRegistration[]
+
+  @@index([startsAt])
+  @@index([collegeId])
+  @@index([communityId])
+}
+
+model EventRegistration {
+  id        String   @id @default(cuid())
+  eventId   String
+  event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([eventId, userId])
+  @@index([userId])
+}
+
+// ─── Sponsored challenges ───────────────────────────────────
+
+enum SubmissionStatus {
+  SUBMITTED
+  ACCEPTED
+  REJECTED
+}
+
+/// Posted by a platform admin (no college) or a college admin. The poster judges.
+/// A college with challenges cannot be deleted: the submissions are proof of work.
+model Challenge {
+  id         String    @id @default(cuid())
+  slug       String    @unique
+  title      String
+  brief      String
+  sponsor    String?
+  /// Plain text; North pays nothing.
+  prize      String?
+  collegeId  String?
+  college    College?  @relation(fields: [collegeId], references: [id], onDelete: Restrict)
+  postedById String?
+  postedBy   User?     @relation(fields: [postedById], references: [id], onDelete: SetNull)
+  opensAt    DateTime  @default(now())
+  closesAt   DateTime
+  /// Set when the poster has marked the winners.
+  judgedAt   DateTime?
+  createdAt  DateTime  @default(now())
+
+  submissions ChallengeSubmission[]
+
+  @@index([collegeId])
+  @@index([closesAt])
+}
+
+/// One per learner per challenge: a repository or demo link (CHECK: at least one).
+/// ACCEPTED with `reviewedAt` is the dated proof-of-work badge.
+model ChallengeSubmission {
+  id           String           @id @default(cuid())
+  challengeId  String
+  challenge    Challenge        @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User             @relation("submitter", fields: [userId], references: [id], onDelete: Cascade)
+  repoUrl      String?
+  demoUrl      String?
+  note         String?
+  status       SubmissionStatus @default(SUBMITTED)
+  winner       Boolean          @default(false)
+  reviewedById String?
+  reviewedBy   User?            @relation("submissionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  votes ChallengeVote[]
+
+  @@unique([challengeId, userId])
+  @@index([userId])
+}
+
+/// A verified member's vote, a signal for the poster, once per submission.
+model ChallengeVote {
+  id           String              @id @default(cuid())
+  submissionId String
+  submission   ChallengeSubmission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  userId       String
+  user         User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt    DateTime            @default(now())
+
+  @@unique([submissionId, userId])
+  @@index([userId])
+}
+
+// ─── Doubts ─────────────────────────────────────────────────
+
+/// A learner's question to the teachers of their college.
+model Doubt {
+  id         String     @id @default(cuid())
+  collegeId  String
+  college    College    @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  askerId    String
+  asker      User       @relation(fields: [askerId], references: [id], onDelete: Cascade)
+  nodeId     String?
+  node       SkillNode? @relation(fields: [nodeId], references: [id], onDelete: SetNull)
+  title      String
+  body       String
+  resolvedAt DateTime?
+  createdAt  DateTime   @default(now())
+
+  answers DoubtAnswer[]
+
+  @@index([collegeId, createdAt])
+  @@index([askerId])
+}
+
+/// At most one answer per doubt is marked helpful (partial unique index); that pays its author 5 mentor points.
+model DoubtAnswer {
+  id        String    @id @default(cuid())
+  doubtId   String
+  doubt     Doubt     @relation(fields: [doubtId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  helpfulAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([doubtId])
+  @@index([authorId])
+}
+
+// ─── Broadcasts ─────────────────────────────────────────────
+
+enum BroadcastKind {
+  ANNOUNCEMENT
+  RESEARCH_HELP
+}
+
+/// Written by college admins and teachers. Delivered through Section 9's
+/// notifications; `sentAt` stays null until that layer exists.
+model Broadcast {
+  id        String        @id @default(cuid())
+  collegeId String
+  college   College       @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  authorId  String?
+  author    User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  kind      BroadcastKind @default(ANNOUNCEMENT)
+  title     String
+  body      String
+  remindAt  DateTime?
+  sentAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  @@index([collegeId, createdAt])
 }

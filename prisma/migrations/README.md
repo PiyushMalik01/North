@@ -22,6 +22,7 @@ The migrations, in order.
 | `20261211000600_nor_upgrades` | Nor's stored chat history (`NorMessage` with the `NorRole` and `NorMode` enums, RLS), the Say it straight rubric `LearningContent.explainRubric`, and the AI mark columns on `LessonExplanation`. Additive. |
 | `20261212000000_streaks_friends` | `UserProfile.longestStreak` (starts from the current streak), `streakFreezes` (0 to 2, with a CHECK) and `attributesAt`; the dim state of a recalled node (`NodeMemory.dimmedAt`, `rightInARow`); `Friendship` with RLS, one row per pair in id order, which also carries the pair's duo streak. Additive. |
 | `20261212000100_ranked_sets` | `RankedEntry` with RLS (one Ranked Set per learner per IST week, with the predicted score and CHECKs on both scores), and two indexes for reads of one learner's play history by time: `DailyPuzzleAttempt (userId, createdAt)` and `PlayPrompt (userId, answeredAt)`. Additive. |
+| `20261213000000_colleges` | Section 10: `College`, `CollegeDomain` (lowercase, one college per domain) and `CollegeMember` (one college per person, ACTIVE only when verified, CHECK) with the `CollegeRole`, `MemberStatus` and `MemberVerification` enums; `TeacherApplication` (one pending per person); `Event` and `EventRegistration` (audience CHECK); `Challenge`, `ChallengeSubmission` (a repository or demo link, CHECK) and `ChallengeVote`; `Doubt` and `DoubtAnswer` (one helpful answer per doubt); `Broadcast`; and `UserProfile.mentorPoints` (never negative). All new tables have RLS. Additive. |
 
 ## A fresh database
 
