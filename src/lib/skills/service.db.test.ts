@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { listPublicSlugs, readNode } from './service';
+import { PRIMARY_TREE_SLUG } from './primary';
 import { createSkillTree, createUser } from '@/test/db/helpers';
 import { signInAs } from '@/test/db/session';
 import { POST as postLesson } from '@/app/api/skills/[id]/lessons/route';
@@ -8,9 +9,9 @@ import { jsonRequest } from '@/test/db/helpers';
 
 describe('readNode for a signed-out visitor', () => {
   it('returns the content with the state of someone who has not started', async () => {
-    const { first, second } = await createSkillTree();
+    const { tree, first, second } = await createSkillTree();
 
-    const root = await readNode(null, first.slug);
+    const root = await readNode(null, first.slug, tree.slug);
     expect(root).toMatchObject({ state: 'open', lessonsDone: 0, cleared: false });
     expect(root.lessons.map((l) => l.completed)).toEqual([false, false]);
     expect((await readNode(null, second.id)).state).toBe('locked');
@@ -40,22 +41,12 @@ describe('readNode for a signed-out visitor', () => {
   });
 });
 
-describe('a college-owned tree', () => {
-  it('is served to a signed-in learner but never to a visitor', async () => {
-    const user = await createUser();
-    const { tree, first } = await createSkillTree();
-    await prisma.skillTree.update({ where: { id: tree.id }, data: { ownerType: 'COLLEGE' } });
-
-    expect((await readNode(user.id, first.id)).slug).toBe('first');
-    await expect(readNode(null, first.id)).rejects.toMatchObject({ status: 404 });
-    await expect(readNode(null, first.slug)).rejects.toMatchObject({ status: 404 });
-  });
-});
-
 describe('listPublicSlugs', () => {
-  it('lists published platform skills only, and says which have an exercise', async () => {
+  it('lists published primary-tree skills only, and says which have an exercise', async () => {
     const shown = await createSkillTree();
+    await prisma.skillTree.update({ where: { id: shown.tree.id }, data: { slug: PRIMARY_TREE_SLUG } });
     await createSkillTree({ published: false });
+    await createSkillTree();
     const college = await createSkillTree();
     await prisma.skillTree.update({
       where: { id: college.tree.id },

@@ -12,6 +12,7 @@ import { findChallenge } from '@/lib/grader/testbank';
 import { RunnerError, type GraderResult } from '@/lib/grader/types';
 import { MAX_SOURCE, recordSubmission, similaritySignal } from '@/lib/grader/submission';
 import { graderEnabled } from '@/lib/grader/enabled';
+import { PRIMARY_TREE_SLUG } from '@/lib/skills/primary';
 
 // Submitted code runs in the Piston runner, never here; this route only talks to it.
 export const runtime = 'nodejs';
@@ -62,7 +63,7 @@ export const POST = route(async (request: Request) => {
   const starter = challengeDef.starters[language];
   if (starter === undefined) throw badRequest('This challenge is not offered in that language');
   const node = await prisma.skillNode.findFirst({
-    where: { slug: challengeDef.skill, retiredAt: null, tree: { slug: 'web-development' } },
+    where: { slug: challengeDef.skill, retiredAt: null, tree: { slug: PRIMARY_TREE_SLUG } },
     select: { id: true },
   });
   if (!node) throw new HttpError(503, 'This challenge is not linked to a skill yet.');

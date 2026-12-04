@@ -80,7 +80,7 @@ export async function buildNorContext(
     getAllContent(),
     treesRead,
     loadRecommendations(userId, 3, treesRead),
-    input.path ? describeNorPage(input.path) : Promise.resolve([]),
+    input.path ? describeNorPage(userId, input.path) : Promise.resolve([]),
   ]);
   const nodes = trees.flatMap((t) => t.nodes);
   const names = (state: string) =>

@@ -1,6 +1,7 @@
 import { todaysBugRef } from '@/lib/play/bugday';
 import { describe, expect, it } from 'vitest';
 import type { Learner } from '@/lib/play/cards';
+import { PRIMARY_TREE_SLUG } from '@/lib/skills/primary';
 import { bugHuntCard, parsonsCard, predictCard, waitForItCard } from '@/lib/play/cards-code';
 import { bigOCard, regexCard } from '@/lib/play/cards-judge';
 import { eventLoopCard, swipeSortCard, SWIPE_REF } from '@/lib/play/cards-sort';
@@ -22,7 +23,7 @@ const learner = (slugs: string[], skillId?: string): Learner => ({
   passed: new Set(),
   now: new Date(),
   skillId,
-  openNodes: async () => slugs.map((slug) => ({ id: `node-${slug}`, slug })),
+  openNodes: async () => slugs.map((slug) => ({ id: `node-${slug}`, slug, treeSlug: PRIMARY_TREE_SLUG })),
 });
 
 const one = async (def: { build: (i: { ref: string; variant: number; size?: number }[]) => Promise<Built[]> }, ref: string, variant = 7, size?: number) =>

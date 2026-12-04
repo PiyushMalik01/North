@@ -37,7 +37,7 @@ export const newFence = () => `=== ${randomUUID()} ===`;
  * rows on a node the learner may read; never answers, model answers or hidden
  * tests. Returns plain lines for the CONTEXT block.
  */
-export async function describeNorPage(path: string): Promise<string[]> {
+export async function describeNorPage(userId: string, path: string): Promise<string[]> {
   const page = parseNorPath(path);
   const fallback = [`The learner is on ${page.kind === 'other' ? page.path : path.slice(0, 80)}.`];
 
@@ -52,7 +52,7 @@ export async function describeNorPage(path: string): Promise<string[]> {
   }
   if (page.kind === 'other') return fallback;
 
-  const found = await findNode(page.slug);
+  const found = await findNode(userId, page.slug);
   if (!found) return fallback;
   const node = await prisma.skillNode.findUniqueOrThrow({
     where: { id: found.id },

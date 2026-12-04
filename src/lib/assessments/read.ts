@@ -1,8 +1,10 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { notFound } from '@/lib/api/errors';
+import { settleIfExpired } from '@/lib/assessments/clock';
 import { drawChallenge } from '@/lib/assessments/coding';
 import { RESUME_WINDOW_MS, resolveNode } from '@/lib/assessments/node';
+import { readableTrees } from '@/lib/skills/access';
 import type {
   AssessmentSummary,
   AttemptDTO,
@@ -15,15 +17,21 @@ import type {
 
 type Db = Prisma.TransactionClient | typeof prisma;
 
-/** The learner's own attempt with its sections and the test's section rules. Anyone else's is a 404. */
+/**
+ * The learner's own attempt with its sections and the test's section rules.
+ * Anyone else's is a 404, and so is one on a tree the learner may no longer read.
+ */
 export async function loadOwned(db: Db, userId: string, attemptId: string) {
+  const tree = await readableTrees(userId, db);
   const attempt = await db.assessmentAttempt.findFirst({
-    where: { id: attemptId, userId },
+    where: { id: attemptId, userId, assessment: { OR: [{ skill: { tree } }, { tree }] } },
     include: {
       sections: true,
       assessment: {
         select: {
           id: true,
+          type: true,
+          title: true,
           sections: true,
           skill: { select: { id: true, xp: true, passPercent: true } },
         },
@@ -45,8 +53,8 @@ export async function servedQuestions(db: Db, ids: string[]): Promise<ServedQues
 }
 
 /** A coding test is offered only while it can be sat: the runner is on and the skill has a challenge. */
-const offered = (s: { kind: string }, slug: string) =>
-  s.kind !== 'CODING' || drawChallenge(slug) !== null;
+const offered = (s: { kind: string }, node: { slug: string; treeSlug: string }) =>
+  s.kind !== 'CODING' || drawChallenge(node) !== null;
 
 /** What was stored when the code was submitted; the source stays hidden until the result is shown. */
 function codingOf(answers: unknown, graded: boolean): CodingSectionDTO | undefined {
@@ -56,10 +64,10 @@ function codingOf(answers: unknown, graded: boolean): CodingSectionDTO | undefin
 }
 
 export async function readSummary(userId: string, ref: string): Promise<AssessmentSummary> {
-  const found = await resolveNode(ref);
+  const found = await resolveNode(userId, ref);
   const node = await prisma.skillNode.findUniqueOrThrow({
     where: { id: found.id },
-    select: { passPercent: true, slug: true },
+    select: { passPercent: true, slug: true, tree: { select: { slug: true } } },
   });
   const assessment = await prisma.assessment.findFirst({
     where: { skillId: found.id, type: 'SKILL' },
@@ -115,7 +123,7 @@ export async function readSummary(userId: string, ref: string): Promise<Assessme
     hasTest: true,
     passPercent: node.passPercent,
     sections: assessment.sections
-      .filter((s) => offered(s, node.slug))
+      .filter((s) => offered(s, { slug: node.slug, treeSlug: node.tree.slug }))
       .map((s) => ({
         kind: s.kind as SectionKind,
         weight: s.weight,
@@ -129,8 +137,10 @@ export async function readSummary(userId: string, ref: string): Promise<Assessme
 }
 
 export async function readAttempt(userId: string, attemptId: string): Promise<AttemptDTO> {
+  await settleIfExpired(userId, attemptId);
   const attempt = await loadOwned(prisma, userId, attemptId);
   const graded = attempt.status === 'GRADED';
+  const mock = attempt.assessment.type === 'MOCK';
   const specs = new Map(attempt.assessment.sections.map((s) => [s.kind, s]));
 
   const questions = graded
@@ -181,6 +191,10 @@ export async function readAttempt(userId: string, attemptId: string): Promise<At
         feedback: graded ? s.feedback : null,
         review,
         ...(s.kind === 'CODING' ? { coding: codingOf(s.answers, graded) } : {}),
+        // A mock's autosaved choices, so a reload picks up where the learner was.
+        ...(mock && !s.submittedAt && s.kind !== 'CODING'
+          ? { saved: chosen as (number | null)[] }
+          : {}),
       };
     });
 
@@ -192,5 +206,13 @@ export async function readAttempt(userId: string, attemptId: string): Promise<At
     passed: graded ? attempt.passed : null,
     xpAwarded: graded ? attempt.xpAwarded : 0,
     sections,
+    ...(mock
+      ? {
+          type: 'MOCK' as const,
+          title: attempt.assessment.title,
+          deadlineAt: attempt.deadlineAt?.toISOString() ?? null,
+          now: new Date().toISOString(),
+        }
+      : {}),
   };
 }

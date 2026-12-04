@@ -130,12 +130,19 @@ export async function readReport(userId: string): Promise<StudentReport | null> 
     level: levelFromXp(xp),
     rank: user.profile.rank || rankFromXp(xp),
     streak: user.profile.dayStreak,
-    skills: results.map((r) => ({
-      slug: r.assessment.skill.slug,
-      name: r.assessment.skill.name,
-      score: r.maxScore > 0 ? Math.floor((r.score / r.maxScore) * 100) : 0,
-      passedAt: r.completedAt.toISOString(),
-    })),
+    // A result always belongs to a node test; the type allows the tree and branch targets too.
+    skills: results.flatMap((r) =>
+      r.assessment.skill
+        ? [
+            {
+              slug: r.assessment.skill.slug,
+              name: r.assessment.skill.name,
+              score: r.maxScore > 0 ? Math.floor((r.score / r.maxScore) * 100) : 0,
+              passedAt: r.completedAt.toISOString(),
+            },
+          ]
+        : []
+    ),
     code: [...firstPass.values()].reverse(),
     memberSince: user.createdAt.toISOString(),
     publicProfile: user.profile.publicProfile,

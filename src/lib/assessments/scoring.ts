@@ -1,7 +1,7 @@
 /** Pure scoring maths for assessments: no database, no clock. */
 
 /** A timed section may be handed in this long after its limit, to cover network delay. */
-const GRACE_MS = 10_000;
+export const GRACE_MS = 10_000;
 
 interface WeightedScore {
   weight: number;
@@ -45,6 +45,11 @@ export function xpOwed(nodeXp: number, bestPassingPercent: number, alreadyPaid: 
 export function isLate(startedAt: Date, submittedAt: Date, timeLimitSec: number | null): boolean {
   if (timeLimitSec === null) return false;
   return submittedAt.getTime() > startedAt.getTime() + timeLimitSec * 1000 + GRACE_MS;
+}
+
+/** A timed attempt's clock has run out, grace included. An untimed one (null) never does. */
+export function pastDeadline(deadlineAt: Date | null, at: Date): boolean {
+  return deadlineAt !== null && at.getTime() > deadlineAt.getTime() + GRACE_MS;
 }
 
 /** Fisher-Yates on a copy. */

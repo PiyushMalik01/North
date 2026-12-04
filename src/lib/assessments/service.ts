@@ -17,14 +17,10 @@ import { gradeAttempt, reviewSection } from '@/lib/assessments/grading';
 import { RESUME_WINDOW_MS, resolveNode } from '@/lib/assessments/node';
 import { loadOwned, readAttempt, servedQuestions } from '@/lib/assessments/read';
 import { scoreReasoning } from '@/lib/assessments/rubric';
-import { countCorrect, isLate, shuffle } from '@/lib/assessments/scoring';
+import { countCorrect, isLate, pastDeadline, shuffle } from '@/lib/assessments/scoring';
+import { TIME_UP, closeExpired, settleIfExpired } from '@/lib/assessments/clock';
 import type { CodingSectionBody, SectionBody } from '@/lib/assessments/schemas';
-import type {
-  AttemptDTO,
-  CodeVerdict,
-  OpenedSection,
-  SectionKind,
-} from '@/lib/assessments/types';
+import type { AttemptDTO, CodeVerdict, OpenedSection, SectionKind } from '@/lib/assessments/types';
 import { getChallengePublic } from '@/lib/grader';
 import { recordSubmission, similaritySignal, type SimilaritySignal } from '@/lib/grader/submission';
 
@@ -62,13 +58,19 @@ async function ensureAssessment(
 
 /** Begin a test, or hand back the one the learner already has running. */
 export async function startAttempt(userId: string, ref: string): Promise<AttemptDTO> {
-  const found = await resolveNode(ref);
+  const found = await resolveNode(userId, ref);
   const attemptId = await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     await assertUnlocked(tx, userId, found);
     const node = await tx.skillNode.findUniqueOrThrow({
       where: { id: found.id },
-      select: { id: true, slug: true, name: true, difficulty: true },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        difficulty: true,
+        tree: { select: { slug: true } },
+      },
     });
     const assessmentId = await ensureAssessment(tx, node);
 
@@ -93,7 +95,7 @@ export async function startAttempt(userId: string, ref: string): Promise<Attempt
     for (const spec of specs) {
       if (spec.kind === 'CODING') {
         // Fixed for the attempt, like the drawn questions: no runner or no challenge means no section.
-        const challenge = drawChallenge(node.slug);
+        const challenge = drawChallenge({ slug: node.slug, treeSlug: node.tree.slug });
         if (challenge) {
           sections.push({
             kind: 'CODING',
@@ -127,17 +129,23 @@ export async function startAttempt(userId: string, ref: string): Promise<Attempt
   return readAttempt(userId, attemptId);
 }
 
-/** An attempt that can no longer be resumed can no longer be sat either. */
-function assertNotExpired(startedAt: Date): void {
-  if (startedAt.getTime() <= Date.now() - RESUME_WINDOW_MS) {
+/** An attempt that can no longer be resumed can no longer be sat either. A timed one ends at its deadline. */
+function assertNotExpired(attempt: { startedAt: Date; deadlineAt: Date | null }, at: Date): void {
+  if (attempt.deadlineAt) {
+    if (pastDeadline(attempt.deadlineAt, at)) throw conflict(TIME_UP);
+  } else if (attempt.startedAt.getTime() <= at.getTime() - RESUME_WINDOW_MS) {
     throw conflict('This attempt has expired. Start a new one.');
   }
 }
 
 /** The section a learner may still sit, or the reason they may not. */
-function sittable(attempt: Awaited<ReturnType<typeof loadOwned>>, kind: SectionKind) {
+function sittable(
+  attempt: Awaited<ReturnType<typeof loadOwned>>,
+  kind: SectionKind,
+  at = new Date()
+) {
   if (attempt.status !== 'IN_PROGRESS') throw conflict('This attempt is already finished.');
-  assertNotExpired(attempt.startedAt);
+  assertNotExpired(attempt, at);
   const section = attempt.sections.find((s) => s.kind === kind);
   if (!section) throw notFound('Section not found');
   if (section.submittedAt) throw conflict('This section has already been submitted.');
@@ -150,11 +158,13 @@ export async function openSection(
   attemptId: string,
   kind: SectionKind
 ): Promise<OpenedSection> {
+  await settleIfExpired(userId, attemptId);
   const attempt = await loadOwned(prisma, userId, attemptId);
   const section = sittable(attempt, kind);
 
   await prisma.attemptSection.updateMany({
-    where: { id: section.id, startedAt: null },
+    // Never stamp a section that a close or a hand-in finished in the meantime.
+    where: { id: section.id, startedAt: null, submittedAt: null, attempt: { status: 'IN_PROGRESS' } },
     data: { startedAt: new Date() },
   });
   const { startedAt } = await prisma.attemptSection.findUniqueOrThrow({
@@ -170,6 +180,51 @@ export async function openSection(
     ...(kind === 'CODING'
       ? { challenge: getChallengePublic(dealtChallenge(section).id) ?? undefined }
       : {}),
+    ...(attempt.assessment.type === 'MOCK'
+      ? {
+          deadlineAt: attempt.deadlineAt?.toISOString() ?? null,
+          ...(kind === 'CODING'
+            ? {}
+            : {
+                saved: Array.isArray(section.answers) ? (section.answers as (number | null)[]) : [],
+              }),
+        }
+      : {}),
+  };
+}
+
+/**
+ * Autosave a timed attempt's choices for an open section, ungraded. The lazy
+ * close grades what is saved here if the clock runs out. An untimed test has no
+ * close to feed, so it has nothing to save: 409.
+ */
+export async function saveSection(
+  userId: string,
+  attemptId: string,
+  kind: SectionKind,
+  answers: (number | null)[]
+): Promise<{ savedAt: string; deadlineAt: string; now: string }> {
+  const arrived = new Date();
+  const deadline = await prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId);
+    const attempt = await loadOwned(tx, userId, attemptId);
+    if (!attempt.deadlineAt) throw conflict('Only a timed attempt saves answers as you go.');
+    if (await closeExpired(tx, attemptId, arrived)) return null;
+    const section = sittable(attempt, kind, arrived);
+    if (!section.startedAt) throw conflict('Open the section before saving it.');
+    if (section.kind === 'CODING') throw badRequest('Code is not saved; submit it.');
+    if (answers.length !== section.questionIds.length) {
+      throw badRequest('Send one answer for each question, in order.');
+    }
+    await tx.attemptSection.update({ where: { id: section.id }, data: { answers } });
+    return attempt.deadlineAt;
+  });
+  // After the commit, so the close above is kept.
+  if (!deadline) throw conflict(TIME_UP);
+  return {
+    savedAt: arrived.toISOString(),
+    deadlineAt: deadline.toISOString(),
+    now: new Date().toISOString(),
   };
 }
 
@@ -179,6 +234,7 @@ export async function runCode(
   attemptId: string,
   body: Extract<CodingSectionBody, { action: 'run' }>
 ): Promise<CodeVerdict> {
+  await settleIfExpired(userId, attemptId);
   const section = sittable(await loadOwned(prisma, userId, attemptId), 'CODING');
   if (!section.startedAt) throw conflict('Open the section before running code.');
   const challenge = dealtChallenge(section);
@@ -193,6 +249,7 @@ async function gradeSubmission(
   attemptId: string,
   body: Extract<CodingSectionBody, { action: 'submit' }>
 ) {
+  await settleIfExpired(userId, attemptId);
   const section = sittable(await loadOwned(prisma, userId, attemptId), 'CODING');
   if (!section.startedAt) throw conflict('Open the section before submitting it.');
   const challenge = dealtChallenge(section);
@@ -214,12 +271,16 @@ export async function submitSection(
   body: SectionBody
 ): Promise<AttemptDTO> {
   const written: { id?: string; questionId?: string; answer?: string } = {};
-  if (body.kind === 'CODING' && body.action !== 'submit') throw badRequest('Not a submission.');
+  if (body.action !== 'submit') throw badRequest('Not a submission.');
+  // A timed attempt judges a submit by when it arrived, not by how long the code runner took.
+  const arrived = new Date();
   const coded = body.kind === 'CODING' ? await gradeSubmission(userId, attemptId, body) : null;
   const graded = await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     const attempt = await loadOwned(tx, userId, attemptId);
-    const section = sittable(attempt, kind);
+    // Late: nothing new counts, the attempt closes on what was saved, and the submit is refused below.
+    if (await closeExpired(tx, attemptId, arrived)) return 'late' as const;
+    const section = sittable(attempt, kind, arrived);
     if (!section.startedAt) throw conflict('Open the section before submitting it.');
 
     const now = new Date();
@@ -278,7 +339,8 @@ export async function submitSection(
     const left = await tx.attemptSection.count({
       where: { attemptId, submittedAt: null },
     });
-    if (left > 0) return false;
+    // In time, but the clock ran out while the code was graded: close on the rest now.
+    if (left > 0) return closeExpired(tx, attemptId);
     const waiting = await tx.attemptSection.count({ where: { attemptId, needsReview: true } });
     if (waiting > 0) {
       await tx.assessmentAttempt.update({
@@ -292,10 +354,12 @@ export async function submitSection(
       return true;
     }
   });
+  if (graded === 'late') throw conflict(TIME_UP);
   // After the commit, so the reads do not hold the learner lock. Never throws.
   if (graded) await refreshAttributes(userId, new Date(), { force: true });
   // After the commit: the model call must not hold a transaction open.
-  if (written.id) await aiFirstPass(written.id, written.questionId, written.answer).catch((err: unknown) => {
+  if (written.id)
+    await aiFirstPass(written.id, written.questionId, written.answer).catch((err: unknown) => {
       // A failed AI mark leaves the answer for a human reviewer; log it, never return it.
       // Name and message only: a database error can carry stored text.
       const why = err instanceof Error ? `${err.name}: ${err.message}` : 'unknown error';

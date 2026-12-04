@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countCorrect, isLate, scorePercent, shuffle, xpOwed } from './scoring';
+import { countCorrect, isLate, pastDeadline, scorePercent, shuffle, xpOwed } from './scoring';
 
 describe('assessment scoring', () => {
   it('counts only matching answers', () => {
@@ -80,6 +80,15 @@ describe('assessment scoring', () => {
       expect(scorePercent(sections)).toBe(69);
       sections[3].score = 34; // 70.25
       expect(scorePercent(sections)).toBe(70);
+    });
+  });
+
+  describe('pastDeadline', () => {
+    const deadline = new Date('2026-12-04T10:00:00Z');
+    it('allows the grace and nothing more, and never expires an untimed attempt', () => {
+      expect(pastDeadline(deadline, new Date('2026-12-04T10:00:10Z'))).toBe(false);
+      expect(pastDeadline(deadline, new Date('2026-12-04T10:00:10.001Z'))).toBe(true);
+      expect(pastDeadline(null, new Date('2099-01-01T00:00:00Z'))).toBe(false);
     });
   });
 });

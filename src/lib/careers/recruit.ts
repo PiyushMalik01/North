@@ -98,11 +98,18 @@ export async function searchRecruits(input: z.infer<typeof recruitQuery>): Promi
       year: r.user.year,
       level: levelFromXp(r.xp),
       streak: r.dayStreak,
-      skills: r.user.assessments.map((a) => ({
-        slug: a.assessment.skill.slug,
-        name: a.assessment.skill.name,
-        score: a.maxScore > 0 ? Math.floor((a.score / a.maxScore) * 100) : 0,
-      })),
+      // A result always belongs to a node test; the type allows the tree and branch targets too.
+      skills: r.user.assessments.flatMap((a) =>
+        a.assessment.skill
+          ? [
+              {
+                slug: a.assessment.skill.slug,
+                name: a.assessment.skill.name,
+                score: a.maxScore > 0 ? Math.floor((a.score / a.maxScore) * 100) : 0,
+              },
+            ]
+          : []
+      ),
     })),
     hasMore: rows.length > PAGE_SIZE,
     skills,

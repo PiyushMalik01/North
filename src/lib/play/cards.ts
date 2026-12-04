@@ -15,7 +15,7 @@ export interface Learner {
   skillId?: string;
   now: Date;
   /** Nodes that are open, in progress or done (not locked) for the learner, read on first use. */
-  openNodes(): Promise<readonly { id: string; slug: string }[]>;
+  openNodes(): Promise<readonly { id: string; slug: string; treeSlug: string }[]>;
 }
 
 /** One card to build: the item, the prompt's variant, and the few options a kind may take. */

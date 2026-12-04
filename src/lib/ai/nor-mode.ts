@@ -12,7 +12,11 @@ export async function norModeFor(userId: string): Promise<NorMode> {
     where: {
       userId,
       status: 'IN_PROGRESS',
-      startedAt: { gt: new Date(Date.now() - RESUME_WINDOW_MS) },
+      // A timed attempt (a mock) is open until its deadline, not for the whole resume window.
+      OR: [
+        { deadlineAt: null, startedAt: { gt: new Date(Date.now() - RESUME_WINDOW_MS) } },
+        { deadlineAt: { gt: new Date() } },
+      ],
     },
     select: { id: true },
   });

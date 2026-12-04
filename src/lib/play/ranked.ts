@@ -6,6 +6,7 @@ import { lockUser } from '@/lib/progress/service';
 import { friendIds, person, personSelect, type FriendPerson } from '@/lib/friends/service';
 import { periodBounds } from '@/lib/quests/rules';
 import { choiceWhere, quizCard } from '@/lib/play/choice';
+import { readableTreesOf } from '@/lib/skills/access';
 import { dayKey, playDay, seeded } from '@/lib/play/rules';
 import {
   RANKED,
@@ -105,11 +106,16 @@ const lastRating = (e: { ratingAfter: number | null; ratingBefore: number; start
 
 const STARTED: ('IN_PROGRESS' | 'COMPLETED' | 'REINFORCED')[] = ['IN_PROGRESS', 'COMPLETED', 'REINFORCED'];
 
-/** Practice questions a learner's own started skills make eligible for a set. */
-const eligible = (skillIds: string[]): Prisma.QuestionWhereInput => ({
+/** Practice questions a learner's own started skills make eligible for a set, on skill trees they may read. */
+const eligible = async (
+  db: Prisma.TransactionClient | typeof prisma,
+  userId: string,
+  skillIds: string[]
+): Promise<Prisma.QuestionWhereInput> => ({
   ...choiceWhere,
   practice: true,
   skillId: { in: skillIds },
+  skill: { retiredAt: null, tree: await readableTreesOf(userId, 'SKILL', db) },
 });
 
 async function countEligible(userId: string): Promise<number> {
@@ -117,7 +123,13 @@ async function countEligible(userId: string): Promise<number> {
     where: { userId, status: { in: STARTED } },
     select: { skillId: true },
   });
-  return prisma.question.count({ where: eligible(skills.map((s) => s.skillId)) });
+  return prisma.question.count({
+    where: await eligible(
+      prisma,
+      userId,
+      skills.map((s) => s.skillId)
+    ),
+  });
 }
 
 /**
@@ -138,7 +150,11 @@ export async function startRanked(userId: string, predicted: number): Promise<Ra
     });
     // Practice questions only: the skill tests' bank stays unseen. shortcut: loads every eligible id, sample in SQL past thousands.
     const pool = await tx.question.findMany({
-      where: eligible(skills.map((s) => s.skillId)),
+      where: await eligible(
+        tx,
+        userId,
+        skills.map((s) => s.skillId)
+      ),
       select: { id: true, skillId: true, skill: { select: { difficulty: true } } },
       orderBy: { id: 'asc' },
     });
