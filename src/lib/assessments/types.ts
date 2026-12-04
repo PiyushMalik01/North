@@ -42,6 +42,9 @@ export interface OpenedSection {
   questions: ServedQuestion[];
   /** Set on a CODING section only: the challenge without its hidden tests. */
   challenge?: PublicChallenge;
+  /** Mock only: when the whole attempt closes, and the choices saved so far. */
+  deadlineAt?: string | null;
+  saved?: (number | null)[];
 }
 
 /** What a run or a submit of code reports: sample tests carry detail, hidden ones only pass or fail. */
@@ -82,6 +85,8 @@ export interface AttemptSectionDTO {
   review: ReviewItem[] | null;
   /** Set on a submitted CODING section. */
   coding?: CodingSectionDTO;
+  /** Mock only, on a section not yet handed in: the choices autosaved so far. */
+  saved?: (number | null)[];
 }
 
 export interface AttemptDTO {
@@ -92,4 +97,34 @@ export interface AttemptDTO {
   passed: boolean | null;
   xpAwarded: number;
   sections: AttemptSectionDTO[];
+  /** Set on a mock only; a skill test's attempt has none of these. */
+  type?: 'MOCK';
+  title?: string;
+  /** The server's clock closes the attempt here (plus a 10 s grace); `now` is the server's time when it answered. */
+  deadlineAt?: string | null;
+  now?: string;
+}
+
+/** One mock on offer in `GET /api/mocks`. */
+export interface MockEntry {
+  scope: 'tree' | 'skill';
+  /** The node, on a skill's mock; null on a subject's mock exam. */
+  skillId: string | null;
+  slug: string | null;
+  title: string;
+  questionCount: number;
+  minutes: number;
+  /** A skill's mock adds a coding task when the runner is on and the skill has one. */
+  coding: boolean;
+  canStart: boolean;
+  reason: string | null;
+  /** Best `scorePercent` over the learner's graded attempts of this mock. */
+  best: number | null;
+  /** An attempt still on the clock, to resume. */
+  attemptId: string | null;
+}
+
+export interface MockList {
+  tree: { slug: string; name: string; kind: 'SKILL' | 'SUBJECT' };
+  mocks: MockEntry[];
 }

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PRIMARY_TREE_SLUG } from '@/lib/skills/primary';
 import { prisma } from '@/lib/prisma';
 import { reviewSection } from '@/lib/assessments/grading';
 import { scoreReasoning } from '@/lib/assessments/rubric';
@@ -122,6 +123,8 @@ describe('assessment routes', () => {
     signInAs(await createUser());
     expect((await start(second.id)).status).toBe(409);
 
+    // A bare slug resolves in the primary skill tree.
+    await prisma.skillTree.update({ where: { id: first.treeId }, data: { slug: PRIMARY_TREE_SLUG } });
     const before = await getSummary(getRequest(`/api/assessments?skill=${first.slug}`), NO_PARAMS);
     expect(((await before.json()) as { summary: AssessmentSummary }).summary.hasTest).toBe(false);
 

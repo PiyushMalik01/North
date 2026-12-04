@@ -252,7 +252,7 @@ async function issueRelight(userId: string, skillId: string): Promise<IssuedProm
       where: { userId, skillId, kind: 'ECHO', day: playDay(now), answer: { path: ['relight'], equals: true } },
     });
     if (made >= RELIGHT_CARDS_PER_DAY) throw conflict('That is enough relight rounds for today.');
-    const [pick] = await leastRecent(userId, [skillId]);
+    const [pick] = await leastRecent(userId, [skillId], tx);
     if (!pick) throw conflict('Nothing to practise here yet.');
     const variant = randomVariant();
     const [card] = await cardOf('ECHO').build([{ ref: pick.ref, variant }]);

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PRIMARY_TREE_SLUG } from '@/lib/skills/primary';
 import { prisma } from '@/lib/prisma';
 import { createSkillTree, createUser, getRequest, jsonRequest, NO_PARAMS } from '@/test/db/helpers';
 import { signInAs, signOut } from '@/test/db/session';
@@ -167,7 +168,7 @@ describe('POST /api/ai/chat (nor-assistant)', () => {
 
   it('resolves the page from the database and never leaks a draft', async () => {
     signInAs(await createUser());
-    const tree = await createSkillTree();
+    const tree = await createSkillTree({ slug: PRIMARY_TREE_SLUG });
     const [live] = tree.first.content;
     await prisma.learningContent.update({ where: { id: live.id }, data: { body: 'PUBLISHED-BODY' } });
     const draft = await prisma.learningContent.create({

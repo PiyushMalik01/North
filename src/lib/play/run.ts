@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { ROUTES } from '@/constants';
 import { loadRecommendations } from '@/lib/recommend/service';
+import { readableTrees } from '@/lib/skills/access';
 import { periodBounds } from '@/lib/quests/rules';
 import { dayKey, playDay } from '@/lib/play/rules';
 
@@ -123,7 +124,9 @@ export async function readRun(userId: string, now = new Date()): Promise<RunDTO>
   const [seen, due, rec] = await Promise.all([
     weekSeen(prisma, userId, now),
     // shortcut: no syncMemory, so a node passed but not yet seen by the play home is not due here; upgrade if a skipped echo step misleads.
-    prisma.nodeMemory.count({ where: { userId, dueAt: { lte: now } } }),
+    readableTrees(userId).then((tree) =>
+      prisma.nodeMemory.count({ where: { userId, dueAt: { lte: now }, skill: { tree } } })
+    ),
     loadRecommendations(userId, 1),
   ]);
   const d = dayKey(playDay(now));

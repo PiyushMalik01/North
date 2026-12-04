@@ -4,6 +4,7 @@ import { GET as getRun } from './run/route';
 import { readRun, type RunDTO } from '@/lib/play/run';
 import { playDay } from '@/lib/play/rules';
 import { NO_PARAMS, createCourse, createSkillTree, createUser, getRequest } from '@/test/db/helpers';
+import { addMember, createCollege } from '@/test/db/college-members';
 import { signInAs } from '@/test/db/session';
 
 const WED = new Date('2026-12-09T06:00:00Z');
@@ -69,6 +70,20 @@ describe('GET /api/play/run', () => {
     expect(stateOf(await readRun(userId, WED)).echoes).toBe('done');
     await prisma.nodeMemory.update({ where: { userId_skillId: { userId, skillId: first.id } }, data: { dueAt: new Date('2026-12-20T00:00:00Z') } });
     expect(stateOf(await readRun(userId, WED)).echoes).toBe('done');
+  });
+
+  it('counts no due echo on a tree the learner cannot read', async () => {
+    const college = await createCollege(`r${Date.now()}.edu`);
+    await addMember(college.id, 'STUDENT', userId);
+    const { first, tree } = await createSkillTree();
+    await prisma.skillTree.update({ where: { id: tree.id }, data: { ownerType: 'COLLEGE', collegeId: college.id } });
+    await prisma.nodeMemory.create({ data: { userId, skillId: first.id, dueAt: new Date('2026-12-09T00:00:00Z') } });
+    expect(stateOf(await readRun(userId, WED)).echoes).toBe('todo');
+    await prisma.collegeMember.delete({ where: { userId } });
+    expect(stateOf(await readRun(userId, WED)).echoes).toBe('skipped');
+    const open = await createSkillTree();
+    await prisma.nodeMemory.create({ data: { userId, skillId: open.first.id, dueAt: new Date('2026-12-09T00:00:00Z') } });
+    expect(stateOf(await readRun(userId, WED)).echoes).toBe('todo');
   });
 
   it('does not tick echoes from a Sunday relight card', async () => {

@@ -1907,7 +1907,7 @@ The public pages and the Monaco editors keep their own dark and light switch, sa
 
 This section adds verified colleges, college-scoped roles, teachers, events in the database, sponsored challenges with proof of work, doubts with mentor points, and college broadcasts.
 It was built in four layers: the schema and engine, the logic and its routes, the screens, and broadcasts.
-Two migrations carry the schema: `20261213000000_colleges` and `20261215000000_broadcast_reminded`.
+Two migrations carry the schema: `20261213000000_colleges` and `20261215000100_broadcast_reminded`.
 Every route uses `route()` and `requireUser()` (or `requireCollegeRole()`), so an error body is `{ ok: false, error }` with a status: 400 for bad input, 401, 403, 404, 409 for a refused state, 429 for a rate limit.
 
 ### What each person can do
@@ -2121,7 +2121,7 @@ This was a shared fix found while building doubts and it covers every route.
 ### Migrations
 
 - `20261213000000_colleges`: all the tables above, their enums and CHECKs (lowercase domains, one college per person, `ACTIVE` only when verified, the event audience, a challenge entry link, one helpful answer per doubt, non-negative `mentorPoints`), `UserProfile.mentorPoints`, and RLS on every new table.
-- `20261215000000_broadcast_reminded`: `Broadcast.remindedAt` and a partial index on `remindAt` for broadcasts not yet reminded.
+- `20261215000100_broadcast_reminded`: `Broadcast.remindedAt` and a partial index on `remindAt` for broadcasts not yet reminded.
 
 Both are additive and guarded.
 `SkillTree.collegeId` stays a plain column with no foreign key.

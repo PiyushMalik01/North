@@ -5,6 +5,7 @@ import { enforce } from '@/lib/api/rate-limit';
 import { lockUser } from '@/lib/progress/service';
 import { shuffle } from '@/lib/assessments/scoring';
 import { findNode } from '@/lib/skills/service';
+import { readableTreesOf } from '@/lib/skills/access';
 import { TOKEN_TTL_MS, signPlacement, verifyPlacement } from '@/lib/skills/placementToken';
 import type {
   KnownClaim,
@@ -52,10 +53,12 @@ export async function replaceClaims(
   const ids = skills.map((s) => s.nodeId);
   if (new Set(ids).size !== ids.length) throw badRequest('Each skill can be listed once.');
 
+  // Known skills are claims on the skill map: nodes of skill trees the learner may read.
+  const tree = await readableTreesOf(userId, 'SKILL');
   await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     const live = await tx.skillNode.count({
-      where: { id: { in: ids }, retiredAt: null, tree: { published: true } },
+      where: { id: { in: ids }, retiredAt: null, tree },
     });
     if (live !== ids.length) throw badRequest('One of those skills does not exist.');
 
@@ -78,7 +81,7 @@ export async function replaceClaims(
 
 /** The node, if the learner may sit its placement check; otherwise a 404 or 409. */
 async function requireEligible(userId: string, ref: string, treeSlug?: string) {
-  const found = await findNode(ref, treeSlug);
+  const found = await findNode(userId, ref, treeSlug);
   if (!found) throw notFound('Skill not found');
   const row = await prisma.userSkillProgress.findUnique({
     where: { userId_skillId: { userId, skillId: found.id } },
