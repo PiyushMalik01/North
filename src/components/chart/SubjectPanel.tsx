@@ -7,12 +7,12 @@ import { Meter } from '@/components/app/ui/Meter';
 import { Chip } from '@/components/app/ui/Chip';
 import { ROUTES } from '@/constants';
 import type { SubjectSummary } from '@/lib/subjects/service';
-import { SubjectTopics } from './SubjectTopics';
+import { SubjectTopics, type TopicsSource } from './SubjectTopics';
 
 const BTN =
   'inline-flex min-h-11 items-center justify-center rounded-full px-4 text-[13px] font-bold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] disabled:opacity-50';
-const SOLID = { background: 'var(--active)', color: 'var(--active-fg)' };
-const OUTLINE = { background: 'var(--panel-2)', color: 'var(--ink)' };
+const SOLID = 'bg-[var(--active)] text-[var(--active-fg)]';
+const OUTLINE = 'bg-[var(--panel-2)] text-[var(--ink)]';
 
 interface Props {
   subject: SubjectSummary;
@@ -20,9 +20,10 @@ interface Props {
   /** Follow is blocked, with the reason. */
   blocked: string | null;
   onFollow: (slug: string, follow: boolean) => void;
+  topics: TopicsSource;
 }
 
-export function SubjectPanel({ subject: s, followed, blocked, onFollow }: Props) {
+export function SubjectPanel({ subject: s, followed, blocked, onFollow, topics }: Props) {
   const [open, setOpen] = useState(false);
   const q = `?tree=${encodeURIComponent(s.slug)}`;
   const reason = !followed && blocked ? `follow-block-${s.slug}` : undefined;
@@ -41,23 +42,23 @@ export function SubjectPanel({ subject: s, followed, blocked, onFollow }: Props)
       <div className="flex flex-wrap gap-2">
         {followed ? (
           <>
-            <button type="button" className={BTN} style={OUTLINE} aria-expanded={open} aria-controls={`topics-${s.slug}`} aria-label={`Topics of ${s.name}`} onClick={() => setOpen(!open)}>
+            <button type="button" className={`${BTN} ${OUTLINE}`} aria-expanded={open} aria-controls={`topics-${s.slug}`} aria-label={`Topics of ${s.name}`} onClick={() => setOpen(!open)}>
               Topics
             </button>
-            <Link className={BTN} style={OUTLINE} href={`${ROUTES.CHART_PYQS}${q}`} aria-label={`Past papers for ${s.name}`}>Past papers</Link>
-            <Link className={BTN} style={OUTLINE} href={`${ROUTES.CHART_MOCK}${q}`} aria-label={`Mock exams for ${s.name}`}>Mock exams</Link>
-            <button type="button" className={BTN} style={OUTLINE} aria-label={`Unfollow ${s.name}`} onClick={() => onFollow(s.slug, false)}>Unfollow</button>
+            <Link className={`${BTN} ${OUTLINE}`} href={`${ROUTES.CHART_PYQS}${q}`} aria-label={`Past papers for ${s.name}`}>Past papers</Link>
+            <Link className={`${BTN} ${OUTLINE}`} href={`${ROUTES.CHART_MOCK}${q}`} aria-label={`Mock exams for ${s.name}`}>Mock exams</Link>
+            <button type="button" className={`${BTN} ${OUTLINE}`} aria-label={`Unfollow ${s.name}`} onClick={() => onFollow(s.slug, false)}>Unfollow</button>
           </>
         ) : (
-          <button type="button" className={BTN} style={SOLID} disabled={!!blocked} aria-describedby={reason} aria-label={`Follow ${s.name}`} onClick={() => onFollow(s.slug, true)}>
+          <button type="button" className={`${BTN} ${SOLID}`} disabled={!!blocked} aria-describedby={reason} aria-label={`Follow ${s.name}`} onClick={() => onFollow(s.slug, true)}>
             Follow
           </button>
         )}
       </div>
       {reason && <p id={reason} className="text-[12px] text-[var(--ink-2)]">{blocked}</p>}
-      {followed && open && (
-        <div id={`topics-${s.slug}`}>
-          <SubjectTopics slug={s.slug} />
+      {followed && (
+        <div id={`topics-${s.slug}`} hidden={!open}>
+          {open && <SubjectTopics slug={s.slug} source={topics} />}
         </div>
       )}
     </Panel>

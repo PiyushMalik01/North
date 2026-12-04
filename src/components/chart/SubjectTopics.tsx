@@ -1,58 +1,72 @@
 'use client';
 
-import { Check, Circle } from 'lucide-react';
-import { useSkillStore } from '@/store/skillStore';
-import type { SkillNodeSummary } from '@/lib/skills/types';
+import Link from 'next/link';
+import { Check } from 'lucide-react';
+import { ROUTES } from '@/constants';
+import { groupTopics } from '@/lib/subjects/logic';
+import type { SkillTreeDTO } from '@/lib/skills/types';
+
+export interface TopicsSource {
+  /** Subject trees; null until loaded. */
+  trees: SkillTreeDTO[] | null;
+  failed: boolean;
+  reload: () => void;
+}
+
+const FOCUS = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]';
 
 /**
- * The topics of one subject, by unit, read from the skill store.
- * Topics are not links: the skill page opens a skill by slug in the main tree only, so a subject
- * topic would answer "not found".
+ * The topics of one subject, by unit. A topic that is open links to its test by node id: the test
+ * page resolves an id in any readable tree, while a slug only resolves in the main skill tree.
  */
-export function SubjectTopics({ slug }: { slug: string }) {
-  const { trees, hydrated, loadFailed, refresh } = useSkillStore();
-  const tree = trees.find((t) => t.slug === slug && t.kind === 'subject');
+export function SubjectTopics({ slug, source }: { slug: string; source: TopicsSource }) {
+  const tree = source.trees?.find((t) => t.slug === slug);
 
   if (!tree) {
-    if (loadFailed) {
+    if (source.failed) {
       return (
         <p className="text-[12.5px] text-[var(--ink-2)]" role="alert">
           Topics did not load.{' '}
-          <button type="button" onClick={() => void refresh()} className="min-h-11 font-bold underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--ink)]">
+          <button type="button" onClick={source.reload} className={`min-h-11 font-bold underline ${FOCUS}`}>
             Try again
           </button>
         </p>
       );
     }
     return (
-      <p className="text-[12.5px] text-[var(--ink-2)]" aria-busy={!hydrated}>
-        {hydrated ? 'The topics for this subject are not ready yet.' : 'Loading topics...'}
+      <p className="text-[12.5px] text-[var(--ink-2)]" aria-busy={!source.trees}>
+        {source.trees ? 'The topics for this subject are not ready yet.' : 'Loading topics...'}
       </p>
     );
   }
 
-  const groups = [
-    ...tree.branches.map((b) => ({ id: b.id, name: b.name, nodes: tree.nodes.filter((n) => n.branchId === b.id) })),
-    { id: 'none', name: 'Other topics', nodes: tree.nodes.filter((n) => !n.branchId || !tree.branches.some((b) => b.id === n.branchId)) },
-  ].filter((g) => g.nodes.length > 0);
-
-  if (groups.length === 0) return <p className="text-[12.5px] text-[var(--ink-2)]">No topics yet.</p>;
-  const byTier = (a: SkillNodeSummary, b: SkillNodeSummary) => a.tier - b.tier;
+  const units = groupTopics(tree);
+  if (units.length === 0) return <p className="text-[12.5px] text-[var(--ink-2)]">No topics yet.</p>;
 
   return (
     <div className="flex flex-col gap-3">
-      {groups.map((g) => (
-        <div key={g.id}>
-          <h4 className="text-[12px] font-bold uppercase tracking-wide text-[var(--ink-2)]">{g.name}</h4>
+      {units.map((u) => (
+        <div key={u.id}>
+          <h4 className="text-[12px] font-bold uppercase tracking-wide text-[var(--ink-2)]">{u.name}</h4>
           <ul className="mt-1 flex flex-col gap-1">
-            {[...g.nodes].sort(byTier).map((n) => (
-              <li key={n.id} className="flex items-start gap-2 text-[13px] text-[var(--ink)]">
+            {u.nodes.map((n) => (
+              <li key={n.id} className="flex flex-wrap items-center gap-x-2 text-[13px] text-[var(--ink)]">
+                <span className="min-w-0 flex-1 break-words">{n.name}</span>
                 {n.cleared ? (
-                  <Check size={14} strokeWidth={3} className="mt-0.5 shrink-0" aria-label="Cleared" />
+                  <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--ink-2)]">
+                    <Check size={12} strokeWidth={3} aria-hidden /> Cleared
+                  </span>
+                ) : n.state === 'locked' ? (
+                  <span className="text-[12px] text-[var(--ink-3)]">Locked</span>
                 ) : (
-                  <Circle size={14} className="mt-0.5 shrink-0 text-[var(--ink-3)]" aria-label="Not cleared yet" />
+                  <Link
+                    href={`${ROUTES.PROVE_TEST}/${encodeURIComponent(n.id)}`}
+                    aria-label={`Test ${n.name}`}
+                    className={`inline-flex min-h-11 items-center text-[12px] font-bold underline ${FOCUS}`}
+                  >
+                    Test
+                  </Link>
                 )}
-                <span className="min-w-0 break-words">{n.name}</span>
               </li>
             ))}
           </ul>

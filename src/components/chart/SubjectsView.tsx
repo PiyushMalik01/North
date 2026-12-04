@@ -7,13 +7,18 @@ import { ZoneTabs } from '@/components/app/ZoneSubnav';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { EmptyState } from '@/components/app/ui/EmptyState';
 import { ROUTES } from '@/constants';
+import { useLoad } from '@/components/perch/api';
+import type { SkillTreeDTO } from '@/lib/skills/types';
 import { useSubjects } from '@/lib/subjects/client';
 import { FOLLOW_CAP, atCap, splitSubjects } from '@/lib/subjects/logic';
 import { SubjectPanel } from './SubjectPanel';
 
 /** /chart: the subjects a learner follows, with their topics, past papers and mocks. */
 export default function SubjectsView() {
-  const { subjects, followed, loading, error, reload, problem, setFollow, dismiss } = useSubjects();
+  const { refreshing, subjects, followed, loading, error, reload, problem, setFollow, dismiss } = useSubjects();
+
+  const trees = useLoad<{ trees: SkillTreeDTO[] }>('/api/skills/trees?kind=subject');
+  const topics = { trees: trees.data?.trees ?? null, failed: !!trees.error, reload: trees.reload };
 
   const header = (
     <>
@@ -49,11 +54,11 @@ export default function SubjectsView() {
   }
 
   const { mine, others } = splitSubjects(subjects, followed);
-  const blocked = atCap(followed.length) ? `You follow ${FOLLOW_CAP} subjects, the most allowed. Unfollow one to follow another.` : null;
+  const blocked = refreshing ? 'Updating your subjects...' : atCap(followed.length) ? `You follow ${FOLLOW_CAP} subjects, the most allowed. Unfollow one to follow another.` : null;
   const list = (items: typeof subjects, isFollowed: boolean) => (
-    <ul className="grid gap-3.5 sm:grid-cols-2">
+    <ul aria-busy={refreshing} className="grid gap-3.5 sm:grid-cols-2">
       {items.map((s) => (
-        <SubjectPanel key={s.slug} subject={s} followed={isFollowed} blocked={blocked} onFollow={setFollow} />
+        <SubjectPanel key={s.slug} subject={s} followed={isFollowed} blocked={blocked} onFollow={setFollow} topics={topics} />
       ))}
     </ul>
   );
@@ -62,7 +67,7 @@ export default function SubjectsView() {
     <Page>
       {header}
       {problem && (
-        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[18px] p-3 text-[13px] text-[var(--ink)]" style={{ background: 'var(--panel-2)' }} role="alert">
+        <div className="mb-4 flex flex-wrap items-center gap-3 rounded-[18px] bg-[var(--panel-2)] p-3 text-[13px] text-[var(--ink)]" role="alert">
           <span className="min-w-0 flex-1">{problem.message}</span>
           {problem.signIn && <Link href={ROUTES.LOGIN} className="min-h-11 content-center font-bold underline">Sign in</Link>}
           <button type="button" onClick={dismiss} className="min-h-11 px-2 font-bold underline">Dismiss</button>

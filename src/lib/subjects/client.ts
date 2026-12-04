@@ -26,6 +26,7 @@ export function useSubjects() {
   const { data, error, loading, reload } = useLoad<Reply>(URL);
   const [confirmed, setConfirmed] = useState<SubjectSummary[] | null>(null);
   const [intent, setIntent] = useState<string[] | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [problem, setProblem] = useState<SaveProblem | null>(null);
   const want = useRef<string[] | null>(null);
   const server = useRef<string[]>([]);
@@ -47,13 +48,18 @@ export function useSubjects() {
           server.current = res.subjects.filter((s) => s.followed).map((s) => s.slug);
           setConfirmed(res.subjects);
         } catch (e) {
+          // A newer intent is a full list that stands alone: send it, and roll back only if it fails too.
+          if (want.current !== sent) continue;
           want.current = null;
           setIntent(null);
           setProblem({ message: describe(e, 'save your subjects'), signIn: e instanceof PerchError && e.status === 401 });
           // A 404 means the list changed under us: show what the server has now.
           if (e instanceof PerchError && e.status === 404) {
-            setConfirmed(null);
-            reload();
+            setRefreshing(true);
+            await perchRequest<Reply>(URL)
+              .then((r) => setConfirmed(r.subjects))
+              .catch(() => undefined)
+              .finally(() => setRefreshing(false));
           }
           return;
         }
@@ -65,7 +71,7 @@ export function useSubjects() {
     } finally {
       sending.current = false;
     }
-  }, [reload]);
+  }, []);
 
   const setFollow = useCallback(
     (slug: string, follow: boolean) => {
@@ -80,5 +86,5 @@ export function useSubjects() {
     [drain]
   );
 
-  return { subjects, followed, loading, error, reload, problem, setFollow, dismiss: () => setProblem(null) };
+  return { refreshing, subjects, followed, loading, error, reload, problem, setFollow, dismiss: () => setProblem(null) };
 }
