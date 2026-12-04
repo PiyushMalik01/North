@@ -87,11 +87,15 @@ async function swipeAnswer(id: string, wrong = 0) {
 }
 
 describe('authored candidates', () => {
-  it('give nothing while the skill is locked, and cards once it is open', async () => {
+  // One test per tree: the primary tree slug is unique, so a test builds it once.
+  it('give nothing while the skill is locked', async () => {
     await learner(true);
     for (const kind of ['PREDICT', 'BUG_HUNT', 'PARSONS', 'WAIT_FOR_IT', 'SWIPE_SORT', 'EVENT_LOOP', 'BIG_O', 'REGEX']) {
       expect((await issue({ kind })).status, kind).toBe(409);
     }
+  });
+
+  it('give cards once the skill is open', async () => {
     await learner();
     for (const kind of ['PREDICT', 'BUG_HUNT', 'PARSONS', 'WAIT_FOR_IT', 'SWIPE_SORT', 'EVENT_LOOP', 'BIG_O', 'REGEX']) {
       expect((await issue({ kind })).status, kind).toBe(200);
