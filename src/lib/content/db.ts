@@ -73,6 +73,8 @@ export async function getAllContent(): Promise<{
       prisma.course.findMany({
         orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
         take: MAX_ROWS,
+        // Notes are read one course at a time by /api/content/courses/[id]/notes.
+        omit: { notes: true },
         include: {
           skills: { select: { skillId: true } },
           prerequisites: { select: { prereqId: true } },

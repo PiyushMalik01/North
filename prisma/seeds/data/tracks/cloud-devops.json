@@ -1,0 +1,3523 @@
+{
+ "tree": {
+  "slug": "cloud-devops",
+  "name": "Cloud and DevOps",
+  "description": "From the Linux shell to running containers on Kubernetes in AWS: the tools and habits that take your code from a laptop to a production system you can deploy, observe and secure.",
+  "category": "Cloud"
+ },
+ "branches": [
+  {
+   "name": "Foundations",
+   "description": "Shell, networks and Git. Everything else sits on these.",
+   "order": 0
+  },
+  {
+   "name": "Build and Ship",
+   "description": "Package code in containers and ship it with pipelines.",
+   "order": 1
+  },
+  {
+   "name": "Cloud Platform",
+   "description": "AWS core services, infrastructure as code, and access control.",
+   "order": 2
+  },
+  {
+   "name": "Run in Production",
+   "description": "Orchestrate, observe and keep services healthy.",
+   "order": 3
+  }
+ ],
+ "skills": [
+  {
+   "slug": "cloud-linux-shell",
+   "name": "Linux and the Shell",
+   "description": "Navigate a Linux server from the terminal: files, permissions, processes, pipes and small Bash scripts.",
+   "whyNow": "Every server, container and CI runner you will touch is Linux driven from a shell, so this is the floor the rest of the tree stands on.",
+   "branch": "Foundations",
+   "difficulty": "beginner",
+   "estimatedHours": 10,
+   "topics": [
+    "Filesystem and Paths",
+    "Permissions and Ownership",
+    "Pipes and Redirection",
+    "Processes and Signals",
+    "Bash Scripting",
+    "SSH",
+    "Text Tools (grep, sed, awk)"
+   ],
+   "prerequisites": [],
+   "lessons": [
+    {
+     "title": "Course overview and the shell",
+     "kind": "read",
+     "url": "https://missing.csail.mit.edu/2020/course-shell/",
+     "estimatedMinutes": 50,
+     "source": "MIT Missing Semester",
+     "id": "cloud-linux-shell-l1"
+    },
+    {
+     "title": "Shell tools and scripting",
+     "kind": "read",
+     "url": "https://missing.csail.mit.edu/2020/shell-tools/",
+     "estimatedMinutes": 50,
+     "source": "MIT Missing Semester",
+     "id": "cloud-linux-shell-l2"
+    },
+    {
+     "title": "Command-line environment: jobs, tmux, SSH",
+     "kind": "read",
+     "url": "https://missing.csail.mit.edu/2020/command-line/",
+     "estimatedMinutes": 50,
+     "source": "MIT Missing Semester",
+     "id": "cloud-linux-shell-l3"
+    },
+    {
+     "title": "Data wrangling with grep, sed and awk",
+     "kind": "read",
+     "url": "https://missing.csail.mit.edu/2020/data-wrangling/",
+     "estimatedMinutes": 45,
+     "source": "MIT Missing Semester",
+     "id": "cloud-linux-shell-l4"
+    },
+    {
+     "title": "Introduction to Linux full course",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=sWbUDq4S6Y8",
+     "estimatedMinutes": 120,
+     "source": "freeCodeCamp",
+     "id": "cloud-linux-shell-l5"
+    },
+    {
+     "title": "OverTheWire Bandit: shell practice game",
+     "kind": "doc",
+     "url": "https://overthewire.org/wargames/bandit/",
+     "estimatedMinutes": 120,
+     "source": "OverTheWire",
+     "id": "cloud-linux-shell-l6"
+    }
+   ],
+   "exercise": {
+    "title": "Write a log triage script",
+    "brief": "Write a Bash script that summarises an nginx-style access log and run it over SSH on a real or local Linux box.",
+    "bullets": [
+     "Print the top 10 client IPs and the count of 5xx responses using a single pipeline each.",
+     "Accept the log path as an argument and exit with a clear error if it does not exist.",
+     "Make the script executable with the right permissions and a proper shebang.",
+     "Run it on a remote machine over SSH using key-based login, not a password."
+    ]
+   }
+  },
+  {
+   "slug": "cloud-networking-basics",
+   "name": "Networking for the Cloud",
+   "description": "IP addresses, CIDR, ports, DNS, TLS and HTTP: what actually happens between a client and your server.",
+   "whyNow": "Most deploy failures are network failures in disguise (a closed port, a wrong DNS record, a subnet with no route), and cloud consoles assume you already speak this language.",
+   "branch": "Foundations",
+   "difficulty": "beginner",
+   "estimatedHours": 8,
+   "topics": [
+    "IP Addressing and CIDR",
+    "TCP vs UDP",
+    "Ports and Sockets",
+    "DNS Records",
+    "TLS and HTTPS",
+    "HTTP Request Lifecycle",
+    "Debugging with curl, dig, ss"
+   ],
+   "prerequisites": [
+    "cloud-linux-shell"
+   ],
+   "lessons": [
+    {
+     "title": "Overview of HTTP",
+     "kind": "doc",
+     "url": "https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Overview",
+     "estimatedMinutes": 20,
+     "source": "MDN",
+     "id": "cloud-networking-basics-l1"
+    },
+    {
+     "title": "What is a domain name?",
+     "kind": "doc",
+     "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Howto/Web_mechanics/What_is_a_domain_name",
+     "estimatedMinutes": 10,
+     "source": "MDN",
+     "id": "cloud-networking-basics-l2"
+    },
+    {
+     "title": "Transport Layer Security (TLS)",
+     "kind": "doc",
+     "url": "https://developer.mozilla.org/en-US/docs/Glossary/TLS",
+     "estimatedMinutes": 8,
+     "source": "MDN",
+     "id": "cloud-networking-basics-l3"
+    },
+    {
+     "title": "What is the network layer?",
+     "kind": "read",
+     "url": "https://www.cloudflare.com/learning/network-layer/what-is-the-network-layer/",
+     "estimatedMinutes": 10,
+     "source": "Cloudflare Learning Center",
+     "id": "cloud-networking-basics-l4"
+    },
+    {
+     "title": "Subnets and CIDR blocks in a VPC",
+     "kind": "doc",
+     "url": "https://docs.aws.amazon.com/vpc/latest/userguide/configure-subnets.html",
+     "estimatedMinutes": 20,
+     "source": "AWS Docs",
+     "id": "cloud-networking-basics-l5"
+    },
+    {
+     "title": "Computer networking course",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=qiQR5rTSshw",
+     "estimatedMinutes": 120,
+     "source": "freeCodeCamp",
+     "id": "cloud-networking-basics-l6"
+    }
+   ],
+   "exercise": {
+    "title": "Trace a request end to end",
+    "brief": "Pick a public site and document every network step from name lookup to response, using only command-line tools.",
+    "bullets": [
+     "Resolve the domain with `dig` and explain each record you see (A, AAAA, CNAME).",
+     "Use `curl -v` to show the TCP connect, TLS handshake and HTTP response headers.",
+     "Run a local server on port 8080 and prove with `ss -tlnp` which process is listening.",
+     "Write the /24 and /16 ranges your machine's private IP belongs to and how many addresses each holds."
+    ]
+   }
+  },
+  {
+   "slug": "cloud-git-workflows",
+   "name": "Git Workflows for Teams",
+   "description": "Git's snapshot model, branching, merging, rebasing and the pull request flow that every team and every pipeline is built on.",
+   "whyNow": "CI/CD, infrastructure as code and GitOps all start from a commit, so you need to branch, review and recover from mistakes without fear.",
+   "branch": "Foundations",
+   "difficulty": "beginner",
+   "estimatedHours": 8,
+   "topics": [
+    "Commits, Trees and Refs",
+    "Branching",
+    "Merge vs Rebase",
+    "Resolving Conflicts",
+    "Pull Requests and Review",
+    "Undoing Changes",
+    "Trunk-Based Development"
+   ],
+   "prerequisites": [
+    "cloud-linux-shell"
+   ],
+   "lessons": [
+    {
+     "title": "Version control (Git) data model",
+     "kind": "read",
+     "url": "https://missing.csail.mit.edu/2020/version-control/",
+     "estimatedMinutes": 60,
+     "source": "MIT Missing Semester",
+     "id": "cloud-git-workflows-l1"
+    },
+    {
+     "title": "Pro Git: basic branching and merging",
+     "kind": "doc",
+     "url": "https://git-scm.com/book/en/v2/Git-Branching-Basic-Branching-and-Merging",
+     "estimatedMinutes": 30,
+     "source": "Pro Git",
+     "id": "cloud-git-workflows-l2"
+    },
+    {
+     "title": "Pro Git: rebasing",
+     "kind": "doc",
+     "url": "https://git-scm.com/book/en/v2/Git-Branching-Rebasing",
+     "estimatedMinutes": 25,
+     "source": "Pro Git",
+     "id": "cloud-git-workflows-l3"
+    },
+    {
+     "title": "Introduction to Git and GitHub",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=vR-y_2zWrIE",
+     "estimatedMinutes": 20,
+     "source": "freeCodeCamp",
+     "id": "cloud-git-workflows-l4"
+    },
+    {
+     "title": "Pull requests on GitHub",
+     "kind": "doc",
+     "url": "https://docs.github.com/en/pull-requests/reference/pull-requests",
+     "estimatedMinutes": 15,
+     "source": "GitHub Docs",
+     "id": "cloud-git-workflows-l5"
+    },
+    {
+     "title": "Learn Git Branching (interactive)",
+     "kind": "doc",
+     "url": "https://learngitbranching.js.org/",
+     "estimatedMinutes": 90,
+     "source": "learngitbranching.js.org",
+     "id": "cloud-git-workflows-l6"
+    }
+   ],
+   "exercise": {
+    "title": "Run a two-person PR workflow",
+    "brief": "With a classmate (or two clones of one repo), simulate a small team shipping features through pull requests.",
+    "bullets": [
+     "Protect main so changes land only through reviewed pull requests.",
+     "Create two branches that edit the same lines and resolve the conflict by hand.",
+     "Rebase one feature branch onto the latest main and explain the new history.",
+     "Undo a bad commit already on main with `git revert`, not by rewriting history."
+    ]
+   }
+  },
+  {
+   "slug": "cloud-docker",
+   "name": "Containers with Docker",
+   "description": "Package an app and its dependencies into a small, reproducible image, and run multi-service setups locally with Compose.",
+   "whyNow": "Containers are the unit that CI builds, Kubernetes runs and every cloud accepts, so 'works on my machine' stops being an excuse.",
+   "branch": "Build and Ship",
+   "difficulty": "intermediate",
+   "estimatedHours": 10,
+   "topics": [
+    "Images vs Containers",
+    "Dockerfile Instructions",
+    "Layer Caching",
+    "Multi-Stage Builds",
+    "Volumes and Bind Mounts",
+    "Container Networking and Ports",
+    "Docker Compose",
+    "Registries and Tags"
+   ],
+   "prerequisites": [
+    "cloud-linux-shell",
+    "cloud-networking-basics"
+   ],
+   "lessons": [
+    {
+     "title": "What is a container?",
+     "kind": "doc",
+     "url": "https://docs.docker.com/learn/content/what-is-a-container/",
+     "estimatedMinutes": 10,
+     "source": "Docker Docs",
+     "id": "cloud-docker-l1"
+    },
+    {
+     "title": "What is Docker? Container concept explained",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=jPdIRX6q4jA",
+     "estimatedMinutes": 20,
+     "source": "TechWorld with Nana",
+     "id": "cloud-docker-l2"
+    },
+    {
+     "title": "Dockerfile reference",
+     "kind": "doc",
+     "url": "https://docs.docker.com/reference/dockerfile/",
+     "estimatedMinutes": 40,
+     "source": "Docker Docs",
+     "id": "cloud-docker-l3"
+    },
+    {
+     "title": "Multi-stage builds",
+     "kind": "doc",
+     "url": "https://docs.docker.com/build/building/multi-stage/",
+     "estimatedMinutes": 15,
+     "source": "Docker Docs",
+     "id": "cloud-docker-l4"
+    },
+    {
+     "title": "Building best practices",
+     "kind": "doc",
+     "url": "https://docs.docker.com/build/building/best-practices/",
+     "estimatedMinutes": 30,
+     "source": "Docker Docs",
+     "id": "cloud-docker-l5"
+    },
+    {
+     "title": "Docker Compose in practice",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=MVIcrmeV_6c",
+     "estimatedMinutes": 20,
+     "source": "TechWorld with Nana",
+     "id": "cloud-docker-l6"
+    }
+   ],
+   "exercise": {
+    "title": "Containerise a web app and its database",
+    "brief": "Take any small web API you have written and run it, with Postgres, using only `docker compose up`.",
+    "bullets": [
+     "Write a multi-stage Dockerfile whose final image runs as a non-root user and is under 200 MB.",
+     "Order instructions so a code-only change rebuilds in seconds thanks to layer caching.",
+     "Add a compose.yaml with the app, Postgres on a named volume, and a healthcheck.",
+     "Pass configuration through environment variables, with no secrets baked into the image.",
+     "Push the image to a registry with a version tag, not only `latest`."
+    ]
+   }
+  },
+  {
+   "slug": "cloud-ci-cd",
+   "name": "CI/CD with GitHub Actions",
+   "description": "Automate testing, image builds and deploys on every push with GitHub Actions workflows, caching, secrets and environments.",
+   "whyNow": "Once your app is in a container, a pipeline is what turns a merged pull request into a tested, deployed release without anyone running commands by hand.",
+   "branch": "Build and Ship",
+   "difficulty": "intermediate",
+   "estimatedHours": 10,
+   "topics": [
+    "Workflows, Jobs and Steps",
+    "Triggers and Events",
+    "Runners",
+    "Matrix Builds",
+    "Dependency Caching",
+    "Secrets and Variables",
+    "Environments and Approvals",
+    "Building and Pushing Images"
+   ],
+   "prerequisites": [
+    "cloud-git-workflows",
+    "cloud-docker"
+   ],
+   "lessons": [
+    {
+     "title": "Understanding GitHub Actions",
+     "kind": "doc",
+     "url": "https://docs.github.com/en/actions/get-started/understand-github-actions",
+     "estimatedMinutes": 15,
+     "source": "GitHub Docs",
+     "id": "cloud-ci-cd-l1"
+    },
+    {
+     "title": "Workflow syntax for GitHub Actions",
+     "kind": "doc",
+     "url": "https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax",
+     "estimatedMinutes": 40,
+     "source": "GitHub Docs",
+     "id": "cloud-ci-cd-l2"
+    },
+    {
+     "title": "Using secrets in GitHub Actions",
+     "kind": "doc",
+     "url": "https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets",
+     "estimatedMinutes": 15,
+     "source": "GitHub Docs",
+     "id": "cloud-ci-cd-l3"
+    },
+    {
+     "title": "Dependency caching",
+     "kind": "doc",
+     "url": "https://docs.github.com/en/actions/concepts/workflows-and-actions/dependency-caching",
+     "estimatedMinutes": 15,
+     "source": "GitHub Docs",
+     "id": "cloud-ci-cd-l4"
+    },
+    {
+     "title": "Deployment environments",
+     "kind": "doc",
+     "url": "https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments",
+     "estimatedMinutes": 15,
+     "source": "GitHub Docs",
+     "id": "cloud-ci-cd-l5"
+    },
+    {
+     "title": "GitHub Actions full course",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=Tz7FsunBbfQ",
+     "estimatedMinutes": 120,
+     "source": "freeCodeCamp",
+     "id": "cloud-ci-cd-l6"
+    }
+   ],
+   "exercise": {
+    "title": "Build a pipeline from PR to deploy",
+    "brief": "Add a GitHub Actions pipeline to your containerised app that tests every pull request and ships main automatically.",
+    "bullets": [
+     "Run lint and tests on every pull request, across two runtime versions with a matrix.",
+     "Cache dependencies so a warm run is clearly faster than a cold one.",
+     "On merge to main, build the Docker image and push it to GHCR tagged with the commit SHA.",
+     "Gate the production deploy job behind a GitHub environment with a required reviewer.",
+     "Use secrets for credentials and set `permissions:` to the minimum the jobs need."
+    ]
+   }
+  },
+  {
+   "slug": "cloud-aws-core",
+   "name": "AWS Core Services",
+   "description": "The handful of AWS services that most systems are built from: regions and AZs, EC2, S3, VPC, security groups and Lambda, plus how they are billed.",
+   "whyNow": "AWS is the most common cloud in Indian job descriptions, and knowing its core building blocks lets you read any architecture diagram and deploy something real on the free tier.",
+   "branch": "Cloud Platform",
+   "difficulty": "intermediate",
+   "estimatedHours": 12,
+   "topics": [
+    "Regions and Availability Zones",
+    "Shared Responsibility Model",
+    "EC2 and Instance Types",
+    "S3 Buckets and Storage Classes",
+    "VPC, Subnets and Route Tables",
+    "Security Groups",
+    "Lambda and Serverless",
+    "Billing, Budgets and the Free Tier"
+   ],
+   "prerequisites": [
+    "cloud-networking-basics"
+   ],
+   "lessons": [
+    {
+     "title": "Overview of Amazon Web Services",
+     "kind": "doc",
+     "url": "https://docs.aws.amazon.com/whitepapers/latest/aws-overview/introduction.html",
+     "estimatedMinutes": 30,
+     "source": "AWS Whitepapers",
+     "id": "cloud-aws-core-l1"
+    },
+    {
+     "title": "Regions and zones",
+     "kind": "doc",
+     "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-regions-availability-zones.html",
+     "estimatedMinutes": 15,
+     "source": "AWS Docs",
+     "id": "cloud-aws-core-l2"
+    },
+    {
+     "title": "What is Amazon EC2?",
+     "kind": "doc",
+     "url": "https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/concepts.html",
+     "estimatedMinutes": 15,
+     "source": "AWS Docs",
+     "id": "cloud-aws-core-l3"
+    },
+    {
+     "title": "What is Amazon S3?",
+     "kind": "doc",
+     "url": "https://docs.aws.amazon.com/AmazonS3/latest/userguide/Welcome.html",
+     "estimatedMinutes": 20,
+     "source": "AWS Docs",
+     "id": "cloud-aws-core-l4"
+    },
+    {
+     "title": "What is Amazon VPC?",
+     "kind": "doc",
+     "url": "https://docs.aws.amazon.com/vpc/latest/userguide/what-is-amazon-vpc.html",
+     "estimatedMinutes": 15,
+     "source": "AWS Docs",
+     "id": "cloud-aws-core-l5"
+    },
+    {
+     "title": "AWS Cloud Practitioner (CLF-C02) full course",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=NhDYbskXRgc",
+     "estimatedMinutes": 240,
+     "source": "freeCodeCamp",
+     "id": "cloud-aws-core-l6"
+    }
+   ],
+   "exercise": {
+    "title": "Deploy a two-tier app on the free tier",
+    "brief": "Put your containerised app on AWS by hand, so you understand every piece before automating it.",
+    "bullets": [
+     "Set up a billing budget alert before creating any resource.",
+     "Create a VPC with one public and one private subnet across two AZs.",
+     "Run the app on an EC2 instance in the public subnet, reachable only on ports 80/443.",
+     "Store uploaded files in a private S3 bucket and serve them through presigned URLs.",
+     "Draw the architecture and tear everything down afterwards, confirming the bill is zero."
+    ]
+   }
+  },
+  {
+   "slug": "cloud-iac-terraform",
+   "name": "Infrastructure as Code with Terraform",
+   "description": "Describe cloud infrastructure in versioned HCL files, review changes with plan, and manage state and modules safely.",
+   "whyNow": "Clicking through the console does not scale or survive a teammate leaving; code-defined infrastructure is reviewable, repeatable and expected in every DevOps role.",
+   "branch": "Cloud Platform",
+   "difficulty": "intermediate",
+   "estimatedHours": 12,
+   "topics": [
+    "Providers and Resources",
+    "Variables and Outputs",
+    "Plan and Apply Workflow",
+    "State and Remote Backends",
+    "State Locking",
+    "Modules",
+    "Data Sources",
+    "Drift and Import"
+   ],
+   "prerequisites": [
+    "cloud-aws-core",
+    "cloud-git-workflows"
+   ],
+   "lessons": [
+    {
+     "title": "What is Terraform",
+     "kind": "doc",
+     "url": "https://developer.hashicorp.com/terraform/intro",
+     "estimatedMinutes": 15,
+     "source": "HashiCorp Developer",
+     "id": "cloud-iac-terraform-l1"
+    },
+    {
+     "title": "Get started with Terraform on AWS",
+     "kind": "doc",
+     "url": "https://developer.hashicorp.com/terraform/tutorials/aws-get-started",
+     "estimatedMinutes": 90,
+     "source": "HashiCorp Developer",
+     "id": "cloud-iac-terraform-l2"
+    },
+    {
+     "title": "State",
+     "kind": "doc",
+     "url": "https://developer.hashicorp.com/terraform/language/state",
+     "estimatedMinutes": 20,
+     "source": "HashiCorp Developer",
+     "id": "cloud-iac-terraform-l3"
+    },
+    {
+     "title": "Modules overview",
+     "kind": "doc",
+     "url": "https://developer.hashicorp.com/terraform/language/modules",
+     "estimatedMinutes": 15,
+     "source": "HashiCorp Developer",
+     "id": "cloud-iac-terraform-l4"
+    },
+    {
+     "title": "terraform plan command reference",
+     "kind": "doc",
+     "url": "https://developer.hashicorp.com/terraform/cli/commands/plan",
+     "estimatedMinutes": 15,
+     "source": "HashiCorp Developer",
+     "id": "cloud-iac-terraform-l5"
+    },
+    {
+     "title": "Terraform course: automate your AWS infrastructure",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=SLB_c_ayRMo",
+     "estimatedMinutes": 150,
+     "source": "freeCodeCamp",
+     "id": "cloud-iac-terraform-l6"
+    }
+   ],
+   "exercise": {
+    "title": "Rebuild your AWS setup as code",
+    "brief": "Recreate the VPC, EC2 and S3 setup from the AWS skill entirely in Terraform, then destroy and recreate it in one command.",
+    "bullets": [
+     "Store state in a remote backend (for example S3) with locking enabled, not on your laptop.",
+     "Extract the network into a reusable module with inputs and outputs.",
+     "Use variables for region and instance size, with no hard-coded secrets in .tf files.",
+     "Run `terraform plan` in a pull request and paste the plan into the PR description.",
+     "Prove reproducibility: `terraform destroy`, then `apply` again with no manual steps."
+    ]
+   }
+  },
+  {
+   "slug": "cloud-security-iam",
+   "name": "Cloud Security and IAM",
+   "description": "Control who and what can touch your cloud: IAM users, roles and policies, least privilege, secrets management and keyless CI credentials.",
+   "whyNow": "Most real cloud breaches come from leaked keys and over-broad permissions, not clever exploits, so you need these habits before you hold production access.",
+   "branch": "Cloud Platform",
+   "difficulty": "intermediate",
+   "estimatedHours": 9,
+   "topics": [
+    "IAM Users, Groups and Roles",
+    "Policy Documents and Evaluation",
+    "Least Privilege",
+    "MFA and Root Account Hygiene",
+    "Temporary Credentials and STS",
+    "Secrets Management",
+    "OIDC for CI/CD"
+   ],
+   "prerequisites": [
+    "cloud-aws-core",
+    "cloud-ci-cd"
+   ],
+   "lessons": [
+    {
+     "title": "What is IAM?",
+     "kind": "doc",
+     "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction.html",
+     "estimatedMinutes": 15,
+     "source": "AWS Docs",
+     "id": "cloud-security-iam-l1"
+    },
+    {
+     "title": "Policies and permissions in IAM",
+     "kind": "doc",
+     "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html",
+     "estimatedMinutes": 25,
+     "source": "AWS Docs",
+     "id": "cloud-security-iam-l2"
+    },
+    {
+     "title": "IAM roles",
+     "kind": "doc",
+     "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/id_roles.html",
+     "estimatedMinutes": 20,
+     "source": "AWS Docs",
+     "id": "cloud-security-iam-l3"
+    },
+    {
+     "title": "Security best practices in IAM",
+     "kind": "doc",
+     "url": "https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html",
+     "estimatedMinutes": 20,
+     "source": "AWS Docs",
+     "id": "cloud-security-iam-l4"
+    },
+    {
+     "title": "OpenID Connect in GitHub Actions",
+     "kind": "doc",
+     "url": "https://docs.github.com/en/actions/concepts/security/openid-connect",
+     "estimatedMinutes": 15,
+     "source": "GitHub Docs",
+     "id": "cloud-security-iam-l5"
+    },
+    {
+     "title": "Secrets Management Cheat Sheet",
+     "kind": "read",
+     "url": "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html",
+     "estimatedMinutes": 25,
+     "source": "OWASP",
+     "id": "cloud-security-iam-l6"
+    }
+   ],
+   "exercise": {
+    "title": "Lock down your AWS account and pipeline",
+    "brief": "Harden the account and pipeline you built earlier so no long-lived key exists anywhere.",
+    "bullets": [
+     "Enable MFA on the root user, stop using it, and work through an admin identity instead.",
+     "Write a least-privilege policy that lets the app read and write only its own S3 bucket prefix.",
+     "Give the EC2 instance an IAM role instead of access keys in environment files.",
+     "Replace stored AWS keys in GitHub Actions with OIDC and a role trusted only for your repo's main branch.",
+     "Move app secrets into a secrets manager and show how the app reads them at startup."
+    ]
+   }
+  },
+  {
+   "slug": "cloud-kubernetes",
+   "name": "Kubernetes Fundamentals",
+   "description": "Run containers at scale with Kubernetes: pods, deployments, services, config, probes and rolling updates, driven declaratively with kubectl.",
+   "whyNow": "Kubernetes is the default platform for running many containers in production, and once you can ship an image through CI you need somewhere self-healing to run it.",
+   "branch": "Run in Production",
+   "difficulty": "advanced",
+   "estimatedHours": 16,
+   "topics": [
+    "Cluster Architecture",
+    "Pods",
+    "Deployments and ReplicaSets",
+    "Services and Ingress",
+    "ConfigMaps and Secrets",
+    "Liveness and Readiness Probes",
+    "Rolling Updates and Rollbacks",
+    "Resource Requests and Limits"
+   ],
+   "prerequisites": [
+    "cloud-docker",
+    "cloud-networking-basics"
+   ],
+   "lessons": [
+    {
+     "title": "Kubernetes overview",
+     "kind": "doc",
+     "url": "https://kubernetes.io/docs/concepts/overview/",
+     "estimatedMinutes": 15,
+     "source": "kubernetes.io",
+     "id": "cloud-kubernetes-l1"
+    },
+    {
+     "title": "Learn Kubernetes Basics (interactive tutorial)",
+     "kind": "doc",
+     "url": "https://kubernetes.io/docs/tutorials/kubernetes-basics/",
+     "estimatedMinutes": 90,
+     "source": "kubernetes.io",
+     "id": "cloud-kubernetes-l2"
+    },
+    {
+     "title": "Deployments",
+     "kind": "doc",
+     "url": "https://kubernetes.io/docs/concepts/workloads/controllers/deployment/",
+     "estimatedMinutes": 30,
+     "source": "kubernetes.io",
+     "id": "cloud-kubernetes-l3"
+    },
+    {
+     "title": "Service",
+     "kind": "doc",
+     "url": "https://kubernetes.io/docs/concepts/services-networking/service/",
+     "estimatedMinutes": 30,
+     "source": "kubernetes.io",
+     "id": "cloud-kubernetes-l4"
+    },
+    {
+     "title": "Configure liveness, readiness and startup probes",
+     "kind": "doc",
+     "url": "https://kubernetes.io/docs/tasks/configure-pod-container/configure-liveness-readiness-startup-probes/",
+     "estimatedMinutes": 25,
+     "source": "kubernetes.io",
+     "id": "cloud-kubernetes-l5"
+    },
+    {
+     "title": "Kubernetes full course for beginners",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=X48VuDVv0do",
+     "estimatedMinutes": 240,
+     "source": "TechWorld with Nana",
+     "id": "cloud-kubernetes-l6"
+    }
+   ],
+   "exercise": {
+    "title": "Deploy your app to a local cluster",
+    "brief": "Run your containerised app and its database on a local cluster (kind, minikube or k3d) using only YAML manifests.",
+    "bullets": [
+     "Write a Deployment with 3 replicas, resource requests and limits, and readiness and liveness probes.",
+     "Expose it with a Service and reach it from your browser through port-forward or an Ingress.",
+     "Move configuration into a ConfigMap and the database password into a Secret.",
+     "Ship a new image version, watch the rolling update, then roll back with `kubectl rollout undo`."
+    ]
+   }
+  },
+  {
+   "slug": "cloud-observability",
+   "name": "Observability and Reliability",
+   "description": "Know what your system is doing in production through metrics, logs and traces, and set SLOs and alerts that wake people only when users are hurting.",
+   "whyNow": "After you deploy to a cluster, the next question is always 'is it working?', and answering it from dashboards and alerts instead of user complaints is what makes a service production-grade.",
+   "branch": "Run in Production",
+   "difficulty": "advanced",
+   "estimatedHours": 10,
+   "topics": [
+    "Metrics, Logs and Traces",
+    "Prometheus Metric Types",
+    "PromQL Basics",
+    "The Four Golden Signals",
+    "SLIs, SLOs and Error Budgets",
+    "Alerting on Symptoms",
+    "Grafana Dashboards",
+    "OpenTelemetry"
+   ],
+   "prerequisites": [
+    "cloud-kubernetes",
+    "cloud-ci-cd"
+   ],
+   "lessons": [
+    {
+     "title": "Observability primer",
+     "kind": "doc",
+     "url": "https://opentelemetry.io/docs/concepts/observability-primer/",
+     "estimatedMinutes": 15,
+     "source": "OpenTelemetry",
+     "id": "cloud-observability-l1"
+    },
+    {
+     "title": "Prometheus overview",
+     "kind": "doc",
+     "url": "https://prometheus.io/docs/introduction/overview/",
+     "estimatedMinutes": 15,
+     "source": "prometheus.io",
+     "id": "cloud-observability-l2"
+    },
+    {
+     "title": "Metric types",
+     "kind": "doc",
+     "url": "https://prometheus.io/docs/concepts/metric_types/",
+     "estimatedMinutes": 15,
+     "source": "prometheus.io",
+     "id": "cloud-observability-l3"
+    },
+    {
+     "title": "Querying basics (PromQL)",
+     "kind": "doc",
+     "url": "https://prometheus.io/docs/prometheus/latest/querying/basics/",
+     "estimatedMinutes": 30,
+     "source": "prometheus.io",
+     "id": "cloud-observability-l4"
+    },
+    {
+     "title": "Monitoring distributed systems",
+     "kind": "read",
+     "url": "https://sre.google/sre-book/monitoring-distributed-systems/",
+     "estimatedMinutes": 40,
+     "source": "Google SRE Book",
+     "id": "cloud-observability-l5"
+    },
+    {
+     "title": "Service level objectives",
+     "kind": "read",
+     "url": "https://sre.google/sre-book/service-level-objectives/",
+     "estimatedMinutes": 35,
+     "source": "Google SRE Book",
+     "id": "cloud-observability-l6"
+    }
+   ],
+   "exercise": {
+    "title": "Instrument and alert on your service",
+    "brief": "Add metrics, structured logs and one SLO-based alert to the app you deployed on Kubernetes.",
+    "bullets": [
+     "Expose a /metrics endpoint with a request counter and a latency histogram labelled by route and status.",
+     "Scrape it with Prometheus and build a Grafana dashboard for rate, errors and p95 latency.",
+     "Write structured JSON logs that include a request ID you can search for.",
+     "Define an availability SLO and an alert on error-budget burn, then trigger it with a fault and record what you saw."
+    ]
+   }
+  }
+ ],
+ "questions": [
+  {
+   "skill": "cloud-linux-shell",
+   "choice": [
+    {
+     "key": "cloud-linux-shell:q01",
+     "kind": "QUIZ",
+     "prompt": "A script runs `cd /data && rm -rf tmp/*`. Why is `&&` safer here than `;`?",
+     "options": [
+      "`&&` runs both commands in parallel, so the delete finishes faster",
+      "rm only runs if cd succeeded, so it never deletes from the wrong folder",
+      "`;` would run rm first and cd second, which reverses the order",
+      "`&&` asks for confirmation before rm deletes any files at all"
+     ],
+     "answer": 1,
+     "explanation": "`&&` runs the next command only if the previous one exited with status 0."
+    },
+    {
+     "key": "cloud-linux-shell:q02",
+     "kind": "QUIZ",
+     "prompt": "A file shows `-rwxr-x---` and is owned by user deploy, group web. What can a user in group web do?",
+     "options": [
+      "Read, write and execute it like the owner",
+      "Only read it, because execute needs ownership",
+      "Nothing, because the last three bits are empty",
+      "Read and execute it, but not modify it"
+     ],
+     "answer": 3,
+     "explanation": "The middle triplet `r-x` applies to the group: read and execute, no write."
+    },
+    {
+     "key": "cloud-linux-shell:q03",
+     "kind": "QUIZ",
+     "prompt": "You run `ps aux | grep node | wc -l` and get 3, but only two node processes run. Why?",
+     "options": [
+      "The grep process itself contains the word node and is counted",
+      "wc -l always adds one line for the header row it prints",
+      "ps prints each process twice when piped into grep",
+      "The shell spawns a hidden node helper for every pipeline"
+     ],
+     "answer": 0,
+     "explanation": "The `grep node` command line matches its own pattern, a classic off-by-one."
+    },
+    {
+     "key": "cloud-linux-shell:q04",
+     "kind": "QUIZ",
+     "prompt": "What does `command > out.log 2>&1` do?",
+     "options": [
+      "Sends stdout to out.log and stderr to a file named 1",
+      "Sends only stderr to out.log and drops stdout",
+      "Sends both stdout and stderr into out.log",
+      "Appends stdout to out.log and prints stderr twice"
+     ],
+     "answer": 2,
+     "explanation": "`2>&1` points file descriptor 2 at wherever descriptor 1 currently goes, which is out.log."
+    },
+    {
+     "key": "cloud-linux-shell:q05",
+     "kind": "QUIZ",
+     "prompt": "A long-running process ignores `kill 4242`. What is the most reasonable next step?",
+     "options": [
+      "Run `kill 4242` again, because signals queue and add up",
+      "Reboot the machine, because a stuck process cannot be stopped",
+      "Send SIGKILL with `kill -9 4242`, accepting it cannot clean up",
+      "Delete the program binary so the process loses its code"
+     ],
+     "answer": 2,
+     "explanation": "Plain kill sends SIGTERM, which a process may handle or ignore; SIGKILL cannot be caught."
+    },
+    {
+     "key": "cloud-linux-shell:q06",
+     "kind": "QUIZ",
+     "prompt": "In a Bash script, why quote variables as `\"$file\"` instead of `$file`?",
+     "options": [
+      "Unquoted values with spaces split into several arguments",
+      "Quotes make Bash treat the variable as a number",
+      "Unquoted variables are not expanded at all in scripts",
+      "Quotes make the variable read-only for the rest of the script"
+     ],
+     "answer": 0,
+     "explanation": "Unquoted expansions undergo word splitting and globbing, which breaks filenames with spaces."
+    },
+    {
+     "key": "cloud-linux-shell:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which command shows your current directory?",
+     "options": [
+      "cwd",
+      "dir",
+      "whereami",
+      "pwd"
+     ],
+     "answer": 3,
+     "explanation": "pwd prints the working directory."
+    },
+    {
+     "key": "cloud-linux-shell:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `chmod 600 key.pem` give the owner?",
+     "options": [
+      "Read and execute only",
+      "Read and write only",
+      "Read, write and execute",
+      "Write and execute only"
+     ],
+     "answer": 1,
+     "explanation": "6 is 4+2, read plus write, and the group and others get nothing."
+    },
+    {
+     "key": "cloud-linux-shell:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which signal does Ctrl+C send?",
+     "options": [
+      "SIGINT",
+      "SIGKILL",
+      "SIGHUP",
+      "SIGSTOP"
+     ],
+     "answer": 0,
+     "explanation": "Ctrl+C sends SIGINT, the interrupt signal."
+    },
+    {
+     "key": "cloud-linux-shell:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which operator appends output to a file?",
+     "options": [
+      ">",
+      ">>",
+      "|",
+      "<<"
+     ],
+     "answer": 1,
+     "explanation": "`>>` appends while `>` truncates."
+    },
+    {
+     "key": "cloud-linux-shell:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is the default SSH port?",
+     "options": [
+      "21",
+      "80",
+      "22",
+      "443"
+     ],
+     "answer": 2,
+     "explanation": "SSH listens on TCP port 22 by default."
+    },
+    {
+     "key": "cloud-linux-shell:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which command searches file contents for a pattern?",
+     "options": [
+      "find",
+      "locate",
+      "which",
+      "grep"
+     ],
+     "answer": 3,
+     "explanation": "grep matches lines by pattern; find matches file names and attributes."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "cloud-linux-shell:r01",
+     "prompt": "A teammate's deploy script starts with `#!/bin/bash` and runs ten commands. Yesterday one command failed halfway, the script kept going, and it published a broken build. Explain what went wrong and how you would make the script fail safely.",
+     "rubric": [
+      "Explains that Bash continues after a failing command by default.",
+      "Proposes `set -euo pipefail` (or equivalent) and explains at least two of its parts.",
+      "Mentions checking exit codes or using `&&` for dependent steps.",
+      "Mentions quoting variables or validating inputs before destructive steps."
+     ]
+    },
+    {
+     "key": "cloud-linux-shell:r02",
+     "prompt": "You SSH into a Linux server where the disk is 100% full and the app has stopped writing logs. Walk through the commands you would use to find what is using the space and how you would free it safely.",
+     "rubric": [
+      "Uses `df -h` to confirm which filesystem is full.",
+      "Uses `du` (for example `du -sh /* | sort -h`) to drill down to the large directories.",
+      "Considers deleted-but-open files (for example via `lsof`) or log rotation.",
+      "Frees space safely, such as truncating or rotating logs rather than deleting files the app holds open."
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "cloud-networking-basics",
+   "choice": [
+    {
+     "key": "cloud-networking-basics:q01",
+     "kind": "QUIZ",
+     "prompt": "How many IPv4 addresses does the block 10.0.4.0/22 contain?",
+     "options": [
+      "256",
+      "512",
+      "1024",
+      "4096"
+     ],
+     "answer": 2,
+     "explanation": "A /22 leaves 32-22 = 10 host bits, and 2^10 = 1024."
+    },
+    {
+     "key": "cloud-networking-basics:q02",
+     "kind": "QUIZ",
+     "prompt": "Your app works with `curl localhost:3000` on the server but not from your laptop. Which is the most likely cause?",
+     "options": [
+      "The app is bound to 127.0.0.1 instead of 0.0.0.0",
+      "The laptop's DNS cache holds an old MX record",
+      "HTTP only works on port 80 across a network",
+      "The server needs a TLS certificate for curl to connect"
+     ],
+     "answer": 0,
+     "explanation": "A process listening only on the loopback address cannot receive traffic from other machines."
+    },
+    {
+     "key": "cloud-networking-basics:q03",
+     "kind": "QUIZ",
+     "prompt": "You changed a DNS A record an hour ago, but some users still reach the old server. Why?",
+     "options": [
+      "DNS changes need a server reboot to take effect",
+      "Resolvers cache the old answer until its TTL expires",
+      "A records only update once every 24 hours globally",
+      "Browsers ignore DNS and remember the IP forever"
+     ],
+     "answer": 1,
+     "explanation": "Recursive resolvers keep cached records for the TTL set on the record."
+    },
+    {
+     "key": "cloud-networking-basics:q04",
+     "kind": "QUIZ",
+     "prompt": "Why does video calling commonly use UDP rather than TCP?",
+     "options": [
+      "UDP encrypts packets by default and TCP does not",
+      "UDP guarantees in-order delivery with less overhead",
+      "TCP cannot carry audio or video data at all",
+      "A late packet is useless, so retransmission only adds delay"
+     ],
+     "answer": 3,
+     "explanation": "UDP skips retransmission and ordering, which suits real-time media."
+    },
+    {
+     "key": "cloud-networking-basics:q05",
+     "kind": "QUIZ",
+     "prompt": "During a TLS handshake, what lets the browser trust the server's certificate?",
+     "options": [
+      "The server sends its private key for the browser to check",
+      "The certificate's domain name resolves in DNS",
+      "The certificate was issued less than a day ago",
+      "It chains to a certificate authority the browser already trusts"
+     ],
+     "answer": 3,
+     "explanation": "Trust comes from a signature chain ending at a root CA in the client's trust store."
+    },
+    {
+     "key": "cloud-networking-basics:q06",
+     "kind": "QUIZ",
+     "prompt": "A client gets `Connection refused` instantly, not a timeout. What does that tell you?",
+     "options": [
+      "A firewall silently dropped every packet sent",
+      "The host is reachable but nothing listens on that port",
+      "DNS failed to resolve the domain name",
+      "The TLS certificate has already expired"
+     ],
+     "answer": 1,
+     "explanation": "A refusal is an active TCP reset from the host; silent drops cause timeouts instead."
+    },
+    {
+     "key": "cloud-networking-basics:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which DNS record maps a name to an IPv4 address?",
+     "options": [
+      "A",
+      "MX",
+      "TXT",
+      "NS"
+     ],
+     "answer": 0,
+     "explanation": "An A record holds an IPv4 address; AAAA holds IPv6."
+    },
+    {
+     "key": "cloud-networking-basics:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "Default port for HTTPS?",
+     "options": [
+      "80",
+      "8443",
+      "443",
+      "22"
+     ],
+     "answer": 2,
+     "explanation": "HTTPS uses TCP 443 by default."
+    },
+    {
+     "key": "cloud-networking-basics:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which of these is a private IPv4 range?",
+     "options": [
+      "8.8.8.0/24",
+      "192.168.0.0/16",
+      "1.1.1.0/24",
+      "100.200.0.0/16"
+     ],
+     "answer": 1,
+     "explanation": "192.168.0.0/16 is one of the RFC 1918 private ranges."
+    },
+    {
+     "key": "cloud-networking-basics:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which tool queries DNS directly?",
+     "options": [
+      "ping",
+      "netstat",
+      "dig",
+      "traceroute"
+     ],
+     "answer": 2,
+     "explanation": "dig sends DNS queries and prints the answer records."
+    },
+    {
+     "key": "cloud-networking-basics:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "HTTP status for 'not found'?",
+     "options": [
+      "400",
+      "403",
+      "500",
+      "404"
+     ],
+     "answer": 3,
+     "explanation": "404 means the server has no resource at that path."
+    },
+    {
+     "key": "cloud-networking-basics:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which record type points one name at another name?",
+     "options": [
+      "CNAME",
+      "A",
+      "PTR",
+      "SOA"
+     ],
+     "answer": 0,
+     "explanation": "A CNAME is an alias to a canonical name."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "cloud-networking-basics:r01",
+     "prompt": "Explain, step by step, what happens from the moment a user types https://shop.example.com into a browser until the first byte of HTML arrives. Keep it to the network steps.",
+     "rubric": [
+      "Covers DNS resolution, including caching and a recursive resolver.",
+      "Covers the TCP connection (or QUIC for HTTP/3) to port 443.",
+      "Covers the TLS handshake and certificate validation.",
+      "Covers the HTTP request and response, including status and headers."
+     ]
+    },
+    {
+     "key": "cloud-networking-basics:r02",
+     "prompt": "A new service in the cloud cannot reach its database, which runs in another subnet. List the network-level checks you would make, in order, and what each one rules out.",
+     "rubric": [
+      "Checks DNS or the address the service is using for the database.",
+      "Checks the port is open, for example with `nc` or a TCP connect test.",
+      "Checks firewall or security group rules on the database side for that source and port.",
+      "Checks routing between subnets, such as route tables or network ACLs.",
+      "Explains how a timeout vs a refusal narrows down the cause."
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "cloud-git-workflows",
+   "choice": [
+    {
+     "key": "cloud-git-workflows:q01",
+     "kind": "QUIZ",
+     "prompt": "A bad commit is already on the shared main branch. Why use `git revert` rather than `git reset --hard` plus force push?",
+     "options": [
+      "Revert deletes the commit from every clone automatically",
+      "Reset cannot touch commits that were made by other people",
+      "Revert runs faster because it skips the working tree",
+      "Revert adds a new undo commit and leaves shared history intact"
+     ],
+     "answer": 3,
+     "explanation": "Rewriting published history breaks everyone who already pulled it; revert does not."
+    },
+    {
+     "key": "cloud-git-workflows:q02",
+     "kind": "QUIZ",
+     "prompt": "You rebase your feature branch onto the latest main. What happens to your commits?",
+     "options": [
+      "They are squashed into one merge commit on top of main",
+      "They are replayed as new commits with new hashes on top of main",
+      "They keep their hashes and only the branch label moves",
+      "They are moved to main and the feature branch is deleted"
+     ],
+     "answer": 1,
+     "explanation": "Rebase re-applies each change, creating new commit objects with new parents."
+    },
+    {
+     "key": "cloud-git-workflows:q03",
+     "kind": "QUIZ",
+     "prompt": "When does `git merge feature` produce a fast-forward instead of a merge commit?",
+     "options": [
+      "When the two branches touched different files only",
+      "When feature has exactly one commit in it",
+      "When main has no new commits since feature branched off",
+      "When you run the merge from inside the feature branch"
+     ],
+     "answer": 2,
+     "explanation": "If main is a direct ancestor of feature, Git just moves the main pointer forward."
+    },
+    {
+     "key": "cloud-git-workflows:q04",
+     "kind": "QUIZ",
+     "prompt": "What does Git actually store for each commit?",
+     "options": [
+      "A snapshot of the tree plus metadata and parent links",
+      "A diff against the previous commit and nothing else",
+      "Only the names of the files that changed in it",
+      "A copy of the remote branch at push time"
+     ],
+     "answer": 0,
+     "explanation": "Commits point to full tree snapshots; diffs are computed when you ask for them."
+    },
+    {
+     "key": "cloud-git-workflows:q05",
+     "kind": "QUIZ",
+     "prompt": "You accidentally ran `git reset --hard HEAD~2` locally. How can you get the commits back?",
+     "options": [
+      "Find the old commit in `git reflog` and reset to it",
+      "They are gone, because reset hard deletes the objects",
+      "Run `git revert HEAD~2` to bring them back",
+      "Pull from the remote, which always restores local work"
+     ],
+     "answer": 0,
+     "explanation": "The reflog records where HEAD pointed, and unreferenced commits survive until garbage collection."
+    },
+    {
+     "key": "cloud-git-workflows:q06",
+     "kind": "QUIZ",
+     "prompt": "Why do many teams prefer short-lived branches merged to main daily (trunk-based development)?",
+     "options": [
+      "Long branches cannot be pushed to GitHub at all",
+      "Daily merges remove the need for any code review",
+      "Small, frequent merges keep conflicts small and CI feedback fast",
+      "Short branches use less disk space on the server"
+     ],
+     "answer": 2,
+     "explanation": "Integrating often avoids large divergent changes that are painful to merge and test."
+    },
+    {
+     "key": "cloud-git-workflows:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which command stages a file for commit?",
+     "options": [
+      "git push",
+      "git add",
+      "git commit -a",
+      "git stage-all"
+     ],
+     "answer": 1,
+     "explanation": "git add places changes in the index for the next commit."
+    },
+    {
+     "key": "cloud-git-workflows:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which command downloads remote changes without merging?",
+     "options": [
+      "git pull",
+      "git clone",
+      "git checkout",
+      "git fetch"
+     ],
+     "answer": 3,
+     "explanation": "fetch updates remote-tracking branches but leaves your branch alone."
+    },
+    {
+     "key": "cloud-git-workflows:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which file tells Git which files to ignore?",
+     "options": [
+      ".gitconfig",
+      ".gitkeep",
+      ".gitignore",
+      ".gitattributes"
+     ],
+     "answer": 2,
+     "explanation": ".gitignore lists patterns Git should not track."
+    },
+    {
+     "key": "cloud-git-workflows:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "Command to create and switch to a new branch?",
+     "options": [
+      "git branch -d name",
+      "git merge name",
+      "git tag name",
+      "git switch -c name"
+     ],
+     "answer": 3,
+     "explanation": "`git switch -c` creates the branch and checks it out."
+    },
+    {
+     "key": "cloud-git-workflows:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does HEAD usually point to?",
+     "options": [
+      "The current branch",
+      "The remote main",
+      "The first commit",
+      "The stash"
+     ],
+     "answer": 0,
+     "explanation": "HEAD refers to the branch (or commit) you have checked out."
+    },
+    {
+     "key": "cloud-git-workflows:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which command shows a compact one-line history?",
+     "options": [
+      "git status -s",
+      "git log --oneline",
+      "git diff --stat",
+      "git show HEAD"
+     ],
+     "answer": 1,
+     "explanation": "--oneline prints one short hash and subject per commit."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "cloud-git-workflows:r01",
+     "prompt": "Your team argues about merging pull requests with merge commits versus rebasing (or squash merging) them onto main. Explain the trade-offs and recommend one for a five-person student project.",
+     "rubric": [
+      "Explains that merge commits preserve true history but can make it noisy.",
+      "Explains that rebase or squash gives a linear history but rewrites commits.",
+      "Notes the rule not to rebase branches others are already using.",
+      "Makes a clear recommendation with a reason tied to the team's situation."
+     ]
+    },
+    {
+     "key": "cloud-git-workflows:r02",
+     "prompt": "You pushed a commit that contains an AWS access key to a public GitHub repo. Describe exactly what you would do, in order, and why deleting the file in a new commit is not enough.",
+     "rubric": [
+      "Revokes or rotates the key first, before cleaning history.",
+      "Explains that the key remains in history and in any clones or forks.",
+      "Mentions rewriting history (for example git filter-repo) and force pushing, with caveats.",
+      "Mentions checking logs for misuse and preventing repeats (secret scanning, .gitignore, env files)."
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "cloud-docker",
+   "choice": [
+    {
+     "key": "cloud-docker:q01",
+     "kind": "QUIZ",
+     "prompt": "Why copy `package.json` and run `npm ci` before `COPY . .` in a Dockerfile?",
+     "options": [
+      "Dependency layers stay cached when only source code changes",
+      "npm ci refuses to run if source files are already present",
+      "It makes the final image include the npm cache for speed",
+      "Docker requires dependencies to be installed in the first layer"
+     ],
+     "answer": 0,
+     "explanation": "Each instruction is a cached layer, and a layer rebuilds only if its inputs change."
+    },
+    {
+     "key": "cloud-docker:q02",
+     "kind": "QUIZ",
+     "prompt": "What is the main benefit of a multi-stage build?",
+     "options": [
+      "Each stage runs on a separate machine to build faster",
+      "The image can run on both Linux and Windows hosts",
+      "Build tools stay in an early stage and the final image is small",
+      "Stages let one container run several processes safely"
+     ],
+     "answer": 2,
+     "explanation": "Only the artifacts you COPY --from the build stage reach the final image."
+    },
+    {
+     "key": "cloud-docker:q03",
+     "kind": "QUIZ",
+     "prompt": "A Postgres container is removed and recreated, and all the data is gone. What was missing?",
+     "options": [
+      "The `--restart always` flag on the container",
+      "An EXPOSE 5432 line in the Dockerfile",
+      "A larger memory limit for the container",
+      "A volume mounted at the database's data directory"
+     ],
+     "answer": 3,
+     "explanation": "The container's writable layer is deleted with it; volumes persist independently."
+    },
+    {
+     "key": "cloud-docker:q04",
+     "kind": "QUIZ",
+     "prompt": "In Compose, the app connects to `localhost:5432` and fails, though the db service is running. What should it use?",
+     "options": [
+      "The host machine's public IP address",
+      "The service name, for example `db:5432`",
+      "Port 80, which Compose forwards to all services",
+      "`127.0.0.1:5432`, which is a different loopback"
+     ],
+     "answer": 1,
+     "explanation": "Each container has its own localhost; Compose's network resolves service names via DNS."
+    },
+    {
+     "key": "cloud-docker:q05",
+     "kind": "QUIZ",
+     "prompt": "How does a container differ from a virtual machine?",
+     "options": [
+      "It runs its own full kernel on emulated hardware",
+      "It shares the host kernel and isolates processes with namespaces",
+      "It cannot limit memory or CPU use of its processes",
+      "It only runs programs written for the Docker runtime"
+     ],
+     "answer": 1,
+     "explanation": "Containers use kernel features like namespaces and cgroups instead of a hypervisor and guest OS."
+    },
+    {
+     "key": "cloud-docker:q06",
+     "kind": "QUIZ",
+     "prompt": "Why is deploying the tag `myapp:latest` risky in production?",
+     "options": [
+      "Registries delete images tagged latest after a day",
+      "latest images always skip the security scanner",
+      "Kubernetes refuses to run images tagged latest",
+      "The tag can move, so you cannot tell or pin which build is running"
+     ],
+     "answer": 3,
+     "explanation": "Mutable tags break reproducibility and rollbacks; use versions or digests."
+    },
+    {
+     "key": "cloud-docker:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "Flag that maps host port 8080 to container port 80?",
+     "options": [
+      "-p 80:8080",
+      "-v 8080:80",
+      "-p 8080:80",
+      "-e 8080:80"
+     ],
+     "answer": 2,
+     "explanation": "The -p format is host:container."
+    },
+    {
+     "key": "cloud-docker:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "Instruction that sets the default command?",
+     "options": [
+      "CMD",
+      "RUN",
+      "FROM",
+      "ADD"
+     ],
+     "answer": 0,
+     "explanation": "CMD sets the default command; RUN executes at build time."
+    },
+    {
+     "key": "cloud-docker:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Command listing running containers?",
+     "options": [
+      "docker images",
+      "docker logs",
+      "docker inspect",
+      "docker ps"
+     ],
+     "answer": 3,
+     "explanation": "docker ps lists running containers, `-a` includes stopped ones."
+    },
+    {
+     "key": "cloud-docker:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which file keeps files out of the build context?",
+     "options": [
+      ".dockerignore",
+      ".gitignore",
+      "Dockerfile.ignore",
+      "compose.yaml"
+     ],
+     "answer": 0,
+     "explanation": ".dockerignore excludes paths from the context sent to the builder."
+    },
+    {
+     "key": "cloud-docker:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "Command to open a shell in a running container?",
+     "options": [
+      "docker run -it name sh",
+      "docker exec -it name sh",
+      "docker attach --shell",
+      "docker start -i sh"
+     ],
+     "answer": 1,
+     "explanation": "exec runs a new process inside an existing container."
+    },
+    {
+     "key": "cloud-docker:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "Instruction that sets the base image?",
+     "options": [
+      "BASE",
+      "IMAGE",
+      "FROM",
+      "USE"
+     ],
+     "answer": 2,
+     "explanation": "Every build stage starts with FROM."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "cloud-docker:r01",
+     "prompt": "Your team's Node.js image is 1.2 GB and takes eight minutes to build on every commit. Explain what is probably wrong and how you would fix both the size and the build time.",
+     "rubric": [
+      "Identifies a heavy base image or build tools left in the final image.",
+      "Proposes a slim or distroless base and a multi-stage build.",
+      "Explains instruction ordering for layer caching (dependencies before source).",
+      "Mentions a .dockerignore to keep node_modules, .git and similar out of the context."
+     ]
+    },
+    {
+     "key": "cloud-docker:r02",
+     "prompt": "Explain why a container should run as a non-root user and should not contain secrets in its image. What would you do instead for each?",
+     "rubric": [
+      "Explains that root in a container raises impact of a container escape or compromise.",
+      "Shows how to add and switch to a non-root user (USER instruction).",
+      "Explains that image layers can be inspected, so baked-in secrets leak to anyone with the image.",
+      "Proposes injecting secrets at runtime through environment variables, files or a secrets manager."
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "cloud-ci-cd",
+   "choice": [
+    {
+     "key": "cloud-ci-cd:q01",
+     "kind": "QUIZ",
+     "prompt": "A workflow has jobs `test` and `deploy`. How do you make deploy run only after test passes?",
+     "options": [
+      "List deploy after test in the YAML file",
+      "Add `needs: test` to the deploy job",
+      "Put both jobs in the same runner group",
+      "Add `if: always()` to the deploy job"
+     ],
+     "answer": 1,
+     "explanation": "Jobs run in parallel by default; `needs` creates a dependency and skips deploy if test fails."
+    },
+    {
+     "key": "cloud-ci-cd:q02",
+     "kind": "QUIZ",
+     "prompt": "Why should a workflow triggered by a pull request from a fork not get your deploy secrets?",
+     "options": [
+      "Forks cannot run any workflows on GitHub at all",
+      "Secrets are too large to pass to fork runners",
+      "Fork pull requests always run on Windows runners",
+      "The fork's author controls the code that would run with them"
+     ],
+     "answer": 3,
+     "explanation": "Untrusted code with secret access could exfiltrate them, so GitHub withholds secrets from fork PRs by default."
+    },
+    {
+     "key": "cloud-ci-cd:q03",
+     "kind": "QUIZ",
+     "prompt": "Your cache key is `npm-${{ hashFiles('package-lock.json') }}`. When does the cache miss?",
+     "options": [
+      "When the lockfile changes, so dependencies are reinstalled",
+      "On every run, because hashes are random each time",
+      "Only when the runner's operating system is updated",
+      "Whenever any source file in the repo is edited"
+     ],
+     "answer": 0,
+     "explanation": "The key is derived from the lockfile hash, so it changes only when dependencies change."
+    },
+    {
+     "key": "cloud-ci-cd:q04",
+     "kind": "QUIZ",
+     "prompt": "What does a matrix strategy with `node: [20, 22]` and `os: [ubuntu-latest, windows-latest]` create?",
+     "options": [
+      "Two jobs, one per Node version",
+      "One job that runs all versions in sequence",
+      "Four jobs, one per combination",
+      "Two jobs, one per operating system"
+     ],
+     "answer": 2,
+     "explanation": "A matrix expands into the cross product of its values."
+    },
+    {
+     "key": "cloud-ci-cd:q05",
+     "kind": "QUIZ",
+     "prompt": "Why tag images in CI with the commit SHA?",
+     "options": [
+      "SHAs make the image smaller in the registry",
+      "Registries reject any tag that is not a SHA",
+      "Each deployed image traces back to the exact source commit",
+      "SHA tags make the image build run faster"
+     ],
+     "answer": 2,
+     "explanation": "Immutable, unique tags make deploys reproducible and rollbacks precise."
+    },
+    {
+     "key": "cloud-ci-cd:q06",
+     "kind": "QUIZ",
+     "prompt": "What is the advantage of OIDC federation over storing long-lived cloud keys as repo secrets?",
+     "options": [
+      "The job gets short-lived credentials and no static key is stored",
+      "It removes the need for any IAM role in the cloud",
+      "It lets workflows skip running the test suite",
+      "It makes secrets visible in logs for debugging"
+     ],
+     "answer": 0,
+     "explanation": "The cloud provider trusts GitHub's signed token and issues temporary credentials per run."
+    },
+    {
+     "key": "cloud-ci-cd:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "Folder where workflow files live?",
+     "options": [
+      ".github/actions",
+      "workflows/",
+      "ci/github",
+      ".github/workflows"
+     ],
+     "answer": 3,
+     "explanation": "GitHub loads workflow YAML from .github/workflows."
+    },
+    {
+     "key": "cloud-ci-cd:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "Key that sets the runner for a job?",
+     "options": [
+      "runner",
+      "runs-on",
+      "uses",
+      "image"
+     ],
+     "answer": 1,
+     "explanation": "runs-on picks the runner label, such as ubuntu-latest."
+    },
+    {
+     "key": "cloud-ci-cd:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Key for running a prebuilt action in a step?",
+     "options": [
+      "uses",
+      "run",
+      "with",
+      "needs"
+     ],
+     "answer": 0,
+     "explanation": "uses references an action; run executes shell commands."
+    },
+    {
+     "key": "cloud-ci-cd:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "Event that fires when a branch is pushed?",
+     "options": [
+      "commit",
+      "push",
+      "merge",
+      "deploy"
+     ],
+     "answer": 1,
+     "explanation": "The push event triggers on pushes to branches or tags."
+    },
+    {
+     "key": "cloud-ci-cd:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "Syntax to read a secret named TOKEN?",
+     "options": [
+      "$secrets.TOKEN",
+      "{{ env.TOKEN }}",
+      "${{ secrets.TOKEN }}",
+      "$(secrets.TOKEN)"
+     ],
+     "answer": 2,
+     "explanation": "Secrets are read through the secrets context in expressions."
+    },
+    {
+     "key": "cloud-ci-cd:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "Trigger for a manual run button?",
+     "options": [
+      "manual_trigger",
+      "button_press",
+      "repository_dispatch",
+      "workflow_dispatch"
+     ],
+     "answer": 3,
+     "explanation": "workflow_dispatch adds a Run workflow button."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "cloud-ci-cd:r01",
+     "prompt": "Explain the difference between continuous integration, continuous delivery and continuous deployment, and describe a pipeline for a student startup that uses each idea.",
+     "rubric": [
+      "Defines CI as frequently merging with automated build and tests on each change.",
+      "Distinguishes delivery (always releasable, manual approval) from deployment (automatic release).",
+      "Describes concrete pipeline stages such as test, build image, deploy to staging, deploy to production.",
+      "Mentions a safety mechanism such as approvals, rollbacks or environment gates."
+     ]
+    },
+    {
+     "key": "cloud-ci-cd:r02",
+     "prompt": "Your CI pipeline takes 25 minutes and developers have started merging without waiting. Describe how you would find the slow parts and speed it up without dropping safety.",
+     "rubric": [
+      "Measures first by looking at per-job and per-step timings.",
+      "Uses caching of dependencies and Docker layers.",
+      "Parallelises independent jobs or splits tests across a matrix.",
+      "Keeps required checks or branch protection so speed does not bypass safety.",
+      "Mentions running expensive suites only where needed, such as path filters or nightly runs."
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "cloud-aws-core",
+   "choice": [
+    {
+     "key": "cloud-aws-core:q01",
+     "kind": "QUIZ",
+     "prompt": "Why spread instances across two Availability Zones rather than two instances in one AZ?",
+     "options": [
+      "Two AZs double the CPU available to each instance",
+      "AWS bills instances in separate AZs at half price",
+      "An AZ is an isolated failure domain, so one outage leaves the other up",
+      "Instances in one AZ cannot talk to each other"
+     ],
+     "answer": 2,
+     "explanation": "AZs have separate power, cooling and networking, so they rarely fail together."
+    },
+    {
+     "key": "cloud-aws-core:q02",
+     "kind": "QUIZ",
+     "prompt": "Under the shared responsibility model, who patches the OS on an EC2 instance?",
+     "options": [
+      "You, the customer, because EC2 is infrastructure as a service",
+      "AWS, because it owns the physical hardware",
+      "AWS, but only for instances in the free tier",
+      "Nobody, because EC2 images never need patches"
+     ],
+     "answer": 0,
+     "explanation": "AWS secures the underlying infrastructure; the guest OS and above are the customer's job."
+    },
+    {
+     "key": "cloud-aws-core:q03",
+     "kind": "QUIZ",
+     "prompt": "What makes a subnet 'public' in a VPC?",
+     "options": [
+      "Its name contains the word public in the console",
+      "Its route table sends 0.0.0.0/0 to an internet gateway",
+      "It uses a CIDR block outside the private ranges",
+      "Every instance in it has a security group attached"
+     ],
+     "answer": 1,
+     "explanation": "Public versus private is decided by routing, not by a setting on the subnet itself."
+    },
+    {
+     "key": "cloud-aws-core:q04",
+     "kind": "QUIZ",
+     "prompt": "A security group allows inbound TCP 443 from anywhere. Do you need an outbound rule for the response?",
+     "options": [
+      "Yes, every response needs a matching outbound rule",
+      "Yes, but only when the client uses IPv6",
+      "No, because port 443 is always open by default",
+      "No, security groups are stateful and allow return traffic"
+     ],
+     "answer": 3,
+     "explanation": "Security groups track connections, so replies to allowed inbound traffic are permitted."
+    },
+    {
+     "key": "cloud-aws-core:q05",
+     "kind": "QUIZ",
+     "prompt": "When is AWS Lambda a better fit than an always-on EC2 instance?",
+     "options": [
+      "A process that must keep a TCP connection open for days",
+      "A GPU training job that runs for many hours",
+      "A database server with heavy constant disk writes",
+      "Spiky, short, event-driven work where you pay per invocation"
+     ],
+     "answer": 3,
+     "explanation": "Lambda scales to zero and bills per request and duration, with a 15-minute run limit."
+    },
+    {
+     "key": "cloud-aws-core:q06",
+     "kind": "QUIZ",
+     "prompt": "A user reports an S3 bucket's files are publicly readable. What is the modern default you should restore?",
+     "options": [
+      "Public read on, but with the bucket name kept secret",
+      "Block Public Access on, with access via IAM or presigned URLs",
+      "Encryption off, so that access logs can be read",
+      "Versioning off, so old public copies are removed"
+     ],
+     "answer": 1,
+     "explanation": "New buckets have Block Public Access enabled, and private access patterns should be used instead."
+    },
+    {
+     "key": "cloud-aws-core:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "AWS service for object storage?",
+     "options": [
+      "S3",
+      "EBS",
+      "EFS",
+      "RDS"
+     ],
+     "answer": 0,
+     "explanation": "S3 stores objects in buckets."
+    },
+    {
+     "key": "cloud-aws-core:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "AWS service for virtual servers?",
+     "options": [
+      "ECS",
+      "EKS",
+      "EC2",
+      "SQS"
+     ],
+     "answer": 2,
+     "explanation": "EC2 provides virtual machine instances."
+    },
+    {
+     "key": "cloud-aws-core:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which acts as a virtual firewall for an instance?",
+     "options": [
+      "Route table",
+      "Security group",
+      "Internet gateway",
+      "Elastic IP"
+     ],
+     "answer": 1,
+     "explanation": "Security groups filter traffic at the instance or ENI level."
+    },
+    {
+     "key": "cloud-aws-core:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "Maximum timeout of a Lambda function?",
+     "options": [
+      "5 minutes",
+      "1 hour",
+      "15 minutes",
+      "24 hours"
+     ],
+     "answer": 2,
+     "explanation": "Lambda functions can run for up to 900 seconds."
+    },
+    {
+     "key": "cloud-aws-core:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which AWS region code is Mumbai?",
+     "options": [
+      "ap-southeast-1",
+      "me-south-1",
+      "ap-east-1",
+      "ap-south-1"
+     ],
+     "answer": 3,
+     "explanation": "ap-south-1 is the Asia Pacific (Mumbai) region."
+    },
+    {
+     "key": "cloud-aws-core:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "Service for managed relational databases?",
+     "options": [
+      "RDS",
+      "DynamoDB",
+      "S3",
+      "CloudFront"
+     ],
+     "answer": 0,
+     "explanation": "RDS runs managed engines like PostgreSQL and MySQL."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "cloud-aws-core:r01",
+     "prompt": "A startup asks whether to run its API on EC2, in containers on ECS, or as Lambda functions. Compare the three for a small team and recommend one, stating your assumptions.",
+     "rubric": [
+      "Contrasts the operational work: managing servers on EC2 vs managed containers vs no servers on Lambda.",
+      "Compares cost models: always-on instances vs per-request billing.",
+      "Notes limits such as Lambda's runtime cap, cold starts or connection handling.",
+      "Makes a recommendation that follows from stated assumptions about traffic and team skills."
+     ]
+    },
+    {
+     "key": "cloud-aws-core:r02",
+     "prompt": "You received a surprise AWS bill for ₹18,000 on a student account. Explain how you would find what caused it, stop the spending, and prevent it from happening again.",
+     "rubric": [
+      "Uses Cost Explorer or the billing dashboard to find the service and region responsible.",
+      "Identifies common causes such as forgotten instances, NAT gateways, EBS volumes or public data transfer.",
+      "Stops or deletes the resources, checking all regions.",
+      "Sets budgets and alerts, and mentions contacting AWS support for a possible credit."
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "cloud-iac-terraform",
+   "choice": [
+    {
+     "key": "cloud-iac-terraform:q01",
+     "kind": "QUIZ",
+     "prompt": "Why should you read the output of `terraform plan` before every apply?",
+     "options": [
+      "It applies the change to a test copy of the account",
+      "It validates that the cloud bill will not increase",
+      "It is required to download providers for apply",
+      "It shows exactly what will be created, changed or destroyed"
+     ],
+     "answer": 3,
+     "explanation": "Plan computes the diff between config, state and real infrastructure, so surprises are caught early."
+    },
+    {
+     "key": "cloud-iac-terraform:q02",
+     "kind": "QUIZ",
+     "prompt": "Two engineers run `terraform apply` at the same moment against the same state. What prevents corruption?",
+     "options": [
+      "Terraform merges both plans automatically",
+      "State locking in the remote backend",
+      "The provider retries the second apply later",
+      "Git refuses the second engineer's push"
+     ],
+     "answer": 1,
+     "explanation": "A lock lets only one operation write state at a time."
+    },
+    {
+     "key": "cloud-iac-terraform:q03",
+     "kind": "QUIZ",
+     "prompt": "A plan shows `-/+ resource must be replaced` for a database after you changed one argument. What does that mean?",
+     "options": [
+      "Terraform will rename the resource but keep it running",
+      "The change is applied in place with no downtime at all",
+      "The argument cannot change in place, so it will be destroyed and recreated",
+      "The plan is invalid and must be run again"
+     ],
+     "answer": 2,
+     "explanation": "Some attributes force replacement, which for a database can mean data loss unless protected."
+    },
+    {
+     "key": "cloud-iac-terraform:q04",
+     "kind": "QUIZ",
+     "prompt": "Why should the Terraform state file never be committed to a public Git repo?",
+     "options": [
+      "State can contain secrets and resource details in plain text",
+      "Git cannot store files larger than one megabyte",
+      "State files are encrypted and break git diff",
+      "Terraform deletes state files that are tracked by Git"
+     ],
+     "answer": 0,
+     "explanation": "State records attribute values, which may include passwords and keys."
+    },
+    {
+     "key": "cloud-iac-terraform:q05",
+     "kind": "QUIZ",
+     "prompt": "Someone changed a security group in the console. What will the next `terraform plan` show?",
+     "options": [
+      "Drift, with a plan to change it back to match the code",
+      "Nothing, because Terraform only checks the state file",
+      "An error that the resource no longer exists at all",
+      "A prompt to commit the console change to Git"
+     ],
+     "answer": 0,
+     "explanation": "Plan refreshes real infrastructure and proposes changes to restore the declared configuration."
+    },
+    {
+     "key": "cloud-iac-terraform:q06",
+     "kind": "QUIZ",
+     "prompt": "What is the main benefit of a Terraform module?",
+     "options": [
+      "It speeds up apply by running providers in parallel",
+      "It replaces the need for a state file",
+      "A reusable, parameterised group of resources with a clear interface",
+      "It lets one config target many clouds at once"
+     ],
+     "answer": 2,
+     "explanation": "Modules package resources behind input variables and outputs so they can be reused."
+    },
+    {
+     "key": "cloud-iac-terraform:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "Command that downloads providers and sets up the backend?",
+     "options": [
+      "terraform get",
+      "terraform init",
+      "terraform plan",
+      "terraform setup"
+     ],
+     "answer": 1,
+     "explanation": "init prepares the working directory, providers and backend."
+    },
+    {
+     "key": "cloud-iac-terraform:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "Language Terraform configs are written in?",
+     "options": [
+      "YAML",
+      "JSON only",
+      "DSL-X",
+      "HCL"
+     ],
+     "answer": 3,
+     "explanation": "Terraform uses the HashiCorp Configuration Language."
+    },
+    {
+     "key": "cloud-iac-terraform:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Command that deletes all managed resources?",
+     "options": [
+      "terraform remove",
+      "terraform delete",
+      "terraform destroy",
+      "terraform clean"
+     ],
+     "answer": 2,
+     "explanation": "destroy removes every resource in the state."
+    },
+    {
+     "key": "cloud-iac-terraform:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "Block that exposes values from a module?",
+     "options": [
+      "export",
+      "return",
+      "variable",
+      "output"
+     ],
+     "answer": 3,
+     "explanation": "output blocks publish values to callers and the CLI."
+    },
+    {
+     "key": "cloud-iac-terraform:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "Command that auto-formats .tf files?",
+     "options": [
+      "terraform fmt",
+      "terraform lint",
+      "terraform style",
+      "terraform tidy"
+     ],
+     "answer": 0,
+     "explanation": "fmt rewrites files to the canonical style."
+    },
+    {
+     "key": "cloud-iac-terraform:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "Block that reads existing infrastructure without managing it?",
+     "options": [
+      "import",
+      "data",
+      "lookup",
+      "source"
+     ],
+     "answer": 1,
+     "explanation": "Data sources fetch information about resources outside this config."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "cloud-iac-terraform:r01",
+     "prompt": "Explain why infrastructure as code is better than creating resources by hand in the AWS console, and name one thing that still goes wrong with Terraform if a team is careless.",
+     "rubric": [
+      "Explains repeatability: the same code creates identical environments.",
+      "Explains review and history through version control and plans in pull requests.",
+      "Mentions disaster recovery or easy teardown and recreation.",
+      "Names a real pitfall such as drift from console edits, local state, or unreviewed destroys."
+     ]
+    },
+    {
+     "key": "cloud-iac-terraform:r02",
+     "prompt": "Your team keeps one Terraform state for dev, staging and production together. Explain the risks and describe how you would restructure it.",
+     "rubric": [
+      "Identifies the blast radius: a mistake for dev can change production.",
+      "Proposes separate state per environment (separate directories, backends or workspaces).",
+      "Mentions sharing code through modules with per-environment variables.",
+      "Mentions access control so fewer people or pipelines can apply to production."
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "cloud-security-iam",
+   "choice": [
+    {
+     "key": "cloud-security-iam:q01",
+     "kind": "QUIZ",
+     "prompt": "A policy allows `s3:*` on a bucket, and another attached policy explicitly denies `s3:DeleteObject`. Can the user delete objects?",
+     "options": [
+      "No, an explicit deny always overrides an allow",
+      "Yes, because the broader allow takes priority",
+      "Yes, if the allow policy was attached first",
+      "Only if the bucket has versioning turned on"
+     ],
+     "answer": 0,
+     "explanation": "In IAM evaluation, any explicit deny wins over every allow."
+    },
+    {
+     "key": "cloud-security-iam:q02",
+     "kind": "QUIZ",
+     "prompt": "Why should an app on EC2 use an instance role instead of an access key in a .env file?",
+     "options": [
+      "Roles give the app full admin access by default",
+      "Access keys do not work from inside EC2 instances",
+      "The role supplies short-lived credentials that rotate automatically",
+      "Roles make S3 requests cheaper per call"
+     ],
+     "answer": 2,
+     "explanation": "Instance roles deliver temporary STS credentials via the metadata service, so no static key can leak."
+    },
+    {
+     "key": "cloud-security-iam:q03",
+     "kind": "QUIZ",
+     "prompt": "What does least privilege mean in practice?",
+     "options": [
+      "Give every developer read-only access to production",
+      "Use one shared admin account for the whole team",
+      "Remove MFA so fewer people get locked out",
+      "Grant only the actions and resources a task needs, nothing more"
+     ],
+     "answer": 3,
+     "explanation": "Narrow permissions limit the damage of a mistake or a stolen credential."
+    },
+    {
+     "key": "cloud-security-iam:q04",
+     "kind": "QUIZ",
+     "prompt": "In a GitHub OIDC trust policy, why restrict the `sub` claim to `repo:org/app:ref:refs/heads/main`?",
+     "options": [
+      "So the token is encrypted with the repo's deploy key",
+      "So only workflows from that repo's main branch can assume the role",
+      "So GitHub can skip signing the token for main",
+      "So the role can be used by any public repository"
+     ],
+     "answer": 1,
+     "explanation": "Without a subject condition, other repos or branches could obtain the role's credentials."
+    },
+    {
+     "key": "cloud-security-iam:q05",
+     "kind": "QUIZ",
+     "prompt": "What is the difference between an IAM user and an IAM role?",
+     "options": [
+      "A user is for services; a role is only for humans",
+      "A user has long-term credentials; a role is assumed for temporary ones",
+      "A role can never be used across AWS accounts",
+      "A user cannot belong to any IAM group"
+     ],
+     "answer": 1,
+     "explanation": "Roles have no permanent password or keys and are assumed by trusted principals."
+    },
+    {
+     "key": "cloud-security-iam:q06",
+     "kind": "QUIZ",
+     "prompt": "Why is the AWS root user dangerous to use day to day?",
+     "options": [
+      "It cannot create any IAM users or roles",
+      "It is billed at a higher rate for API calls",
+      "It is automatically deleted after 90 days",
+      "It has full access that IAM policies cannot restrict"
+     ],
+     "answer": 3,
+     "explanation": "Root bypasses IAM permission limits, so it should be locked with MFA and rarely used."
+    },
+    {
+     "key": "cloud-security-iam:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "Format of IAM policy documents?",
+     "options": [
+      "YAML",
+      "XML",
+      "JSON",
+      "HCL"
+     ],
+     "answer": 2,
+     "explanation": "IAM policies are JSON documents."
+    },
+    {
+     "key": "cloud-security-iam:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "Policy element that lists allowed API calls?",
+     "options": [
+      "Action",
+      "Principal",
+      "Condition",
+      "Sid"
+     ],
+     "answer": 0,
+     "explanation": "Action names the operations the statement covers."
+    },
+    {
+     "key": "cloud-security-iam:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "AWS service that issues temporary credentials?",
+     "options": [
+      "KMS",
+      "SES",
+      "SSM",
+      "STS"
+     ],
+     "answer": 3,
+     "explanation": "The Security Token Service returns short-lived credentials."
+    },
+    {
+     "key": "cloud-security-iam:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "Default IAM decision when nothing allows a request?",
+     "options": [
+      "Implicit deny",
+      "Implicit allow",
+      "Ask the root user",
+      "Allow read-only"
+     ],
+     "answer": 0,
+     "explanation": "Everything is denied unless a policy explicitly allows it."
+    },
+    {
+     "key": "cloud-security-iam:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "AWS service that records API calls for auditing?",
+     "options": [
+      "CloudWatch",
+      "CloudTrail",
+      "Config",
+      "Inspector"
+     ],
+     "answer": 1,
+     "explanation": "CloudTrail logs who called which API and when."
+    },
+    {
+     "key": "cloud-security-iam:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "Second factor that protects console logins?",
+     "options": [
+      "SSO",
+      "ACL",
+      "MFA",
+      "TLS"
+     ],
+     "answer": 2,
+     "explanation": "Multi-factor authentication adds a code or key on top of the password."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "cloud-security-iam:r01",
+     "prompt": "Write, in words or as JSON, a least-privilege IAM policy for a backend that must upload and read images under `uploads/` in one S3 bucket. Explain each choice and what you deliberately left out.",
+     "rubric": [
+      "Allows only the needed actions such as s3:PutObject and s3:GetObject.",
+      "Scopes the resource to the bucket ARN with the uploads/ prefix.",
+      "Explains why s3:* or Resource '*' is not acceptable.",
+      "Mentions attaching it to a role rather than a user with static keys."
+     ]
+    },
+    {
+     "key": "cloud-security-iam:r02",
+     "prompt": "Explain how a GitHub Actions workflow can deploy to AWS using OIDC without any AWS secret stored in GitHub, and why this is safer than access keys.",
+     "rubric": [
+      "Describes GitHub issuing a signed OIDC token for the job.",
+      "Describes AWS trusting the GitHub OIDC provider and the workflow assuming a role via STS.",
+      "Mentions conditions on the token claims, such as repository and branch.",
+      "Explains that credentials are short-lived and nothing static can leak or need rotation."
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "cloud-kubernetes",
+   "choice": [
+    {
+     "key": "cloud-kubernetes:q01",
+     "kind": "QUIZ",
+     "prompt": "You delete one pod managed by a Deployment with `replicas: 3`. What happens?",
+     "options": [
+      "The Deployment scales down to 2 and stays there",
+      "The ReplicaSet notices and creates a replacement pod",
+      "All three pods restart to keep them in sync",
+      "Nothing, until you run kubectl apply again"
+     ],
+     "answer": 1,
+     "explanation": "Controllers continuously reconcile actual state toward the desired replica count."
+    },
+    {
+     "key": "cloud-kubernetes:q02",
+     "kind": "QUIZ",
+     "prompt": "What is the difference between a readiness probe and a liveness probe?",
+     "options": [
+      "Readiness restarts the pod; liveness removes it from DNS",
+      "Both restart the container but at different intervals",
+      "Liveness runs only once at startup, readiness forever",
+      "Readiness gates traffic; liveness restarts a stuck container"
+     ],
+     "answer": 3,
+     "explanation": "A failing readiness probe removes the pod from Service endpoints, while failing liveness triggers a restart."
+    },
+    {
+     "key": "cloud-kubernetes:q03",
+     "kind": "QUIZ",
+     "prompt": "Why do pods talk to each other through a Service rather than pod IPs?",
+     "options": [
+      "Pod IPs change on restart; a Service gives a stable name and IP",
+      "Pod IPs are only reachable from outside the cluster",
+      "Services encrypt traffic and pod IPs do not",
+      "Kubernetes blocks direct pod-to-pod traffic"
+     ],
+     "answer": 0,
+     "explanation": "Pods are ephemeral, so a Service load-balances across whatever pods currently match its selector."
+    },
+    {
+     "key": "cloud-kubernetes:q04",
+     "kind": "QUIZ",
+     "prompt": "A pod shows `CrashLoopBackOff`. What is your first useful command?",
+     "options": [
+      "`kubectl delete node` to move it elsewhere",
+      "`kubectl scale --replicas=0` then back to 1",
+      "`kubectl logs <pod> --previous` to see why it crashed",
+      "`kubectl apply` the same manifest again"
+     ],
+     "answer": 2,
+     "explanation": "The previous container's logs usually show the error that made it exit."
+    },
+    {
+     "key": "cloud-kubernetes:q05",
+     "kind": "QUIZ",
+     "prompt": "What does setting a memory limit do if a container exceeds it?",
+     "options": [
+      "Kubernetes adds more memory to the node",
+      "The container is throttled but keeps running",
+      "The container is OOM-killed and restarted",
+      "The pod moves to a node with more memory"
+     ],
+     "answer": 2,
+     "explanation": "Memory over the limit triggers the kernel's OOM killer; CPU over its limit is only throttled."
+    },
+    {
+     "key": "cloud-kubernetes:q06",
+     "kind": "QUIZ",
+     "prompt": "Are Kubernetes Secrets encrypted by default?",
+     "options": [
+      "No, they are base64-encoded and need encryption at rest set up",
+      "Yes, with AES keys generated for each namespace",
+      "Yes, but only when stored in a ConfigMap",
+      "No, and they cannot be encrypted at all"
+     ],
+     "answer": 0,
+     "explanation": "Base64 is encoding, not encryption; etcd encryption and RBAC must be configured."
+    },
+    {
+     "key": "cloud-kubernetes:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "Smallest deployable unit in Kubernetes?",
+     "options": [
+      "Container",
+      "Node",
+      "Service",
+      "Pod"
+     ],
+     "answer": 3,
+     "explanation": "A pod wraps one or more containers that share network and storage."
+    },
+    {
+     "key": "cloud-kubernetes:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "Command to apply a manifest file?",
+     "options": [
+      "kubectl run -f",
+      "kubectl apply -f",
+      "kubectl up -f",
+      "kubectl push -f"
+     ],
+     "answer": 1,
+     "explanation": "apply creates or updates resources declaratively."
+    },
+    {
+     "key": "cloud-kubernetes:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Service type that gives a cloud load balancer?",
+     "options": [
+      "LoadBalancer",
+      "ClusterIP",
+      "NodePort",
+      "Headless"
+     ],
+     "answer": 0,
+     "explanation": "LoadBalancer asks the cloud provider for an external load balancer."
+    },
+    {
+     "key": "cloud-kubernetes:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "Where does the cluster store its state?",
+     "options": [
+      "Redis",
+      "etcd",
+      "kubelet",
+      "CoreDNS"
+     ],
+     "answer": 1,
+     "explanation": "etcd is the key-value store behind the API server."
+    },
+    {
+     "key": "cloud-kubernetes:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "Agent that runs pods on each node?",
+     "options": [
+      "kube-proxy",
+      "scheduler",
+      "kubelet",
+      "etcd"
+     ],
+     "answer": 2,
+     "explanation": "The kubelet makes sure the node runs its assigned pods."
+    },
+    {
+     "key": "cloud-kubernetes:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "Default Service type?",
+     "options": [
+      "NodePort",
+      "LoadBalancer",
+      "ExternalName",
+      "ClusterIP"
+     ],
+     "answer": 3,
+     "explanation": "ClusterIP exposes the Service only inside the cluster."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "cloud-kubernetes:r01",
+     "prompt": "Explain what 'declarative' and 'desired state' mean in Kubernetes, using what happens when you change a Deployment's image tag and apply it.",
+     "rubric": [
+      "Explains that you describe the desired state and controllers reconcile toward it.",
+      "Describes the Deployment creating a new ReplicaSet and shifting pods over in a rolling update.",
+      "Mentions readiness probes or maxUnavailable/maxSurge controlling the rollout.",
+      "Mentions rollback to the previous ReplicaSet."
+     ]
+    },
+    {
+     "key": "cloud-kubernetes:r02",
+     "prompt": "A student team wants to run their college fest website, a single small container, on Kubernetes. Argue whether that is a good choice and what you would suggest instead or in addition.",
+     "rubric": [
+      "Weighs Kubernetes's operational complexity and cost against the app's needs.",
+      "Names simpler options such as a managed container service, PaaS or a single VM with Docker.",
+      "Identifies when Kubernetes would be justified, such as many services or scaling needs.",
+      "Gives a clear recommendation with reasons."
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "cloud-observability",
+   "choice": [
+    {
+     "key": "cloud-observability:q01",
+     "kind": "QUIZ",
+     "prompt": "Which Prometheus metric type should track HTTP request latency so you can compute p95?",
+     "options": [
+      "Counter",
+      "Gauge",
+      "Histogram",
+      "Info"
+     ],
+     "answer": 2,
+     "explanation": "Histograms bucket observations so `histogram_quantile` can estimate percentiles."
+    },
+    {
+     "key": "cloud-observability:q02",
+     "kind": "QUIZ",
+     "prompt": "Why alert on 'error rate above SLO burn rate' instead of 'CPU above 80%'?",
+     "options": [
+      "It fires on user-visible pain, not on causes that may be harmless",
+      "CPU metrics are not available in Prometheus at all",
+      "Error rates are cheaper to store than CPU metrics",
+      "Burn-rate alerts never fire outside working hours"
+     ],
+     "answer": 0,
+     "explanation": "Symptom-based alerts reduce noise, since high CPU often does not hurt users."
+    },
+    {
+     "key": "cloud-observability:q03",
+     "kind": "QUIZ",
+     "prompt": "A service has a 99.9% monthly availability SLO. About how much downtime does the error budget allow in 30 days?",
+     "options": [
+      "About 4 minutes",
+      "About 43 minutes",
+      "About 7 hours",
+      "About 3 days"
+     ],
+     "answer": 1,
+     "explanation": "0.1% of 43,200 minutes is 43.2 minutes."
+    },
+    {
+     "key": "cloud-observability:q04",
+     "kind": "QUIZ",
+     "prompt": "Why is `rate(http_requests_total[5m])` used instead of the raw counter value?",
+     "options": [
+      "The raw value is hidden until five minutes have passed",
+      "rate converts the counter into a histogram for percentiles",
+      "The raw counter resets to zero every five minutes",
+      "Counters only go up, so the per-second rate is what is meaningful"
+     ],
+     "answer": 3,
+     "explanation": "A counter's absolute value depends on uptime; its rate shows current throughput and handles resets."
+    },
+    {
+     "key": "cloud-observability:q05",
+     "kind": "QUIZ",
+     "prompt": "A request is slow and passes through five services. Which signal best shows where the time went?",
+     "options": [
+      "A gauge of memory use on each node",
+      "A daily log summary emailed to the team",
+      "A counter of total requests per service",
+      "A distributed trace with spans per service"
+     ],
+     "answer": 3,
+     "explanation": "Traces link spans across services, showing each hop's duration."
+    },
+    {
+     "key": "cloud-observability:q06",
+     "kind": "QUIZ",
+     "prompt": "Why is putting a user ID as a Prometheus label a bad idea?",
+     "options": [
+      "Labels must be numbers, so user IDs are rejected",
+      "Each unique value creates a new time series, exploding cardinality",
+      "Prometheus deletes any label it cannot parse",
+      "It makes the counter go down when users log out"
+     ],
+     "answer": 1,
+     "explanation": "High-cardinality labels multiply series and can overwhelm Prometheus memory."
+    },
+    {
+     "key": "cloud-observability:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "The three pillars of observability?",
+     "options": [
+      "Metrics, logs, traces",
+      "Alerts, logs, backups",
+      "CPU, memory, disk",
+      "Uptime, latency, cost"
+     ],
+     "answer": 0,
+     "explanation": "Metrics, logs and traces are the three core signal types."
+    },
+    {
+     "key": "cloud-observability:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "Metric type for a value that goes up and down?",
+     "options": [
+      "Counter",
+      "Histogram",
+      "Gauge",
+      "Summary"
+     ],
+     "answer": 2,
+     "explanation": "Gauges can rise and fall, such as memory in use."
+    },
+    {
+     "key": "cloud-observability:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Does Prometheus mainly push or pull metrics?",
+     "options": [
+      "Push (agent)",
+      "Pull (scrape)",
+      "Stream (UDP)",
+      "Poll by email"
+     ],
+     "answer": 1,
+     "explanation": "Prometheus scrapes targets' metrics endpoints over HTTP."
+    },
+    {
+     "key": "cloud-observability:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "Common tool for dashboards on Prometheus data?",
+     "options": [
+      "Jenkins",
+      "Terraform",
+      "Grafana",
+      "Helm"
+     ],
+     "answer": 2,
+     "explanation": "Grafana visualises Prometheus and many other sources."
+    },
+    {
+     "key": "cloud-observability:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "SLO stands for?",
+     "options": [
+      "System latency output",
+      "Service log owner",
+      "Standard load operation",
+      "Service level objective"
+     ],
+     "answer": 3,
+     "explanation": "An SLO is a target value for a service level indicator."
+    },
+    {
+     "key": "cloud-observability:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "Vendor-neutral standard for telemetry instrumentation?",
+     "options": [
+      "OpenTelemetry",
+      "OpenAPI Spec",
+      "OpenID Connect",
+      "OpenSearch"
+     ],
+     "answer": 0,
+     "explanation": "OpenTelemetry provides APIs and SDKs for traces, metrics and logs."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "cloud-observability:r01",
+     "prompt": "Google's SRE book names four golden signals. Name them and, for a web API, describe how you would measure each one and which you would alert on.",
+     "rubric": [
+      "Names latency, traffic, errors and saturation.",
+      "Gives a concrete measurement for each, such as p95 latency or requests per second.",
+      "Explains alerting on user-facing symptoms like errors and latency rather than every signal.",
+      "Mentions percentiles rather than averages for latency."
+     ]
+    },
+    {
+     "key": "cloud-observability:r02",
+     "prompt": "Explain what an error budget is and how a team should use it to decide between shipping features and working on reliability.",
+     "rubric": [
+      "Defines the error budget as 1 minus the SLO over a window.",
+      "Explains that budget remaining allows faster releases and risk-taking.",
+      "Explains that an exhausted budget shifts work toward reliability or freezes risky launches.",
+      "Notes that the policy should be agreed in advance between product and engineering."
+     ]
+    }
+   ]
+  }
+ ],
+ "practice": [
+  {
+   "skill": "cloud-linux-shell",
+   "choice": [
+    {
+     "key": "cloud-linux-shell:p01",
+     "kind": "QUIZ",
+     "prompt": "What does `ls *.log | head -n 3` print?",
+     "options": [
+      "The first three lines of every .log file",
+      "Every .log file except the first three",
+      "The first three .log file names",
+      "The three newest .log files only"
+     ],
+     "answer": 2,
+     "explanation": "head limits the piped list of names to three lines."
+    },
+    {
+     "key": "cloud-linux-shell:p02",
+     "kind": "QUIZ",
+     "prompt": "Why does `./deploy.sh` fail with Permission denied right after you create it?",
+     "options": [
+      "The file lacks the execute bit",
+      "The shebang must be on line two",
+      "Scripts only run from /usr/bin",
+      "The shell needs a reboot first"
+     ],
+     "answer": 0,
+     "explanation": "New files are not executable until you run `chmod +x`."
+    },
+    {
+     "key": "cloud-linux-shell:p03",
+     "kind": "QUIZ",
+     "prompt": "What does `export PORT=8080` do that `PORT=8080` alone does not?",
+     "options": [
+      "Saves PORT permanently for all users",
+      "Opens port 8080 in the firewall",
+      "Makes PORT read-only in this shell",
+      "Makes PORT visible to child processes"
+     ],
+     "answer": 3,
+     "explanation": "export marks the variable for the environment passed to programs the shell starts."
+    },
+    {
+     "key": "cloud-linux-shell:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which command changes file ownership?",
+     "options": [
+      "chmod",
+      "chown",
+      "chgrp -R",
+      "umask"
+     ],
+     "answer": 1,
+     "explanation": "chown changes the owner and optionally the group."
+    },
+    {
+     "key": "cloud-linux-shell:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which file lists a user's authorised SSH public keys?",
+     "options": [
+      "~/.ssh/known_hosts",
+      "~/.ssh/config",
+      "/etc/ssh/sshd_config",
+      "~/.ssh/authorized_keys"
+     ],
+     "answer": 3,
+     "explanation": "sshd checks authorized_keys for allowed public keys."
+    },
+    {
+     "key": "cloud-linux-shell:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "What exit status means success?",
+     "options": [
+      "0",
+      "1",
+      "-1",
+      "255"
+     ],
+     "answer": 0,
+     "explanation": "By convention 0 is success and anything else is failure."
+    }
+   ]
+  },
+  {
+   "skill": "cloud-networking-basics",
+   "choice": [
+    {
+     "key": "cloud-networking-basics:p01",
+     "kind": "QUIZ",
+     "prompt": "Which two hosts are on the same /24 network?",
+     "options": [
+      "10.1.2.5 and 10.1.3.5",
+      "10.1.2.5 and 10.2.2.5",
+      "10.1.2.5 and 11.1.2.5",
+      "10.1.2.5 and 10.1.2.200"
+     ],
+     "answer": 3,
+     "explanation": "A /24 fixes the first three octets, which match only in this pair."
+    },
+    {
+     "key": "cloud-networking-basics:p02",
+     "kind": "QUIZ",
+     "prompt": "Why is `curl -v` useful when debugging an API?",
+     "options": [
+      "It retries until the request succeeds",
+      "It shows the connection, TLS and headers",
+      "It disables DNS so the IP is used",
+      "It turns any 500 into a readable 200"
+     ],
+     "answer": 1,
+     "explanation": "Verbose mode prints each stage of the request and response."
+    },
+    {
+     "key": "cloud-networking-basics:p03",
+     "kind": "QUIZ",
+     "prompt": "What does a 503 response usually indicate?",
+     "options": [
+      "The server is up but cannot handle it now",
+      "The client sent malformed JSON",
+      "The URL path does not exist",
+      "The user lacks permission"
+     ],
+     "answer": 0,
+     "explanation": "503 Service Unavailable signals overload or maintenance."
+    },
+    {
+     "key": "cloud-networking-basics:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "Bits in an IPv4 address?",
+     "options": [
+      "64",
+      "128",
+      "32",
+      "16"
+     ],
+     "answer": 2,
+     "explanation": "IPv4 addresses are 32 bits; IPv6 uses 128."
+    },
+    {
+     "key": "cloud-networking-basics:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which record directs email for a domain?",
+     "options": [
+      "MX",
+      "A",
+      "CNAME",
+      "SRV"
+     ],
+     "answer": 0,
+     "explanation": "MX records name the mail servers for a domain."
+    },
+    {
+     "key": "cloud-networking-basics:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which protocol does DNS mainly use for queries?",
+     "options": [
+      "ICMP",
+      "UDP",
+      "SCTP",
+      "ARP"
+     ],
+     "answer": 1,
+     "explanation": "Most DNS queries go over UDP port 53, falling back to TCP for large answers."
+    }
+   ]
+  },
+  {
+   "skill": "cloud-git-workflows",
+   "choice": [
+    {
+     "key": "cloud-git-workflows:p01",
+     "kind": "QUIZ",
+     "prompt": "What causes a merge conflict?",
+     "options": [
+      "Both branches changed the same lines",
+      "Both branches added new files",
+      "One branch has more commits",
+      "The branches have different names"
+     ],
+     "answer": 0,
+     "explanation": "Git cannot choose between two edits to the same hunk."
+    },
+    {
+     "key": "cloud-git-workflows:p02",
+     "kind": "QUIZ",
+     "prompt": "What does `git stash` do?",
+     "options": [
+      "Deletes untracked files for good",
+      "Pushes work to a hidden remote",
+      "Shelves uncommitted changes for later",
+      "Commits changes with no message"
+     ],
+     "answer": 2,
+     "explanation": "stash saves working changes and restores a clean tree."
+    },
+    {
+     "key": "cloud-git-workflows:p03",
+     "kind": "QUIZ",
+     "prompt": "Why open a draft pull request early?",
+     "options": [
+      "To merge without any review",
+      "To get CI and feedback before it is done",
+      "To lock the files from other edits",
+      "To skip the branch protection rules"
+     ],
+     "answer": 1,
+     "explanation": "Drafts signal work in progress while still running checks and inviting comments."
+    },
+    {
+     "key": "cloud-git-workflows:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "Command to copy a remote repo locally?",
+     "options": [
+      "git init",
+      "git fork",
+      "git fetch",
+      "git clone"
+     ],
+     "answer": 3,
+     "explanation": "clone creates a local copy with full history."
+    },
+    {
+     "key": "cloud-git-workflows:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "Default name of the main remote?",
+     "options": [
+      "upstream",
+      "origin",
+      "master",
+      "remote"
+     ],
+     "answer": 1,
+     "explanation": "Git names the cloned-from remote origin."
+    },
+    {
+     "key": "cloud-git-workflows:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "Command showing changed and staged files?",
+     "options": [
+      "git log",
+      "git blame",
+      "git status",
+      "git show"
+     ],
+     "answer": 2,
+     "explanation": "status lists staged, unstaged and untracked changes."
+    }
+   ]
+  },
+  {
+   "skill": "cloud-docker",
+   "choice": [
+    {
+     "key": "cloud-docker:p01",
+     "kind": "QUIZ",
+     "prompt": "What is the difference between an image and a container?",
+     "options": [
+      "An image runs code; a container stores files only",
+      "An image is a template; a container is a running instance",
+      "They are two names for the same thing",
+      "An image is a running container that was paused"
+     ],
+     "answer": 1,
+     "explanation": "Containers are created from read-only images plus a writable layer."
+    },
+    {
+     "key": "cloud-docker:p02",
+     "kind": "QUIZ",
+     "prompt": "Why prefer COPY over ADD for local files?",
+     "options": [
+      "ADD cannot copy files from the build context",
+      "COPY makes the image layers encrypted",
+      "ADD always invalidates every later layer",
+      "COPY is explicit and has no surprise extraction"
+     ],
+     "answer": 3,
+     "explanation": "ADD also fetches URLs and auto-extracts archives, which can surprise you."
+    },
+    {
+     "key": "cloud-docker:p03",
+     "kind": "QUIZ",
+     "prompt": "What does `docker compose down -v` remove that plain `down` keeps?",
+     "options": [
+      "The images built for the services",
+      "The compose.yaml file itself",
+      "Named volumes declared in the file",
+      "The Docker daemon's settings"
+     ],
+     "answer": 2,
+     "explanation": "The -v flag also deletes the project's named volumes."
+    },
+    {
+     "key": "cloud-docker:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "Command to build an image from a Dockerfile?",
+     "options": [
+      "docker build",
+      "docker make",
+      "docker run",
+      "docker create"
+     ],
+     "answer": 0,
+     "explanation": "docker build turns a Dockerfile and context into an image."
+    },
+    {
+     "key": "cloud-docker:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "Command to view a container's output?",
+     "options": [
+      "docker top",
+      "docker cat",
+      "docker logs",
+      "docker ps -l"
+     ],
+     "answer": 2,
+     "explanation": "docker logs shows stdout and stderr from the container."
+    },
+    {
+     "key": "cloud-docker:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "Instruction that switches the running user?",
+     "options": [
+      "RUNAS",
+      "WHOAMI",
+      "ENV USER",
+      "USER"
+     ],
+     "answer": 3,
+     "explanation": "USER sets the user for later instructions and the container process."
+    }
+   ]
+  },
+  {
+   "skill": "cloud-ci-cd",
+   "choice": [
+    {
+     "key": "cloud-ci-cd:p01",
+     "kind": "QUIZ",
+     "prompt": "What is a GitHub-hosted runner?",
+     "options": [
+      "A long-lived server you keep patched",
+      "A Docker image stored in your repo",
+      "A fresh VM GitHub provides for each job",
+      "A CLI tool that runs actions locally"
+     ],
+     "answer": 2,
+     "explanation": "Hosted runners are clean virtual machines created per job."
+    },
+    {
+     "key": "cloud-ci-cd:p02",
+     "kind": "QUIZ",
+     "prompt": "Why set `permissions: contents: read` at the top of a workflow?",
+     "options": [
+      "It limits what the GITHUB_TOKEN can do",
+      "It makes the repo read-only for all users",
+      "It hides the workflow logs from the public",
+      "It stops the workflow from reading secrets"
+     ],
+     "answer": 0,
+     "explanation": "Least-privilege tokens reduce damage if a step is compromised."
+    },
+    {
+     "key": "cloud-ci-cd:p03",
+     "kind": "QUIZ",
+     "prompt": "What is an artifact in GitHub Actions?",
+     "options": [
+      "A cached copy of the dependency folder",
+      "A secret value shared between repos",
+      "A git tag created by a release job",
+      "A file saved from a job to share or download"
+     ],
+     "answer": 3,
+     "explanation": "Artifacts persist build outputs like test reports after the job ends."
+    },
+    {
+     "key": "cloud-ci-cd:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "File format for workflows?",
+     "options": [
+      "JSON",
+      "YAML",
+      "TOML",
+      "XML"
+     ],
+     "answer": 1,
+     "explanation": "Workflows are written in YAML."
+    },
+    {
+     "key": "cloud-ci-cd:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "Key that passes inputs to an action?",
+     "options": [
+      "env",
+      "args",
+      "inputs",
+      "with"
+     ],
+     "answer": 3,
+     "explanation": "with supplies an action's input parameters."
+    },
+    {
+     "key": "cloud-ci-cd:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "Key that adds a condition to a step?",
+     "options": [
+      "if",
+      "when",
+      "only",
+      "filter"
+     ],
+     "answer": 0,
+     "explanation": "if evaluates an expression to decide whether the step runs."
+    }
+   ]
+  },
+  {
+   "skill": "cloud-aws-core",
+   "choice": [
+    {
+     "key": "cloud-aws-core:p01",
+     "kind": "QUIZ",
+     "prompt": "What is an Availability Zone?",
+     "options": [
+      "A country-level grouping of regions",
+      "A CDN edge location for caching",
+      "A billing account for one team",
+      "One or more isolated data centres in a region"
+     ],
+     "answer": 3,
+     "explanation": "Each region contains several physically separate AZs."
+    },
+    {
+     "key": "cloud-aws-core:p02",
+     "kind": "QUIZ",
+     "prompt": "Why put a database in a private subnet?",
+     "options": [
+      "Private subnets have faster disks",
+      "It has no direct route from the internet",
+      "Databases only run in private subnets",
+      "It removes the need for passwords"
+     ],
+     "answer": 1,
+     "explanation": "Without an internet gateway route, outsiders cannot reach it directly."
+    },
+    {
+     "key": "cloud-aws-core:p03",
+     "kind": "QUIZ",
+     "prompt": "What does an S3 presigned URL give?",
+     "options": [
+      "Time-limited access to one object",
+      "Permanent public access to a bucket",
+      "Admin access to the AWS console",
+      "A CDN copy of the whole bucket"
+     ],
+     "answer": 0,
+     "explanation": "Presigned URLs embed a signature that expires after a set time."
+    },
+    {
+     "key": "cloud-aws-core:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "AWS service for DNS?",
+     "options": [
+      "CloudFront",
+      "Direct Connect",
+      "Route 53",
+      "API Gateway"
+     ],
+     "answer": 2,
+     "explanation": "Route 53 is AWS's DNS service."
+    },
+    {
+     "key": "cloud-aws-core:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "Block storage volume for EC2?",
+     "options": [
+      "EBS",
+      "S3",
+      "Glacier",
+      "SNS"
+     ],
+     "answer": 0,
+     "explanation": "EBS provides disks attached to EC2 instances."
+    },
+    {
+     "key": "cloud-aws-core:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "AWS CDN service?",
+     "options": [
+      "CloudWatch",
+      "CloudFront",
+      "CloudTrail",
+      "CloudFormation"
+     ],
+     "answer": 1,
+     "explanation": "CloudFront caches content at edge locations."
+    }
+   ]
+  },
+  {
+   "skill": "cloud-iac-terraform",
+   "choice": [
+    {
+     "key": "cloud-iac-terraform:p01",
+     "kind": "QUIZ",
+     "prompt": "What does `terraform apply` do if you skip `plan`?",
+     "options": [
+      "It makes a plan and asks to approve it",
+      "It applies with no review at all",
+      "It fails because plan is required",
+      "It applies only the last saved plan"
+     ],
+     "answer": 0,
+     "explanation": "apply generates a plan and waits for a yes unless -auto-approve is set."
+    },
+    {
+     "key": "cloud-iac-terraform:p02",
+     "kind": "QUIZ",
+     "prompt": "Why pin provider versions in `required_providers`?",
+     "options": [
+      "Unpinned providers cannot download",
+      "Pinning makes apply run faster",
+      "So upgrades never surprise you mid-project",
+      "It encrypts the provider binary"
+     ],
+     "answer": 2,
+     "explanation": "Version constraints keep runs reproducible across machines."
+    },
+    {
+     "key": "cloud-iac-terraform:p03",
+     "kind": "QUIZ",
+     "prompt": "What does `prevent_destroy = true` do?",
+     "options": [
+      "Hides the resource from the plan",
+      "Errors on any plan that would destroy it",
+      "Backs up the resource before deletion",
+      "Makes the resource read-only in AWS"
+     ],
+     "answer": 1,
+     "explanation": "The lifecycle rule blocks accidental destruction of critical resources."
+    },
+    {
+     "key": "cloud-iac-terraform:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "Block that declares an input?",
+     "options": [
+      "input",
+      "param",
+      "locals",
+      "variable"
+     ],
+     "answer": 3,
+     "explanation": "variable blocks declare module inputs."
+    },
+    {
+     "key": "cloud-iac-terraform:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "File extension for Terraform config?",
+     "options": [
+      ".hcl2",
+      ".tf",
+      ".tfvars.json",
+      ".terra"
+     ],
+     "answer": 1,
+     "explanation": "Config files use .tf; variable values often use .tfvars."
+    },
+    {
+     "key": "cloud-iac-terraform:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "Command that checks config syntax?",
+     "options": [
+      "terraform check",
+      "terraform test",
+      "terraform validate",
+      "terraform show"
+     ],
+     "answer": 2,
+     "explanation": "validate checks the configuration is internally consistent."
+    }
+   ]
+  },
+  {
+   "skill": "cloud-security-iam",
+   "choice": [
+    {
+     "key": "cloud-security-iam:p01",
+     "kind": "QUIZ",
+     "prompt": "Where should a database password for a production app live?",
+     "options": [
+      "In the Git repo's config file",
+      "In a secrets manager read at runtime",
+      "Baked into the Docker image",
+      "In a comment in the deploy script"
+     ],
+     "answer": 1,
+     "explanation": "Secrets managers control access, audit reads and support rotation."
+    },
+    {
+     "key": "cloud-security-iam:p02",
+     "kind": "QUIZ",
+     "prompt": "What is an IAM group used for?",
+     "options": [
+      "Running EC2 instances together",
+      "Sharing one password among users",
+      "Assuming roles across accounts",
+      "Attaching the same policies to many users"
+     ],
+     "answer": 3,
+     "explanation": "Groups let you manage permissions for users collectively."
+    },
+    {
+     "key": "cloud-security-iam:p03",
+     "kind": "QUIZ",
+     "prompt": "You find an access key unused for a year. What is the best action?",
+     "options": [
+      "Leave it in case it is needed",
+      "Rotate it and email the new one",
+      "Deactivate and then delete it",
+      "Attach admin rights to test it"
+     ],
+     "answer": 2,
+     "explanation": "Unused credentials are pure risk with no benefit."
+    },
+    {
+     "key": "cloud-security-iam:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "Policy element naming who a resource policy applies to?",
+     "options": [
+      "Principal",
+      "Effect",
+      "Action",
+      "Resource"
+     ],
+     "answer": 0,
+     "explanation": "Principal identifies the account, user, role or service."
+    },
+    {
+     "key": "cloud-security-iam:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "Two allowed values of Effect?",
+     "options": [
+      "Grant and Revoke",
+      "Permit and Block",
+      "Allow and Deny",
+      "Read and Write"
+     ],
+     "answer": 2,
+     "explanation": "Each statement's Effect is either Allow or Deny."
+    },
+    {
+     "key": "cloud-security-iam:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "AWS service for managed encryption keys?",
+     "options": [
+      "IAM",
+      "ACM",
+      "WAF",
+      "KMS"
+     ],
+     "answer": 3,
+     "explanation": "Key Management Service creates and controls encryption keys."
+    }
+   ]
+  },
+  {
+   "skill": "cloud-kubernetes",
+   "choice": [
+    {
+     "key": "cloud-kubernetes:p01",
+     "kind": "QUIZ",
+     "prompt": "What does a namespace give you?",
+     "options": [
+      "A separate physical cluster per team",
+      "Automatic network encryption",
+      "A way to group and isolate resources by name",
+      "Its own copy of etcd"
+     ],
+     "answer": 2,
+     "explanation": "Namespaces scope names, quotas and RBAC within one cluster."
+    },
+    {
+     "key": "cloud-kubernetes:p02",
+     "kind": "QUIZ",
+     "prompt": "What does `kubectl rollout undo deployment/web` do?",
+     "options": [
+      "Returns to the previous revision",
+      "Deletes the deployment entirely",
+      "Pauses the current rollout",
+      "Scales the deployment to zero"
+     ],
+     "answer": 0,
+     "explanation": "Kubernetes keeps old ReplicaSets so it can revert."
+    },
+    {
+     "key": "cloud-kubernetes:p03",
+     "kind": "QUIZ",
+     "prompt": "What does a resource request mainly affect?",
+     "options": [
+      "How fast the image downloads",
+      "How many replicas are created",
+      "Which port the Service uses",
+      "Where the scheduler places the pod"
+     ],
+     "answer": 3,
+     "explanation": "The scheduler only places pods on nodes with enough unreserved capacity."
+    },
+    {
+     "key": "cloud-kubernetes:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "Command to list pods?",
+     "options": [
+      "kubectl ls pods",
+      "kubectl get pods",
+      "kubectl show pods",
+      "kubectl pods"
+     ],
+     "answer": 1,
+     "explanation": "get lists resources of a type."
+    },
+    {
+     "key": "cloud-kubernetes:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "Object for non-secret configuration?",
+     "options": [
+      "Secret",
+      "Volume",
+      "Ingress",
+      "ConfigMap"
+     ],
+     "answer": 3,
+     "explanation": "ConfigMaps hold plain configuration data."
+    },
+    {
+     "key": "cloud-kubernetes:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "Command to see detailed events for a pod?",
+     "options": [
+      "kubectl describe pod",
+      "kubectl top pod",
+      "kubectl explain pod",
+      "kubectl edit pod"
+     ],
+     "answer": 0,
+     "explanation": "describe shows status, conditions and recent events."
+    }
+   ]
+  },
+  {
+   "skill": "cloud-observability",
+   "choice": [
+    {
+     "key": "cloud-observability:p01",
+     "kind": "QUIZ",
+     "prompt": "Why prefer p95 or p99 latency over the average?",
+     "options": [
+      "Percentiles are cheaper to compute",
+      "Averages cannot be graphed",
+      "p99 is always lower than the mean",
+      "Averages hide the slow tail users feel"
+     ],
+     "answer": 3,
+     "explanation": "A few very slow requests barely move the mean but hurt real users."
+    },
+    {
+     "key": "cloud-observability:p02",
+     "kind": "QUIZ",
+     "prompt": "What makes logs 'structured'?",
+     "options": [
+      "Lines sorted by severity level",
+      "Fields in a parseable format such as JSON",
+      "Logs split into one file per day",
+      "Messages written in full sentences"
+     ],
+     "answer": 1,
+     "explanation": "Structured logs can be filtered and queried by field."
+    },
+    {
+     "key": "cloud-observability:p03",
+     "kind": "QUIZ",
+     "prompt": "What is alert fatigue?",
+     "options": [
+      "Too many noisy alerts, so real ones are ignored",
+      "Engineers paging only on weekends",
+      "Alerts that fire once and never again",
+      "Dashboards that load very slowly"
+     ],
+     "answer": 0,
+     "explanation": "Noisy, unactionable alerts train people to ignore pages."
+    },
+    {
+     "key": "cloud-observability:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "Metric type for total requests served?",
+     "options": [
+      "Gauge",
+      "Histogram",
+      "Counter",
+      "Untyped"
+     ],
+     "answer": 2,
+     "explanation": "Counters only increase, such as requests served."
+    },
+    {
+     "key": "cloud-observability:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "Prometheus query language?",
+     "options": [
+      "PromQL",
+      "SQL",
+      "LogQL",
+      "GraphQL"
+     ],
+     "answer": 0,
+     "explanation": "PromQL selects and aggregates time series."
+    },
+    {
+     "key": "cloud-observability:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "SLI stands for?",
+     "options": [
+      "System log interface",
+      "Service level indicator",
+      "Service latency index",
+      "Standard load input"
+     ],
+     "answer": 1,
+     "explanation": "An SLI is the measured quantity, such as success rate."
+    }
+   ]
+  }
+ ]
+}

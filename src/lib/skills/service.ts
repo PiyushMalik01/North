@@ -284,10 +284,19 @@ export async function findNode(userId: string | null, ref: string, treeSlug?: st
     select: { id: true, treeId: true },
   });
   if (byId) return byId;
-  return prisma.skillNode.findFirst({
+  const inTree = await prisma.skillNode.findFirst({
     where: { slug: ref, ...ACTIVE, tree: { AND: [tree, { slug: treeSlug ?? PRIMARY_TREE_SLUG }] } },
     select: { id: true, treeId: true },
   });
+  if (inTree || treeSlug) return inTree;
+  // A slug the primary tree lacks still resolves when exactly one readable
+  // skill tree has it, so /skills/<slug> works for every track's own slugs.
+  const elsewhere = await prisma.skillNode.findMany({
+    where: { slug: ref, ...ACTIVE, tree: { AND: [tree, { kind: 'SKILL' }] } },
+    select: { id: true, treeId: true },
+    take: 2,
+  });
+  return elsewhere.length === 1 ? elsewhere[0] : null;
 }
 
 /**

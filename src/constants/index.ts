@@ -68,6 +68,7 @@ export const ROUTES = {
   ADMIN_PAPER_DRAFTS: '/admin/papers/drafts',
   HUDDLE_COLLEGE_CONTENT: '/huddle/college/content',
   HUDDLE_COLLEGE_ANALYTICS: '/huddle/college/analytics',
+  HUDDLE_COLLEGE_LIBRARY: '/huddle/college/library',
 } as const;
 
 export type Route = (typeof ROUTES)[keyof typeof ROUTES];

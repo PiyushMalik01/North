@@ -10,6 +10,7 @@
  * the marker reads the input and prints the result.
  */
 import type { CodingChallenge } from './types';
+import extra from './bank-extra.json';
 
 const SUM_PROMPT =
   'Fill in the function in the starter code so it returns the sum of a list of integers. An empty list sums to 0.\n\n' +
@@ -27,7 +28,7 @@ const VOWELS_PROMPT =
   'Output: the count, on one line.';
 
 // Keep the first test of every challenge a sample: it is the one whose compile output is shown.
-export const CHALLENGES: CodingChallenge[] = [
+const AUTHORED: CodingChallenge[] = [
   {
     id: 'sum-array',
     title: 'Sum a list',
@@ -294,3 +295,12 @@ int main() {
 export function findChallenge(id: string): CodingChallenge | undefined {
   return CHALLENGES.find((c) => c.id === id);
 }
+
+/**
+ * Challenges for more skills, across the web and Python and Data Science trees.
+ * Each one was solved in every language it offers and run against every test
+ * on Piston before it went in; the runner test re-checks them in CI.
+ */
+const MORE = extra as CodingChallenge[];
+
+export const CHALLENGES: CodingChallenge[] = [...AUTHORED, ...MORE];

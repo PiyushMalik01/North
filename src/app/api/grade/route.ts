@@ -63,7 +63,7 @@ export const POST = route(async (request: Request) => {
   const starter = challengeDef.starters[language];
   if (starter === undefined) throw badRequest('This challenge is not offered in that language');
   const node = await prisma.skillNode.findFirst({
-    where: { slug: challengeDef.skill, retiredAt: null, tree: { slug: PRIMARY_TREE_SLUG } },
+    where: { slug: challengeDef.skill, retiredAt: null, tree: { slug: challengeDef.tree ?? PRIMARY_TREE_SLUG } },
     select: { id: true },
   });
   if (!node) throw new HttpError(503, 'This challenge is not linked to a skill yet.');

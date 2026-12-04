@@ -1,0 +1,855 @@
+[
+ {
+  "id": "escape-html",
+  "title": "Escape HTML",
+  "prompt": "Fill in the function in the starter code so it makes a line of untrusted text safe to place inside HTML. Replace every & with &amp;, < with &lt;, > with &gt;, \" with &quot; and ' with &#39;. Every other character stays as it is. Escaping & first matters: text that already looks escaped must be escaped again.\n\nInput: one line of text, which may be empty.\nOutput: the escaped line, on one line.",
+  "skill": "web-security",
+  "tree": "web-development",
+  "xp": 140,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "function escapeHtml(s) {\n  // return s with & < > \" ' replaced by &amp; &lt; &gt; &quot; &#39;\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst line = require('fs').readFileSync(0, 'utf8').split('\\n')[0].replace(/\\r$/, '');\nconsole.log(escapeHtml(line));\n",
+   "python": "def escape_html(s):\n    # return s with & < > \" ' replaced by &amp; &lt; &gt; &quot; &#39;\n    pass\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\nline = sys.stdin.readline().rstrip('\\r\\n')\nprint(escape_html(line))\n",
+   "java": "import java.io.*;\n\npublic class Main {\n    static String escapeHtml(String s) {\n        // return s with & < > \" ' replaced by &amp; &lt; &gt; &quot; &#39;\n        return \"\";\n    }\n\n    // Reads the input and prints the result. You do not need to change anything below.\n    public static void main(String[] args) throws IOException {\n        BufferedReader in = new BufferedReader(new InputStreamReader(System.in));\n        String line = in.readLine();\n        if (line == null) line = \"\";\n        System.out.println(escapeHtml(line));\n    }\n}\n",
+   "c": "#include <stdio.h>\n#include <string.h>\n\nvoid escape_html(const char *s, char *out) {\n    // write s into out with & < > \" ' replaced by &amp; &lt; &gt; &quot; &#39;\n    // (out is large enough)\n    out[0] = '\\0';\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main(void) {\n    char line[1024] = \"\";\n    char out[6144] = \"\";\n    if (fgets(line, sizeof line, stdin)) line[strcspn(line, \"\\r\\n\")] = '\\0';\n    escape_html(line, out);\n    printf(\"%s\\n\", out);\n    return 0;\n}\n",
+   "cpp": "#include <iostream>\n#include <string>\n\nstd::string escapeHtml(const std::string& s) {\n    // return s with & < > \" ' replaced by &amp; &lt; &gt; &quot; &#39;\n    return \"\";\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main() {\n    std::string line;\n    std::getline(std::cin, line);\n    if (!line.empty() && line.back() == '\\r') line.pop_back();\n    std::cout << escapeHtml(line) << \"\\n\";\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "tags",
+    "stdin": "<b>hi</b>\n",
+    "expected": "&lt;b&gt;hi&lt;/b&gt;",
+    "sample": true
+   },
+   {
+    "name": "plain text",
+    "stdin": "hello world\n",
+    "expected": "hello world",
+    "sample": true
+   },
+   {
+    "name": "ampersand",
+    "stdin": "a & b < c\n",
+    "expected": "a &amp; b &lt; c"
+   },
+   {
+    "name": "quotes",
+    "stdin": "say \"hi\" it's\n",
+    "expected": "say &quot;hi&quot; it&#39;s"
+   },
+   {
+    "name": "already escaped",
+    "stdin": "&amp; &lt;\n",
+    "expected": "&amp;amp; &amp;lt;"
+   },
+   {
+    "name": "script",
+    "stdin": "<script>alert('x')</script>\n",
+    "expected": "&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;"
+   },
+   {
+    "name": "attribute",
+    "stdin": "\" onmouseover=\"steal()\n",
+    "expected": "&quot; onmouseover=&quot;steal()"
+   },
+   {
+    "name": "empty",
+    "stdin": "\n",
+    "expected": ""
+   }
+  ]
+ },
+ {
+  "id": "parse-request-line",
+  "title": "Parse an HTTP request line",
+  "prompt": "Fill in the function in the starter code so it validates the first line of an HTTP request and summarises it.\n\nA line is valid when all of these hold:\n- it splits on single spaces into exactly three non-empty parts: method, target, version;\n- the method is exactly one of GET, POST, PUT, PATCH, DELETE (uppercase);\n- the target starts with /;\n- the version is exactly HTTP/1.0 or HTTP/1.1.\nFor a valid line, the path is the target up to (not including) the first ?, and the parameter count is the number of non-empty pieces you get by splitting the text after that ? on &. With no ? the count is 0.\n\nInput: one line, the request line.\nOutput: for a valid line, the method, the path and the parameter count separated by single spaces; for an invalid line, 400.",
+  "skill": "api-design",
+  "tree": "web-development",
+  "xp": 160,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "function parseRequestLine(line) {\n  // return \"METHOD path count\" for a valid request line, or \"400\"\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst line = require('fs').readFileSync(0, 'utf8').split('\\n')[0].replace(/\\r$/, '');\nconsole.log(parseRequestLine(line));\n",
+   "python": "def parse_request_line(line):\n    # return \"METHOD path count\" for a valid request line, or \"400\"\n    pass\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\nline = sys.stdin.readline().rstrip('\\r\\n')\nprint(parse_request_line(line))\n",
+   "c": "#include <stdio.h>\n#include <string.h>\n\nvoid parse_request_line(const char *line, char *out) {\n    // write \"METHOD path count\" into out for a valid request line, or \"400\"\n    out[0] = '\\0';\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main(void) {\n    char line[1024] = \"\";\n    char out[1100] = \"\";\n    if (fgets(line, sizeof line, stdin)) line[strcspn(line, \"\\r\\n\")] = '\\0';\n    parse_request_line(line, out);\n    printf(\"%s\\n\", out);\n    return 0;\n}\n",
+   "cpp": "#include <iostream>\n#include <string>\n#include <vector>\n\nstd::string parseRequestLine(const std::string& line) {\n    // return \"METHOD path count\" for a valid request line, or \"400\"\n    return \"\";\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main() {\n    std::string line;\n    std::getline(std::cin, line);\n    if (!line.empty() && line.back() == '\\r') line.pop_back();\n    std::cout << parseRequestLine(line) << \"\\n\";\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "with query",
+    "stdin": "GET /users/42?sort=asc&limit=10 HTTP/1.1\n",
+    "expected": "GET /users/42 2",
+    "sample": true
+   },
+   {
+    "name": "unknown method",
+    "stdin": "FETCH /users HTTP/1.1\n",
+    "expected": "400",
+    "sample": true
+   },
+   {
+    "name": "no query",
+    "stdin": "POST /orders HTTP/1.0\n",
+    "expected": "POST /orders 0"
+   },
+   {
+    "name": "relative target",
+    "stdin": "GET users HTTP/1.1\n",
+    "expected": "400"
+   },
+   {
+    "name": "bad version",
+    "stdin": "GET / HTTP/2\n",
+    "expected": "400"
+   },
+   {
+    "name": "empty pieces",
+    "stdin": "PATCH /a?x=1&&y=2& HTTP/1.1\n",
+    "expected": "PATCH /a 2"
+   },
+   {
+    "name": "lowercase method",
+    "stdin": "delete /items/7? HTTP/1.1\n",
+    "expected": "400"
+   },
+   {
+    "name": "double space",
+    "stdin": "GET  /double HTTP/1.1\n",
+    "expected": "400"
+   }
+  ]
+ },
+ {
+  "id": "lru-cache",
+  "title": "Build an LRU cache",
+  "prompt": "Fill in the function in the starter code so it simulates a least-recently-used (LRU) cache that holds at most capacity entries, and returns the result of every get in order.\n\n- get k returns the value stored for key k, or -1 when k is not in the cache. A successful get makes k the most recently used key.\n- put k v stores v for key k and makes k the most recently used key. If k was already present its value is replaced. If the cache now holds more than capacity entries, remove the least recently used key.\n\nInput: the first line holds capacity (at least 1) and q, the number of operations. Each of the next q lines is either \"put k v\" or \"get k\", where k and v are integers.\nOutput: the result of each get, one per line, in order.",
+  "skill": "caching-rendering",
+  "tree": "web-development",
+  "xp": 200,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "function runCache(capacity, ops) {\n  // ops is a list of ['put', key, value] or ['get', key]\n  // return a list with the result of every get, in order\n  return [];\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst t = require('fs').readFileSync(0, 'utf8').split(/\\s+/).filter(Boolean);\nlet i = 0;\nconst capacity = Number(t[i++]);\nconst q = Number(t[i++]);\nconst ops = [];\nfor (let k = 0; k < q; k++) {\n  const op = t[i++];\n  if (op === 'put') ops.push(['put', Number(t[i++]), Number(t[i++])]);\n  else ops.push(['get', Number(t[i++])]);\n}\nconsole.log(runCache(capacity, ops).join('\\n'));\n",
+   "python": "def run_cache(capacity, ops):\n    # ops is a list of ('put', key, value) or ('get', key)\n    # return a list with the result of every get, in order\n    return []\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\ntokens = sys.stdin.read().split()\ncapacity, q = int(tokens[0]), int(tokens[1])\ni = 2\nops = []\nfor _ in range(q):\n    if tokens[i] == 'put':\n        ops.append(('put', int(tokens[i + 1]), int(tokens[i + 2])))\n        i += 3\n    else:\n        ops.append(('get', int(tokens[i + 1])))\n        i += 2\nprint('\\n'.join(str(r) for r in run_cache(capacity, ops)))\n",
+   "c": "#include <stdio.h>\n#include <string.h>\n\nint run_cache(int capacity, int q, const char *ops, const int *keys, const int *values, int *out) {\n    // operation i is ops[i] ('p' for put, 'g' for get) on keys[i]; values[i] is the value for a put\n    // write the result of every get into out, in order, and return how many you wrote\n    return 0;\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main(void) {\n    static char ops[100000];\n    static int keys[100000], values[100000], out[100000];\n    int capacity = 0, q = 0;\n    if (scanf(\"%d %d\", &capacity, &q) != 2) return 0;\n    char op[8];\n    for (int i = 0; i < q; i++) {\n        scanf(\"%7s %d\", op, &keys[i]);\n        ops[i] = op[0];\n        if (op[0] == 'p') scanf(\"%d\", &values[i]);\n    }\n    int count = run_cache(capacity, q, ops, keys, values, out);\n    for (int i = 0; i < count; i++) printf(\"%d\\n\", out[i]);\n    return 0;\n}\n",
+   "cpp": "#include <iostream>\n#include <list>\n#include <string>\n#include <unordered_map>\n#include <vector>\n\nstruct Op {\n    std::string type;  // \"put\" or \"get\"\n    int key;\n    int value;         // only used by put\n};\n\nstd::vector<int> runCache(int capacity, const std::vector<Op>& ops) {\n    // return the result of every get, in order\n    return {};\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main() {\n    int capacity = 0, q = 0;\n    std::cin >> capacity >> q;\n    std::vector<Op> ops(q);\n    for (Op& op : ops) {\n        std::cin >> op.type >> op.key;\n        op.value = 0;\n        if (op.type == \"put\") std::cin >> op.value;\n    }\n    for (int r : runCache(capacity, ops)) std::cout << r << \"\\n\";\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "classic",
+    "stdin": "2 9\nput 1 1\nput 2 2\nget 1\nput 3 3\nget 2\nput 4 4\nget 1\nget 3\nget 4\n",
+    "expected": "1\n-1\n-1\n3\n4",
+    "sample": true
+   },
+   {
+    "name": "capacity one",
+    "stdin": "1 6\nget 5\nput 5 50\nget 5\nput 6 60\nget 5\nget 6\n",
+    "expected": "-1\n50\n-1\n60",
+    "sample": true
+   },
+   {
+    "name": "put refreshes",
+    "stdin": "2 7\nput 1 10\nput 2 20\nput 1 11\nput 3 30\nget 1\nget 2\nget 3\n",
+    "expected": "11\n-1\n30"
+   },
+   {
+    "name": "get refreshes",
+    "stdin": "2 7\nput 1 1\nput 2 2\nget 1\nput 3 3\nget 1\nget 2\nget 3\n",
+    "expected": "1\n1\n-1\n3"
+   },
+   {
+    "name": "miss does not refresh",
+    "stdin": "2 6\nput 1 1\nput 2 2\nget 9\nput 3 3\nget 1\nget 2\n",
+    "expected": "-1\n-1\n2"
+   },
+   {
+    "name": "mixed 40",
+    "stdin": "3 40\nput 2 405\nget 1\nget 1\nput 1 932\nget 1\nput 4 72\nput 5 435\nput 5 127\nget 6\nget 1\nget 4\nput 2 48\nget 2\nput 2 554\nput 3 574\nget 2\nput 5 655\nput 1 561\nget 5\nput 2 509\nget 4\nget 4\nget 4\nput 2 814\nput 2 84\nget 5\nput 3 747\nput 5 75\nput 4 169\nget 2\nget 4\nput 6 80\nget 5\nget 3\nput 3 609\nput 4 71\nget 3\nput 6 67\nput 6 318\nget 6\n",
+    "expected": "-1\n-1\n932\n-1\n932\n72\n48\n554\n655\n-1\n-1\n-1\n655\n-1\n169\n75\n-1\n609\n318"
+   },
+   {
+    "name": "mixed 300",
+    "stdin": "10 300\nget 1\nget 8\nput 24 105\nget 18\nput 14 33\nput 7 239\nget 1\nget 23\nget 18\nput 15 604\nput 1 778\nget 23\nput 9 160\nput 25 345\nput 13 100\nput 12 619\nput 2 748\nput 4 997\nget 3\nget 21\nget 12\nget 23\nput 22 234\nget 3\nget 4\nput 15 651\nget 6\nput 7 687\nput 22 664\nput 21 176\nget 8\nput 13 277\nget 21\nget 8\nget 25\nget 8\nget 11\nput 3 217\nget 19\nget 11\nput 16 406\nget 21\nput 9 143\nput 18 552\nput 19 439\nget 13\nput 5 522\nput 25 49\nget 5\nget 22\nput 3 395\nput 15 542\nput 18 882\nget 22\nget 22\nget 25\nput 21 349\nput 14 162\nput 24 897\nget 17\nget 17\nget 21\nput 21 520\nget 5\nput 6 553\nget 17\nget 20\nput 1 115\nget 10\nput 8 900\nget 3\nput 16 836\nput 25 546\nget 5\nget 18\nput 17 894\nget 7\nget 25\nget 7\nget 13\nget 21\nput 17 463\nput 8 66\nput 19 568\nput 8 8\nput 21 61\nput 2 881\nput 17 244\nput 16 220\nget 24\nget 19\nget 8\nget 14\nput 4 675\nput 14 421\nput 24 56\nget 21\nput 13 746\nput 4 255\nput 18 460\nput 6 286\nput 3 454\nget 18\nput 21 554\nget 3\nget 8\nput 16 493\nput 13 925\nput 13 3\nget 9\nget 15\nput 23 981\nget 18\nget 16\nput 10 223\nget 19\nget 2\nget 2\nput 16 515\nget 17\nput 17 83\nget 3\nget 22\nget 13\nput 19 253\nget 2\nget 14\nget 19\nget 9\nput 23 322\nput 13 135\nget 10\nput 25 959\nput 15 637\nget 4\nput 7 519\nput 12 903\nput 8 379\nput 15 854\nget 10\nget 21\nget 22\nget 10\nget 4\nget 5\nput 4 761\nget 9\nput 7 735\nput 22 650\nget 17\nput 2 95\nget 9\nput 11 790\nput 9 166\nget 18\nget 18\nput 3 968\nget 5\nget 12\nget 5\nput 2 316\nput 2 921\nput 22 256\nget 12\nget 14\nget 24\nput 8 886\nput 6 903\nput 6 755\nget 14\nget 24\nget 9\nput 23 111\nput 2 880\nput 7 837\nget 12\nput 8 229\nput 7 409\nput 3 991\nget 12\nget 13\nget 18\nput 1 119\nget 9\nput 9 40\nput 14 354\nget 11\nput 17 119\nput 19 195\nput 23 447\nput 18 704\nget 24\nget 7\nput 3 972\nget 11\nget 22\nget 24\nget 17\nput 14 335\nput 10 568\nput 14 681\nget 22\nget 6\nget 10\nput 1 312\nput 14 805\nget 21\nput 15 453\nget 17\nput 24 174\nget 10\nget 21\nget 3\nget 25\nput 10 231\nget 5\nput 8 487\nget 25\nput 14 908\nget 7\nget 13\nput 8 152\nget 1\nget 25\nget 25\nput 6 824\nget 17\nput 18 256\nget 4\nput 15 684\nget 18\nget 25\nget 20\nget 17\nput 18 457\nget 24\nget 15\nput 8 861\nget 25\nget 16\nget 9\nput 23 293\nput 11 328\nget 3\nput 8 393\nget 23\nput 14 418\nput 15 426\nput 14 399\nget 19\nget 1\nget 25\nget 16\nput 12 306\nget 14\nget 24\nget 20\nget 16\nput 14 498\nput 11 685\nget 13\nget 15\nget 20\nget 13\nget 22\nput 21 439\nput 15 187\nput 13 336\nput 11 346\nget 13\nput 14 259\nget 16\nput 18 54\nget 12\nput 3 800\nget 2\nget 8\nput 1 637\nput 5 485\nget 19\nget 15\nget 25\nput 20 622\nget 23\nput 6 988\nput 19 27\nget 19\nget 13\nput 23 204\nput 23 851\nget 4\nget 10\nget 20\nget 19\nget 12\nget 22\nput 17 664\nput 14 843\nput 14 984\nput 15 725\n",
+    "expected": "-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n619\n-1\n-1\n997\n-1\n-1\n176\n-1\n345\n-1\n-1\n-1\n-1\n176\n277\n522\n664\n664\n664\n49\n-1\n-1\n349\n522\n-1\n-1\n-1\n-1\n522\n-1\n-1\n546\n-1\n-1\n520\n-1\n568\n8\n-1\n61\n460\n454\n8\n-1\n-1\n460\n493\n-1\n-1\n-1\n-1\n454\n-1\n3\n-1\n-1\n253\n-1\n223\n-1\n223\n-1\n-1\n223\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n-1\n166\n-1\n-1\n-1\n-1\n166\n-1\n-1\n409\n-1\n-1\n-1\n119\n-1\n-1\n568\n-1\n119\n568\n-1\n972\n-1\n-1\n-1\n409\n-1\n312\n-1\n-1\n119\n-1\n256\n-1\n-1\n119\n-1\n684\n-1\n-1\n-1\n-1\n293\n-1\n312\n-1\n-1\n399\n-1\n-1\n-1\n-1\n426\n-1\n-1\n-1\n336\n-1\n306\n-1\n-1\n-1\n187\n-1\n-1\n27\n-1\n-1\n-1\n622\n27\n306\n-1"
+   }
+  ]
+ },
+ {
+  "id": "shape-areas",
+  "title": "Total area of tagged shapes",
+  "prompt": "Each shape is tagged with its kind, the way a TypeScript discriminated union is: the kind decides which numbers follow and how to read them. Fill in the function in the starter code so it returns the area of one shape:\n- circle r: pi * r * r\n- square s: s * s\n- rect w h: w * h\n- triangle b h: b * h / 2\nAny other kind is not supported and has area 0. The starter adds up the areas.\n\nInput: the first line is n, the number of shapes. Each of the next n lines is a kind followed by its numbers, separated by spaces. Numbers may have decimals.\nOutput: the total area of all shapes, rounded to 2 decimal places.",
+  "skill": "typescript",
+  "tree": "web-development",
+  "xp": 150,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "function area(kind, dims) {\n  // kind is 'circle', 'square', 'rect', 'triangle' or something unsupported\n  // dims holds the numbers that follow it; return the area (0 when unsupported)\n  return 0;\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst lines = require('fs').readFileSync(0, 'utf8').split('\\n').map((l) => l.trim());\nconst n = Number(lines[0]) || 0;\nlet total = 0;\nfor (let i = 1; i <= n; i++) {\n  const [kind, ...rest] = lines[i].split(/\\s+/);\n  total += area(kind, rest.map(Number));\n}\nconsole.log(total.toFixed(2));\n",
+   "python": "import math\n\n\ndef area(kind, dims):\n    # kind is 'circle', 'square', 'rect', 'triangle' or something unsupported\n    # dims holds the numbers that follow it; return the area (0 when unsupported)\n    return 0\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\nlines = [l.strip() for l in sys.stdin.read().split('\\n')]\nn = int(lines[0]) if lines[0] else 0\ntotal = 0.0\nfor i in range(1, n + 1):\n    parts = lines[i].split()\n    total += area(parts[0], [float(x) for x in parts[1:]])\nprint(f'{total:.2f}')\n",
+   "c": "#include <stdio.h>\n#include <string.h>\n#include <math.h>\n\n#ifndef M_PI\n#define M_PI 3.14159265358979323846\n#endif\n\ndouble area(const char *kind, const double *dims) {\n    // kind is \"circle\", \"square\", \"rect\", \"triangle\" or something unsupported\n    // dims holds the numbers that follow it; return the area (0 when unsupported)\n    return 0;\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main(void) {\n    char line[256];\n    int n = 0;\n    if (fgets(line, sizeof line, stdin)) sscanf(line, \"%d\", &n);\n    double total = 0;\n    for (int i = 0; i < n && fgets(line, sizeof line, stdin); i++) {\n        char kind[64] = \"\";\n        double dims[2] = {0, 0};\n        sscanf(line, \"%63s %lf %lf\", kind, &dims[0], &dims[1]);\n        total += area(kind, dims);\n    }\n    printf(\"%.2f\\n\", total);\n    return 0;\n}\n",
+   "cpp": "#include <cmath>\n#include <cstdio>\n#include <iostream>\n#include <sstream>\n#include <string>\n#include <vector>\n\ndouble area(const std::string& kind, const std::vector<double>& dims) {\n    // kind is \"circle\", \"square\", \"rect\", \"triangle\" or something unsupported\n    // dims holds the numbers that follow it; return the area (0 when unsupported)\n    return 0;\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main() {\n    std::string line;\n    int n = 0;\n    if (std::getline(std::cin, line)) std::istringstream(line) >> n;\n    double total = 0;\n    for (int i = 0; i < n && std::getline(std::cin, line); i++) {\n        std::istringstream row(line);\n        std::string kind;\n        row >> kind;\n        std::vector<double> dims;\n        double x;\n        while (row >> x) dims.push_back(x);\n        total += area(kind, dims);\n    }\n    std::printf(\"%.2f\\n\", total);\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "one of each",
+    "stdin": "4\ncircle 1\nsquare 2\nrect 3 4\ntriangle 3 4\n",
+    "expected": "25.14",
+    "sample": true
+   },
+   {
+    "name": "unknown kind",
+    "stdin": "2\nhexagon 5\nrect 2 5\n",
+    "expected": "10.00",
+    "sample": true
+   },
+   {
+    "name": "none",
+    "stdin": "0\n",
+    "expected": "0.00"
+   },
+   {
+    "name": "decimals",
+    "stdin": "3\nrect 2.5 1.5\ntriangle 0.5 3\nsquare 1.5\n",
+    "expected": "6.75"
+   },
+   {
+    "name": "circles",
+    "stdin": "3\ncircle 2\ncircle 0.5\ncircle 10\n",
+    "expected": "327.51"
+   },
+   {
+    "name": "only unknown",
+    "stdin": "2\nellipse 3 4\npoint 0\n",
+    "expected": "0.00"
+   },
+   {
+    "name": "many",
+    "stdin": "6\ncircle 3\nsquare 7\ntriangle 10 3\nrect 12 0.25\nstar 5 5\ntriangle 1 1\n",
+    "expected": "95.77"
+   }
+  ]
+ },
+ {
+  "id": "letter-grades",
+  "title": "Letter grades",
+  "prompt": "Fill in the function in the starter code so it turns one exam score into a letter grade: 90 or more is A, 80 to 89 is B, 70 to 79 is C, 60 to 69 is D, and anything below 60 is F.\n\nInput: the first number is n, the count of scores, followed by n whole-number scores from 0 to 100, separated by spaces or newlines.\nOutput: the n letter grades in the same order, separated by single spaces, on one line.",
+  "skill": "py-basics",
+  "tree": "python-data-science",
+  "xp": 120,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "function letterGrade(score) {\n  // return 'A', 'B', 'C', 'D' or 'F' for one score\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst tokens = require('fs').readFileSync(0, 'utf8').split(/\\s+/).filter(Boolean).map(Number);\nconst scores = tokens.slice(1, 1 + tokens[0]);\nconsole.log(scores.map((s) => letterGrade(s)).join(' '));\n",
+   "python": "def letter_grade(score):\n    # return 'A', 'B', 'C', 'D' or 'F' for one score\n    pass\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\ntokens = list(map(int, sys.stdin.read().split()))\nscores = tokens[1:1 + tokens[0]]\nprint(' '.join(str(letter_grade(s)) for s in scores))\n",
+   "cpp": "#include <iostream>\n#include <vector>\n\nchar letterGrade(int score) {\n    // return 'A', 'B', 'C', 'D' or 'F' for one score\n    return 'F';\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main() {\n    int n = 0;\n    std::cin >> n;\n    for (int i = 0; i < n; i++) {\n        int score;\n        std::cin >> score;\n        if (i > 0) std::cout << \" \";\n        std::cout << letterGrade(score);\n    }\n    std::cout << \"\\n\";\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "one of each",
+    "stdin": "5\n95 83 71 64 12\n",
+    "expected": "A B C D F",
+    "sample": true
+   },
+   {
+    "name": "extremes",
+    "stdin": "3\n100 0 59\n",
+    "expected": "A F F",
+    "sample": true
+   },
+   {
+    "name": "boundaries",
+    "stdin": "8\n90 89 80 79 70 69 60 59\n",
+    "expected": "A B B C C D D F"
+   },
+   {
+    "name": "single",
+    "stdin": "1\n75\n",
+    "expected": "C"
+   },
+   {
+    "name": "repeats",
+    "stdin": "6\n91 91 91 50 85 60\n",
+    "expected": "A A A F B D"
+   },
+   {
+    "name": "no scores",
+    "stdin": "0\n\n",
+    "expected": ""
+   }
+  ]
+ },
+ {
+  "id": "collatz-steps",
+  "title": "Collatz steps",
+  "prompt": "Fill in the function in the starter code so it counts the steps a number takes to reach 1 under the Collatz rule: if the number is even, halve it; if it is odd, replace it with 3 times the number plus 1. Repeat until it is 1. The number 1 itself takes 0 steps. Intermediate values can exceed 2 billion, so use a type that holds them.\n\nInput: the first number is n, followed by n positive whole numbers (each at most 1000000), separated by spaces or newlines.\nOutput: the step count for each number, one per line, in the same order.",
+  "skill": "py-basics",
+  "tree": "python-data-science",
+  "xp": 130,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "function collatzSteps(n) {\n  // return how many steps n takes to reach 1\n  return 0;\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst tokens = require('fs').readFileSync(0, 'utf8').split(/\\s+/).filter(Boolean).map(Number);\nconst out = tokens.slice(1, 1 + tokens[0]).map((n) => collatzSteps(n));\nconsole.log(out.join('\\n'));\n",
+   "python": "def collatz_steps(n):\n    # return how many steps n takes to reach 1\n    return 0\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\ntokens = list(map(int, sys.stdin.read().split()))\nfor n in tokens[1:1 + tokens[0]]:\n    print(collatz_steps(n))\n",
+   "cpp": "#include <iostream>\n\nint collatzSteps(long long n) {\n    // return how many steps n takes to reach 1\n    return 0;\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main() {\n    int n = 0;\n    std::cin >> n;\n    for (int i = 0; i < n; i++) {\n        long long x;\n        std::cin >> x;\n        std::cout << collatzSteps(x) << \"\\n\";\n    }\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "basic",
+    "stdin": "3\n1 6 27\n",
+    "expected": "0\n8\n111",
+    "sample": true
+   },
+   {
+    "name": "small",
+    "stdin": "2\n7 2\n",
+    "expected": "16\n1",
+    "sample": true
+   },
+   {
+    "name": "powers of two",
+    "stdin": "4\n2 4 1024 65536\n",
+    "expected": "1\n2\n10\n16"
+   },
+   {
+    "name": "longest under a million",
+    "stdin": "1\n837799\n",
+    "expected": "524"
+   },
+   {
+    "name": "mixed",
+    "stdin": "5\n3 97 871 77031 1000000\n",
+    "expected": "7\n118\n178\n350\n152"
+   },
+   {
+    "name": "one",
+    "stdin": "1\n1\n",
+    "expected": "0"
+   }
+  ]
+ },
+ {
+  "id": "top-words",
+  "title": "Most frequent words",
+  "prompt": "Fill in the function in the starter code so it returns the k most frequent words in a text, with their counts.\n\nA word is a run of letters a to z, ignoring case: everything else (digits, punctuation, apostrophes, spaces) separates words, and words are compared in lowercase. Order the result by count, highest first; break ties alphabetically. If the text has fewer than k distinct words, return them all. A dictionary (hash map) for counting and a sort with a two-part key are the tools here.\n\nInput: the first line is k (at least 1). Everything after the first line is the text, which may span several lines or be empty.\nOutput: one line per word, the word and its count separated by a space.",
+  "skill": "py-data-structures",
+  "tree": "python-data-science",
+  "xp": 150,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "function topWords(text, k) {\n  // return a list of [word, count] pairs: the k most frequent words,\n  // highest count first, ties in alphabetical order\n  return [];\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst input = require('fs').readFileSync(0, 'utf8');\nconst nl = input.indexOf('\\n');\nconst k = Number(nl === -1 ? input : input.slice(0, nl));\nconst text = nl === -1 ? '' : input.slice(nl + 1);\nfor (const [word, count] of topWords(text, k)) console.log(`${word} ${count}`);\n",
+   "python": "def top_words(text, k):\n    # return a list of (word, count) pairs: the k most frequent words,\n    # highest count first, ties in alphabetical order\n    return []\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\nfirst, _, text = sys.stdin.read().partition('\\n')\nfor word, count in top_words(text, int(first)):\n    print(word, count)\n",
+   "cpp": "#include <algorithm>\n#include <iostream>\n#include <iterator>\n#include <map>\n#include <string>\n#include <utility>\n#include <vector>\n\nstd::vector<std::pair<std::string, int>> topWords(const std::string& text, int k) {\n    // return the k most frequent words with their counts,\n    // highest count first, ties in alphabetical order\n    return {};\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main() {\n    std::string first;\n    std::getline(std::cin, first);\n    int k = std::stoi(first);\n    std::string text((std::istreambuf_iterator<char>(std::cin)), std::istreambuf_iterator<char>());\n    for (const auto& entry : topWords(text, k)) std::cout << entry.first << \" \" << entry.second << \"\\n\";\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "basic",
+    "stdin": "2\nthe cat and the hat and the bat\n",
+    "expected": "the 3\nand 2",
+    "sample": true
+   },
+   {
+    "name": "case and punctuation",
+    "stdin": "3\nHello, hello! HELLO? world\n",
+    "expected": "hello 3\nworld 1",
+    "sample": true
+   },
+   {
+    "name": "ties alphabetical",
+    "stdin": "3\nb a c b a c d\n",
+    "expected": "a 2\nb 2\nc 2"
+   },
+   {
+    "name": "several lines",
+    "stdin": "4\nIt was the best of times,\nit was the worst of times.\n",
+    "expected": "it 2\nof 2\nthe 2\ntimes 2"
+   },
+   {
+    "name": "digits and apostrophes",
+    "stdin": "3\ndon't stop2go don't\n",
+    "expected": "don 2\nt 2\ngo 1"
+   },
+   {
+    "name": "k larger than words",
+    "stdin": "10\nred green red blue\n",
+    "expected": "red 2\nblue 1\ngreen 1"
+   },
+   {
+    "name": "empty text",
+    "stdin": "5\n\n",
+    "expected": ""
+   }
+  ]
+ },
+ {
+  "id": "balanced-brackets",
+  "title": "Balanced brackets",
+  "prompt": "Fill in the function in the starter code so it reports whether the brackets in a line are balanced. The brackets are (), [] and {}. Balanced means every opening bracket is closed by the matching kind, in the right order, and nothing is closed that was not opened. Every other character is ignored. A line with no brackets is balanced. A list used as a stack is the classic tool.\n\nInput: one line of text, which may be empty.\nOutput: YES if the brackets are balanced, otherwise NO.",
+  "skill": "py-data-structures",
+  "tree": "python-data-science",
+  "xp": 140,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "function isBalanced(s) {\n  // return true when the brackets in s are balanced\n  return false;\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst line = require('fs').readFileSync(0, 'utf8').split('\\n')[0].replace(/\\r$/, '');\nconsole.log(isBalanced(line) ? 'YES' : 'NO');\n",
+   "python": "def is_balanced(s):\n    # return True when the brackets in s are balanced\n    return False\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\nline = sys.stdin.readline().rstrip('\\r\\n')\nprint('YES' if is_balanced(line) else 'NO')\n",
+   "cpp": "#include <iostream>\n#include <string>\n#include <vector>\n\nbool isBalanced(const std::string& s) {\n    // return true when the brackets in s are balanced\n    return false;\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main() {\n    std::string line;\n    std::getline(std::cin, line);\n    if (!line.empty() && line.back() == '\\r') line.pop_back();\n    std::cout << (isBalanced(line) ? \"YES\" : \"NO\") << \"\\n\";\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "nested",
+    "stdin": "{[()]}(a+b)\n",
+    "expected": "YES",
+    "sample": true
+   },
+   {
+    "name": "crossed",
+    "stdin": "([)]\n",
+    "expected": "NO",
+    "sample": true
+   },
+   {
+    "name": "code",
+    "stdin": "func(a[i], {k: v})\n",
+    "expected": "YES"
+   },
+   {
+    "name": "unclosed",
+    "stdin": "((()\n",
+    "expected": "NO"
+   },
+   {
+    "name": "closed first",
+    "stdin": ")(\n",
+    "expected": "NO"
+   },
+   {
+    "name": "lone closer",
+    "stdin": "]\n",
+    "expected": "NO"
+   },
+   {
+    "name": "deep",
+    "stdin": "{{[[(())]]}}\n",
+    "expected": "YES"
+   },
+   {
+    "name": "empty",
+    "stdin": "\n",
+    "expected": "YES"
+   }
+  ]
+ },
+ {
+  "id": "bank-account",
+  "title": "Bank account withdrawals",
+  "prompt": "The starter code has a BankAccount class with a balance (starting at 0), a fixed fee charged on every successful withdrawal, and a working deposit method. Fill in its withdraw method.\n\nwithdraw(amount) succeeds when amount is greater than 0 and amount plus the fee is no more than the balance: it then takes amount plus the fee off the balance and returns true. Otherwise it changes nothing and returns false. The starter counts the refused withdrawals.\n\nInput: the first line holds the fee and q, the number of operations. Each of the next q lines is \"deposit x\" or \"withdraw x\" for a whole number x.\nOutput: the final balance and the number of refused withdrawals, separated by a space.",
+  "skill": "py-functions-oop",
+  "tree": "python-data-science",
+  "xp": 160,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "class BankAccount {\n  constructor(fee) {\n    this.balance = 0;\n    this.fee = fee;\n  }\n\n  deposit(amount) {\n    if (amount > 0) this.balance += amount;\n  }\n\n  withdraw(amount) {\n    // take amount plus this.fee off this.balance and return true,\n    // or change nothing and return false when that is not allowed\n    return false;\n  }\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst tokens = require('fs').readFileSync(0, 'utf8').split(/\\s+/).filter(Boolean);\nconst account = new BankAccount(Number(tokens[0]));\nlet refused = 0;\nfor (let i = 0; i < Number(tokens[1]); i++) {\n  const op = tokens[2 + 2 * i];\n  const amount = Number(tokens[3 + 2 * i]);\n  if (op === 'deposit') account.deposit(amount);\n  else if (!account.withdraw(amount)) refused++;\n}\nconsole.log(`${account.balance} ${refused}`);\n",
+   "python": "class BankAccount:\n    def __init__(self, fee):\n        self.balance = 0\n        self.fee = fee\n\n    def deposit(self, amount):\n        if amount > 0:\n            self.balance += amount\n\n    def withdraw(self, amount):\n        # take amount plus self.fee off self.balance and return True,\n        # or change nothing and return False when that is not allowed\n        return False\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\ntokens = sys.stdin.read().split()\naccount = BankAccount(int(tokens[0]))\nrefused = 0\nfor i in range(int(tokens[1])):\n    op, amount = tokens[2 + 2 * i], int(tokens[3 + 2 * i])\n    if op == 'deposit':\n        account.deposit(amount)\n    elif not account.withdraw(amount):\n        refused += 1\nprint(account.balance, refused)\n",
+   "cpp": "#include <iostream>\n#include <string>\n\nclass BankAccount {\npublic:\n    long long balance = 0;\n    long long fee;\n\n    explicit BankAccount(long long fee) : fee(fee) {}\n\n    void deposit(long long amount) {\n        if (amount > 0) balance += amount;\n    }\n\n    bool withdraw(long long amount) {\n        // take amount plus fee off balance and return true,\n        // or change nothing and return false when that is not allowed\n        return false;\n    }\n};\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main() {\n    long long fee;\n    int q;\n    std::cin >> fee >> q;\n    BankAccount account(fee);\n    int refused = 0;\n    for (int i = 0; i < q; i++) {\n        std::string op;\n        long long amount;\n        std::cin >> op >> amount;\n        if (op == \"deposit\") account.deposit(amount);\n        else if (!account.withdraw(amount)) refused++;\n    }\n    std::cout << account.balance << \" \" << refused << \"\\n\";\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "basic",
+    "stdin": "1 4\ndeposit 100\nwithdraw 30\nwithdraw 80\nwithdraw 50\n",
+    "expected": "18 1",
+    "sample": true
+   },
+   {
+    "name": "nothing to take",
+    "stdin": "2 1\nwithdraw 5\n",
+    "expected": "0 1",
+    "sample": true
+   },
+   {
+    "name": "exact balance",
+    "stdin": "5 3\ndeposit 55\nwithdraw 50\nwithdraw 1\n",
+    "expected": "0 1"
+   },
+   {
+    "name": "no fee",
+    "stdin": "0 4\ndeposit 10\nwithdraw 10\ndeposit 3\nwithdraw 4\n",
+    "expected": "3 1"
+   },
+   {
+    "name": "non-positive amounts",
+    "stdin": "1 5\ndeposit 50\nwithdraw 0\nwithdraw -10\ndeposit -5\nwithdraw 9\n",
+    "expected": "40 2"
+   },
+   {
+    "name": "fee tips it over",
+    "stdin": "3 6\ndeposit 20\nwithdraw 18\nwithdraw 17\ndeposit 1000\nwithdraw 500\nwithdraw 500\n",
+    "expected": "497 2"
+   }
+  ]
+ },
+ {
+  "id": "compose-pipeline",
+  "title": "Compose a pipeline",
+  "prompt": "Functions are values: you can keep them in a list and build new functions out of them. The starter code turns each step of a pipeline into a one-argument function. Fill in compose so it takes a list of such functions and returns one new function that applies them left to right: the first step to the input, the next step to that result, and so on. An empty list composes to a function that returns its input unchanged.\n\nSteps: \"add k\" adds k, \"mul k\" multiplies by k, \"neg\" flips the sign, \"square\" multiplies the value by itself.\n\nInput: the first number is m, followed by m steps. Then a number n, followed by n whole numbers. Everything is separated by spaces or newlines. Results fit in a signed 64-bit integer.\nOutput: the composed function applied to each of the n numbers, separated by single spaces, on one line.",
+  "skill": "py-functions-oop",
+  "tree": "python-data-science",
+  "xp": 170,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "function compose(fns) {\n  // return one function that applies every function in fns, left to right\n  return (x) => x;\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst tokens = require('fs').readFileSync(0, 'utf8').split(/\\s+/).filter(Boolean);\nlet i = 1;\nconst steps = [];\nfor (let s = 0; s < Number(tokens[0]); s++) {\n  const op = tokens[i++];\n  if (op === 'add') {\n    const k = Number(tokens[i++]);\n    steps.push((x) => x + k);\n  } else if (op === 'mul') {\n    const k = Number(tokens[i++]);\n    steps.push((x) => x * k);\n  } else if (op === 'neg') {\n    steps.push((x) => -x);\n  } else {\n    steps.push((x) => x * x);\n  }\n}\nconst n = Number(tokens[i++]);\nconst pipeline = compose(steps);\nconsole.log(tokens.slice(i, i + n).map((v) => String(pipeline(Number(v)))).join(' '));\n",
+   "python": "def compose(fns):\n    # return one function that applies every function in fns, left to right\n    return lambda x: x\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\ntokens = sys.stdin.read().split()\ni = 1\nsteps = []\nfor _ in range(int(tokens[0])):\n    op = tokens[i]\n    i += 1\n    if op == 'add':\n        k = int(tokens[i])\n        steps.append(lambda x, k=k: x + k)\n        i += 1\n    elif op == 'mul':\n        k = int(tokens[i])\n        steps.append(lambda x, k=k: x * k)\n        i += 1\n    elif op == 'neg':\n        steps.append(lambda x: -x)\n    else:\n        steps.append(lambda x: x * x)\nn = int(tokens[i])\npipeline = compose(steps)\nprint(' '.join(str(pipeline(int(v))) for v in tokens[i + 1:i + 1 + n]))\n",
+   "cpp": "#include <functional>\n#include <iostream>\n#include <string>\n#include <vector>\n\nusing Step = std::function<long long(long long)>;\n\nStep compose(const std::vector<Step>& fns) {\n    // return one function that applies every function in fns, left to right\n    return [](long long x) { return x; };\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main() {\n    int m;\n    std::cin >> m;\n    std::vector<Step> steps;\n    for (int s = 0; s < m; s++) {\n        std::string op;\n        std::cin >> op;\n        if (op == \"add\" || op == \"mul\") {\n            long long k;\n            std::cin >> k;\n            if (op == \"add\") steps.push_back([k](long long x) { return x + k; });\n            else steps.push_back([k](long long x) { return x * k; });\n        } else if (op == \"neg\") {\n            steps.push_back([](long long x) { return -x; });\n        } else {\n            steps.push_back([](long long x) { return x * x; });\n        }\n    }\n    int n;\n    std::cin >> n;\n    Step pipeline = compose(steps);\n    for (int i = 0; i < n; i++) {\n        long long v;\n        std::cin >> v;\n        if (i > 0) std::cout << \" \";\n        std::cout << pipeline(v);\n    }\n    std::cout << \"\\n\";\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "add then multiply",
+    "stdin": "2\nadd 3\nmul 2\n3\n1 2 3\n",
+    "expected": "8 10 12",
+    "sample": true
+   },
+   {
+    "name": "multiply then add",
+    "stdin": "2\nmul 2\nadd 3\n3\n1 2 3\n",
+    "expected": "5 7 9",
+    "sample": true
+   },
+   {
+    "name": "empty pipeline",
+    "stdin": "0\n2\n5 -5\n",
+    "expected": "5 -5"
+   },
+   {
+    "name": "neg and square",
+    "stdin": "3\nneg\nsquare\nadd 1\n3\n-2 0 4\n",
+    "expected": "5 1 17"
+   },
+   {
+    "name": "long chain",
+    "stdin": "4\nsquare\nsquare\nmul -1\nadd 100\n2\n3 10\n",
+    "expected": "19 -9900"
+   },
+   {
+    "name": "large values",
+    "stdin": "3\nmul 1000\nmul 1000\nadd 7\n1\n123456\n",
+    "expected": "123456000007"
+   }
+  ]
+ },
+ {
+  "id": "csv-ages",
+  "title": "Read a messy CSV",
+  "prompt": "Real files contain bad rows, and a program that reads them must not crash. The input is a small CSV file with the header name,age. Fill in the function in the starter code so it reads one row and returns its age as a whole number, or signals an error for a bad row: raise ValueError in Python, throw an Error in JavaScript, throw std::invalid_argument in C++. The starter skips the header and blank lines, catches the errors and counts the bad rows.\n\nA row is good when all of these hold:\n- it splits on commas into exactly two fields;\n- the name, with spaces trimmed from both ends, is not empty;\n- the age, with spaces trimmed from both ends, is one to three digits 0-9 and nothing else (no sign, no decimal point).\n\nInput: the lines of the CSV file, the first being the header.\nOutput: the number of good rows, the number of bad rows and the sum of the good ages, separated by single spaces.",
+  "skill": "py-files-errors-modules",
+  "tree": "python-data-science",
+  "xp": 160,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "function parseAge(row) {\n  // return the age in row as a number, or throw an Error when the row is bad\n  return 0;\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst lines = require('fs').readFileSync(0, 'utf8').split('\\n').map((l) => l.replace(/\\r$/, ''));\nlet good = 0;\nlet bad = 0;\nlet total = 0;\nfor (const row of lines.slice(1)) {\n  if (row.trim() === '') continue;\n  try {\n    total += parseAge(row);\n    good++;\n  } catch (err) {\n    bad++;\n  }\n}\nconsole.log(`${good} ${bad} ${total}`);\n",
+   "python": "def parse_age(row):\n    # return the age in row as an int, or raise ValueError when the row is bad\n    return 0\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\nlines = [line.rstrip('\\r') for line in sys.stdin.read().split('\\n')]\ngood = bad = total = 0\nfor row in lines[1:]:\n    if row.strip() == '':\n        continue\n    try:\n        total += parse_age(row)\n        good += 1\n    except ValueError:\n        bad += 1\nprint(good, bad, total)\n",
+   "cpp": "#include <iostream>\n#include <stdexcept>\n#include <string>\n#include <vector>\n\nint parseAge(const std::string& row) {\n    // return the age in row, or throw std::invalid_argument when the row is bad\n    return 0;\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main() {\n    std::string line;\n    std::getline(std::cin, line);  // header\n    int good = 0, bad = 0;\n    long long total = 0;\n    while (std::getline(std::cin, line)) {\n        if (!line.empty() && line.back() == '\\r') line.pop_back();\n        if (line.find_first_not_of(\" \\t\") == std::string::npos) continue;\n        try {\n            total += parseAge(line);\n            good++;\n        } catch (const std::invalid_argument&) {\n            bad++;\n        }\n    }\n    std::cout << good << \" \" << bad << \" \" << total << \"\\n\";\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "basic",
+    "stdin": "name,age\nAsha,21\nRavi,abc\nMeera, 19 \n",
+    "expected": "2 1 40",
+    "sample": true
+   },
+   {
+    "name": "header only",
+    "stdin": "name,age\n",
+    "expected": "0 0 0",
+    "sample": true
+   },
+   {
+    "name": "wrong field counts",
+    "stdin": "name,age\nA,1,2\nB\n,30\nC,30\n",
+    "expected": "1 3 30"
+   },
+   {
+    "name": "blank lines",
+    "stdin": "name,age\n\nX,5\n\n\nY,6\n",
+    "expected": "2 0 11"
+   },
+   {
+    "name": "signs and decimals",
+    "stdin": "name,age\nP,-4\nQ,+4\nR,4.0\nS,4\n",
+    "expected": "1 3 4"
+   },
+   {
+    "name": "too many digits",
+    "stdin": "name,age\nOld,1234\nOk,123\nSpace, \nLead,007\n",
+    "expected": "2 2 130"
+   },
+   {
+    "name": "windows line endings",
+    "stdin": "name,age\r\nA,10\r\nB,x\r\nC,20\r\n",
+    "expected": "2 1 30"
+   }
+  ]
+ },
+ {
+  "id": "matrix-multiply",
+  "title": "Matrix multiplication",
+  "prompt": "NumPy's A @ B multiplies matrices. Write it yourself, with plain lists and loops, to see what it does. Fill in the function in the starter code so it returns the product of an r x k matrix A and a k x c matrix B: the r x c matrix whose entry in row i, column j is the sum over t of A[i][t] * B[t][j]. When the number of columns of A differs from the number of rows of B the product is undefined: return no matrix (None in Python, null in JavaScript, an empty vector in C++).\n\nInput: a line \"r k\" then r lines of k integers (matrix A), then a line \"k2 c\" then k2 lines of c integers (matrix B). All sizes are at least 1.\nOutput: the r rows of the product, each with its c numbers separated by single spaces; or ERROR when the product is undefined.",
+  "skill": "py-numpy",
+  "tree": "python-data-science",
+  "xp": 170,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "function matmul(a, b) {\n  // a and b are arrays of rows; return a @ b as an array of rows,\n  // or null when the shapes do not match\n  return null;\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst tokens = require('fs').readFileSync(0, 'utf8').split(/\\s+/).filter(Boolean).map(Number);\nlet pos = 0;\nfunction readMatrix() {\n  const rows = tokens[pos++];\n  const cols = tokens[pos++];\n  const m = [];\n  for (let i = 0; i < rows; i++) m.push(tokens.slice(pos + i * cols, pos + (i + 1) * cols));\n  pos += rows * cols;\n  return m;\n}\nconst a = readMatrix();\nconst b = readMatrix();\nconst product = matmul(a, b);\nif (!product) console.log('ERROR');\nelse console.log(product.map((row) => row.join(' ')).join('\\n'));\n",
+   "python": "def matmul(a, b):\n    # a and b are lists of rows; return a @ b as a list of rows,\n    # or None when the shapes do not match\n    pass\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\ntokens = list(map(int, sys.stdin.read().split()))\n\n\ndef read_matrix(pos):\n    rows, cols = tokens[pos], tokens[pos + 1]\n    pos += 2\n    m = [tokens[pos + i * cols:pos + (i + 1) * cols] for i in range(rows)]\n    return m, pos + rows * cols\n\n\na, pos = read_matrix(0)\nb, pos = read_matrix(pos)\nproduct = matmul(a, b)\nif product is None:\n    print('ERROR')\nelse:\n    for row in product:\n        print(' '.join(map(str, row)))\n",
+   "cpp": "#include <iostream>\n#include <vector>\n\nusing Matrix = std::vector<std::vector<long long>>;\n\nMatrix matmul(const Matrix& a, const Matrix& b) {\n    // return a @ b, or an empty Matrix when the shapes do not match\n    return {};\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nMatrix readMatrix() {\n    int rows, cols;\n    std::cin >> rows >> cols;\n    Matrix m(rows, std::vector<long long>(cols));\n    for (auto& row : m)\n        for (auto& x : row) std::cin >> x;\n    return m;\n}\n\nint main() {\n    Matrix a = readMatrix();\n    Matrix b = readMatrix();\n    Matrix product = matmul(a, b);\n    if (product.empty()) {\n        std::cout << \"ERROR\\n\";\n        return 0;\n    }\n    for (const auto& row : product) {\n        for (std::size_t j = 0; j < row.size(); j++) std::cout << (j ? \" \" : \"\") << row[j];\n        std::cout << \"\\n\";\n    }\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "2x2 by 2x2",
+    "stdin": "2 2\n1 2\n3 4\n2 2\n5 6\n7 8\n",
+    "expected": "19 22\n43 50",
+    "sample": true
+   },
+   {
+    "name": "shapes do not match",
+    "stdin": "2 3\n1 2 3\n4 5 6\n2 2\n1 2\n3 4\n",
+    "expected": "ERROR",
+    "sample": true
+   },
+   {
+    "name": "row by column",
+    "stdin": "1 3\n1 2 3\n3 1\n4\n5\n6\n",
+    "expected": "32"
+   },
+   {
+    "name": "column by row",
+    "stdin": "3 1\n1\n2\n3\n1 3\n4 5 6\n",
+    "expected": "4 5 6\n8 10 12\n12 15 18"
+   },
+   {
+    "name": "identity",
+    "stdin": "3 3\n1 0 0\n0 1 0\n0 0 1\n3 3\n3 -1 2\n0 7 5\n9 9 -4\n",
+    "expected": "3 -1 2\n0 7 5\n9 9 -4"
+   },
+   {
+    "name": "negatives 2x3 by 3x2",
+    "stdin": "2 3\n-1 2 0\n3 -4 5\n3 2\n2 -2\n1 0\n-3 6\n",
+    "expected": "0 2\n-13 24"
+   },
+   {
+    "name": "random 4x5 by 5x3",
+    "stdin": "4 5\n5 8 5 5 7\n9 -3 -4 7 6\n-4 -6 5 0 -5\n-7 8 -8 3 5\n5 3\n-4 -9 7\n-7 -8 -8\n-3 -2 -9\n5 1 5\n9 -3 7\n",
+    "expected": "-3 -135 0\n86 -60 200\n-2 89 -60\n56 3 9"
+   }
+  ]
+ },
+ {
+  "id": "group-average",
+  "title": "Group by and average",
+  "prompt": "In pandas this is df.groupby(\"dept\")[\"salary\"].agg([\"count\", \"mean\"]). Do it by hand. Fill in the function in the starter code so it takes the rows of a CSV table as (dept, salary) pairs and returns one entry per department: the department, how many rows it has and the mean salary. Return the entries sorted by department name (plain character order). The starter prints each mean rounded to 2 decimal places.\n\nInput: a header line dept,salary followed by rows \"dept,salary\", where salary is a whole number. Blank lines are skipped. There may be no rows.\nOutput: one line per department, in name order: the department, the row count and the mean salary with 2 decimals, separated by single spaces.",
+  "skill": "py-pandas",
+  "tree": "python-data-science",
+  "xp": 180,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "function groupAverage(rows) {\n  // rows is an array of [dept, salary] pairs\n  // return an array of [dept, count, meanSalary] sorted by dept\n  return [];\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst rows = [];\nfor (const raw of require('fs').readFileSync(0, 'utf8').split('\\n').slice(1)) {\n  const line = raw.trim();\n  if (!line) continue;\n  const [dept, salary] = line.split(',');\n  rows.push([dept, Number(salary)]);\n}\nfor (const [dept, count, mean] of groupAverage(rows)) console.log(`${dept} ${count} ${mean.toFixed(2)}`);\n",
+   "python": "def group_average(rows):\n    # rows is a list of (dept, salary) pairs\n    # return a list of (dept, count, mean_salary) sorted by dept\n    return []\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\nrows = []\nfor line in sys.stdin.read().split('\\n')[1:]:\n    line = line.strip()\n    if line:\n        dept, salary = line.split(',')\n        rows.append((dept, int(salary)))\nfor dept, count, mean in group_average(rows):\n    print(f'{dept} {count} {mean:.2f}')\n",
+   "cpp": "#include <cstdio>\n#include <iostream>\n#include <map>\n#include <string>\n#include <utility>\n#include <vector>\n\nstruct Group {\n    std::string dept;\n    int count;\n    double mean;\n};\n\nstd::vector<Group> groupAverage(const std::vector<std::pair<std::string, long long>>& rows) {\n    // rows holds (dept, salary) pairs\n    // return one Group per dept, sorted by dept\n    return {};\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main() {\n    std::string line;\n    std::getline(std::cin, line);  // header\n    std::vector<std::pair<std::string, long long>> rows;\n    while (std::getline(std::cin, line)) {\n        std::size_t a = line.find_first_not_of(\" \\t\\r\");\n        if (a == std::string::npos) continue;\n        line = line.substr(a, line.find_last_not_of(\" \\t\\r\") - a + 1);\n        std::size_t comma = line.find(',');\n        rows.emplace_back(line.substr(0, comma), std::stoll(line.substr(comma + 1)));\n    }\n    for (const Group& g : groupAverage(rows)) std::printf(\"%s %d %.2f\\n\", g.dept.c_str(), g.count, g.mean);\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "two departments",
+    "stdin": "dept,salary\neng,100\nops,80\neng,120\nops,90\neng,95\n",
+    "expected": "eng 3 105.00\nops 2 85.00",
+    "sample": true
+   },
+   {
+    "name": "one row",
+    "stdin": "dept,salary\nhr,5000\n",
+    "expected": "hr 1 5000.00",
+    "sample": true
+   },
+   {
+    "name": "no rows",
+    "stdin": "dept,salary\n",
+    "expected": ""
+   },
+   {
+    "name": "thirds",
+    "stdin": "dept,salary\na,1\na,1\na,2\nb,10\nb,11\nb,11\n",
+    "expected": "a 3 1.33\nb 3 10.67"
+   },
+   {
+    "name": "name order",
+    "stdin": "dept,salary\nzeta,1\nAlpha,2\nalpha,3\nbeta,4\nalpha,4\n",
+    "expected": "Alpha 1 2.00\nalpha 2 3.50\nbeta 1 4.00\nzeta 1 1.00"
+   },
+   {
+    "name": "blank lines",
+    "stdin": "dept,salary\n\nx,10\n\ny,7\nx,15\n\n",
+    "expected": "x 2 12.50\ny 1 7.00"
+   },
+   {
+    "name": "larger table",
+    "stdin": "dept,salary\nsales,125399\neng,57000\nops,74352\neng,121116\nops,107969\nops,126031\neng,109720\nops,81001\neng,44717\nsales,103488\nsales,81083\neng,31026\nsales,138503\ndesign,74121\ndesign,64037\nsales,82394\nops,50873\neng,87223\nhr,140486\nsales,40620\nsales,53147\ndesign,94225\n",
+    "expected": "design 3 77461.00\neng 6 75133.67\nhr 1 140486.00\nops 5 88045.20\nsales 7 89233.43"
+   }
+  ]
+ },
+ {
+  "id": "top-n-rows",
+  "title": "Sort and take the top rows",
+  "prompt": "In pandas this is df.sort_values(column, ascending=False, kind=\"stable\").head(n). Do it by hand. Fill in the function in the starter code so it takes the header, the data rows (each a list of text fields), a column name and n, and returns the n rows with the largest values in that column (compared as whole numbers), largest first. Rows with equal values keep their original order. If there are fewer than n rows, return them all. If the column is not in the header, return an empty list.\n\nInput: the first line is the column name and n (n is at least 1), separated by a space. Then a CSV table: a header line and at least one data row. Fields contain no commas. Blank lines are skipped.\nOutput: the header line followed by the selected rows, as CSV lines; or ERROR when the column does not exist.",
+  "skill": "py-pandas",
+  "tree": "python-data-science",
+  "xp": 160,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "function topN(header, rows, column, n) {\n  // header is an array of column names; each row is an array of text fields\n  // return the n rows with the largest values in column, largest first\n  // (equal values keep their order), or [] when column is not in header\n  return [];\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst lines = require('fs').readFileSync(0, 'utf8').split('\\n').map((l) => l.replace(/\\r$/, ''));\nconst [column, n] = lines[0].split(' ');\nconst header = lines[1].split(',');\nconst rows = lines.slice(2).filter((l) => l.trim()).map((l) => l.split(','));\nconst result = topN(header, rows, column, Number(n));\nif (!result.length) console.log('ERROR');\nelse console.log([header, ...result].map((r) => r.join(',')).join('\\n'));\n",
+   "python": "def top_n(header, rows, column, n):\n    # header is a list of column names; each row is a list of text fields\n    # return the n rows with the largest values in column, largest first\n    # (equal values keep their order), or [] when column is not in header\n    return []\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\nlines = [line.rstrip('\\r') for line in sys.stdin.read().split('\\n')]\ncolumn, n = lines[0].split()\nheader = lines[1].split(',')\nrows = [line.split(',') for line in lines[2:] if line.strip()]\nresult = top_n(header, rows, column, int(n))\nif not result:\n    print('ERROR')\nelse:\n    print(','.join(header))\n    for row in result:\n        print(','.join(row))\n",
+   "cpp": "#include <algorithm>\n#include <iostream>\n#include <string>\n#include <vector>\n\nusing Row = std::vector<std::string>;\n\nstd::vector<Row> topN(const Row& header, const std::vector<Row>& rows, const std::string& column, int n) {\n    // return the n rows with the largest values in column, largest first\n    // (equal values keep their order), or an empty vector when column is not in header\n    return {};\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nRow splitCsv(const std::string& line) {\n    Row fields(1);\n    for (char ch : line) {\n        if (ch == ',') fields.emplace_back();\n        else fields.back() += ch;\n    }\n    return fields;\n}\n\nvoid printRow(const Row& row) {\n    for (std::size_t i = 0; i < row.size(); i++) std::cout << (i ? \",\" : \"\") << row[i];\n    std::cout << \"\\n\";\n}\n\nint main() {\n    std::string column, line;\n    int n;\n    std::cin >> column >> n;\n    std::getline(std::cin, line);  // rest of the first line\n    std::getline(std::cin, line);\n    if (!line.empty() && line.back() == '\\r') line.pop_back();\n    Row header = splitCsv(line);\n    std::vector<Row> rows;\n    while (std::getline(std::cin, line)) {\n        if (!line.empty() && line.back() == '\\r') line.pop_back();\n        if (line.find_first_not_of(\" \\t\") == std::string::npos) continue;\n        rows.push_back(splitCsv(line));\n    }\n    std::vector<Row> result = topN(header, rows, column, n);\n    if (result.empty()) {\n        std::cout << \"ERROR\\n\";\n        return 0;\n    }\n    printRow(header);\n    for (const Row& row : result) printRow(row);\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "top two",
+    "stdin": "score 2\nname,score,age\nasha,82,20\nravi,95,22\nmeera,77,19\nkabir,90,21\n",
+    "expected": "name,score,age\nravi,95,22\nkabir,90,21",
+    "sample": true
+   },
+   {
+    "name": "unknown column",
+    "stdin": "height 3\nname,score\na,1\nb,2\n",
+    "expected": "ERROR",
+    "sample": true
+   },
+   {
+    "name": "ties keep order",
+    "stdin": "pts 3\nteam,pts\nred,10\nblue,12\ngreen,10\ngold,10\n",
+    "expected": "team,pts\nblue,12\nred,10\ngreen,10"
+   },
+   {
+    "name": "n larger than rows",
+    "stdin": "age 10\nname,age\nx,30\ny,40\n",
+    "expected": "name,age\ny,40\nx,30"
+   },
+   {
+    "name": "negatives",
+    "stdin": "delta 2\nday,delta\nmon,-5\ntue,-1\nwed,-12\nthu,0\n",
+    "expected": "day,delta\nthu,0\ntue,-1"
+   },
+   {
+    "name": "first column",
+    "stdin": "id 3\nid,label\n7,g\n42,a\n9,c\n100,z\n3,q\n",
+    "expected": "id,label\n100,z\n42,a\n9,c"
+   },
+   {
+    "name": "numeric not text order",
+    "stdin": "n 3\nk,n\na,9\nb,10\nc,100\nd,11\n",
+    "expected": "k,n\nc,100\nd,11\nb,10"
+   }
+  ]
+ },
+ {
+  "id": "describe-stats",
+  "title": "Describe a sample",
+  "prompt": "Fill in the function in the starter code so it returns four summary statistics of a list of whole numbers, without any statistics library:\n- mean: the sum divided by the count;\n- median: the middle value after sorting, or the mean of the two middle values when the count is even;\n- mode: the most frequent value; if several values are equally frequent, the smallest of them;\n- standard deviation: the population standard deviation, the square root of the mean of the squared differences from the mean.\nThe starter prints the mean, median and standard deviation rounded to 2 decimal places and the mode as a whole number.\n\nInput: the first number is n (at least 1), followed by n whole numbers, separated by spaces or newlines.\nOutput: four lines: the mean, the median, the mode and the standard deviation.",
+  "skill": "py-statistics",
+  "tree": "python-data-science",
+  "xp": 170,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "function describe(nums) {\n  // return [mean, median, mode, standardDeviation] for the array nums\n  return [0, 0, 0, 0];\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst tokens = require('fs').readFileSync(0, 'utf8').split(/\\s+/).filter(Boolean).map(Number);\nconst [mean, median, mode, std] = describe(tokens.slice(1, 1 + tokens[0]));\nconsole.log(mean.toFixed(2));\nconsole.log(median.toFixed(2));\nconsole.log(String(mode));\nconsole.log(std.toFixed(2));\n",
+   "python": "def describe(nums):\n    # return (mean, median, mode, standard_deviation) for the list nums\n    return 0.0, 0.0, 0, 0.0\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\ntokens = list(map(int, sys.stdin.read().split()))\nmean, median, mode, std = describe(tokens[1:1 + tokens[0]])\nprint(f'{mean:.2f}')\nprint(f'{median:.2f}')\nprint(mode)\nprint(f'{std:.2f}')\n",
+   "cpp": "#include <algorithm>\n#include <cmath>\n#include <cstdio>\n#include <iostream>\n#include <map>\n#include <vector>\n\nstruct Summary {\n    double mean;\n    double median;\n    long long mode;\n    double std;\n};\n\nSummary describe(const std::vector<long long>& nums) {\n    // return the mean, median, mode and standard deviation of nums\n    return {0, 0, 0, 0};\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main() {\n    int n;\n    std::cin >> n;\n    std::vector<long long> nums(n);\n    for (auto& x : nums) std::cin >> x;\n    Summary s = describe(nums);\n    std::printf(\"%.2f\\n%.2f\\n%lld\\n%.2f\\n\", s.mean, s.median, s.mode, s.std);\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "basic",
+    "stdin": "5\n2 4 4 5 9\n",
+    "expected": "4.80\n4.00\n4\n2.32",
+    "sample": true
+   },
+   {
+    "name": "single value",
+    "stdin": "1\n7\n",
+    "expected": "7.00\n7.00\n7\n0.00",
+    "sample": true
+   },
+   {
+    "name": "even count",
+    "stdin": "6\n1 2 3 4 10 12\n",
+    "expected": "5.33\n3.50\n1\n4.15"
+   },
+   {
+    "name": "mode tie",
+    "stdin": "7\n5 1 5 3 1 9 3\n",
+    "expected": "3.86\n3.00\n1\n2.59"
+   },
+   {
+    "name": "negatives",
+    "stdin": "5\n-3 -1 -1 0 7\n",
+    "expected": "0.40\n-1.00\n-1\n3.44"
+   },
+   {
+    "name": "all equal",
+    "stdin": "3\n4 4 4\n",
+    "expected": "4.00\n4.00\n4\n0.00"
+   },
+   {
+    "name": "unsorted larger",
+    "stdin": "23\n10 101 89 -17 44 184 104 71 110 98 -34 105 -47 182 164 70 16 91 9 -1 133 70 88\n",
+    "expected": "71.30\n88.00\n70\n63.65"
+   }
+  ]
+ },
+ {
+  "id": "pearson-correlation",
+  "title": "Pearson correlation",
+  "prompt": "Fill in the function in the starter code so it returns the Pearson correlation coefficient r of paired samples x and y, without any statistics library:\nr = sum((x - mean_x) * (y - mean_y)) / sqrt(sum((x - mean_x)^2) * sum((y - mean_y)^2)).\nr is undefined when there are fewer than 2 pairs or when all x values or all y values are equal: then return no value (None in Python, null in JavaScript, NAN in C++).\n\nInput: the first number is n, followed by n lines \"x y\". Values may have decimals.\nOutput: r rounded to 3 decimal places, or UNDEFINED.",
+  "skill": "py-statistics",
+  "tree": "python-data-science",
+  "xp": 180,
+  "timeoutMs": 3000,
+  "starters": {
+   "javascript": "function pearson(xs, ys) {\n  // return the Pearson correlation of xs and ys, or null when it is undefined\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nconst tokens = require('fs').readFileSync(0, 'utf8').split(/\\s+/).filter(Boolean).map(Number);\nconst n = tokens[0];\nconst xs = [];\nconst ys = [];\nfor (let i = 0; i < n; i++) {\n  xs.push(tokens[1 + 2 * i]);\n  ys.push(tokens[2 + 2 * i]);\n}\nconst r = pearson(xs, ys);\nconsole.log(r === null || r === undefined ? 'UNDEFINED' : r.toFixed(3));\n",
+   "python": "def pearson(xs, ys):\n    # return the Pearson correlation of xs and ys, or None when it is undefined\n    pass\n\n\n# Reads the input and prints the result. You do not need to change anything below.\nimport sys\n\ntokens = list(map(float, sys.stdin.read().split()))\nn = int(tokens[0])\nxs = tokens[1:1 + 2 * n:2]\nys = tokens[2:2 + 2 * n:2]\nr = pearson(xs, ys)\nprint('UNDEFINED' if r is None else f'{r:.3f}')\n",
+   "cpp": "#include <cmath>\n#include <cstdio>\n#include <iostream>\n#include <vector>\n\ndouble pearson(const std::vector<double>& xs, const std::vector<double>& ys) {\n    // return the Pearson correlation of xs and ys, or NAN when it is undefined\n    return 0;\n}\n\n// Reads the input and prints the result. You do not need to change anything below.\nint main() {\n    int n;\n    std::cin >> n;\n    std::vector<double> xs(n), ys(n);\n    for (int i = 0; i < n; i++) std::cin >> xs[i] >> ys[i];\n    double r = pearson(xs, ys);\n    if (std::isnan(r)) std::printf(\"UNDEFINED\\n\");\n    else std::printf(\"%.3f\\n\", r);\n    return 0;\n}\n"
+  },
+  "tests": [
+   {
+    "name": "strong positive",
+    "stdin": "5\n1 2\n2 4\n3 5\n4 4\n5 5\n",
+    "expected": "0.775",
+    "sample": true
+   },
+   {
+    "name": "constant y",
+    "stdin": "3\n1 3\n2 3\n3 3\n",
+    "expected": "UNDEFINED",
+    "sample": true
+   },
+   {
+    "name": "perfect negative",
+    "stdin": "4\n1 10\n2 8\n3 6\n4 4\n",
+    "expected": "-1.000"
+   },
+   {
+    "name": "perfect positive",
+    "stdin": "3\n0 1\n10 21\n20 41\n",
+    "expected": "1.000"
+   },
+   {
+    "name": "single pair",
+    "stdin": "1\n4 7\n",
+    "expected": "UNDEFINED"
+   },
+   {
+    "name": "decimals",
+    "stdin": "6\n1.5 2.25\n2.5 1.75\n3.0 3.5\n4.25 3.0\n5.5 4.75\n6.0 4.0\n",
+    "expected": "0.830"
+   },
+   {
+    "name": "noisy line",
+    "stdin": "15\n1 7.3\n2 12.5\n3 6.6\n4 8.3\n5 6.8\n6 26.9\n7 7.7\n8 5.4\n9 10.8\n10 12.8\n11 16.8\n12 17.0\n13 14.2\n14 22.8\n15 24.3\n",
+    "expected": "0.596"
+   },
+   {
+    "name": "weak negative",
+    "stdin": "7\n1 5\n2 3\n3 6\n4 2\n5 4\n6 1\n7 5\n",
+    "expected": "-0.257"
+   }
+  ]
+ }
+]
