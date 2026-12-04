@@ -14,3 +14,20 @@ export const DEFAULT_SECTIONS: {
   // Dealt only when the runner is on and the skill has a challenge; one challenge, no clock.
   { kind: 'CODING', sortOrder: 3, weight: 40, questionCount: 1 },
 ];
+
+/**
+ * A mock: practice under one clock for the whole attempt. Multiple choice and
+ * code only, so nothing waits for a person; it draws practice questions only.
+ */
+export const MOCK_DEFAULTS = {
+  skill: { questions: 12, minutes: 30 },
+  tree: { questions: 30, minutes: 60 },
+  /** Below this many practice questions a mock is not offered. */
+  minQuestions: 5,
+} as const;
+
+/** The sections of a mock; CODING only on a skill's mock, and dealt only when a challenge exists. */
+export const mockSections = (questions: number, coding: boolean) => [
+  { kind: 'QUIZ' as const, sortOrder: 0, weight: 60, questionCount: questions },
+  ...(coding ? [{ kind: 'CODING' as const, sortOrder: 1, weight: 40, questionCount: 1 }] : []),
+];

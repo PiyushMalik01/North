@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { conflict, notFound } from '@/lib/api/errors';
 import { applyActivity, ensureProfile, lockUser } from '@/lib/progress/service';
 import { refreshAttributes } from '@/lib/progress/attributes';
+import { awardPractice } from '@/lib/play/xp';
 import { scorePercent, xpOwed } from '@/lib/assessments/scoring';
 
 type Tx = Prisma.TransactionClient;
@@ -11,8 +12,13 @@ type Tx = Prisma.TransactionClient;
  * Score a finished attempt, keep the learner's best, pay XP and complete the
  * node on a first pass. Safe to call twice: a graded attempt is left alone.
  * Call it inside a transaction; it takes the learner's lock itself.
+ * A mock is scored and nothing else: see `gradeMock`.
  */
-export async function gradeAttempt(tx: Tx, attemptId: string): Promise<void> {
+export async function gradeAttempt(
+  tx: Tx,
+  attemptId: string,
+  opts: { timedOut?: boolean } = {}
+): Promise<void> {
   const { userId } = await tx.assessmentAttempt.findUniqueOrThrow({
     where: { id: attemptId },
     select: { userId: true },
@@ -25,6 +31,7 @@ export async function gradeAttempt(tx: Tx, attemptId: string): Promise<void> {
       sections: true,
       assessment: {
         select: {
+          type: true,
           sections: { select: { kind: true, weight: true } },
           skill: { select: { id: true, slug: true, xp: true, passPercent: true } },
         },
@@ -33,9 +40,6 @@ export async function gradeAttempt(tx: Tx, attemptId: string): Promise<void> {
   });
   if (attempt.status === 'GRADED') return;
 
-  const { skill } = attempt.assessment;
-  // Grading proves a node; a tree-wide test has none and is never graded here.
-  if (!skill) throw conflict('This test does not prove a skill.');
   const weights = new Map(attempt.assessment.sections.map((s) => [s.kind, s.weight]));
   const percent = scorePercent(
     attempt.sections.map((s) => ({
@@ -44,9 +48,31 @@ export async function gradeAttempt(tx: Tx, attemptId: string): Promise<void> {
       maxScore: s.maxScore,
     }))
   );
-  const passed = percent >= skill.passPercent;
   const now = new Date();
   const submittedAt = attempt.submittedAt ?? now;
+
+  if (attempt.assessment.type === 'MOCK') {
+    // Practice: a score, no pass, no XP, no result row, no node.
+    await tx.assessmentAttempt.update({
+      where: { id: attempt.id },
+      data: { status: 'GRADED', gradedAt: now, submittedAt, scorePercent: percent, xpAwarded: 0 },
+    });
+    // Handed in counts as a play day, like any answered practice item. A lazy close
+    // can run days later, so a mock the clock ran out on does not credit today.
+    if (!opts.timedOut) {
+      await awardPractice(tx, userId, {
+        action: 'play.mock',
+        xp: 0,
+        details: { assessmentId: attempt.assessmentId, scorePercent: percent },
+      });
+    }
+    return;
+  }
+
+  const { skill } = attempt.assessment;
+  // Grading proves a node; a tree-wide test has none and is never graded here.
+  if (!skill) throw conflict('This test does not prove a skill.');
+  const passed = percent >= skill.passPercent;
 
   let xp = 0;
   if (passed) {

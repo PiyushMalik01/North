@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { notFound } from '@/lib/api/errors';
+import { settleIfExpired } from '@/lib/assessments/clock';
 import { drawChallenge } from '@/lib/assessments/coding';
 import { RESUME_WINDOW_MS, resolveNode } from '@/lib/assessments/node';
 import { readableTrees } from '@/lib/skills/access';
@@ -29,6 +30,8 @@ export async function loadOwned(db: Db, userId: string, attemptId: string) {
       assessment: {
         select: {
           id: true,
+          type: true,
+          title: true,
           sections: true,
           skill: { select: { id: true, xp: true, passPercent: true } },
         },
@@ -134,8 +137,10 @@ export async function readSummary(userId: string, ref: string): Promise<Assessme
 }
 
 export async function readAttempt(userId: string, attemptId: string): Promise<AttemptDTO> {
+  await settleIfExpired(userId, attemptId);
   const attempt = await loadOwned(prisma, userId, attemptId);
   const graded = attempt.status === 'GRADED';
+  const mock = attempt.assessment.type === 'MOCK';
   const specs = new Map(attempt.assessment.sections.map((s) => [s.kind, s]));
 
   const questions = graded
@@ -186,6 +191,10 @@ export async function readAttempt(userId: string, attemptId: string): Promise<At
         feedback: graded ? s.feedback : null,
         review,
         ...(s.kind === 'CODING' ? { coding: codingOf(s.answers, graded) } : {}),
+        // A mock's autosaved choices, so a reload picks up where the learner was.
+        ...(mock && !s.submittedAt && s.kind !== 'CODING'
+          ? { saved: chosen as (number | null)[] }
+          : {}),
       };
     });
 
@@ -197,5 +206,13 @@ export async function readAttempt(userId: string, attemptId: string): Promise<At
     passed: graded ? attempt.passed : null,
     xpAwarded: graded ? attempt.xpAwarded : 0,
     sections,
+    ...(mock
+      ? {
+          type: 'MOCK' as const,
+          title: attempt.assessment.title,
+          deadlineAt: attempt.deadlineAt?.toISOString() ?? null,
+          now: new Date().toISOString(),
+        }
+      : {}),
   };
 }

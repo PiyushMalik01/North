@@ -12,7 +12,8 @@ export const startBody = z.object({ skill: z.string().min(1).max(64) }).strict()
 const questionBody = z
   .object({
     kind: z.enum(['QUIZ', 'RAPID_FIRE', 'REASONING']),
-    action: z.enum(['open', 'submit']),
+    // `save` stores a timed attempt's choices without grading them.
+    action: z.enum(['open', 'save', 'submit']),
     answers: z
       .union([z.array(z.number().int().min(0).max(1000).nullable()).max(100), z.string()])
       .optional(),
@@ -23,6 +24,10 @@ const questionBody = z
       if (body.answers !== undefined) {
         ctx.addIssue({ code: 'custom', path: ['answers'], message: 'Not allowed when opening' });
       }
+      return;
+    }
+    if (body.action === 'save' && body.kind === 'REASONING') {
+      ctx.addIssue({ code: 'custom', path: ['action'], message: 'Only chosen options are saved' });
       return;
     }
     if (body.kind === 'REASONING') {
@@ -53,6 +58,14 @@ const codingBody = z.discriminatedUnion('action', [
 ]);
 
 export const sectionBody = z.union([questionBody, codingBody]);
+
+/** Start or resume a mock: a skill's mock OA, or a subject's mock exam. Exactly one. */
+export const mockStartBody = z.union([
+  z.object({ skillId: z.string().min(1).max(64) }).strict(),
+  z.object({ treeSlug: z.string().min(1).max(64) }).strict(),
+]);
+
+export const mockListQuery = z.object({ tree: z.string().min(1).max(64).optional() });
 
 export type QuestionSectionBody = z.infer<typeof questionBody>;
 export type CodingSectionBody = z.infer<typeof codingBody>;
