@@ -134,7 +134,9 @@ describe('start, save, clock', () => {
     const s = await seed();
     const id = await startId(s.paper.slug);
     const save = async (answers: unknown) => (await act(id, { action: 'save', answers })).status;
-    expect(await save({ nope: 1 })).toBe(400);
+    expect(await save({ [s.qc.id]: 'kept', nope: 1 })).toBe(200);
+    expect((await prisma.paperAttempt.findUniqueOrThrow({ where: { id } })).answers).toEqual({ [s.qc.id]: 'kept' });
+    expect(await save({ [s.qa.id]: 1.5 })).toBe(400);
     expect(await save({ [s.qa.id]: 3 })).toBe(400);
     expect(await save({ [s.qa.id]: -1 })).toBe(400);
     expect(await save({ [s.qa.id]: 'x' })).toBe(400);
@@ -316,5 +318,96 @@ describe('paper seed', () => {
 
     await expect(seedPapers(prisma, [{ ...data[0], slug: 'bad', questions: [{ ...data[0].questions[0], topic: 'nope' }] }])).rejects.toThrow(/unknown topic/);
     await expect(seedPapers(prisma, [{ ...data[0], slug: 'bad2', subject: 'nope' }])).rejects.toThrow(/unknown subject/);
+  });
+});
+
+describe('review fixes', () => {
+  it('settles an expired attempt before the solutions gate, and keeps a save inside the grace', async () => {
+    const s = await seed();
+    const id = await startId(s.paper.slug);
+    const at = (ms: number) => prisma.paperAttempt.update({ where: { id }, data: { deadlineAt: new Date(Date.now() - ms) } });
+    await at(GRACE_MS - 5000);
+    expect((await act(id, { action: 'save', answers: { [s.qa.id]: 1 } })).status).toBe(200);
+    await at(GRACE_MS + 5000);
+    expect((await getPaper(s.paper.slug, '?solutions=1')).status).toBe(200);
+    expect(await prisma.paperAttempt.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: 'GRADED', timedOut: true });
+    expect((await act(id, { action: 'save', answers: { [s.qa.id]: 0 } })).status).toBe(409);
+  });
+
+  it('stops save, submit and mark after the paper is unpublished, and writes nothing', async () => {
+    const s = await seed();
+    const id = await startId(s.paper.slug);
+    await act(id, { action: 'save', answers: { [s.qa.id]: 1 } });
+    await prisma.paper.update({ where: { id: s.paper.id }, data: { published: false } });
+    const before = await prisma.paperAttempt.findUniqueOrThrow({ where: { id } });
+    expect((await act(id, { action: 'save', answers: { [s.qa.id]: 0 } })).status).toBe(404);
+    expect((await act(id, { action: 'submit' })).status).toBe(404);
+    expect((await act(id, { action: 'mark', marks: { [s.qc.id]: 1 } })).status).toBe(404);
+    expect(await prisma.paperAttempt.findUniqueOrThrow({ where: { id } })).toEqual(before);
+  });
+
+  it('gives an admin 404 for a paper on an unpublished tree', async () => {
+    const s = await seed({ treePublished: false });
+    signInAs(await createUser('ADMIN'));
+    expect((await getPaper(s.paper.slug)).status).toBe(404);
+  });
+
+  it('refuses an admin PUT with a question id of another paper, and a non-admin on the admin routes', async () => {
+    const a = await seed();
+    const b = await seed();
+    signInAs(await createUser('ADMIN'));
+    const res = await adminPut(
+      body('PUT', '/x', {
+        title: 'T', source: 'COLLEGE_EXAM', minutes: 10, published: false,
+        questions: [{ kind: 'CHOICE', id: b.qa.id, prompt: 'hijack', options: ['x', 'y'], answerIndex: 0, marks: 1 }],
+      }),
+      ctx({ id: a.paper.id })
+    );
+    expect(res.status).toBe(400);
+    expect((await prisma.paperQuestion.findUniqueOrThrow({ where: { id: b.qa.id } })).prompt).toBe('A');
+    expect(await prisma.paperQuestion.count({ where: { paperId: a.paper.id } })).toBe(3);
+    signInAs(await createUser());
+    expect((await adminGet(getRequest('/x'), ctx({ id: a.paper.id }))).status).toBe(403);
+  });
+
+  it('keeps both answers of two saves at once for different questions', async () => {
+    const s = await seed();
+    const id = await startId(s.paper.slug);
+    const rs = await Promise.all([
+      act(id, { action: 'save', answers: { [s.qa.id]: 1 } }),
+      act(id, { action: 'save', answers: { [s.qc.id]: 'text' } }),
+    ]);
+    expect(rs.map((r) => r.status)).toEqual([200, 200]);
+    expect((await prisma.paperAttempt.findUniqueOrThrow({ where: { id } })).answers).toEqual({ [s.qa.id]: 1, [s.qc.id]: 'text' });
+  });
+
+  it('allows 10 new attempts an hour, answers 429 to the 11th, and does not count a resume', async () => {
+    const s = await seed();
+    const old = new Date(Date.now() - 2 * 60 * 60_000);
+    await prisma.paperAttempt.createMany({
+      data: Array.from({ length: 9 }, () => ({
+        userId: s.user.id, paperId: s.paper.id, status: 'GRADED' as const, startedAt: new Date(Date.now() - 600_000), deadlineAt: old,
+      })),
+    });
+    const tenth = await startId(s.paper.slug);
+    expect(await startId(s.paper.slug)).toBe(tenth);
+    expect((await start(s.paper.slug)).status).toBe(200);
+    await act(tenth, { action: 'submit' });
+    expect((await start(s.paper.slug)).status).toBe(429);
+  });
+});
+
+describe('paper seed failure', () => {
+  it('writes nothing for a paper with an unknown topic', async () => {
+    const s = await seed();
+    const bad: SeedPaper = {
+      slug: 'half', subject: s.tree.slug, title: 'Half', minutes: 60,
+      questions: [
+        { kind: 'CHOICE', topic: 'first', prompt: 'P', options: ['a', 'b', 'c', 'd'], answer: 0, explanation: 'E', marks: 1 },
+        { kind: 'CHOICE', topic: 'nope', prompt: 'P', options: ['a', 'b', 'c', 'd'], answer: 0, explanation: 'E', marks: 1 },
+      ],
+    };
+    await expect(seedPapers(prisma, [bad])).rejects.toThrow(/unknown topic/);
+    expect(await prisma.paper.count({ where: { slug: 'half' } })).toBe(0);
   });
 });

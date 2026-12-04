@@ -1,9 +1,10 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { conflict, notFound } from '@/lib/api/errors';
-import { GRACE_MS, pastDeadline } from '@/lib/assessments/scoring';
+import { pastDeadline } from '@/lib/assessments/scoring';
 import { readableTrees } from '@/lib/skills/access';
 import { readablePapers } from '@/lib/papers/access';
+import { settle } from '@/lib/papers/clock';
 
 export const questionSelect = {
   id: true,
@@ -87,12 +88,12 @@ export async function readPaper(userId: string, slug: string, opts: { solutions:
   });
   if (!paper) throw notFound('Paper not found');
   if (opts.solutions) {
+    await settle(userId, { paper: { slug } });
     const running = await prisma.paperAttempt.count({
       where: {
         userId,
         paper: { slug },
         status: 'IN_PROGRESS',
-        deadlineAt: { gte: new Date(Date.now() - GRACE_MS) },
       },
     });
     if (running) throw conflict('Hand in your attempt before you read the solutions.');

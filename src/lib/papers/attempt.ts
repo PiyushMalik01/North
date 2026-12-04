@@ -1,72 +1,34 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
-import { badRequest, conflict, notFound } from '@/lib/api/errors';
+import { badRequest, conflict, notFound, tooMany } from '@/lib/api/errors';
 import { lockUser } from '@/lib/progress/service';
 import { awardPractice } from '@/lib/play/xp';
-import { GRACE_MS, pastDeadline } from '@/lib/assessments/scoring';
+import { pastDeadline } from '@/lib/assessments/scoring';
 import { readablePapers } from '@/lib/papers/access';
 import { paperMeta, questionDto, questionSelect } from '@/lib/papers/read';
 import type { AnswerMap } from '@/lib/papers/schemas';
+import { TIME_UP, close, loadOwned, savedOf, settle } from '@/lib/papers/clock';
+import type { Owned, Saved } from '@/lib/papers/clock';
 
-type Tx = Prisma.TransactionClient;
-type Saved = Record<string, number | string | null>;
-
-export const TIME_UP = 'Time is up. Your saved answers have been graded.';
-
-const gradingQuestions = { select: { id: true, kind: true, options: true, answerIndex: true, marks: true } };
-const loadOwned = (tx: Tx, userId: string, id: string) =>
-  tx.paperAttempt.findFirst({
-    where: { id, userId },
-    include: { paper: { select: { id: true, questions: gradingQuestions } } },
-  });
-type Owned = NonNullable<Awaited<ReturnType<typeof loadOwned>>>;
-
-const savedOf = (a: { answers: Prisma.JsonValue }): Saved => (a.answers ?? {}) as Saved;
-
-/** Merge answers after checking each against the paper's own questions. */
+/** Merge answers after checking each against the paper's own questions. Ids not on the paper are dropped. */
 function merge(a: Owned, incoming: AnswerMap): Saved {
   const byId = new Map(a.paper.questions.map((q) => [q.id, q]));
+  const kept: Saved = {};
   for (const [id, v] of Object.entries(incoming)) {
     const q = byId.get(id);
-    if (!q) throw badRequest('Answer for a question that is not on this paper');
+    if (!q) continue;
     if (q.kind === 'CHOICE') {
       if (v !== null && !(typeof v === 'number' && v >= 0 && v < q.options.length))
         throw badRequest('Choose one of the options');
     } else if (typeof v !== 'string') throw badRequest('A written answer is text');
+    kept[id] = v;
   }
-  return { ...savedOf(a), ...incoming };
-}
-
-/** Grade the choice questions from what is saved and close the attempt. The caller holds the lock. */
-async function close(tx: Tx, a: Owned, timedOut: boolean): Promise<void> {
-  const saved = savedOf(a);
-  const choice = a.paper.questions.filter((q) => q.kind === 'CHOICE');
-  await tx.paperAttempt.update({
-    where: { id: a.id },
-    data: {
-      status: 'GRADED',
-      timedOut,
-      submittedAt: timedOut ? a.deadlineAt : new Date(),
-      score: choice.filter((q) => saved[q.id] === q.answerIndex).reduce((n, q) => n + q.marks, 0),
-      maxScore: choice.reduce((n, q) => n + q.marks, 0),
-    },
-  });
-}
-
-/** The lazy close every read and write runs first: under the learner's lock, so two requests grade it once. */
-async function settle(userId: string, id: string): Promise<void> {
-  const due = { id, userId, status: 'IN_PROGRESS' as const, deadlineAt: { lt: new Date(Date.now() - GRACE_MS) } };
-  if (!(await prisma.paperAttempt.count({ where: due }))) return;
-  await prisma.$transaction(async (tx) => {
-    await lockUser(tx, userId);
-    const a = await loadOwned(tx, userId, id);
-    if (a?.status === 'IN_PROGRESS' && pastDeadline(a.deadlineAt, new Date())) await close(tx, a, true);
-  });
+  return { ...savedOf(a), ...kept };
 }
 
 /** The attempt as the learner may see it: keys only once it is graded. */
 export async function readAttempt(userId: string, id: string) {
-  await settle(userId, id);
+  await settle(userId, { id });
   const a = await prisma.paperAttempt.findFirst({
     where: { id, userId, paper: await readablePapers(userId) },
     include: {
@@ -92,9 +54,9 @@ export async function readAttempt(userId: string, id: string) {
 
 /**
  * Start an attempt, or resume the one on the clock. An expired one is closed first.
- * `beforeCreate` runs only when a new attempt is about to be made (the rate limit).
+ * A learner may start 10 new attempts an hour; a resume is free.
  */
-export async function startAttempt(userId: string, slug: string, beforeCreate?: () => Promise<void>) {
+export async function startAttempt(userId: string, slug: string) {
   const id = await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     const paper = await tx.paper.findFirst({
@@ -109,10 +71,13 @@ export async function startAttempt(userId: string, slug: string, beforeCreate?: 
     });
     if (running) {
       if (!pastDeadline(running.deadlineAt, new Date())) return running.id;
-      const full = await loadOwned(tx, userId, running.id);
+      const full = await loadOwned(tx, userId, running.id, false);
       if (full) await close(tx, full, true);
     }
-    await beforeCreate?.();
+    const recent = await tx.paperAttempt.count({
+      where: { userId, startedAt: { gte: new Date(Date.now() - 60 * 60_000) } },
+    });
+    if (recent >= 10) throw tooMany('Too many new attempts. Try again later.');
     const now = Date.now();
     const made = await tx.paperAttempt.create({
       data: { userId, paperId: paper.id, startedAt: new Date(now), deadlineAt: new Date(now + paper.minutes * 60_000) },

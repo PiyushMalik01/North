@@ -16,11 +16,12 @@ export async function readablePapers(
     where: { id: userId },
     select: { role: true, collegeMembership: { select: { collegeId: true, status: true } } },
   });
-  if (user?.role === 'ADMIN') return { published: true };
+  const tree = await readableTrees(userId, db);
+  if (user?.role === 'ADMIN') return { published: true, tree };
   const member = user?.collegeMembership;
   return {
     published: true,
-    tree: await readableTrees(userId, db),
+    tree,
     OR: [
       { collegeId: null },
       ...(member?.status === 'ACTIVE' ? [{ collegeId: member.collegeId }] : []),

@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import type { SeedPaper } from './data/papers/types';
 import { log } from './context';
 
@@ -9,21 +9,36 @@ import { log } from './context';
  * paper is created unpublished and published at the end of its own seeding; an
  * existing paper keeps its `published` flag (admins own it). Questions beyond
  * the new length are removed only when the paper has no attempts.
+ * A seeded paper is owned by its data file: a re-seed overwrites its text and
+ * keys, so corrections go in the data file, not in the admin screen.
+ * Each paper is checked before its first write and written in one transaction.
  */
-async function seedPaper(prisma: PrismaClient, paper: SeedPaper): Promise<void> {
-  const tree = await prisma.skillTree.findFirst({
+async function seedPaper(client: PrismaClient, paper: SeedPaper): Promise<void> {
+  const tree = await client.skillTree.findFirst({
     where: { slug: paper.subject, kind: 'SUBJECT' },
     select: { id: true },
   });
   if (!tree) throw new Error(`${paper.slug}: unknown subject "${paper.subject}"`);
   const nodes = new Map(
-    (await prisma.skillNode.findMany({ where: { treeId: tree.id }, select: { id: true, slug: true } })).map((n) => [
+    (await client.skillNode.findMany({ where: { treeId: tree.id }, select: { id: true, slug: true } })).map((n) => [
       n.slug,
       n.id,
     ])
   );
+  if (!paper.questions.length) throw new Error(`${paper.slug}: no questions`);
+  for (const [i, q] of paper.questions.entries())
+    if (!nodes.has(q.topic)) throw new Error(`${paper.slug} question ${i + 1}: unknown topic "${q.topic}"`);
+  await client.$transaction((prisma) => writePaper(prisma, paper, tree.id, nodes), { timeout: 60_000 });
+}
+
+async function writePaper(
+  prisma: Prisma.TransactionClient,
+  paper: SeedPaper,
+  treeId: string,
+  nodes: Map<string, string>
+): Promise<void> {
   const existing = await prisma.paper.findUnique({ where: { slug: paper.slug }, select: { id: true } });
-  const fields = { title: paper.title, minutes: paper.minutes, source: 'NORTH_PRACTICE' as const, treeId: tree.id };
+  const fields = { title: paper.title, minutes: paper.minutes, source: 'NORTH_PRACTICE' as const, treeId };
   const row = await prisma.paper.upsert({
     where: { slug: paper.slug },
     update: fields,
@@ -32,8 +47,7 @@ async function seedPaper(prisma: PrismaClient, paper: SeedPaper): Promise<void> 
   });
 
   for (const [position, q] of paper.questions.entries()) {
-    const skillId = nodes.get(q.topic);
-    if (!skillId) throw new Error(`${paper.slug} question ${position + 1}: unknown topic "${q.topic}"`);
+    const skillId = nodes.get(q.topic) as string;
     const data =
       q.kind === 'CHOICE'
         ? { options: q.options, answerIndex: q.answer, explanation: q.explanation, rubric: [] }
