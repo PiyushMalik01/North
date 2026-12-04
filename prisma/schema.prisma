@@ -106,6 +106,7 @@ model User {
   doubts               Doubt[]
   doubtAnswers         DoubtAnswer[]
   broadcasts           Broadcast[]
+  subjects             UserSubject[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -302,6 +303,9 @@ model SkillTree {
 
   nodes    SkillNode[]
   branches SkillBranch[]
+  /// Section 11: mock exams that span the whole tree, and the learners following it
+  assessments Assessment[]
+  learners    UserSubject[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -451,6 +455,8 @@ enum AssessmentType {
   QUIZ
   /// The mixed-section test that proves a skill node
   SKILL
+  /// A timed practice sitting. It never proves a node and never pays XP.
+  MOCK
 }
 
 enum AssessmentSectionKind {
@@ -471,10 +477,15 @@ model Assessment {
   type        AssessmentType
   title       String
   description String
-  skillId     String
-  skill       SkillNode      @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  /// Exactly one of `skillId` and `treeId` is set (CHECK in the migration)
+  skillId     String?
+  skill       SkillNode?     @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  /// Set on a mock exam that draws from every topic of a subject tree
+  treeId      String?
+  tree        SkillTree?     @relation(fields: [treeId], references: [id], onDelete: Cascade)
 
   difficulty Difficulty
+  /// Whole-attempt limit in minutes; null means untimed
   timeLimit  Int?
   points     Int        @default(100)
 
@@ -484,6 +495,8 @@ model Assessment {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([treeId, type])
 }
 
 model AssessmentResult {
@@ -557,6 +570,8 @@ model AssessmentAttempt {
   assessment   Assessment    @relation(fields: [assessmentId], references: [id], onDelete: Cascade)
   status       AttemptStatus @default(IN_PROGRESS)
   startedAt    DateTime      @default(now())
+  /// Fixed when a timed attempt starts; null means no whole-attempt limit
+  deadlineAt   DateTime?
   submittedAt  DateTime?
   gradedAt     DateTime?
   scorePercent Int?
@@ -2085,4 +2100,17 @@ model NewsletterDelivery {
 
   @@id([issueId, userId])
   @@index([userId])
+}
+
+/// Section 11: a subject tree the learner has chosen to follow.
+model UserSubject {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  treeId    String
+  tree      SkillTree @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, treeId])
+  @@index([treeId])
 }
