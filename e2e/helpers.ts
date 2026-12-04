@@ -583,6 +583,7 @@ export async function endChallenge(title: string): Promise<void> {
   await withDb((db) =>
     db.query(`UPDATE "Challenge" SET "opensAt" = now() - interval '2 days', "closesAt" = now() - interval '1 hour' WHERE title = $1`, [title])
   );
+}
 
 /** Runs `run` with the seeded student's id; every Section 11 cleanup below starts here. */
 async function withStudent(run: (db: Client, userId: string) => Promise<void>): Promise<void> {
