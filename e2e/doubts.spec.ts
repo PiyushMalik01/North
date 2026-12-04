@@ -102,6 +102,9 @@ test('the asker can delete an unanswered doubt, and filters narrow the list', as
   await page.getByRole('button', { name: 'Delete doubt' }).click();
   await sure(page, 'Delete doubt');
   await expect(page).toHaveURL(/\/huddle\/doubts$/);
+  // The deleted doubt is gone from the open list.
+  await expect(page.getByText('No open doubts right now.')).toBeVisible();
+  await expect(page.getByRole('link', { name: new RegExp(`Short question ${t}`) })).toHaveCount(0);
   await page.getByRole('tab', { name: 'Resolved' }).click();
   await expect(page.getByText('No resolved doubts right now.')).toBeVisible();
   await page.getByRole('tab', { name: 'Mine' }).click();

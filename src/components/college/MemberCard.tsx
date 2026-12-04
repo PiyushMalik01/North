@@ -14,10 +14,13 @@ export default function MemberCard({
   member,
   notice,
   onChange,
+  onLeft,
 }: {
   member: Member;
   notice: string | null;
   onChange: () => void;
+  /** The membership is gone; the hub moves focus to the join panel. */
+  onLeft: () => void;
 }) {
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const leave = useAction(onChange);
@@ -47,8 +50,7 @@ export default function MemberCard({
       ) : (
         <p className="mt-3 text-[13px] leading-[1.55] text-[var(--ink-2)]">
           Your request is sent. A college admin has to approve it before you can see doubts or teach. You can
-          leave and join another college while you wait. Signing in with Google on your college email
-          address would have verified you at once.
+          cancel and join another college while you wait. A Google sign-in on your college email verifies you at once.
         </p>
       )}
       <div className="mt-4">
@@ -63,7 +65,9 @@ export default function MemberCard({
                 ? 'You will lose access to its doubts and any pending teacher application here is cancelled. You can join again later.'
                 : 'Your request to join is withdrawn. You can send a new one any time.',
               label: active ? 'Leave college' : 'Cancel request',
-              run: () => leave.run('leave the college', '/api/colleges/me', 'DELETE'),
+              run: async () => {
+                if (await leave.run('leave the college', '/api/colleges/me', 'DELETE')) onLeft();
+              },
             })
           }
         >

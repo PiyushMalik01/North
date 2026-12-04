@@ -9,8 +9,7 @@ import { Page } from '@/components/app/ui/Page';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { Panel } from '@/components/app/ui/Panel';
 import { Pills } from '@/components/app/ui/Pills';
-import { useAction } from '@/components/college/shared';
-import { PerchError, describe, useLoad } from '@/components/perch/api';
+import { PerchError, describe, perchRequest, useLoad } from '@/components/perch/api';
 import { BTN_QUIET, ErrorLine, LoadFailed, Skeleton } from '@/components/perch/parts';
 import AskForm from './AskForm';
 import type { DoubtItem, DoubtPage } from './types';
@@ -25,28 +24,39 @@ const FILTERS = [
 export default function DoubtsView() {
   const [filter, setFilter] = useState('open');
   const [more, setMore] = useState<{ filter: string; items: DoubtItem[]; cursor: string | null } | null>(null);
-  const current = useRef(filter);
+  // One "load more" at a time; changing the filter cancels it, so an old page never appends.
+  const ctl = useRef<AbortController | null>(null);
+  const [moreBusy, setMoreBusy] = useState(false);
+  const [moreError, setMoreError] = useState<string | null>(null);
   const url = `/api/doubts?filter=${filter}`;
   const first = useLoad<DoubtPage>(url);
-  const next = useAction();
 
   const extra = more?.filter === filter ? more : null;
   const items = [...(first.data?.items ?? []), ...(extra?.items ?? [])];
   const cursor = extra ? extra.cursor : (first.data?.nextCursor ?? null);
 
   const pick = (f: string) => {
-    current.current = f;
+    ctl.current?.abort();
+    setMoreBusy(false);
+    setMoreError(null);
     setMore(null);
-    next.clear();
     setFilter(f);
   };
   const loadMore = async () => {
-    if (!cursor) return;
+    if (!cursor || moreBusy) return;
     const f = filter;
-    const res = await next.run<DoubtPage>('load more doubts', `${url}&cursor=${encodeURIComponent(cursor)}`, 'GET');
-    // The learner moved to another filter while this was in flight.
-    if (res && current.current === f) {
+    const mine = new AbortController();
+    ctl.current = mine;
+    setMoreBusy(true);
+    setMoreError(null);
+    try {
+      const res = await perchRequest<DoubtPage>(`${url}&cursor=${encodeURIComponent(cursor)}`, { signal: mine.signal });
+      if (mine.signal.aborted) return;
       setMore((prev) => ({ filter: f, items: [...(prev?.filter === f ? prev.items : []), ...res.items], cursor: res.nextCursor }));
+    } catch (e) {
+      if (!mine.signal.aborted) setMoreError(describe(e, 'load more doubts'));
+    } finally {
+      if (!mine.signal.aborted) setMoreBusy(false);
     }
   };
 
@@ -93,12 +103,12 @@ export default function DoubtsView() {
             )}
             {cursor && (
               <div>
-                <button type="button" className={BTN_QUIET} disabled={next.busy} onClick={() => void loadMore()}>
+                <button type="button" className={BTN_QUIET} disabled={moreBusy} onClick={() => void loadMore()}>
                   Load more
                 </button>
               </div>
             )}
-            <ErrorLine text={next.error} />
+            <ErrorLine text={moreError} />
           </Panel>
           <AskForm />
         </div>

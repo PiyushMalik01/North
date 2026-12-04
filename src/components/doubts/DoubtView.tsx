@@ -142,7 +142,12 @@ export default function DoubtView({ id }: { id: string }) {
                 </div>
               </form>
             )}
-            {!canAnswer && !d.resolvedAt && !asker && (
+            {me.error && !me.data && (
+              <div className="mt-3">
+                <LoadFailed text={describe(me.error, 'check your role')} onRetry={me.reload} />
+              </div>
+            )}
+            {me.data && !canAnswer && !d.resolvedAt && !asker && (
               <p className="mt-3 text-[13px] text-[var(--ink-2)]">Only teachers and college admins of this college can answer.</p>
             )}
             <ErrorLine text={act.error ?? del.error} />

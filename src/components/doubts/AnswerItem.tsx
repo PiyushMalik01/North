@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Chip } from '@/components/app/ui/Chip';
 import { INPUT } from '@/components/college/shared';
 import { BTN_QUIET, BTN_SOLID } from '@/components/perch/parts';
@@ -26,6 +26,12 @@ export default function AnswerItem({
   onMark: () => void;
 }) {
   const [text, setText] = useState<string | null>(null);
+  const editBtn = useRef<HTMLButtonElement>(null);
+  // The edit box is replaced by the Edit button: focus goes back to it.
+  const closeEdit = () => {
+    setText(null);
+    requestAnimationFrame(() => editBtn.current?.focus());
+  };
 
   return (
     <li className="flex flex-col gap-2 py-3">
@@ -39,6 +45,7 @@ export default function AnswerItem({
       ) : (
         <textarea
           aria-label="Edit your answer"
+          autoFocus
           className={`${INPUT} min-h-24`}
           value={text}
           maxLength={4000}
@@ -52,11 +59,11 @@ export default function AnswerItem({
               type="button"
               className={BTN_SOLID}
               disabled={busy || text.trim().length < 2}
-              onClick={() => void onEdit(text.trim()).then((ok) => ok && setText(null))}
+              onClick={() => void onEdit(text.trim()).then((ok) => ok && closeEdit())}
             >
               Save answer
             </button>
-            <button type="button" className={BTN_QUIET} disabled={busy} onClick={() => setText(null)}>
+            <button type="button" className={BTN_QUIET} disabled={busy} onClick={closeEdit}>
               Cancel
             </button>
           </>
@@ -69,7 +76,7 @@ export default function AnswerItem({
             )}
             {mine && (
               <>
-                <button type="button" className={BTN_QUIET} disabled={busy} onClick={() => setText(answer.body)}>
+                <button ref={editBtn} type="button" className={BTN_QUIET} disabled={busy} onClick={() => setText(answer.body)}>
                   Edit
                 </button>
                 <button type="button" className={BTN_QUIET} disabled={busy} onClick={onDelete}>

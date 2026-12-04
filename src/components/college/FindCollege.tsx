@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Panel } from '@/components/app/ui/Panel';
 import { describe, useLoad } from '@/components/perch/api';
 import { BTN_SOLID, ErrorLine, LoadFailed, Skeleton } from '@/components/perch/parts';
@@ -16,7 +16,16 @@ interface Found {
 }
 
 /** Search the approved colleges and ask to join one. */
-export default function FindCollege({ onJoined }: { onJoined: (name: string, status: string) => void }) {
+export default function FindCollege({
+  onJoined,
+  onSettled,
+  focusHeading,
+}: {
+  onJoined: (name: string, status: string) => void;
+  /** After every join attempt, so a 409 shows the membership the server already has. */
+  onSettled: () => void;
+  focusHeading: boolean;
+}) {
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   useEffect(() => {
@@ -25,7 +34,11 @@ export default function FindCollege({ onJoined }: { onJoined: (name: string, sta
   }, [text]);
 
   const list = useLoad<{ items: Found[]; nextCursor: string | null }>(`/api/colleges?q=${encodeURIComponent(q)}`);
-  const join = useAction();
+  const join = useAction(onSettled);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focusHeading) heading.current?.focus();
+  }, [focusHeading]);
   const waiting = text.trim() !== q || list.loading;
 
   const go = async (c: Found) => {
@@ -35,10 +48,9 @@ export default function FindCollege({ onJoined }: { onJoined: (name: string, sta
 
   return (
     <Panel as="section" className="flex min-w-0 flex-col gap-3">
-      <h2 className="text-[15px] font-bold tracking-[-0.01em]">Join your college</h2>
+      <h2 ref={heading} tabIndex={-1} className="text-[15px] font-bold tracking-[-0.01em] outline-none">Join your college</h2>
       <p className="text-[13px] leading-[1.55] text-[var(--ink-2)]">
-        Signing in with Google on your college email address verifies you at once. If you signed up with a
-        password, a college admin approves your request instead.
+        A Google sign-in on your college email verifies you at once; otherwise a college admin approves.
       </p>
       <div>
         <label htmlFor="college-find" className="text-[13px] font-semibold text-[var(--ink)]">

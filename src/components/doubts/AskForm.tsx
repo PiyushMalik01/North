@@ -5,12 +5,14 @@ import { useRouter } from 'next/navigation';
 import { Panel } from '@/components/app/ui/Panel';
 import { INPUT, useAction } from '@/components/college/shared';
 import { BTN_SOLID, ErrorLine } from '@/components/perch/parts';
+import NodePicker from './NodePicker';
 
 /** Ask your college a doubt. Opens it on success. */
 export default function AskForm() {
   const router = useRouter();
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [nodeId, setNodeId] = useState('');
   const ask = useAction();
 
   const submit = async (e: React.FormEvent) => {
@@ -18,6 +20,7 @@ export default function AskForm() {
     const res = await ask.run<{ id: string }>('post your doubt', '/api/doubts', 'POST', {
       title: title.trim(),
       body: body.trim(),
+      nodeId: nodeId || undefined,
     });
     if (res) router.push(`/huddle/doubts/${res.id}`);
   };
@@ -35,6 +38,7 @@ export default function AskForm() {
           What are you stuck on?
           <textarea className={`${INPUT} mt-1.5 min-h-28 font-normal`} value={body} onChange={(e) => setBody(e.target.value)} required minLength={10} maxLength={4000} />
         </label>
+        <NodePicker value={nodeId} onChange={setNodeId} />
         <div>
           <button type="submit" className={BTN_SOLID} disabled={ask.busy || title.trim().length < 3 || body.trim().length < 10}>
             Post doubt

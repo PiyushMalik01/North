@@ -24,6 +24,10 @@ test.afterEach(async () => {
 });
 test.describe.configure({ timeout: 120_000 });
 
+/** The college request endpoint answered with `status`. */
+const refused = (page: Page, status: number) =>
+  page.waitForResponse((r) => r.url().endsWith('/api/colleges') && r.request().method() === 'POST' && r.status() === status);
+
 const sure = (page: Page, name: string) => page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
 
 test('a learner with no college requests one and waits for North', async ({ page }) => {
@@ -40,7 +44,7 @@ test('a learner with no college requests one and waits for North', async ({ page
   await page.getByLabel('City (optional)').fill('Testville');
   // Domain rules are the server's, shown in its words.
   await page.getByLabel(/Email domains/).fill('gmail.com');
-  await page.getByRole('button', { name: 'Request this college' }).click();
+  await Promise.all([refused(page, 400), page.getByRole('button', { name: 'Request this college' }).click()]);
   await expect(page.getByRole('alert').filter({ hasText: 'public domain' })).toBeVisible();
   await page.getByLabel(/Email domains/).fill(`e2e${t}.test.example.org`);
   await page.getByRole('button', { name: 'Request this college' }).click();
@@ -49,12 +53,13 @@ test('a learner with no college requests one and waits for North', async ({ page
   // A second request is refused in the server's words, not a crash.
   await page.getByLabel('College name').fill(`E2E ${t} Second`);
   await page.getByLabel(/Email domains/).fill(`two${t}.test.example.org`);
-  await page.getByRole('button', { name: 'Request this college' }).click();
+  await Promise.all([refused(page, 409), page.getByRole('button', { name: 'Request this college' }).click()]);
   await expect(page.getByRole('alert').filter({ hasText: 'already have a college request' })).toBeVisible();
 
   await expectNoSidewaysScroll(page);
-  // The refused requests above are expected; the browser logs each one.
-  expect(errors.filter((e) => !e.startsWith('Failed to load resource'))).toEqual([]);
+  // Exactly the two refusals asserted above, nothing else.
+  expect(errors).toHaveLength(2);
+  expect(errors.every((e) => /Failed to load resource.*status of 4(00|09)/.test(e))).toBe(true);
 });
 
 test('joining waits for a college admin, who approves it', async ({ page, browser }) => {
@@ -125,6 +130,7 @@ test('a member applies to teach and the college admin approves', async ({ page, 
 });
 
 test('a learner with no college can apply to teach North-wide', async ({ page }) => {
+  const errors = watchErrors(page);
   const t = tag();
   learners = await createLearners(t, ['Esha']);
   await signIn(page, learners[0].email);
@@ -132,4 +138,6 @@ test('a learner with no college can apply to teach North-wide', async ({ page })
   await page.getByLabel('Tell us what you can teach').fill('Calculus for first years.');
   await page.getByRole('button', { name: 'Apply to teach' }).click();
   await expect(page.getByText('Your application is waiting for a decision.')).toBeVisible();
+  await expectNoSidewaysScroll(page);
+  expect(errors).toEqual([]);
 });

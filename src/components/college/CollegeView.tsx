@@ -19,6 +19,7 @@ export default function CollegeView() {
   const me = useLoad<MyCollege>('/api/colleges/me');
   const [notice, setNotice] = useState<string | null>(null);
   const [adminKey, setAdminKey] = useState(0);
+  const [left, setLeft] = useState(false);
   const { reload } = me;
   const changed = useCallback(() => {
     setNotice(null);
@@ -30,7 +31,6 @@ export default function CollegeView() {
         ? `You joined ${name} and are verified, because your Google sign-in matches the college email.`
         : `You asked to join ${name}. A college admin has to approve you.`
     );
-    reload();
   };
 
   const { member, application } = me.data ?? { member: null, application: null };
@@ -50,7 +50,7 @@ export default function CollegeView() {
         <div className="grid min-w-0 gap-3.5 lg:grid-cols-2">
           {!member && (
             <>
-              <FindCollege onJoined={joined} />
+              <FindCollege onJoined={joined} onSettled={reload} focusHeading={left} />
               <div className="flex min-w-0 flex-col gap-3.5">
                 <RequestCollege />
                 <TeachApply collegeId={null} application={application} onChange={changed} />
@@ -59,7 +59,7 @@ export default function CollegeView() {
           )}
           {member && (
             <div className="flex min-w-0 flex-col gap-3.5">
-              <MemberCard member={member} notice={notice} onChange={changed} />
+              <MemberCard member={member} notice={notice} onChange={changed} onLeft={() => setLeft(true)} />
               {member.status === 'ACTIVE' && <MentorBoard slug={member.college.slug} />}
               {canApply && <TeachApply collegeId={member.college.id} application={application} onChange={changed} />}
             </div>

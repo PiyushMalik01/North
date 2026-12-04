@@ -11,13 +11,13 @@ interface Mentor {
   helpfulCount: number;
 }
 
-/** Top teachers of the college by mentor points. */
+/** Top teachers and college admins of the college by mentor points. */
 export default function MentorBoard({ slug }: { slug: string }) {
   const { data, error, loading, reload } = useLoad<{ items: Mentor[] }>(`/api/colleges/${slug}/mentors`);
   return (
     <Panel as="section" className="min-w-0">
       <h2 className="text-[15px] font-bold tracking-[-0.01em]">Mentor board</h2>
-      <p className="mt-1 text-[13px] text-[var(--ink-2)]">Teachers ranked by mentor points. A helpful answer earns 5.</p>
+      <p className="mt-1 text-[13px] text-[var(--ink-2)]">Teachers and college admins ranked by mentor points. A helpful answer earns 5.</p>
       <div className="mt-3">
         {loading && <Skeleton rows={2} />}
         {error && !data && <LoadFailed text={describe(error, 'load the mentor board')} onRetry={reload} />}
