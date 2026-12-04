@@ -123,7 +123,7 @@ export const topic: SubjectTopic = {
       ],
       answer: 0,
       explanation:
-        'The second list is an equivalence relation. The third describes a strict order such as <.',
+        'The list reflexive, symmetric and transitive is an equivalence relation. The list with irreflexive describes a strict order such as <.',
     },
     {
       key: 'maths:sets-relations-and-functions:q08',
@@ -138,7 +138,7 @@ export const topic: SubjectTopic = {
       ],
       answer: 3,
       explanation:
-        'Union distributes over intersection. The last is wrong: removing B union C removes elements in either, so it equals (A - B) intersect (A - C).',
+        'Union distributes over intersection. The identity A - (B union C) = (A - B) union (A - C) is wrong: removing B union C removes elements in either, so it equals (A - B) intersect (A - C).',
     },
     {
       key: 'maths:sets-relations-and-functions:q09',
@@ -189,12 +189,12 @@ export const topic: SubjectTopic = {
       key: 'maths:sets-relations-and-functions:q12',
       kind: 'RAPID_FIRE',
       prompt:
-        'Can a surjective function exist from a 3-element set onto a 5-element set?',
+        'Which statement is correct about a surjective function from a 3-element set onto a 5-element set?',
       options: [
-        'No, its image has at most 3 elements',
-        'Yes, any injective function is also surjective',
-        'Yes, if some inputs map to several outputs',
-        'Only if the two sets share an element',
+        'No such function exists, because its image has at most 3 elements',
+        'Yes, one exists, because any injective function is also surjective',
+        'Yes, one exists if some inputs may map to several outputs',
+        'No such function exists, because a surjective function must also be injective',
       ],
       answer: 0,
       explanation:
@@ -269,7 +269,7 @@ export const topic: SubjectTopic = {
       ],
       answer: 0,
       explanation:
-        'Congruence mod 5 is reflexive, symmetric and transitive. The others fail: at most 5 is not symmetric, and the last two are not transitive (1 to 2 and 2 to 3 but not 1 to 3; 2 to 6 and 6 to 3 but not 2 to 3).',
+        'Congruence mod 5 is reflexive, symmetric and transitive. The others fail: at most 5 is not symmetric, and the "at most 1" and divisibility rules are not transitive (1 to 2 and 2 to 3 but not 1 to 3; 2 to 6 and 6 to 3 but not 2 to 3).',
     },
     {
       key: 'maths:sets-relations-and-functions:p04',
@@ -305,7 +305,7 @@ export const topic: SubjectTopic = {
       key: 'maths:sets-relations-and-functions:p06',
       kind: 'RAPID_FIRE',
       prompt:
-        'A function from a finite set A to a finite set B with |A| = |B| is injective. It must also be',
+        'A function from a finite set A to a finite set B with |A| = |B| = n is injective. It must also be',
       options: [
         'surjective',
         'never surjective',

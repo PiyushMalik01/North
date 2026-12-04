@@ -265,7 +265,7 @@ export const topic: SubjectTopic = {
         '1/16',
         '15/16',
         '7/8',
-        '12/16',
+        '13/16',
       ],
       answer: 1,
       explanation:

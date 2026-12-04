@@ -33,7 +33,7 @@ export const topic: SubjectTopic = {
       ],
       answer: 0,
       explanation:
-        'Row 1 of AB is (1 * 0 + 2 * 1, 1 * 1 + 2 * 0) = (2, 1) and row 2 is (4, 3). The second option is BA, and the third multiplies entry by entry.',
+        'Row 1 of AB is (1 * 0 + 2 * 1, 1 * 1 + 2 * 0) = (2, 1) and row 2 is (4, 3). The matrix [[3, 4], [1, 2]] is BA, and [[0, 2], [3, 0]] multiplies entry by entry.',
     },
     {
       key: 'maths:linear-algebra:q02',
@@ -76,7 +76,7 @@ export const topic: SubjectTopic = {
         '1',
         '0',
       ],
-      answer: 2,
+      answer: 1,
       explanation:
         'Row 2 is twice row 1, and row 3 is not a multiple of row 1, so exactly 2 rows are independent.',
     },
@@ -106,7 +106,7 @@ export const topic: SubjectTopic = {
         '1 and 3',
         '2 and 2',
       ],
-      answer: 3,
+      answer: 2,
       explanation:
         'The characteristic equation (2 - t)^2 - 1 = 0 gives t = 1 or t = 3. Check: the trace is 4 = 1 + 3 and the determinant is 3 = 1 * 3.',
     },
@@ -220,7 +220,7 @@ export const topic: SubjectTopic = {
       rubric: [
         'Writes the characteristic equation t^2 - 7t + 10 = 0',
         'Finds the eigenvalues 2 and 5',
-        'Solves (A - tI)v = 0 to get an eigenvector (1, 1) for 5 and (1, -2) for 2',
+        'Solves (A - tI)v = 0 to get an eigenvector for 5 (any non-zero multiple of (1, 1)) and for 2 (any non-zero multiple of (1, -2))',
         'Checks that the eigenvalues sum to the trace 7 and multiply to the determinant 10',
       ],
     },
@@ -254,7 +254,7 @@ export const topic: SubjectTopic = {
       ],
       answer: 1,
       explanation:
-        'The determinant is 5 - 6 = -1. The inverse is (1 / det) * [[5, -2], [-3, 1]] = [[-5, 2], [3, -1]]. The second option forgets to divide by the determinant.',
+        'The determinant is 5 - 6 = -1. The inverse is (1 / det) * [[5, -2], [-3, 1]] = [[-5, 2], [3, -1]]. The option [[5, -2], [-3, 1]] forgets to divide by the determinant.',
     },
     {
       key: 'maths:linear-algebra:p03',

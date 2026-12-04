@@ -11,7 +11,7 @@ export const topic: SubjectTopic = {
   estimatedHours: 8,
   syllabus: [
     'Sum and product rules',
-    'Permutations and combinations, with and without repetition',
+    'Permutations and combinations, with and without repetition, stars and bars, circular arrangements',
     'Binomial theorem and Pascal triangle',
     'Pigeonhole principle and its generalised form',
     'Inclusion and exclusion, including derangements',
@@ -61,7 +61,7 @@ export const topic: SubjectTopic = {
         '9',
         '8',
       ],
-      answer: 3,
+      answer: 2,
       explanation:
         'ceil(100 / 12) = 9. If every month had at most 8 people there would be at most 96 people.',
     },
@@ -196,7 +196,7 @@ export const topic: SubjectTopic = {
         '3',
         '6',
       ],
-      answer: 1,
+      answer: 0,
       explanation:
         'Of the 6 permutations, only the two 3-cycles move every object. By inclusion and exclusion: 6 - 3 * 2 + 3 * 1 - 1 = 2.',
     },
@@ -245,16 +245,16 @@ export const topic: SubjectTopic = {
       key: 'maths:combinatorics-and-recurrences:p02',
       kind: 'QUIZ',
       prompt:
-        'How many integers from 1 to 60 are divisible by none of 2, 3 and 5?',
+        'How many integers from 1 to 100 are divisible by 4 or by 6?',
       options: [
-        '18',
-        '20',
-        '16',
-        '14',
+        '41',
+        '37',
+        '33',
+        '67',
       ],
       answer: 2,
       explanation:
-        '60 - (30 + 20 + 12) + (10 + 6 + 4) - 2 = 16. Dropping the final triple term gives 18. Check: 60 * (1/2) * (2/3) * (4/5) = 16.',
+        'Multiples of 4: 25. Multiples of 6: 16. Both means a multiple of lcm(4, 6) = 12: 8. So 25 + 16 - 8 = 33. The 41 forgets the overlap, the 37 uses 4 * 6 = 24 instead of the lcm, and the 67 counts the integers divisible by neither.',
     },
     {
       key: 'maths:combinatorics-and-recurrences:p03',

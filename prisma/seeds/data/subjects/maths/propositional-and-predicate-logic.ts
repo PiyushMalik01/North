@@ -108,7 +108,7 @@ export const topic: SubjectTopic = {
       ],
       answer: 3,
       explanation:
-        'This is modus tollens. The second form affirms the conclusion and the third denies the hypothesis; both are fallacies, and the fourth does not follow because "or" here is inclusive.',
+        'This is modus tollens. The form "p -> q and q" affirms the conclusion, the form "p -> q and not p" denies the hypothesis, and "p or q and p" does not give not q because "or" is inclusive.',
     },
     {
       key: 'maths:propositional-and-predicate-logic:q07',
@@ -168,7 +168,7 @@ export const topic: SubjectTopic = {
       ],
       answer: 1,
       explanation:
-        'For any x choose y = x + 1. In the second, y > y fails when x = y. In the third, no single x cancels every y, and in the fourth x = 2 has no integer square root.',
+        'For any x choose y = x + 1. In "there exists y such that for all x, y > x", y > y fails when x = y. In "there exists x such that for all y, x + y = 0", no single x cancels every y, and in "for all x there exists y such that y^2 = x", x = 2 has no integer square root.',
     },
     {
       key: 'maths:propositional-and-predicate-logic:q11',
@@ -183,7 +183,7 @@ export const topic: SubjectTopic = {
       ],
       answer: 0,
       explanation:
-        'p -> q is false only when p is true and q is false, which is exactly when (not p) or q is false. The last option is the negation of p -> q.',
+        'p -> q is false only when p is true and q is false, which is exactly when (not p) or q is false. The option p and (not q) is the negation of p -> q.',
     },
     {
       key: 'maths:propositional-and-predicate-logic:q12',
@@ -260,7 +260,7 @@ export const topic: SubjectTopic = {
       key: 'maths:propositional-and-predicate-logic:p03',
       kind: 'QUIZ',
       prompt:
-        'From p -> q and q -> r, which conclusion is valid by hypothetical syllogism?',
+        'Suppose p -> q and q -> r are both true. Which conclusion must then be true?',
       options: [
         'p -> r',
         'r -> p',
