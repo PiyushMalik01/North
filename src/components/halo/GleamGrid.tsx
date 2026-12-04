@@ -9,7 +9,7 @@ import type { GleamState } from '@/lib/platform/gleam-rules';
  * The badge case. A locked gleam shows how close it is rather than just going
  * grey, because "3 of 7 days" is a reason to come back and a padlock is not.
  */
-export function GleamGrid({ states }: { states: GleamState[] }) {
+export function GleamGrid({ states, ready }: { states: GleamState[]; ready: boolean }) {
   const earned = states.filter((g) => g.earned).length;
 
   return (
@@ -20,7 +20,7 @@ export function GleamGrid({ states }: { states: GleamState[] }) {
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-[15px] font-bold text-[var(--ink)]">Gleams</h2>
         <span className="text-[12px] font-semibold text-[var(--ink-2)]">
-          {earned} of {states.length} earned
+          {ready ? `${earned} of ${states.length} earned` : ''}
         </span>
       </div>
       <p className="mt-0.5 text-[12.5px] text-[var(--ink-2)]">
@@ -28,6 +28,11 @@ export function GleamGrid({ states }: { states: GleamState[] }) {
         condition is true.
       </p>
 
+      {!ready ? (
+        <p role="status" className="mt-4 text-[12.5px] font-semibold text-[var(--ink-2)]">
+          Your gleams show once your progress and activity have loaded.
+        </p>
+      ) : (
       <ul className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
         {states.map(({ def, earned: isEarned, progress, caption }) => (
           <li
@@ -66,6 +71,7 @@ export function GleamGrid({ states }: { states: GleamState[] }) {
           </li>
         ))}
       </ul>
+      )}
     </section>
   );
 }

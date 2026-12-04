@@ -12,7 +12,7 @@ export async function playRequest<T>(url: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(url, {
-      method: body === undefined && /\/(today|oneshot)$/.test(url) ? 'GET' : 'POST',
+      method: body === undefined && /\/(today|oneshot|dailybug|speedboard|ranked|run)$/.test(url) ? 'GET' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
       // A call that hangs is shown as a network failure, so it ends in a retry and never a spinner.
@@ -29,13 +29,16 @@ export async function playRequest<T>(url: string, body?: unknown): Promise<T> {
   return (await res.json()) as T;
 }
 
-export type PlayCall = 'load' | 'open' | 'answer' | 'issue';
+export type PlayCall = 'load' | 'open' | 'answer' | 'issue' | 'ranked' | 'rankedStart' | 'run';
 
 const WHAT: Record<PlayCall, string> = {
   load: 'load your Stack',
   open: 'open this card',
   answer: 'send your answer',
   issue: 'start this card',
+  ranked: 'load your Ranked Set',
+  rankedStart: 'start your Ranked Set',
+  run: 'load the run for today',
 };
 
 /** What to tell the learner for each status and call, and whether trying again can help. */
@@ -52,6 +55,8 @@ export function describeError(
     case 401:
       return { text: 'Your session ended. Sign in again to carry on.', retry: false };
     case 404:
+      if (call === 'ranked' || call === 'rankedStart' || call === 'run')
+        return { text: `Could not ${what}: it was not found.`, retry: true };
       return call === 'load'
         ? { text: 'Could not find your Stack.', retry: true }
         : {
@@ -68,5 +73,25 @@ export function describeError(
       return { text: `The server did not accept that request to ${what}.`, retry: false };
     default:
       return { text: `Something went wrong on our side while trying to ${what}.${kept}`, retry: true };
+  }
+}
+
+/** What to tell the learner when a plain read (the daily bug, the friends board) fails. */
+export function readFault(error: PlayError, what: string): string {
+  switch (error.status) {
+    case 0:
+      return `Could not load ${what}: no answer from the server. Check your connection.`;
+    case 401:
+      return 'Your session ended. Sign in again to carry on.';
+    case 403:
+      return `You cannot see ${what} right now.`;
+    case 404:
+      return `Could not find ${what}.`;
+    case 429:
+      return 'Too many requests, try again in a moment.';
+    case 503:
+      return `${what[0].toUpperCase()}${what.slice(1)} is switched off for now. Try again later.`;
+    default:
+      return `Something went wrong on our side while loading ${what}.`;
   }
 }

@@ -88,7 +88,8 @@ export async function messageFrom(res: Response, fallback: string): Promise<stri
 
 async function getJson<T>(url: string): Promise<T | null> {
   try {
-    const res = await fetch(url);
+    // A timeout aborts the fetch and the body read, and lands here like a network error.
+    const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
     if (!res.ok) return null;
     return (await res.json()) as T;
   } catch {

@@ -164,8 +164,9 @@ export const useProgressStore = create<ProgressState>()(
           set({
             ...(snapshot ? applySnapshot(snapshot) : {}),
             loading: false,
-            hydrated: !!snapshot,
-            loadFailed: !snapshot,
+            // A failed refresh keeps the values already shown instead of going back to a placeholder.
+            hydrated: !!snapshot || get().hydrated,
+            loadFailed: !snapshot && !get().hydrated,
           });
         },
 

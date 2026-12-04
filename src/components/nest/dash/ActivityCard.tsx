@@ -29,7 +29,7 @@ export function ActivityCard() {
   const reduce = useReducedMotion();
 
   const range = RANGES.find((r) => r.key === rangeKey) ?? RANGES[0];
-  const keys = lastDays(range.days, today);
+  const keys = today ? lastDays(range.days, today) : [];
   const sum = total(activity, keys);
   const days = activeCount(activity, keys);
   const max = Math.max(1, ...keys.map((k) => dayOf(activity, k).xp));

@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/app/ui/PageHeader';
 import { Panel } from '@/components/app/ui/Panel';
 import { ROUTES } from '@/constants';
 import { DailyResult } from './DailyResult';
+import { SpeedBoard } from './SpeedBoard';
 import { CodeBlock, FOCUS, PRIMARY } from './cards/parts';
 import { MAX_GUESS, useOneShot } from './useOneShot';
 
@@ -129,6 +130,7 @@ export function DailyPlayer() {
           <p role="status" className="sr-only">{announce}</p>
         </Panel>
       )}
+      <SpeedBoard />
     </Page>
   );
 }

@@ -10,6 +10,7 @@ import { CourseShelf } from './CourseShelf';
 import { ProfileRail } from './ProfileRail';
 import { NextStep } from './NextStep';
 import { TodayPanel } from './TodayPanel';
+import { RunPanel } from './RunPanel';
 import { FirstRun } from './FirstRun';
 import { ProgressFailed } from './ProgressFailed';
 
@@ -57,6 +58,7 @@ export function NestDashboard() {
       {snap.status === 'failed' && <ProgressFailed />}
 
       <TodayPanel />
+      <RunPanel />
 
       {snap.status === 'ready' && snap.isNewcomer ? (
         // FirstRun explains the loop and hands over three beginner picks. The
@@ -84,7 +86,7 @@ function summarise(snap: ReturnType<typeof useSnapshot>): string {
   parts.push(
     snap.streak > 0
       ? `You are ${snap.streak} day${snap.streak === 1 ? '' : 's'} into a streak`
-      : 'Your streak is at zero',
+      : 'No streak running yet',
   );
   parts.push(
     `${snap.nodes.done} of ${snap.nodes.total} skills proven`,

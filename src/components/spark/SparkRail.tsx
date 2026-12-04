@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { ROUTES } from '@/constants';
 import { Meter } from '@/components/app/ui/Meter';
 import { Panel } from '@/components/app/ui/Panel';
 import type { useSnapshot } from '@/lib/dashboard/metrics';
@@ -57,6 +58,18 @@ export function SparkRail({
           <p className="text-[13px] font-bold text-[var(--ink)]">Quests count what you do</p>
           <p className="mt-1 text-[11.5px] leading-[1.45] text-[var(--ink-2)]">
             Lessons and skill tests are counted for you. Your path is where they live.
+          </p>
+        </Panel>
+      </Link>
+
+      <Link
+        href={ROUTES.SPARK_RANKED}
+        className="rounded-[24px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--active)]"
+      >
+        <Panel interactive>
+          <p className="text-[13px] font-bold text-[var(--ink)]">Ranked Set</p>
+          <p className="mt-1 text-[11.5px] leading-[1.45] text-[var(--ink-2)]">
+            Ten questions a week. Call your score first; it moves your rank, not your points.
           </p>
         </Panel>
       </Link>

@@ -38,6 +38,9 @@ export const ROUTES = {
   ADMIN_LESSONS: '/admin/lessons',
   ADMIN_SYSTEM: '/admin/system',
   ADMIN_AI: '/admin/ai',
+  SPARK_BUG: '/spark/bug',
+  SPARK_RELIGHT: '/spark/relight',
+  SPARK_RANKED: '/spark/ranked',
 } as const;
 
 export type Route = (typeof ROUTES)[keyof typeof ROUTES];

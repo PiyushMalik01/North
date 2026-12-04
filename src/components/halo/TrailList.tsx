@@ -21,7 +21,14 @@ const KIND: Record<ActivityEvent['kind'], { icon: typeof Zap; hue: PastelKey }> 
  * same for everyone. These come from the activity log, which means a new
  * account correctly shows nothing at all.
  */
-export function TrailList({ events }: { events: ActivityEvent[] }) {
+export function TrailList({
+  events,
+  status,
+}: {
+  events: ActivityEvent[];
+  /** The activity read: an empty trail is only a fact once it has answered. */
+  status: 'loading' | 'ready' | 'failed';
+}) {
   return (
     <section
       className="rounded-[24px] p-5"
@@ -32,7 +39,11 @@ export function TrailList({ events }: { events: ActivityEvent[] }) {
         The last things you finished, in order.
       </p>
 
-      {events.length === 0 ? (
+      {status !== 'ready' ? (
+        <p role={status === 'failed' ? 'alert' : 'status'} className="mt-4 text-[12.5px] font-semibold text-[var(--ink-2)]">
+          {status === 'failed' ? 'Your trail is not available right now.' : 'Loading your trail.'}
+        </p>
+      ) : events.length === 0 ? (
         <div className="mt-4">
           <EmptyState
             icon={BookOpen}

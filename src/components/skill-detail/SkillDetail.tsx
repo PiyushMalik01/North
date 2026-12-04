@@ -13,6 +13,7 @@ import { LessonList } from './LessonList';
 import { PrereqRail } from './PrereqRail';
 import { ExerciseCta } from './ExerciseCta';
 import { PlacementCheck } from './PlacementCheck';
+import { DimNotice } from './DimNotice';
 
 interface SkillDetailProps {
   /** The skill as a signed-out visitor sees it, rendered on the server. */
@@ -91,6 +92,8 @@ export function SkillDetail({ initial }: SkillDetailProps) {
       {/* This page sits outside the app shell, so it needs its own toast container. */}
       <Toaster position="top-right" />
       <SkillHero node={node} personal={personal} signedOut={status === 'unauthenticated'} starting={starting} onStart={start} />
+
+      {personal && node.state === 'done' && node.dimmed && <DimNotice lastRecalledAt={node.lastRecalledAt} />}
 
       <div className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-[minmax(0,1fr)_240px] lg:gap-14">
         <div className="min-w-0 space-y-10">

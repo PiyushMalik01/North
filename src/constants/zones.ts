@@ -68,6 +68,8 @@ export const ZONES: NavZone[] = [
       { label: 'stack', href: '/spark/stack' },
       { label: 'arcade', href: '/spark/arcade' },
       { label: 'Daily One-Shot', href: '/spark/daily' },
+      { label: 'Daily Bug', href: '/spark/bug' },
+      { label: 'Relight', href: '/spark/relight' },
     ],
   },
   {
