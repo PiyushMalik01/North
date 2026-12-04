@@ -18,8 +18,11 @@ import {
   Briefcase,
   UserSearch,
   Newspaper,
+  FileText,
+  Sparkles,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { ROUTES } from '@/constants';
 
 const NAV = [
   { href: '/admin', label: 'Overview', icon: LayoutDashboard, exact: true },
@@ -36,6 +39,8 @@ const NAV = [
   { href: '/admin/market', label: 'Careers data', icon: Briefcase },
   { href: '/admin/newsletter', label: 'Newsletter', icon: Newspaper },
   { href: '/recruit', label: 'Find learners', icon: UserSearch },
+  { href: ROUTES.ADMIN_PAPERS, label: 'Past papers', icon: FileText, exact: true },
+  { href: ROUTES.ADMIN_PAPER_DRAFTS, label: 'AI questions', icon: Sparkles },
 ];
 
 /** Persistent admin sidebar with active-route highlighting. */
