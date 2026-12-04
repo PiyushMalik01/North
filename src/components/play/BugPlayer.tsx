@@ -18,7 +18,9 @@ export function BugPlayer() {
   const { slot } = play;
   const opened = slot?.opened;
   const Card = opened ? CARDS[opened.kind] : undefined;
-  const fault = slot?.error && dto?.state === 'open' ? describeError(slot.error.cause, slot.error.at, false) : null;
+  // After a 409 the card is out of date: retrying means reading the bug again, never sending the answer again.
+  const stale = slot?.error?.cause.status === 409;
+  const fault = slot?.error && dto?.state === 'open' && !(stale && loadError) ? describeError(slot.error.cause, slot.error.at, false) : null;
   const waiting = !!slot?.result && dto?.state === 'open';
 
   return (
@@ -26,10 +28,10 @@ export function BugPlayer() {
       <PageHeader zone="spark" title="Daily Bug" lead="One bug a day, the same for everyone. Pick the line with the bug. You get one try." />
       {note && <p role="status" className="mb-3 text-[13.5px] font-semibold text-[var(--ink)]">{note}</p>}
       {!dto && !loadError && <p role="status" className="text-[13px] text-[var(--ink-2)]">Loading today&apos;s bug...</p>}
-      {loadError && (!dto || waiting) && (
+      {loadError && (
         <Panel>
           <p role="alert" className="text-[13.5px] font-semibold text-[var(--ink)]">
-            {dto ? 'Your pick was sent, but the result could not be loaded.' : readFault(loadError, "today's bug")}
+            {waiting ? 'Your pick was sent, but the result could not be loaded.' : readFault(loadError, "today's bug")}
           </p>
           {loadError.status === 401 ? (
             <Link href={ROUTES.LOGIN} className={`${PRIMARY} mt-3 inline-flex items-center`}>Sign in</Link>
@@ -63,7 +65,7 @@ export function BugPlayer() {
               <p>{fault.text}</p>
               {slot?.error?.cause.status === 401 && <Link href={ROUTES.LOGIN} className={`${PRIMARY} mt-2 inline-flex items-center`}>Sign in</Link>}
               {fault.retry && (
-                <button type="button" onClick={slot?.error?.at === 'open' ? play.retryOpen : play.retryAnswer} className={`${PRIMARY} mt-2`}>
+                <button type="button" onClick={stale ? reload : slot?.error?.at === 'open' ? play.retryOpen : play.retryAnswer} className={`${PRIMARY} mt-2`}>
                   Try again
                 </button>
               )}

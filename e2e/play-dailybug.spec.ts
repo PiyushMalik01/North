@@ -20,12 +20,39 @@ let postsBefore: string[] = [];
 test.beforeEach(async () => {
   postsBefore = await db(async (c) => (await c.query(`SELECT id FROM "Post" WHERE id LIKE 'daily-bug-%'`)).rows.map((r) => r.id));
 });
+let undo: (() => Promise<void>)[] = [];
+let extra: Learner[] = [];
 test.afterEach(async () => {
   await forgetLearners(learners);
   learners = [];
   // The day's thread is made by the first answer; take away only the one this run made.
   await db((c) => c.query(`DELETE FROM "Post" WHERE id LIKE 'daily-bug-%' AND id <> ALL($1)`, [postsBefore]));
+  for (const f of undo.reverse()) await f();
+  undo = [];
+  await forgetLearners(extra);
+  extra = [];
 });
+
+/** Makes the `daily-bug` community (and an active admin to write its post) exist or not, and puts everything back after. */
+async function thread(present: boolean): Promise<void> {
+  const t = tag();
+  await db(async (c) => {
+    const had = (await c.query(`SELECT 1 FROM "Community" WHERE slug = 'daily-bug'`)).rowCount;
+    if (present && !had) {
+      await c.query(`INSERT INTO "Community" (id, slug, name, description) VALUES ($1, 'daily-bug', 'Daily Bug', 'Made by a browser test.')`, [`e2e-dailybug-${t}`]);
+      undo.push(() => db((d) => d.query(`DELETE FROM "Community" WHERE id = $1`, [`e2e-dailybug-${t}`])).then(() => undefined));
+    }
+    if (!present && had) {
+      await c.query(`UPDATE "Community" SET slug = $1 WHERE slug = 'daily-bug'`, [`daily-bug-held-${t}`]);
+      undo.push(() => db((d) => d.query(`UPDATE "Community" SET slug = 'daily-bug' WHERE slug = $1`, [`daily-bug-held-${t}`])).then(() => undefined));
+    }
+    const admin = (await c.query(`SELECT 1 FROM "User" WHERE role = 'ADMIN' AND status = 'ACTIVE'`)).rowCount;
+    if (present && !admin) {
+      extra = await createLearners(t, ['Admin']);
+      await c.query(`UPDATE "User" SET role = 'ADMIN', status = 'ACTIVE' WHERE id = $1`, [extra[0].id]);
+    }
+  });
+}
 
 async function learner(page: Page, words = ['Bug'], calm = false): Promise<Learner[]> {
   learners = await createLearners(tag(), words);
@@ -47,6 +74,7 @@ test('the open bug shows one card with a clock, and a right pick pays and surviv
   test.skip(browserName !== 'chromium', 'clipboard permissions are a Chromium feature');
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const errors = watchErrors(page);
+  await thread(true);
   const [me] = await learner(page);
   await page.goto('/spark/bug');
   await expect(page.getByRole('heading', { name: /^Daily bug #\d+$/ })).toBeVisible();
@@ -68,10 +96,8 @@ test('the open bug shows one card with a clock, and a right pick pays and surviv
   await page.getByRole('button', { name: 'Copy' }).click();
   await expect(page.getByText('Copied to the clipboard.')).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^North bug #\d+: found it\r?\n/);
-  const thread = await db(async (c) => (await c.query(`SELECT 1 FROM "Community" WHERE slug = 'daily-bug'`)).rowCount);
   const link = page.getByRole('link', { name: 'Talk about this bug' });
-  if (thread) await expect(link).toHaveAttribute('href', /^\/huddle\/post\/daily-bug-/);
-  else await expect(link).toHaveCount(0);
+  await expect(link).toHaveAttribute('href', /^\/huddle\/post\/daily-bug-/);
   await expectNoSidewaysScroll(page);
   await shot(page, 'solved');
 
@@ -81,9 +107,23 @@ test('the open bug shows one card with a clock, and a right pick pays and surviv
   await expect(page.getByText('+5 XP.')).toBeVisible();
   await expect(card(page)).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Result' }).locator('p', { hasText: /^North bug #/ })).toHaveText(/found it/);
-  if (thread) await expect(link).toBeVisible();
+  await expect(link).toBeVisible();
   await shot(page, 'solved-reload');
   expect(errors).toEqual([]);
+});
+
+test('with no discussion thread the result has no link and no broken text', async ({ page }) => {
+  await thread(false);
+  const [me] = await learner(page);
+  await page.goto('/spark/bug');
+  await expect(lines(page).first()).toBeVisible();
+  await lines(page).nth((await key(me)).bugLine).click();
+  await expect(page.getByText('You found the bug.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Talk about this bug' })).toHaveCount(0);
+  await expect(page.getByText(/undefined|null|\[object/)).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByText('You found the bug.')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Talk about this bug' })).toHaveCount(0);
 });
 
 test('a wrong pick shows the explanation, no XP, and stays missed after a reload', async ({ page }) => {
@@ -144,13 +184,43 @@ test('a failed read can be retried, and a 409 at midnight shows the new bug with
   await shot(page, 'new-day');
 });
 
+test('after the midnight 409 a failed re-read is retried through the read, not by sending the answer again', async ({ page }) => {
+  await learner(page);
+  let reads = 0;
+  let answers = 0;
+  await page.route('**/api/play/dailybug', async (route) => {
+    reads++;
+    if (reads === 2) return route.abort(); // the re-read after the 409
+    const res = await route.fetch();
+    const body = await res.json();
+    return route.fulfill({ response: res, json: reads >= 3 ? { ...body, number: body.number + 1 } : body });
+  });
+  await page.route('**/api/play/prompts/*', (route) => {
+    const body = route.request().postDataJSON() as { action: string };
+    if (body.action !== 'answer') return route.continue();
+    answers++;
+    return route.fulfill({ status: 409, json: { error: 'A new bug has started.' } });
+  });
+  await page.goto('/spark/bug');
+  const heading = page.getByRole('heading', { name: /^Daily bug #\d+$/ });
+  await expect(lines(page).first()).toBeVisible();
+  const before = (await heading.textContent()) ?? '';
+  await lines(page).first().click();
+  await expect(page.getByText(/Could not load today's bug/)).toBeVisible();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('A new bug has started. Your pick was not counted.')).toBeVisible();
+  await expect(heading).not.toHaveText(before);
+  expect(answers).toBeLessThanOrEqual(2); // the answer and the player's own open-and-answer retry, never a third
+});
+
 /** Two accepted friends who solved today's One-Shot, one of them in calm mode, and the learner who has not. */
 test('the board ranks friends, hides a calm learner time and marks you', async ({ page }) => {
   const errors = watchErrors(page);
   const [me, ann, ben, cal] = await learner(page, ['Me', 'Ann', 'Ben', 'Cal']);
-  await page.goto('/spark/daily'); // makes today's puzzle
+  await page.goto('/spark/daily');
+  await expect(page.getByRole('heading', { name: /^Puzzle #\d+/ })).toBeVisible(); // the page has made today's puzzle
   await db(async (c) => {
-    const puzzle = (await c.query(`SELECT id FROM "DailyPuzzle" WHERE kind = 'PREDICT' ORDER BY day DESC LIMIT 1`)).rows[0].id;
+    const puzzle = (await c.query(`SELECT id FROM "DailyPuzzle" WHERE kind = 'PREDICT' AND day = (now() AT TIME ZONE 'Asia/Kolkata')::date`)).rows[0].id;
     await c.query(`UPDATE "UserProfile" SET "calmMode" = true WHERE "userId" = $1`, [cal.id]);
     const solved = [
       [ann, 1, 60],
@@ -177,7 +247,7 @@ test('the board ranks friends, hides a calm learner time and marks you', async (
   await expect(rows.nth(0)).toContainText('1 solved');
   await expect(rows.nth(0)).toContainText('1:00');
   await expect(rows.nth(1)).toContainText('Cal');
-  await expect(rows.nth(1)).toContainText('Calm mode');
+  await expect(rows.nth(1)).toContainText('Time hidden (calm mode)');
   await expect(rows.nth(1)).not.toContainText(/\d:\d\d/);
   await expect(rows.nth(2)).toContainText('Ben');
   await expect(rows.nth(2)).toContainText('2 tries');

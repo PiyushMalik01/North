@@ -12,18 +12,26 @@ import { useSpeedBoard } from './useSpeedBoard';
 
 const PERCH = ZONES.find((z) => z.id === 'perch')?.href ?? '/perch';
 
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+const clock = (s: number) => {
+  const h = Math.floor(s / 3600);
+  const mm = Math.floor((s % 3600) / 60);
+  const ss = String(s % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(mm).padStart(2, '0')}:${ss}` : `${mm}:${ss}`;
+};
 
-function timeOf(r: SpeedRow): string {
-  if (r.calm) return 'Calm mode';
-  return r.seconds === null ? '-' : clock(r.seconds);
+/** The small line under the solved count. A row from the server is read defensively: a missing field never breaks the board. */
+function detail(r: SpeedRow): string {
+  if (!r.solved) return 'No solves yet';
+  const tries = r.tries ?? 0;
+  const time = r.calm ? 'Time hidden (calm mode)' : r.seconds == null ? '-' : clock(r.seconds);
+  return `${tries} ${tries === 1 ? 'try' : 'tries'}, ${time}`;
 }
 
 /** The week's Daily One-Shot among the learner and their friends. Under the puzzle, never in front of it. */
 export function SpeedBoard() {
   const { rows, error, retry } = useSpeedBoard();
   const alone = rows?.length === 1;
-  const allZero = !!rows && rows.every((r) => r.solved === 0);
+  const allZero = !!rows && rows.every((r) => !r.solved);
 
   return (
     <Panel className="mt-4">
@@ -42,16 +50,16 @@ export function SpeedBoard() {
         <>
           <ol aria-label="This week with friends" className="mt-3 flex flex-col gap-1.5">
             {rows.map((r) => (
-              <li key={r.id} className={cn('flex min-h-11 items-center gap-3 rounded-[12px] px-3 py-1.5', r.you ? 'bg-[var(--panel-2)]' : '')}>
+              <li key={r.id} className={cn('flex min-h-11 flex-wrap items-center gap-x-3 gap-y-0.5 rounded-[12px] px-3 py-1.5', r.you ? 'bg-[var(--panel-2)]' : '')}>
                 <span className="w-6 shrink-0 text-right text-[13px] font-extrabold tabular-nums text-[var(--ink-2)]">{r.rank}</span>
-                <BuiltAvatar value={r.avatar} size={32} label={`${r.name}'s avatar`} />
-                <span className="min-w-0 flex-1 break-words text-[13.5px] font-semibold text-[var(--ink)]">
-                  {r.name}
+                <span aria-hidden className="shrink-0"><BuiltAvatar value={r.avatar} size={32} label="" /></span>
+                <span className="min-w-0 flex-1 basis-32 break-words text-[13.5px] font-semibold text-[var(--ink)]">
+                  {r.name || 'Learner'}
                   {r.you && <span className="ml-1.5 text-[12px] font-bold text-[var(--ink-2)]">(You)</span>}
                 </span>
-                <span className="shrink-0 text-right text-[12.5px] tabular-nums text-[var(--ink)]">
-                  <span className="block font-bold">{r.solved} solved</span>
-                  <span className="block text-[var(--ink-2)]">{r.tries} {r.tries === 1 ? 'try' : 'tries'}, {timeOf(r)}</span>
+                <span className="w-full pl-20 text-left text-[12.5px] tabular-nums sm:w-auto sm:shrink-0 sm:pl-0 sm:text-right text-[var(--ink)]">
+                  <span className="block font-bold">{r.solved ?? 0} solved</span>
+                  <span className="block text-[var(--ink-2)]">{detail(r)}</span>
                 </span>
               </li>
             ))}
