@@ -68,7 +68,7 @@ export async function readSummary(userId: string, ref: string): Promise<Assessme
   const found = await resolveNode(userId, ref);
   const node = await prisma.skillNode.findUniqueOrThrow({
     where: { id: found.id },
-    select: { passPercent: true, slug: true, tree: { select: { slug: true } } },
+    select: { name: true, passPercent: true, slug: true, tree: { select: { slug: true } } },
   });
   const assessment = await prisma.assessment.findFirst({
     where: { skillId: found.id, type: 'SKILL' },
@@ -79,6 +79,7 @@ export async function readSummary(userId: string, ref: string): Promise<Assessme
   });
   if (!assessment) {
     return {
+      name: node.name,
       hasTest: false,
       passPercent: node.passPercent,
       sections: [],
@@ -121,6 +122,7 @@ export async function readSummary(userId: string, ref: string): Promise<Assessme
   ]);
 
   return {
+    name: node.name,
     hasTest: true,
     passPercent: node.passPercent,
     sections: assessment.sections

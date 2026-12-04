@@ -14,7 +14,7 @@ import { useTestRunner } from './useTestRunner';
 
 /** One skill's test, from the intro to the result. Every refresh rebuilds its place from the server. */
 export default function TestRunner({ skill, last = false }: { skill: string; last?: boolean }) {
-  const { phase, announce, passPercent, locked, reload, settle, recover, start } = useTestRunner(
+  const { phase, announce, passPercent, name, locked, reload, settle, recover, start } = useTestRunner(
     skill,
     last
   );
@@ -45,7 +45,7 @@ export default function TestRunner({ skill, last = false }: { skill: string; las
       </Link>
       <PageHeader
         zone="prove"
-        title={node ? `${node.name} test` : 'Skill test'}
+        title={node || name ? `${node?.name ?? name} test` : 'Skill test'}
         lead={
           current
             ? `Section ${done + 1} of ${phase.name === 'run' ? phase.attempt.sections.length : 3}: ${SECTION_LABEL[current.kind]}`

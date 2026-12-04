@@ -39,6 +39,7 @@ export function useTestRunner(skill: string, last = false) {
   const [announce, setAnnounce] = useState('');
   const [nonce, setNonce] = useState(0);
   const [passPercent, setPassPercent] = useState<number | null>(null);
+  const [name, setName] = useState<string | null>(null);
   /** The server refused a start because the skill is still locked. */
   const [locked, setLocked] = useState(false);
 
@@ -55,6 +56,7 @@ export function useTestRunner(skill: string, last = false) {
       const open = wanted ? await readAttempt(wanted.id) : null;
       if (!live) return;
       setPassPercent(summary.passPercent);
+      setName(summary.name);
       if (open && !open.ok) setPhase({ name: 'fail', why: failure(open.kind) });
       else if (open?.value.status === 'IN_PROGRESS' && started(open.value)) {
         setPhase({ name: 'run', attempt: open.value });
@@ -113,5 +115,5 @@ export function useTestRunner(skill: string, last = false) {
     return out.ok;
   }, [skill, settle]);
 
-  return { phase, announce, passPercent, locked, reload, settle, recover, start };
+  return { phase, announce, passPercent, name, locked, reload, settle, recover, start };
 }
