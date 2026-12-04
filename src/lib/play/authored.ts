@@ -1,10 +1,11 @@
 import { notFound } from '@/lib/api/errors';
 import { shuffle } from '@/lib/assessments/scoring';
 import type { Candidate, Learner } from '@/lib/play/cards';
+import { PRIMARY_TREE_SLUG } from '@/lib/skills/primary';
 
 /** Helpers shared by the authored kinds (the items in `src/lib/play/items`). */
 
-/** The skill an item that has none of its own belongs to. */
+/** The skill an item that has none of its own belongs to. Item skills are slugs in the primary skill tree. */
 export const POOL_SKILL = 'js-modern';
 
 /**
@@ -17,7 +18,7 @@ export async function openCandidates(
 ): Promise<Candidate[]> {
   const nodes = await learner.openNodes();
   return items.flatMap((item) => {
-    const mine = nodes.filter((n) => n.slug === item.skill);
+    const mine = nodes.filter((n) => n.slug === item.skill && n.treeSlug === PRIMARY_TREE_SLUG);
     const node = learner.skillId ? mine.find((n) => n.id === learner.skillId) : mine[0];
     return node ? [{ ref: item.key, skillId: node.id }] : [];
   });

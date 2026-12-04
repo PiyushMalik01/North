@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { notFound } from '@/lib/api/errors';
 import { shuffle } from '@/lib/assessments/scoring';
 import type { CardDef, Learner } from '@/lib/play/cards';
+import { readableTrees, readableTreesOf } from '@/lib/skills/access';
 import { dimAfter, echoAfter, firstEchoes, isRelightDay, lapses, seeded } from '@/lib/play/rules';
 import type { ChoiceReveal, EchoResponse, QuizResponse } from '@/lib/play/types';
 
@@ -74,6 +75,11 @@ export const quizCard: CardDef<QuizResponse> = {
     const rows = await prisma.question.findMany({
       where: {
         ...choiceWhere,
+        // Only nodes of skill trees the learner may read: never a subject tree or another college's.
+        skill: {
+          retiredAt: null,
+          tree: await readableTreesOf(learner.userId, 'SKILL'),
+        },
         ...(learner.skillId ? { skillId: learner.skillId } : {}),
         // Before a node is passed only practice questions: the test bank stays unseen.
         OR: [{ practice: true }, { skillId: { in: [...learner.passed] } }],
@@ -155,7 +161,12 @@ async function dueEchoes(learner: Learner) {
 /** For each node, its question the learner was shown least recently in play. */
 export async function leastRecent(userId: string, skillIds: string[]) {
   const questions = await prisma.question.findMany({
-    where: { ...choiceWhere, skillId: { in: skillIds } },
+    // A tree the learner may no longer read (a college they left) deals no echo.
+    where: {
+      ...choiceWhere,
+      skill: { retiredAt: null, tree: await readableTrees(userId) },
+      skillId: { in: skillIds },
+    },
     select: { id: true, skillId: true },
     orderBy: { id: 'asc' },
   });

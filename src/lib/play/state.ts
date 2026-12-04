@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma';
+import { readableTreesOf } from '@/lib/skills/access';
 import { auraOf, titlesOf } from '@/lib/play/rules';
 import type { DimNode, Title } from '@/lib/play/types';
 
@@ -11,6 +12,8 @@ import type { DimNode, Title } from '@/lib/play/types';
 export async function readDimAndAura(
   userId: string
 ): Promise<{ dim: DimNode[]; aura: number; titles: Title[] }> {
+  // Branches of the skill map only: never a subject tree or a tree the learner may not read.
+  const tree = await readableTreesOf(userId, 'SKILL');
   const [progress, results, memories, branches] = await Promise.all([
     prisma.userSkillProgress.findMany({
       where: { userId, completedAt: { not: null }, skill: { retiredAt: null } },
@@ -31,7 +34,7 @@ export async function readDimAndAura(
       },
     }),
     prisma.skillBranch.findMany({
-      where: { tree: { published: true } },
+      where: { tree },
       select: { id: true, name: true, nodes: { where: { retiredAt: null }, select: { id: true } } },
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     }),
@@ -40,6 +43,7 @@ export async function readDimAndAura(
   const best = new Map<string, number>();
   for (const r of results) {
     const id = r.assessment.skillId;
+    if (!id) continue;
     best.set(id, Math.max(best.get(id) ?? 0, r.score));
   }
   const memory = new Map(memories.map((m) => [m.skillId, { box: m.box, dim: m.dimmedAt !== null }]));
