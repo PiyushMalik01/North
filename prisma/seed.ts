@@ -4,6 +4,7 @@ import { seedUsers } from './seeds/users';
 import { seedCatalog } from './catalog-seeder';
 import { seedSkills } from './seeds/skills';
 import { seedQuestions } from './seeds/questions';
+import { seedTracks } from './seeds/tracks';
 import { seedSubjects } from './seeds/subjects';
 import { seedCommunities } from './seeds/community';
 import { seedFlags } from './seeds/flags';
@@ -38,6 +39,7 @@ async function main(): Promise<void> {
     await seedCatalog(ctx.prisma);
     await seedSkills(ctx.prisma);
     await seedQuestions(ctx.prisma);
+    await seedTracks(ctx.prisma);
     await seedSubjects(ctx.prisma);
     await seedPapers(ctx.prisma, papers);
     await seedCommunities(ctx.prisma, users, ctx.demo);

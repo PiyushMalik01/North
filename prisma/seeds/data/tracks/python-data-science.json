@@ -1,0 +1,3501 @@
+{
+ "tree": {
+  "slug": "python-data-science",
+  "name": "Python and Data Science",
+  "description": "From your first Python script to a small, honest machine learning project: core Python, NumPy and pandas, charts, the statistics you actually need, and scikit-learn.",
+  "category": "Data"
+ },
+ "branches": [
+  {
+   "name": "Python Core",
+   "description": "The language itself, written cleanly.",
+   "order": 0
+  },
+  {
+   "name": "Data Wrangling",
+   "description": "Arrays and tables: load, clean, reshape.",
+   "order": 1
+  },
+  {
+   "name": "Analysis",
+   "description": "See the data and reason about it with numbers.",
+   "order": 2
+  },
+  {
+   "name": "Machine Learning",
+   "description": "Train, validate and ship a small model.",
+   "order": 3
+  }
+ ],
+ "skills": [
+  {
+   "slug": "py-basics",
+   "name": "Python Basics",
+   "description": "Values, variables, arithmetic, strings, conditionals and loops: enough Python to turn a small problem into a working script.",
+   "whyNow": "Every later skill in this tree, from pandas to scikit-learn, is ordinary Python underneath, so shaky basics turn into confusing bugs later.",
+   "branch": "Python Core",
+   "difficulty": "beginner",
+   "estimatedHours": 8,
+   "topics": [
+    "Variables & Types",
+    "Arithmetic & Integer Division",
+    "Strings & f-strings",
+    "Booleans & Comparisons",
+    "if / elif / else",
+    "for & while Loops",
+    "range()",
+    "input() & print()"
+   ],
+   "prerequisites": [],
+   "lessons": [
+    {
+     "id": "py-basics-l1",
+     "title": "CS50P Lecture 0: functions and variables",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=JP7ITIXGpHk",
+     "estimatedMinutes": 75,
+     "source": "CS50 (Harvard)"
+    },
+    {
+     "id": "py-basics-l2",
+     "title": "CS50P Lecture 1: conditionals",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=_b6NgY_pMdw",
+     "estimatedMinutes": 60,
+     "source": "CS50 (Harvard)"
+    },
+    {
+     "id": "py-basics-l3",
+     "title": "CS50P Lecture 2: loops",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=-7xg8pGcP6w",
+     "estimatedMinutes": 75,
+     "source": "CS50 (Harvard)"
+    },
+    {
+     "id": "py-basics-l4",
+     "title": "An informal introduction to Python",
+     "kind": "doc",
+     "url": "https://docs.python.org/3/tutorial/introduction.html",
+     "estimatedMinutes": 25,
+     "source": "docs.python.org"
+    },
+    {
+     "id": "py-basics-l5",
+     "title": "Hello, Python (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/colinmorris/hello-python",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-basics-l6",
+     "title": "Booleans and conditionals (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/colinmorris/booleans-and-conditionals",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    }
+   ],
+   "exercise": {
+    "title": "Build a CGPA and attendance checker",
+    "brief": "Write a script that reads a student's marks and attendance from input and prints a short report.",
+    "bullets": [
+     "Read five subject marks and an attendance percentage with input(), converting each to a number.",
+     "Print the average to two decimal places using an f-string.",
+     "Use if / elif / else to print a grade band and warn if attendance is below 75%.",
+     "Loop until the user enters valid numbers instead of crashing on bad input."
+    ]
+   }
+  },
+  {
+   "slug": "py-data-structures",
+   "name": "Lists, Dicts, Sets and Tuples",
+   "description": "Python's built-in collections, how slicing and mutation behave, and comprehensions that turn loops into one readable line.",
+   "whyNow": "A DataFrame row, a JSON response and a model's settings all arrive as lists and dicts, so you need to move data between these shapes without thinking.",
+   "branch": "Python Core",
+   "difficulty": "beginner",
+   "estimatedHours": 8,
+   "topics": [
+    "Lists & Slicing",
+    "Mutability & Aliasing",
+    "Tuples & Unpacking",
+    "Dictionaries",
+    "Sets",
+    "List & Dict Comprehensions",
+    "String Methods",
+    "sorted() with key"
+   ],
+   "prerequisites": [
+    "py-basics"
+   ],
+   "lessons": [
+    {
+     "id": "py-data-structures-l1",
+     "title": "Data structures (official tutorial)",
+     "kind": "doc",
+     "url": "https://docs.python.org/3/tutorial/datastructures.html",
+     "estimatedMinutes": 35,
+     "source": "docs.python.org"
+    },
+    {
+     "id": "py-data-structures-l2",
+     "title": "Lists (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/colinmorris/lists",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-data-structures-l3",
+     "title": "Loops and list comprehensions (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/colinmorris/loops-and-list-comprehensions",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-data-structures-l4",
+     "title": "Strings and dictionaries (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/colinmorris/strings-and-dictionaries",
+     "estimatedMinutes": 35,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-data-structures-l5",
+     "title": "Built-in types: sequences, sets and mappings",
+     "kind": "doc",
+     "url": "https://docs.python.org/3/library/stdtypes.html",
+     "estimatedMinutes": 30,
+     "source": "docs.python.org"
+    }
+   ],
+   "exercise": {
+    "title": "Analyse a class result sheet",
+    "brief": "Given a list of (roll number, name, branch, marks) tuples, answer questions about the class using only built-in collections.",
+    "bullets": [
+     "Build a dict mapping each branch to the list of its students' marks.",
+     "Print the top three students using sorted() with a key function.",
+     "Use a set to find roll numbers that appear twice in the data.",
+     "Rewrite at least two of your loops as list or dict comprehensions."
+    ]
+   }
+  },
+  {
+   "slug": "py-functions-oop",
+   "name": "Functions and Classes",
+   "description": "Writing reusable functions with clear arguments and return values, scope, lambdas, and classes that bundle data with behaviour.",
+   "whyNow": "Data work quickly becomes a pile of copy-pasted cells; functions and small classes are how you keep a notebook or script readable and testable.",
+   "branch": "Python Core",
+   "difficulty": "beginner",
+   "estimatedHours": 10,
+   "topics": [
+    "def & return",
+    "Default & Keyword Arguments",
+    "*args & **kwargs",
+    "Scope (LEGB)",
+    "lambda, map & filter",
+    "Classes & __init__",
+    "Methods & self",
+    "Inheritance & Dunder Methods"
+   ],
+   "prerequisites": [
+    "py-data-structures"
+   ],
+   "lessons": [
+    {
+     "id": "py-functions-oop-l1",
+     "title": "Functions and getting help (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/colinmorris/functions-and-getting-help",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-functions-oop-l2",
+     "title": "More control flow tools: defining functions",
+     "kind": "doc",
+     "url": "https://docs.python.org/3/tutorial/controlflow.html",
+     "estimatedMinutes": 35,
+     "source": "docs.python.org"
+    },
+    {
+     "id": "py-functions-oop-l3",
+     "title": "CS50P Lecture 8: object-oriented programming",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=e4fwY9ZsxPw",
+     "estimatedMinutes": 120,
+     "source": "CS50 (Harvard)"
+    },
+    {
+     "id": "py-functions-oop-l4",
+     "title": "Classes (official tutorial)",
+     "kind": "doc",
+     "url": "https://docs.python.org/3/tutorial/classes.html",
+     "estimatedMinutes": 40,
+     "source": "docs.python.org"
+    },
+    {
+     "id": "py-functions-oop-l5",
+     "title": "CS50P Lecture 9: et cetera (comprehensions, lambdas, unpacking)",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=6pgodt1mezg",
+     "estimatedMinutes": 70,
+     "source": "CS50 (Harvard)"
+    }
+   ],
+   "exercise": {
+    "title": "Model a student gradebook",
+    "brief": "Build a small Gradebook class that stores students and marks and answers questions about them.",
+    "bullets": [
+     "Write a Student class with __init__, an average() method and a readable __repr__.",
+     "Write a Gradebook class with add_student, top(n) and by_branch(branch) methods.",
+     "Give at least one function a keyword argument with a sensible default.",
+     "Sort students with sorted() and a lambda key instead of a hand-written loop."
+    ]
+   }
+  },
+  {
+   "slug": "py-files-errors-modules",
+   "name": "Files, Errors and Modules",
+   "description": "Reading and writing text, CSV and JSON files, handling exceptions on purpose, and organising code into modules with installed packages in a virtual environment.",
+   "whyNow": "Real data lives in files and arrives broken; before pandas hides the details you should know what open(), try/except and pip install are actually doing.",
+   "branch": "Python Core",
+   "difficulty": "beginner",
+   "estimatedHours": 8,
+   "topics": [
+    "open() & with",
+    "CSV & JSON",
+    "try / except / finally",
+    "Raising Exceptions",
+    "import & Modules",
+    "if __name__ == \"__main__\"",
+    "pip & venv"
+   ],
+   "prerequisites": [
+    "py-functions-oop"
+   ],
+   "lessons": [
+    {
+     "id": "py-files-errors-modules-l1",
+     "title": "CS50P Lecture 3: exceptions",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=LW7g1169v7w",
+     "estimatedMinutes": 50,
+     "source": "CS50 (Harvard)"
+    },
+    {
+     "id": "py-files-errors-modules-l2",
+     "title": "CS50P Lecture 6: file I/O",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=KD-Yoel6EVQ",
+     "estimatedMinutes": 90,
+     "source": "CS50 (Harvard)"
+    },
+    {
+     "id": "py-files-errors-modules-l3",
+     "title": "CS50P Lecture 4: libraries",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=MztLZWibctI",
+     "estimatedMinutes": 70,
+     "source": "CS50 (Harvard)"
+    },
+    {
+     "id": "py-files-errors-modules-l4",
+     "title": "Errors and exceptions (official tutorial)",
+     "kind": "doc",
+     "url": "https://docs.python.org/3/tutorial/errors.html",
+     "estimatedMinutes": 25,
+     "source": "docs.python.org"
+    },
+    {
+     "id": "py-files-errors-modules-l5",
+     "title": "Input and output: reading and writing files",
+     "kind": "doc",
+     "url": "https://docs.python.org/3/tutorial/inputoutput.html",
+     "estimatedMinutes": 25,
+     "source": "docs.python.org"
+    },
+    {
+     "id": "py-files-errors-modules-l6",
+     "title": "Virtual environments and packages",
+     "kind": "doc",
+     "url": "https://docs.python.org/3/tutorial/venv.html",
+     "estimatedMinutes": 15,
+     "source": "docs.python.org"
+    }
+   ],
+   "exercise": {
+    "title": "Clean a messy attendance CSV",
+    "brief": "Write a small command-line module that reads a hand-typed attendance CSV, skips bad rows and writes a clean JSON summary.",
+    "bullets": [
+     "Read the file with the csv module inside a with block.",
+     "Catch ValueError for rows with non-numeric attendance, log the row number and continue.",
+     "Write the per-student summary to a JSON file with json.dump.",
+     "Put the logic in functions, run it under if __name__ == \"__main__\", and list dependencies in requirements.txt."
+    ]
+   }
+  },
+  {
+   "slug": "py-numpy",
+   "name": "NumPy Arrays",
+   "description": "Fast n-dimensional arrays: creating, indexing and reshaping them, vectorised maths, broadcasting and boolean masks.",
+   "whyNow": "pandas, Matplotlib and scikit-learn are all built on NumPy arrays, and thinking in whole-array operations instead of loops is the core habit of data work.",
+   "branch": "Data Wrangling",
+   "difficulty": "intermediate",
+   "estimatedHours": 10,
+   "topics": [
+    "ndarray, shape & dtype",
+    "Indexing & Slicing",
+    "Boolean Masks",
+    "Vectorised Operations",
+    "Broadcasting",
+    "reshape & axis",
+    "Aggregations",
+    "Random Numbers"
+   ],
+   "prerequisites": [
+    "py-functions-oop"
+   ],
+   "lessons": [
+    {
+     "id": "py-numpy-l1",
+     "title": "NumPy: the absolute basics for beginners",
+     "kind": "doc",
+     "url": "https://numpy.org/doc/stable/user/absolute_beginners.html",
+     "estimatedMinutes": 60,
+     "source": "numpy.org"
+    },
+    {
+     "id": "py-numpy-l2",
+     "title": "Indexing on ndarrays",
+     "kind": "doc",
+     "url": "https://numpy.org/doc/stable/user/basics.indexing.html",
+     "estimatedMinutes": 30,
+     "source": "numpy.org"
+    },
+    {
+     "id": "py-numpy-l3",
+     "title": "Broadcasting",
+     "kind": "doc",
+     "url": "https://numpy.org/doc/stable/user/basics.broadcasting.html",
+     "estimatedMinutes": 20,
+     "source": "numpy.org"
+    },
+    {
+     "id": "py-numpy-l4",
+     "title": "Working with external libraries (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/colinmorris/working-with-external-libraries",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-numpy-l5",
+     "title": "Random sampling with numpy.random",
+     "kind": "doc",
+     "url": "https://numpy.org/doc/stable/reference/random/index.html",
+     "estimatedMinutes": 15,
+     "source": "numpy.org"
+    },
+    {
+     "id": "py-numpy-l6",
+     "title": "MIT 18.06 Lecture 1: the geometry of linear equations",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=J7DzL2_Na80",
+     "estimatedMinutes": 40,
+     "source": "MIT OpenCourseWare"
+    }
+   ],
+   "exercise": {
+    "title": "Vectorise a marks matrix",
+    "brief": "Represent a class as a 2D array (students x subjects) and answer questions without writing a single Python loop.",
+    "bullets": [
+     "Generate a reproducible 60 x 5 marks array with np.random.default_rng(seed).",
+     "Compute per-student and per-subject averages using the axis argument.",
+     "Use a boolean mask to count students who scored below 40 in any subject.",
+     "Scale every subject to 0-1 with broadcasting, then time it against a nested loop version."
+    ]
+   }
+  },
+  {
+   "slug": "py-pandas",
+   "name": "pandas for Data Wrangling",
+   "description": "Loading tables into DataFrames, selecting with loc and iloc, cleaning missing values, and summarising with groupby and merge.",
+   "whyNow": "Most of a data project is getting the table right, and pandas is the tool almost every internship, Kaggle notebook and analytics role expects you to use fluently.",
+   "branch": "Data Wrangling",
+   "difficulty": "intermediate",
+   "estimatedHours": 14,
+   "topics": [
+    "Series & DataFrame",
+    "read_csv & Writing Files",
+    "loc vs iloc",
+    "Boolean Filtering",
+    "Missing Values",
+    "apply & map",
+    "groupby & agg",
+    "merge & concat"
+   ],
+   "prerequisites": [
+    "py-numpy",
+    "py-files-errors-modules"
+   ],
+   "lessons": [
+    {
+     "id": "py-pandas-l1",
+     "title": "10 minutes to pandas",
+     "kind": "doc",
+     "url": "https://pandas.pydata.org/docs/user_guide/10min.html",
+     "estimatedMinutes": 40,
+     "source": "pandas.pydata.org"
+    },
+    {
+     "id": "py-pandas-l2",
+     "title": "Creating, reading and writing (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/residentmario/creating-reading-and-writing",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-pandas-l3",
+     "title": "Indexing, selecting and assigning (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/residentmario/indexing-selecting-assigning",
+     "estimatedMinutes": 40,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-pandas-l4",
+     "title": "Grouping and sorting (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/residentmario/grouping-and-sorting",
+     "estimatedMinutes": 35,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-pandas-l5",
+     "title": "Working with missing data",
+     "kind": "doc",
+     "url": "https://pandas.pydata.org/docs/user_guide/missing_data.html",
+     "estimatedMinutes": 25,
+     "source": "pandas.pydata.org"
+    },
+    {
+     "id": "py-pandas-l6",
+     "title": "Group by: split-apply-combine",
+     "kind": "doc",
+     "url": "https://pandas.pydata.org/docs/user_guide/groupby.html",
+     "estimatedMinutes": 35,
+     "source": "pandas.pydata.org"
+    }
+   ],
+   "exercise": {
+    "title": "Clean and summarise a placement dataset",
+    "brief": "Take a CSV of campus placement records (branch, CGPA, internships, package) and produce a clean summary table.",
+    "bullets": [
+     "Load it with read_csv, inspect with info() and describe(), and fix column dtypes.",
+     "Handle missing CGPA and package values with a stated, justified strategy.",
+     "Use groupby to report placement rate and median package per branch.",
+     "Merge in a second table of branch intake sizes and write the result to a new CSV."
+    ]
+   }
+  },
+  {
+   "slug": "py-visualisation",
+   "name": "Data Visualisation",
+   "description": "Turning tables into honest charts with Matplotlib and seaborn: picking the right chart type, labelling it, and using figures and axes deliberately.",
+   "whyNow": "You cannot trust a model or a summary you have not looked at, and a clear chart is how you explain your findings to a teammate, a recruiter or a viva panel.",
+   "branch": "Analysis",
+   "difficulty": "intermediate",
+   "estimatedHours": 8,
+   "topics": [
+    "Figure & Axes",
+    "Line, Bar & Scatter Plots",
+    "Histograms & Box Plots",
+    "Subplots",
+    "Labels, Titles & Legends",
+    "seaborn with DataFrames",
+    "Choosing a Chart",
+    "Saving Figures"
+   ],
+   "prerequisites": [
+    "py-pandas"
+   ],
+   "lessons": [
+    {
+     "id": "py-visualisation-l1",
+     "title": "Matplotlib quick start guide",
+     "kind": "doc",
+     "url": "https://matplotlib.org/stable/users/explain/quick_start.html",
+     "estimatedMinutes": 35,
+     "source": "matplotlib.org"
+    },
+    {
+     "id": "py-visualisation-l2",
+     "title": "Pyplot tutorial",
+     "kind": "doc",
+     "url": "https://matplotlib.org/stable/tutorials/pyplot.html",
+     "estimatedMinutes": 25,
+     "source": "matplotlib.org"
+    },
+    {
+     "id": "py-visualisation-l3",
+     "title": "An introduction to seaborn",
+     "kind": "doc",
+     "url": "https://seaborn.pydata.org/tutorial/introduction.html",
+     "estimatedMinutes": 25,
+     "source": "seaborn.pydata.org"
+    },
+    {
+     "id": "py-visualisation-l4",
+     "title": "Line charts (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/alexisbcook/line-charts",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-visualisation-l5",
+     "title": "Scatter plots (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/alexisbcook/scatter-plots",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-visualisation-l6",
+     "title": "Distributions (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/alexisbcook/distributions",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    }
+   ],
+   "exercise": {
+    "title": "A one-page visual report on placements",
+    "brief": "Using your cleaned placement data, build a 2 x 2 figure that tells one clear story about who gets placed and at what package.",
+    "bullets": [
+     "Use plt.subplots(2, 2) and draw on each Axes object explicitly.",
+     "Include a histogram of packages, a bar chart by branch, a scatter of CGPA vs package and one box plot.",
+     "Every panel has a title, labelled axes with units, and a legend where colours carry meaning.",
+     "Save it with savefig at 150 dpi and write three sentences on what the chart shows."
+    ]
+   }
+  },
+  {
+   "slug": "py-statistics",
+   "name": "Statistics for Data Science",
+   "description": "Descriptive statistics, distributions, correlation, sampling and a first look at hypothesis tests, all computed in Python.",
+   "whyNow": "Machine learning metrics, train/test splits and \"is this difference real?\" questions are statistics, so you need the vocabulary before scikit-learn.",
+   "branch": "Analysis",
+   "difficulty": "intermediate",
+   "estimatedHours": 12,
+   "topics": [
+    "Mean, Median & Mode",
+    "Variance & Standard Deviation",
+    "Percentiles & IQR",
+    "Normal Distribution",
+    "Correlation vs Causation",
+    "Sampling & Central Limit Theorem",
+    "p-values & t-tests",
+    "scipy.stats"
+   ],
+   "prerequisites": [
+    "py-pandas"
+   ],
+   "lessons": [
+    {
+     "id": "py-statistics-l1",
+     "title": "Calculating the mean, variance and standard deviation",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=SzZ6GpcfoQY",
+     "estimatedMinutes": 20,
+     "source": "StatQuest"
+    },
+    {
+     "id": "py-statistics-l2",
+     "title": "The normal distribution, clearly explained",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=rzFX5NWojp0",
+     "estimatedMinutes": 10,
+     "source": "StatQuest"
+    },
+    {
+     "id": "py-statistics-l3",
+     "title": "p-values: what they are and how to interpret them",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=vemZtEM63GY",
+     "estimatedMinutes": 12,
+     "source": "StatQuest"
+    },
+    {
+     "id": "py-statistics-l4",
+     "title": "Stat 110 Lecture 29: law of large numbers and central limit theorem",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=OprNqnHsVIA",
+     "estimatedMinutes": 50,
+     "source": "Harvard Statistics 110"
+    },
+    {
+     "id": "py-statistics-l5",
+     "title": "statistics: mathematical statistics functions",
+     "kind": "doc",
+     "url": "https://docs.python.org/3/library/statistics.html",
+     "estimatedMinutes": 20,
+     "source": "docs.python.org"
+    },
+    {
+     "id": "py-statistics-l6",
+     "title": "Statistics (scipy.stats) tutorial",
+     "kind": "doc",
+     "url": "https://docs.scipy.org/doc/scipy/tutorial/stats.html",
+     "estimatedMinutes": 30,
+     "source": "scipy.org"
+    }
+   ],
+   "exercise": {
+    "title": "Did the new teaching method help?",
+    "brief": "Two sections took the same test, one taught with a new method. Analyse the marks and write a short, careful conclusion.",
+    "bullets": [
+     "Report mean, median, standard deviation and IQR for each section.",
+     "Plot both distributions and comment on skew and outliers.",
+     "Run a two-sample t-test with scipy.stats and state the p-value and what it does and does not mean.",
+     "Name at least two reasons, other than the teaching method, that could explain a difference."
+    ]
+   }
+  },
+  {
+   "slug": "py-ml-sklearn",
+   "name": "Machine Learning with scikit-learn",
+   "description": "The supervised learning workflow in scikit-learn: features and targets, train/test splits, fitting regression and classification models, and measuring them honestly.",
+   "whyNow": "With clean data and basic statistics in hand, you can now ask a model to predict, and scikit-learn's consistent fit/predict API is the standard first tool.",
+   "branch": "Machine Learning",
+   "difficulty": "advanced",
+   "estimatedHours": 14,
+   "topics": [
+    "Features & Target",
+    "train_test_split",
+    "fit / predict API",
+    "Linear & Logistic Regression",
+    "Decision Trees",
+    "Overfitting & Underfitting",
+    "Cross-Validation",
+    "Metrics: MAE, Accuracy, Precision, Recall"
+   ],
+   "prerequisites": [
+    "py-statistics"
+   ],
+   "lessons": [
+    {
+     "id": "py-ml-sklearn-l1",
+     "title": "A gentle introduction to machine learning",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=Gv9_4yMHFhI",
+     "estimatedMinutes": 13,
+     "source": "StatQuest"
+    },
+    {
+     "id": "py-ml-sklearn-l2",
+     "title": "How models work (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/dansbecker/how-models-work",
+     "estimatedMinutes": 20,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-ml-sklearn-l3",
+     "title": "Your first machine learning model (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/dansbecker/your-first-machine-learning-model",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-ml-sklearn-l4",
+     "title": "Model validation (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/dansbecker/model-validation",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-ml-sklearn-l5",
+     "title": "Underfitting and overfitting (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/dansbecker/underfitting-and-overfitting",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-ml-sklearn-l6",
+     "title": "scikit-learn: getting started",
+     "kind": "doc",
+     "url": "https://scikit-learn.org/stable/getting_started.html",
+     "estimatedMinutes": 20,
+     "source": "scikit-learn.org"
+    }
+   ],
+   "exercise": {
+    "title": "Predict a student's final marks",
+    "brief": "Using a dataset of attendance, assignment scores and mid-semester marks, train and compare two regression models.",
+    "bullets": [
+     "Split the data into train and test sets with a fixed random_state before looking at test results.",
+     "Fit a LinearRegression baseline and a DecisionTreeRegressor, and report MAE on the test set for both.",
+     "Vary max_depth of the tree and plot train vs test error to show over- and underfitting.",
+     "Use 5-fold cross_val_score to confirm which model is better, and explain the result in a short note."
+    ]
+   }
+  },
+  {
+   "slug": "py-ml-project",
+   "name": "End-to-End ML Project",
+   "description": "A small, complete machine learning project: a real dataset, a leak-free preprocessing pipeline, a tuned model, honest evaluation and a clear write-up.",
+   "whyNow": "A recruiter or professor learns more from one well-explained project on GitHub than from a list of courses, and building one end to end ties every earlier skill together.",
+   "branch": "Machine Learning",
+   "difficulty": "advanced",
+   "estimatedHours": 20,
+   "topics": [
+    "Problem Framing & Baselines",
+    "Missing Values & Categorical Encoding",
+    "Pipeline & ColumnTransformer",
+    "Data Leakage",
+    "Random Forests",
+    "Hyperparameter Search",
+    "ROC & AUC",
+    "Reporting Results"
+   ],
+   "prerequisites": [
+    "py-ml-sklearn",
+    "py-visualisation"
+   ],
+   "lessons": [
+    {
+     "id": "py-ml-project-l1",
+     "title": "Missing values (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/alexisbcook/missing-values",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-ml-project-l2",
+     "title": "Pipelines (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/alexisbcook/pipelines",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-ml-project-l3",
+     "title": "Data leakage (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/alexisbcook/data-leakage",
+     "estimatedMinutes": 30,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-ml-project-l4",
+     "title": "Random forests (hands-on notebook)",
+     "kind": "read",
+     "url": "https://www.kaggle.com/code/dansbecker/random-forests",
+     "estimatedMinutes": 20,
+     "source": "Kaggle Learn"
+    },
+    {
+     "id": "py-ml-project-l5",
+     "title": "Common pitfalls and recommended practices",
+     "kind": "doc",
+     "url": "https://scikit-learn.org/stable/common_pitfalls.html",
+     "estimatedMinutes": 30,
+     "source": "scikit-learn.org"
+    },
+    {
+     "id": "py-ml-project-l6",
+     "title": "ROC and AUC, clearly explained",
+     "kind": "watch",
+     "url": "https://www.youtube.com/watch?v=4jRBRDbJemM",
+     "estimatedMinutes": 17,
+     "source": "StatQuest"
+    }
+   ],
+   "exercise": {
+    "title": "Ship a placement predictor",
+    "brief": "Build a project that predicts whether a student gets placed from academic and profile features, and publish it as a clean GitHub repository.",
+    "bullets": [
+     "Frame the problem, choose a metric that fits it, and report a dumb baseline (for example, always predict the majority class).",
+     "Build one sklearn Pipeline with a ColumnTransformer for imputation, scaling and one-hot encoding, so nothing leaks.",
+     "Compare logistic regression and a random forest with cross-validation, tune one with GridSearchCV, and evaluate once on the held-out test set.",
+     "Include a confusion matrix, an ROC curve and the top feature importances as charts.",
+     "Write a README covering the data, method, results, limitations and how to reproduce it from requirements.txt."
+    ]
+   }
+  }
+ ],
+ "questions": [
+  {
+   "skill": "py-basics",
+   "choice": [
+    {
+     "key": "py-basics:q01",
+     "kind": "QUIZ",
+     "prompt": "What does `print(7 // 2, 7 % 2, -7 // 2)` print?",
+     "options": [
+      "3 1 -3",
+      "3 1 -4",
+      "3.5 1 -3.5",
+      "3 0 -4"
+     ],
+     "answer": 1,
+     "explanation": "Floor division rounds towards negative infinity, so -7 // 2 is -4, and 7 % 2 is the remainder 1."
+    },
+    {
+     "key": "py-basics:q02",
+     "kind": "QUIZ",
+     "prompt": "After `x = \"5\"` and `y = x * 3`, what is `y`?",
+     "options": [
+      "The integer 15",
+      "The string \"15\"",
+      "A TypeError is raised",
+      "The string \"555\""
+     ],
+     "answer": 3,
+     "explanation": "Multiplying a string by an integer repeats it, so \"5\" * 3 is \"555\"."
+    },
+    {
+     "key": "py-basics:q03",
+     "kind": "QUIZ",
+     "prompt": "How many times does the body of `for i in range(2, 11, 3):` run?",
+     "options": [
+      "3 times, for 2, 5 and 8",
+      "4 times, for 2, 5, 8 and 11",
+      "9 times, once for 2 to 10",
+      "3 times, for 3, 6 and 9"
+     ],
+     "answer": 0,
+     "explanation": "range stops before the end value, so it yields 2, 5 and 8."
+    },
+    {
+     "key": "py-basics:q04",
+     "kind": "QUIZ",
+     "prompt": "A student writes `if marks > 40 or marks < 100:` to check a valid pass mark. What is wrong?",
+     "options": [
+      "Python does not allow two comparisons in one if",
+      "It should use the & symbol instead of the word or",
+      "It is true for almost every number, since or needs only one side",
+      "It is false for every number, since or needs both sides"
+     ],
+     "answer": 2,
+     "explanation": "With or, any number above 40 or below 100 passes, which is every number; a range check needs and."
+    },
+    {
+     "key": "py-basics:q05",
+     "kind": "QUIZ",
+     "prompt": "What does `print(0.1 + 0.2 == 0.3)` print, and why?",
+     "options": [
+      "True, because Python uses exact decimal arithmetic",
+      "False, because == cannot compare two float values",
+      "False, because floats are stored in binary and are inexact",
+      "True, because the values are rounded before compare"
+     ],
+     "answer": 2,
+     "explanation": "0.1 and 0.2 have no exact binary form, so their sum is 0.30000000000000004."
+    },
+    {
+     "key": "py-basics:q06",
+     "kind": "QUIZ",
+     "prompt": "What does this print? `n = 0` then `while n < 10: n += 3` then `print(n)`",
+     "options": [
+      "12",
+      "9",
+      "10",
+      "3"
+     ],
+     "answer": 0,
+     "explanation": "n goes 0, 3, 6, 9, 12, and the loop stops once n < 10 is false, so 12 is printed."
+    },
+    {
+     "key": "py-basics:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is `type(3 / 1)`?",
+     "options": [
+      "int",
+      "str",
+      "bool",
+      "float"
+     ],
+     "answer": 3,
+     "explanation": "The / operator always returns a float in Python 3, even for whole results."
+    },
+    {
+     "key": "py-basics:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which line converts the text from input() into a whole number?",
+     "options": [
+      "input(int)",
+      "int(input())",
+      "str(input())",
+      "input().int()"
+     ],
+     "answer": 1,
+     "explanation": "input() always returns a string, and int() converts it."
+    },
+    {
+     "key": "py-basics:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is `len(\"north\")`?",
+     "options": [
+      "5",
+      "4",
+      "6",
+      "0"
+     ],
+     "answer": 0,
+     "explanation": "The string has five characters."
+    },
+    {
+     "key": "py-basics:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `\"Python\"[-1]` give?",
+     "options": [
+      "\"P\"",
+      "\"o\"",
+      "\"n\"",
+      "An IndexError"
+     ],
+     "answer": 2,
+     "explanation": "Negative indexes count from the end, so -1 is the last character."
+    },
+    {
+     "key": "py-basics:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which keyword exits a loop immediately?",
+     "options": [
+      "continue",
+      "break",
+      "pass",
+      "return"
+     ],
+     "answer": 1,
+     "explanation": "break leaves the nearest enclosing loop at once."
+    },
+    {
+     "key": "py-basics:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is `2 ** 10`?",
+     "options": [
+      "20",
+      "100",
+      "512",
+      "1024"
+     ],
+     "answer": 3,
+     "explanation": "** is the power operator, and 2 to the 10 is 1024."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "py-basics:r01",
+     "prompt": "A friend's script asks for two numbers with input() and prints their sum, but entering 4 and 5 prints 45. Explain what is going on, how to fix it, and what else could still go wrong with user input.",
+     "rubric": [
+      "Explains that input() returns strings, so + concatenates \"4\" and \"5\"",
+      "Fixes it by converting with int() or float() before adding",
+      "Notes that int() raises ValueError on text such as \"four\" or \"4.5\"",
+      "Suggests validating input, for example a try/except in a loop that asks again"
+     ]
+    },
+    {
+     "key": "py-basics:r02",
+     "prompt": "You need to print every multiple of 7 between 1 and 100 and also count them. Compare doing this with a for loop over range and with a while loop. Which would you choose and why?",
+     "rubric": [
+      "Gives a correct for loop, for example range(7, 101, 7), or a filter using % 7 == 0",
+      "Gives a correct while loop with a counter that is updated so it terminates",
+      "Counts correctly (14 multiples) or explains how the count is kept",
+      "Justifies the choice: for is clearer when the number of steps is known, while suits unknown stopping points"
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "py-data-structures",
+   "choice": [
+    {
+     "key": "py-data-structures:q01",
+     "kind": "QUIZ",
+     "prompt": "After `a = [1, 2, 3]`, `b = a`, `b.append(4)`, what is `a`?",
+     "options": [
+      "[1, 2, 3]",
+      "[4]",
+      "[1, 2, 3, [4]]",
+      "[1, 2, 3, 4]"
+     ],
+     "answer": 3,
+     "explanation": "b = a makes both names point at the same list, so appending through b changes a too."
+    },
+    {
+     "key": "py-data-structures:q02",
+     "kind": "QUIZ",
+     "prompt": "What is `[1, 2, 3, 4, 5, 6][1:5:2]`?",
+     "options": [
+      "[2, 4]",
+      "[2, 4, 6]",
+      "[1, 3, 5]",
+      "[2, 3, 4, 5]"
+     ],
+     "answer": 0,
+     "explanation": "The slice starts at index 1, stops before 5 and steps by 2, giving indexes 1 and 3."
+    },
+    {
+     "key": "py-data-structures:q03",
+     "kind": "QUIZ",
+     "prompt": "What is `{x % 3 for x in range(10)}`?",
+     "options": [
+      "[0, 1, 2, 0, 1, 2, 0, 1, 2, 0]",
+      "{0, 3, 6, 9}",
+      "{0, 1, 2}",
+      "{1, 2, 3}"
+     ],
+     "answer": 2,
+     "explanation": "A set comprehension keeps only distinct remainders, which are 0, 1 and 2."
+    },
+    {
+     "key": "py-data-structures:q04",
+     "kind": "QUIZ",
+     "prompt": "Why does `{[1, 2]: \"pair\"}` raise a TypeError?",
+     "options": [
+      "Dict values cannot be strings in Python",
+      "Dict keys must always be strings or numbers",
+      "Dict keys must be hashable, and a list is mutable",
+      "A dict cannot be built from a literal"
+     ],
+     "answer": 2,
+     "explanation": "Keys are found by hash, and a mutable list has no stable hash, so use a tuple instead."
+    },
+    {
+     "key": "py-data-structures:q05",
+     "kind": "QUIZ",
+     "prompt": "With `marks = {\"asha\": 82, \"ravi\": 74}`, what does `marks.get(\"meera\", 0) + marks[\"ravi\"]` give?",
+     "options": [
+      "74",
+      "A KeyError",
+      "156",
+      "None"
+     ],
+     "answer": 0,
+     "explanation": "get returns the default 0 for a missing key, and 0 + 74 is 74."
+    },
+    {
+     "key": "py-data-structures:q06",
+     "kind": "QUIZ",
+     "prompt": "What does `sorted([\"bb\", \"a\", \"ccc\"], key=len, reverse=True)` return?",
+     "options": [
+      "[\"a\", \"bb\", \"ccc\"]",
+      "[\"ccc\", \"a\", \"bb\"]",
+      "[\"bb\", \"ccc\", \"a\"]",
+      "[\"ccc\", \"bb\", \"a\"]"
+     ],
+     "answer": 3,
+     "explanation": "Sorting by length in reverse puts the longest string first."
+    },
+    {
+     "key": "py-data-structures:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which collection cannot be changed after creation?",
+     "options": [
+      "list",
+      "tuple",
+      "dict",
+      "set"
+     ],
+     "answer": 1,
+     "explanation": "Tuples are immutable sequences."
+    },
+    {
+     "key": "py-data-structures:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `len({1, 1, 2, 2, 3})` return?",
+     "options": [
+      "3",
+      "5",
+      "2",
+      "1"
+     ],
+     "answer": 0,
+     "explanation": "A set drops duplicates, leaving 1, 2 and 3."
+    },
+    {
+     "key": "py-data-structures:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which method adds one item to the end of a list?",
+     "options": [
+      "add",
+      "push",
+      "append",
+      "insert_end"
+     ],
+     "answer": 2,
+     "explanation": "list.append adds a single item at the end."
+    },
+    {
+     "key": "py-data-structures:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `\"a,b,c\".split(\",\")` return?",
+     "options": [
+      "\"abc\"",
+      "[\"a\", \"b\", \"c\"]",
+      "(\"a\", \"b\", \"c\")",
+      "[\"a,b,c\"]"
+     ],
+     "answer": 1,
+     "explanation": "split cuts the string at each comma and returns a list."
+    },
+    {
+     "key": "py-data-structures:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "What do you get from `x, y = (3, 4)`?",
+     "options": [
+      "x is (3, 4)",
+      "A TypeError",
+      "x is 4 and y is 3",
+      "x is 3 and y is 4"
+     ],
+     "answer": 3,
+     "explanation": "Tuple unpacking assigns items to names in order."
+    },
+    {
+     "key": "py-data-structures:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which loop gives you each key and value of a dict d?",
+     "options": [
+      "for k, v in d",
+      "for k, v in d.items()",
+      "for k, v in d.keys()",
+      "for k, v in d.values()"
+     ],
+     "answer": 1,
+     "explanation": "items() yields (key, value) pairs."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "py-data-structures:r01",
+     "prompt": "You have a list of 1 lakh roll numbers and need to check, many times, whether a given roll number is in it. Explain why converting the list to a set helps, and describe one thing you lose by doing so.",
+     "rubric": [
+      "States that `in` on a list scans items one by one (linear time)",
+      "States that a set uses hashing so membership is about constant time on average",
+      "Mentions the one-time cost of building the set is repaid over many lookups",
+      "Notes that a set loses order and duplicates (and needs hashable items)"
+     ]
+    },
+    {
+     "key": "py-data-structures:r02",
+     "prompt": "A function `def add_mark(m, marks=[]): marks.append(m); return marks` returns a growing list across calls. Explain why, and show how to fix it.",
+     "rubric": [
+      "Explains the default list is created once, when the function is defined, and then shared across calls",
+      "Connects this to lists being mutable and passed by reference",
+      "Fixes it with a None default and creating a new list inside the function",
+      "Gives a short correct code example of the fix"
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "py-functions-oop",
+   "choice": [
+    {
+     "key": "py-functions-oop:q01",
+     "kind": "QUIZ",
+     "prompt": "What does this print? `def f(x): x = x * 2` then `y = 5`, `f(y)`, `print(y)`",
+     "options": [
+      "5",
+      "10",
+      "None",
+      "An UnboundLocalError"
+     ],
+     "answer": 0,
+     "explanation": "Rebinding x inside f creates a local name and never changes the caller's y."
+    },
+    {
+     "key": "py-functions-oop:q02",
+     "kind": "QUIZ",
+     "prompt": "What does `def area(w, h=2): return w * h` give for `area(h=5, w=3)`?",
+     "options": [
+      "6",
+      "10",
+      "15",
+      "A TypeError"
+     ],
+     "answer": 2,
+     "explanation": "Keyword arguments match by name, so w is 3 and h is 5."
+    },
+    {
+     "key": "py-functions-oop:q03",
+     "kind": "QUIZ",
+     "prompt": "Given `def total(*args): return sum(args)`, what is `total(1, 2, 3)` and what is args inside?",
+     "options": [
+      "6, and args is the list [1, 2, 3]",
+      "A TypeError, since sum needs a list",
+      "6, and args is the tuple (1, 2, 3)",
+      "1, because only the first value is used"
+     ],
+     "answer": 2,
+     "explanation": "*args collects extra positional arguments into a tuple, which sum accepts."
+    },
+    {
+     "key": "py-functions-oop:q04",
+     "kind": "QUIZ",
+     "prompt": "A function has no return statement. What does calling it evaluate to?",
+     "options": [
+      "None",
+      "0",
+      "The value of its last line",
+      "An empty string"
+     ],
+     "answer": 0,
+     "explanation": "A function without return implicitly returns None."
+    },
+    {
+     "key": "py-functions-oop:q05",
+     "kind": "QUIZ",
+     "prompt": "With `class Dog: sound = \"woof\"` and two instances a and b, what happens after `a.sound = \"bark\"`?",
+     "options": [
+      "Both a.sound and b.sound become \"bark\"",
+      "An AttributeError, since sound is a class attribute",
+      "Dog.sound becomes \"bark\" for future dogs",
+      "a.sound is \"bark\" while b.sound stays \"woof\""
+     ],
+     "answer": 3,
+     "explanation": "Assigning on an instance creates an instance attribute that shadows the class attribute only for a."
+    },
+    {
+     "key": "py-functions-oop:q06",
+     "kind": "QUIZ",
+     "prompt": "Class B(A) overrides `greet` but calls `super().greet()` inside it. What does that do?",
+     "options": [
+      "It makes B.greet call itself again",
+      "It runs A's greet as well as B's extra code",
+      "It creates a new A object and calls greet on it",
+      "It is only allowed inside __init__ methods"
+     ],
+     "answer": 1,
+     "explanation": "super() looks up the parent class method so the subclass can extend it instead of replacing it."
+    },
+    {
+     "key": "py-functions-oop:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is the first parameter of an instance method usually called?",
+     "options": [
+      "self",
+      "this",
+      "cls",
+      "me"
+     ],
+     "answer": 0,
+     "explanation": "By convention the instance is passed as self."
+    },
+    {
+     "key": "py-functions-oop:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is `(lambda x: x + 1)(4)`?",
+     "options": [
+      "4",
+      "A function",
+      "5",
+      "None"
+     ],
+     "answer": 2,
+     "explanation": "The lambda adds one to its argument."
+    },
+    {
+     "key": "py-functions-oop:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which method runs when you create an object from a class?",
+     "options": [
+      "__new_object__",
+      "__init__",
+      "__call__",
+      "__str__"
+     ],
+     "answer": 1,
+     "explanation": "__init__ sets up a new instance."
+    },
+    {
+     "key": "py-functions-oop:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `list(map(str, [1, 2]))` return?",
+     "options": [
+      "[1, 2]",
+      "\"12\"",
+      "[\"[1, 2]\"]",
+      "[\"1\", \"2\"]"
+     ],
+     "answer": 3,
+     "explanation": "map applies str to each item."
+    },
+    {
+     "key": "py-functions-oop:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which dunder method controls what print(obj) shows?",
+     "options": [
+      "__init__",
+      "__str__",
+      "__len__",
+      "__eq__"
+     ],
+     "answer": 1,
+     "explanation": "print uses __str__, falling back to __repr__."
+    },
+    {
+     "key": "py-functions-oop:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `**kwargs` collect inside a function?",
+     "options": [
+      "A tuple of positional arguments",
+      "A list of all arguments",
+      "A set of argument names",
+      "A dict of keyword arguments"
+     ],
+     "answer": 3,
+     "explanation": "Extra keyword arguments are gathered into a dict."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "py-functions-oop:r01",
+     "prompt": "You have three notebook cells that each load a CSV, drop empty rows and compute a column mean, differing only in the file name and column. Explain how you would refactor this into a function and what you gain.",
+     "rubric": [
+      "Defines a function with parameters for the file path and column name",
+      "Returns the result instead of printing it, so callers can reuse the value",
+      "Mentions removing duplication: a bug fix now happens in one place",
+      "Mentions testability or readability, for example a clear name or a docstring"
+     ]
+    },
+    {
+     "key": "py-functions-oop:r02",
+     "prompt": "When would you write a class instead of a few functions and a dict? Use an example from student or marks data.",
+     "rubric": [
+      "Explains that a class bundles data (attributes) with the behaviour that uses it (methods)",
+      "Gives a concrete example, such as Student with marks and an average() method",
+      "Mentions benefits such as invariants in __init__, clearer names or many instances of the same shape",
+      "Recognises that simple, stateless transformations are fine as plain functions"
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "py-files-errors-modules",
+   "choice": [
+    {
+     "key": "py-files-errors-modules:q01",
+     "kind": "QUIZ",
+     "prompt": "Why is `with open(\"data.csv\") as f:` preferred over `f = open(\"data.csv\")`?",
+     "options": [
+      "It reads the whole file into memory faster",
+      "It opens the file in binary mode by default",
+      "The file is closed automatically, even if an error occurs",
+      "It prevents other programs from opening the file"
+     ],
+     "answer": 2,
+     "explanation": "The with block calls close() when it exits, whether normally or through an exception."
+    },
+    {
+     "key": "py-files-errors-modules:q02",
+     "kind": "QUIZ",
+     "prompt": "What does this print? `try: int(\"4.5\")` / `except ValueError: print(\"A\")` / `else: print(\"B\")` / `finally: print(\"C\")`",
+     "options": [
+      "B then C",
+      "A then B then C",
+      "A then C",
+      "Only C"
+     ],
+     "answer": 2,
+     "explanation": "int(\"4.5\") raises ValueError, so except runs, else is skipped, and finally always runs."
+    },
+    {
+     "key": "py-files-errors-modules:q03",
+     "kind": "QUIZ",
+     "prompt": "A script writes results with `open(\"out.txt\", \"w\")` inside a loop that runs three times. What is in the file at the end?",
+     "options": [
+      "Only what the last iteration wrote",
+      "Everything from all three iterations",
+      "Nothing, since \"w\" cannot create files",
+      "The first iteration's output only"
+     ],
+     "answer": 0,
+     "explanation": "Mode \"w\" truncates the file each time it is opened; use \"a\" to append."
+    },
+    {
+     "key": "py-files-errors-modules:q04",
+     "kind": "QUIZ",
+     "prompt": "Why is a bare `except:` around a big block of code a bad idea?",
+     "options": [
+      "It is a syntax error in Python 3",
+      "It only catches errors raised by the open() call",
+      "It makes the code run noticeably slower",
+      "It hides every error, including bugs you did not expect"
+     ],
+     "answer": 3,
+     "explanation": "Catching everything swallows typos and logic bugs, so catch the specific exceptions you expect."
+    },
+    {
+     "key": "py-files-errors-modules:q05",
+     "kind": "QUIZ",
+     "prompt": "File helpers.py ends with `print(\"loaded\")` at top level. What happens when main.py runs `import helpers` twice?",
+     "options": [
+      "\"loaded\" prints twice, once per import",
+      "\"loaded\" prints once, since modules are cached",
+      "Nothing prints, since imports never run code",
+      "An ImportError for the duplicate import"
+     ],
+     "answer": 1,
+     "explanation": "A module runs once on first import and is then reused from sys.modules."
+    },
+    {
+     "key": "py-files-errors-modules:q06",
+     "kind": "QUIZ",
+     "prompt": "What does `json.loads('{\"a\": [1, 2]}')[\"a\"][1]` return?",
+     "options": [
+      "2",
+      "1",
+      "\"[1, 2]\"",
+      "A KeyError"
+     ],
+     "answer": 0,
+     "explanation": "loads turns the JSON text into a dict holding a list, and index 1 of [1, 2] is 2."
+    },
+    {
+     "key": "py-files-errors-modules:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which open() mode appends to the end of a file?",
+     "options": [
+      "\"w\"",
+      "\"r\"",
+      "\"a\"",
+      "\"x\""
+     ],
+     "answer": 2,
+     "explanation": "\"a\" opens for appending."
+    },
+    {
+     "key": "py-files-errors-modules:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which statement raises an exception yourself?",
+     "options": [
+      "throw",
+      "raise",
+      "except",
+      "error"
+     ],
+     "answer": 1,
+     "explanation": "raise ValueError(\"...\") signals an error."
+    },
+    {
+     "key": "py-files-errors-modules:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `int(\"abc\")` raise?",
+     "options": [
+      "TypeError",
+      "KeyError",
+      "IndexError",
+      "ValueError"
+     ],
+     "answer": 3,
+     "explanation": "The type is right but the value cannot be converted."
+    },
+    {
+     "key": "py-files-errors-modules:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `pip install pandas` do?",
+     "options": [
+      "Imports pandas into a script",
+      "Downloads and installs a package",
+      "Creates a virtual environment",
+      "Upgrades Python itself"
+     ],
+     "answer": 1,
+     "explanation": "pip installs packages from PyPI into the current environment."
+    },
+    {
+     "key": "py-files-errors-modules:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is `__name__` when a file is run directly?",
+     "options": [
+      "The file name",
+      "\"__init__\"",
+      "None",
+      "\"__main__\""
+     ],
+     "answer": 3,
+     "explanation": "A directly run script gets the name \"__main__\"."
+    },
+    {
+     "key": "py-files-errors-modules:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which module reads comma-separated files in the standard library?",
+     "options": [
+      "csv",
+      "json",
+      "os",
+      "sys"
+     ],
+     "answer": 0,
+     "explanation": "The csv module parses delimited text."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "py-files-errors-modules:r01",
+     "prompt": "Two classmates get different results from the same notebook: one has pandas 1.5, the other pandas 2.2 installed globally. Explain how virtual environments and a requirements file prevent this.",
+     "rubric": [
+      "Explains that a venv gives each project its own isolated set of installed packages",
+      "Describes recording exact versions in requirements.txt (for example via pip freeze)",
+      "Describes recreating the environment with pip install -r requirements.txt",
+      "Notes that global installs drift and clash across projects"
+     ]
+    },
+    {
+     "key": "py-files-errors-modules:r02",
+     "prompt": "You are loading 500 student records from a CSV, and 7 rows have a blank or text value in the marks column. Describe how you would handle these errors and why you would not just let the program crash or silently skip them.",
+     "rubric": [
+      "Uses try/except ValueError (or validation) around the conversion of each row",
+      "Continues processing the good rows instead of stopping at the first bad one",
+      "Records or reports which rows failed (row number and reason), not silently dropping them",
+      "Justifies the choice: data quality is visible and the result is still usable"
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "py-numpy",
+   "choice": [
+    {
+     "key": "py-numpy:q01",
+     "kind": "QUIZ",
+     "prompt": "For `a = np.arange(12).reshape(3, 4)`, what is `a.sum(axis=0).shape`?",
+     "options": [
+      "(3,)",
+      "(3, 4)",
+      "(4,)",
+      "()"
+     ],
+     "answer": 2,
+     "explanation": "axis=0 collapses the rows, leaving one total per column, so 4 values."
+    },
+    {
+     "key": "py-numpy:q02",
+     "kind": "QUIZ",
+     "prompt": "What is `np.array([1, 2, 3]) + np.array([[10], [20]])`?",
+     "options": [
+      "A 2 x 3 array [[11, 12, 13], [21, 22, 23]]",
+      "A ValueError, since the shapes do not match",
+      "A 1D array [11, 22, 3]",
+      "A 3 x 2 array [[11, 21], [12, 22], [13, 23]]"
+     ],
+     "answer": 0,
+     "explanation": "Broadcasting stretches (3,) and (2, 1) to a common (2, 3) shape."
+    },
+    {
+     "key": "py-numpy:q03",
+     "kind": "QUIZ",
+     "prompt": "After `a = np.arange(5)`, `b = a[1:3]`, `b[0] = 99`, what is `a`?",
+     "options": [
+      "[0, 1, 2, 3, 4]",
+      "[99, 1, 2, 3, 4]",
+      "[0, 1, 99, 3, 4]",
+      "[0, 99, 2, 3, 4]"
+     ],
+     "answer": 3,
+     "explanation": "Basic slicing returns a view, so writing to b changes the same memory as a."
+    },
+    {
+     "key": "py-numpy:q04",
+     "kind": "QUIZ",
+     "prompt": "For `x = np.array([3, -1, 4, -5])`, what does `x[x > 0].mean()` return?",
+     "options": [
+      "0.25",
+      "3.5",
+      "2.0",
+      "7.0"
+     ],
+     "answer": 1,
+     "explanation": "The mask keeps 3 and 4, whose mean is 3.5."
+    },
+    {
+     "key": "py-numpy:q05",
+     "kind": "QUIZ",
+     "prompt": "Why is `np.array(marks) * 1.1` usually much faster than a Python loop that multiplies each mark?",
+     "options": [
+      "The loop runs in compiled code on a typed, contiguous array",
+      "NumPy uses the GPU for every array operation",
+      "NumPy skips values that are already floats",
+      "Python caches the loop result after the first run"
+     ],
+     "answer": 0,
+     "explanation": "Vectorised operations avoid per-item Python overhead by running a C loop over fixed-type data."
+    },
+    {
+     "key": "py-numpy:q06",
+     "kind": "QUIZ",
+     "prompt": "What does `np.array([1, 2.5, 3]).dtype` show?",
+     "options": [
+      "int64",
+      "object",
+      "float64",
+      "mixed"
+     ],
+     "answer": 2,
+     "explanation": "An array has a single dtype, so the ints are upcast to float."
+    },
+    {
+     "key": "py-numpy:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `np.zeros((2, 3)).shape` give?",
+     "options": [
+      "(3, 2)",
+      "(2, 3)",
+      "6",
+      "(6,)"
+     ],
+     "answer": 1,
+     "explanation": "shape is (rows, columns) as given."
+    },
+    {
+     "key": "py-numpy:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is `np.arange(0, 10, 3)`?",
+     "options": [
+      "[0, 3, 6]",
+      "[3, 6, 9]",
+      "[0, 3, 6, 9, 12]",
+      "[0, 3, 6, 9]"
+     ],
+     "answer": 3,
+     "explanation": "arange stops before 10."
+    },
+    {
+     "key": "py-numpy:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `a.ndim` tell you?",
+     "options": [
+      "The number of elements",
+      "The number of dimensions",
+      "The data type",
+      "The memory size"
+     ],
+     "answer": 1,
+     "explanation": "ndim is the number of axes."
+    },
+    {
+     "key": "py-numpy:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is `np.array([1, 2, 3]) * 2`?",
+     "options": [
+      "[1, 2, 3, 1, 2, 3]",
+      "12",
+      "A TypeError",
+      "[2, 4, 6]"
+     ],
+     "answer": 3,
+     "explanation": "Arithmetic on an array applies element-wise, unlike list repetition."
+    },
+    {
+     "key": "py-numpy:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which gives the index of the largest value?",
+     "options": [
+      "np.argmax",
+      "np.max",
+      "np.where",
+      "np.sort"
+     ],
+     "answer": 0,
+     "explanation": "argmax returns a position, max returns the value."
+    },
+    {
+     "key": "py-numpy:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `a.reshape(-1)` do?",
+     "options": [
+      "Reverses it",
+      "Negates every value",
+      "Flattens it to 1D",
+      "Raises an error"
+     ],
+     "answer": 2,
+     "explanation": "-1 lets NumPy infer the length, giving one flat axis."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "py-numpy:r01",
+     "prompt": "Explain broadcasting using a real example: you have a 100 x 5 array of marks and a length-5 array of the maximum marks per subject, and you want percentages. Why does it work, and when would it fail?",
+     "rubric": [
+      "States the rule: shapes are compared from the right, and sizes must be equal or 1",
+      "Applies it: (100, 5) divided by (5,) works and divides each column by its maximum",
+      "Gives a failing case, such as a length-100 array needing reshape to (100, 1)",
+      "Notes no copies of the small array are made in memory"
+     ]
+    },
+    {
+     "key": "py-numpy:r02",
+     "prompt": "A classmate computes the mean of each row of a 10,000 x 50 array with two nested for loops. Explain how you would rewrite it in NumPy and why the new version is faster.",
+     "rubric": [
+      "Rewrites it as arr.mean(axis=1)",
+      "Explains what axis=1 means (across columns, one result per row)",
+      "Explains speed: compiled loops, contiguous typed memory, no per-element Python objects",
+      "Mentions readability or fewer chances for indexing bugs"
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "py-pandas",
+   "choice": [
+    {
+     "key": "py-pandas:q01",
+     "kind": "QUIZ",
+     "prompt": "For a DataFrame with the default index 0..4, what is the difference between `df.loc[0:2]` and `df.iloc[0:2]`?",
+     "options": [
+      "loc returns 3 rows (labels 0 to 2), iloc returns 2 rows",
+      "Both return exactly the same 2 rows",
+      "loc returns 2 rows, iloc returns 3 rows",
+      "loc selects columns, iloc selects rows"
+     ],
+     "answer": 0,
+     "explanation": "loc slices by label and includes the end label, while iloc slices by position and excludes the end."
+    },
+    {
+     "key": "py-pandas:q02",
+     "kind": "QUIZ",
+     "prompt": "Why does `df[df.cgpa > 8 and df.branch == \"CSE\"]` raise an error?",
+     "options": [
+      "cgpa is not a valid attribute name in pandas",
+      "Filters can only use one condition at a time",
+      "== cannot compare a column to a string",
+      "and needs a single True/False, so use & with brackets"
+     ],
+     "answer": 3,
+     "explanation": "Element-wise conditions must be combined with & or |, each wrapped in parentheses."
+    },
+    {
+     "key": "py-pandas:q03",
+     "kind": "QUIZ",
+     "prompt": "For `df = pd.DataFrame({\"b\": [\"CSE\", \"ECE\", \"CSE\"], \"m\": [80, 70, 90]})`, what is `df.groupby(\"b\")[\"m\"].mean()[\"CSE\"]`?",
+     "options": [
+      "80.0",
+      "85.0",
+      "240.0",
+      "170.0"
+     ],
+     "answer": 1,
+     "explanation": "The CSE rows have 80 and 90, whose mean is 85."
+    },
+    {
+     "key": "py-pandas:q04",
+     "kind": "QUIZ",
+     "prompt": "What does `pd.Series([1, None, 3]).mean()` return?",
+     "options": [
+      "2.0",
+      "NaN",
+      "1.33",
+      "A TypeError"
+     ],
+     "answer": 0,
+     "explanation": "pandas skips missing values in aggregations by default, so it averages 1 and 3."
+    },
+    {
+     "key": "py-pandas:q05",
+     "kind": "QUIZ",
+     "prompt": "You merge a 100-row students table with a fees table on roll_no using `how=\"left\"`, and get 104 rows. What is the likely cause?",
+     "options": [
+      "A left merge always adds a few extra rows",
+      "Four students were missing from the fees table",
+      "Some roll numbers appear more than once in the fees table",
+      "The roll_no column has different dtypes"
+     ],
+     "answer": 2,
+     "explanation": "Duplicate keys on the right side create one output row per match."
+    },
+    {
+     "key": "py-pandas:q06",
+     "kind": "QUIZ",
+     "prompt": "What does `df.dropna(subset=[\"package\"])` do?",
+     "options": [
+      "Removes the package column if it has any NaN",
+      "Removes rows where package is missing",
+      "Fills missing package values with zero",
+      "Removes rows where any column is missing"
+     ],
+     "answer": 1,
+     "explanation": "subset limits the missing-value check to the listed columns."
+    },
+    {
+     "key": "py-pandas:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which function loads a CSV into a DataFrame?",
+     "options": [
+      "pd.load_csv",
+      "pd.open",
+      "pd.DataFrame.csv",
+      "pd.read_csv"
+     ],
+     "answer": 3,
+     "explanation": "read_csv parses a CSV into a DataFrame."
+    },
+    {
+     "key": "py-pandas:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `df.shape` return?",
+     "options": [
+      "(columns, rows)",
+      "(rows, columns)",
+      "The column names",
+      "The number of rows only"
+     ],
+     "answer": 1,
+     "explanation": "shape is a (rows, columns) tuple."
+    },
+    {
+     "key": "py-pandas:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which shows the first five rows?",
+     "options": [
+      "df.top()",
+      "df.first()",
+      "df.show()",
+      "df.head()"
+     ],
+     "answer": 3,
+     "explanation": "head() returns the first n rows, five by default."
+    },
+    {
+     "key": "py-pandas:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which counts how often each value appears in a column?",
+     "options": [
+      "value_counts()",
+      "count()",
+      "nunique()",
+      "describe()"
+     ],
+     "answer": 0,
+     "explanation": "value_counts gives a frequency per distinct value."
+    },
+    {
+     "key": "py-pandas:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which method counts missing values per column?",
+     "options": [
+      "df.count_na()",
+      "df.null()",
+      "df.isna().sum()",
+      "df.missing()"
+     ],
+     "answer": 2,
+     "explanation": "isna marks missing cells, and sum counts them per column."
+    },
+    {
+     "key": "py-pandas:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "What type is `df[\"cgpa\"]`?",
+     "options": [
+      "DataFrame",
+      "list",
+      "Series",
+      "ndarray"
+     ],
+     "answer": 2,
+     "explanation": "A single column selected by name is a Series."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "py-pandas:r01",
+     "prompt": "A placement dataset has 12% of CGPA values missing. Compare dropping those rows, filling with the overall mean, and filling with the branch-wise median. Which would you choose and why?",
+     "rubric": [
+      "Notes that dropping rows loses data and can bias results if missingness is not random",
+      "Notes that the overall mean ignores group differences and is pulled by outliers",
+      "Explains branch-wise median via groupby and transform as a more faithful fill",
+      "Mentions checking why values are missing or flagging imputed rows"
+     ]
+    },
+    {
+     "key": "py-pandas:r02",
+     "prompt": "Explain the split-apply-combine idea behind groupby using an example of finding the average package per branch and year.",
+     "rubric": [
+      "Split: rows are divided into groups by branch and year",
+      "Apply: an aggregation such as mean runs on each group separately",
+      "Combine: results are joined into one table indexed by the group keys",
+      "Gives correct code such as df.groupby([\"branch\", \"year\"])[\"package\"].mean()"
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "py-visualisation",
+   "choice": [
+    {
+     "key": "py-visualisation:q01",
+     "kind": "QUIZ",
+     "prompt": "You want to show how CGPA relates to package for 500 students. Which chart fits best?",
+     "options": [
+      "A pie chart of package bands",
+      "A line chart sorted by roll number",
+      "A bar chart with one bar per student",
+      "A scatter plot of CGPA against package"
+     ],
+     "answer": 3,
+     "explanation": "A scatter plot shows the relationship between two numeric variables, one point per student."
+    },
+    {
+     "key": "py-visualisation:q02",
+     "kind": "QUIZ",
+     "prompt": "After `fig, axes = plt.subplots(2, 3)`, what is `axes.shape`?",
+     "options": [
+      "(3, 2)",
+      "(2, 3)",
+      "(6,)",
+      "(1, 6)"
+     ],
+     "answer": 1,
+     "explanation": "subplots returns a NumPy array of Axes with shape (rows, columns)."
+    },
+    {
+     "key": "py-visualisation:q03",
+     "kind": "QUIZ",
+     "prompt": "A bar chart of average package by branch has its y-axis starting at 6 LPA instead of 0. Why is that misleading?",
+     "options": [
+      "Bar length encodes value, so small gaps look huge",
+      "Bar charts must always use a log scale",
+      "Matplotlib cannot draw axes that start above zero",
+      "The bars will be drawn in the wrong order"
+     ],
+     "answer": 0,
+     "explanation": "Readers compare bar lengths, so a truncated axis exaggerates differences."
+    },
+    {
+     "key": "py-visualisation:q04",
+     "kind": "QUIZ",
+     "prompt": "Why is the `fig, ax = plt.subplots()` style preferred over calling `plt.plot` repeatedly in larger scripts?",
+     "options": [
+      "It makes the figure render on the GPU",
+      "plt.plot is deprecated and will be removed",
+      "Each call targets a known Axes instead of the current one",
+      "It is the only way to save to a file"
+     ],
+     "answer": 2,
+     "explanation": "The object-oriented style avoids surprises from implicit \"current axes\" state when you have several plots."
+    },
+    {
+     "key": "py-visualisation:q05",
+     "kind": "QUIZ",
+     "prompt": "What does a histogram with `bins=10` of exam marks show?",
+     "options": [
+      "The 10 highest marks in the class",
+      "How many students fall in each of 10 mark ranges",
+      "The marks of the first 10 students",
+      "The mean mark split into 10 parts"
+     ],
+     "answer": 1,
+     "explanation": "A histogram counts values falling into equal-width intervals."
+    },
+    {
+     "key": "py-visualisation:q06",
+     "kind": "QUIZ",
+     "prompt": "In a box plot of packages, what does the line inside the box mark?",
+     "options": [
+      "The mean",
+      "The mode",
+      "The maximum",
+      "The median"
+     ],
+     "answer": 3,
+     "explanation": "The box spans the quartiles and the inner line is the median."
+    },
+    {
+     "key": "py-visualisation:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which call sets the x-axis label on an Axes ax?",
+     "options": [
+      "ax.xlabel",
+      "ax.set_xlabel",
+      "ax.label_x",
+      "ax.set_x"
+     ],
+     "answer": 1,
+     "explanation": "Axes methods use set_ prefixes."
+    },
+    {
+     "key": "py-visualisation:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which function saves a figure to a file?",
+     "options": [
+      "export",
+      "write_png",
+      "dump",
+      "savefig"
+     ],
+     "answer": 3,
+     "explanation": "fig.savefig or plt.savefig writes the image."
+    },
+    {
+     "key": "py-visualisation:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which chart suits a trend over months?",
+     "options": [
+      "Line chart",
+      "Pie chart",
+      "Box plot",
+      "Scatter matrix"
+     ],
+     "answer": 0,
+     "explanation": "Lines show change over an ordered axis such as time."
+    },
+    {
+     "key": "py-visualisation:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which plot shows a distribution's spread and outliers compactly?",
+     "options": [
+      "Line chart",
+      "Pie chart",
+      "Box plot",
+      "Area chart"
+     ],
+     "answer": 2,
+     "explanation": "Box plots summarise quartiles and flag outliers."
+    },
+    {
+     "key": "py-visualisation:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `ax.legend()` display?",
+     "options": [
+      "The axis tick values",
+      "The figure title",
+      "Labels for each plotted series",
+      "The data table"
+     ],
+     "answer": 2,
+     "explanation": "legend lists the label of each series."
+    },
+    {
+     "key": "py-visualisation:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which library builds statistical plots directly from DataFrames?",
+     "options": [
+      "seaborn",
+      "NumPy",
+      "json",
+      "csv"
+     ],
+     "answer": 0,
+     "explanation": "seaborn wraps Matplotlib with DataFrame-aware plotting."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "py-visualisation:r01",
+     "prompt": "You have a chart showing that students with more internships get higher packages. Describe how you would make this chart honest and readable, and what it can and cannot tell you.",
+     "rubric": [
+      "Picks a suitable chart (scatter or box plot by internship count) and justifies it",
+      "Mentions title, labelled axes with units, sensible scales and a legend where needed",
+      "Notes that a pattern is correlation, not proof that internships cause higher packages",
+      "Mentions possible confounders such as CGPA or branch, or overplotting with many points"
+     ]
+    },
+    {
+     "key": "py-visualisation:r02",
+     "prompt": "Compare a histogram and a box plot for showing the distribution of exam marks across two sections. When would you choose each?",
+     "rubric": [
+      "Histogram shows the full shape: skew, peaks, gaps",
+      "Box plot shows median, quartiles and outliers compactly",
+      "Box plots make side-by-side comparison of groups easier",
+      "Notes that histogram appearance depends on bin choice"
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "py-statistics",
+   "choice": [
+    {
+     "key": "py-statistics:q01",
+     "kind": "QUIZ",
+     "prompt": "Packages (LPA) for five students are 4, 5, 5, 6 and 40. Which number better describes a typical student, and why?",
+     "options": [
+      "The mean, 12, because it uses every value",
+      "The median, 5, because the 40 outlier pulls the mean up",
+      "The mode, 6, because it appears most often",
+      "The mean, 12, because outliers are always errors"
+     ],
+     "answer": 1,
+     "explanation": "The median resists outliers, while the mean of 12 is far above four of the five values."
+    },
+    {
+     "key": "py-statistics:q02",
+     "kind": "QUIZ",
+     "prompt": "For `statistics.pstdev([2, 4, 4, 4, 5, 5, 7, 9])`, what is the result?",
+     "options": [
+      "2.0",
+      "4.0",
+      "5.0",
+      "1.5"
+     ],
+     "answer": 0,
+     "explanation": "The mean is 5 and the population variance is 4, so the standard deviation is 2."
+    },
+    {
+     "key": "py-statistics:q03",
+     "kind": "QUIZ",
+     "prompt": "Ice-cream sales and drowning cases are strongly correlated across months. What is the best conclusion?",
+     "options": [
+      "Eating ice cream causes people to drown",
+      "The correlation must be a calculation error",
+      "A third factor, hot weather, likely drives both",
+      "Drowning causes ice-cream sales to rise"
+     ],
+     "answer": 2,
+     "explanation": "Correlation does not imply causation; a confounder such as temperature can move both."
+    },
+    {
+     "key": "py-statistics:q04",
+     "kind": "QUIZ",
+     "prompt": "For a roughly normal distribution of marks with mean 60 and SD 10, about what share of students score between 50 and 70?",
+     "options": [
+      "About 95%",
+      "About 68%",
+      "About 50%",
+      "About 99.7%"
+     ],
+     "answer": 1,
+     "explanation": "Roughly 68% of a normal distribution lies within one standard deviation of the mean."
+    },
+    {
+     "key": "py-statistics:q05",
+     "kind": "QUIZ",
+     "prompt": "A t-test comparing two sections gives p = 0.03. What does this mean?",
+     "options": [
+      "There is a 3% chance the new method works",
+      "There is a 97% chance the new method works",
+      "The difference between sections is 3 marks",
+      "If there were no real difference, data this extreme would be rare"
+     ],
+     "answer": 3,
+     "explanation": "A p-value is the probability of results at least this extreme assuming the null hypothesis is true."
+    },
+    {
+     "key": "py-statistics:q06",
+     "kind": "QUIZ",
+     "prompt": "What does the central limit theorem say about the means of many random samples of size 50 from a skewed population?",
+     "options": [
+      "They keep exactly the same skew as the population",
+      "They are roughly normally distributed",
+      "They are all equal to the population mean",
+      "They follow a uniform distribution"
+     ],
+     "answer": 1,
+     "explanation": "For large enough samples, sample means are approximately normal whatever the population shape."
+    },
+    {
+     "key": "py-statistics:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is the median of [3, 1, 4, 1, 5]?",
+     "options": [
+      "1",
+      "2.8",
+      "4",
+      "3"
+     ],
+     "answer": 3,
+     "explanation": "Sorted it is 1, 1, 3, 4, 5, and the middle value is 3."
+    },
+    {
+     "key": "py-statistics:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "A correlation of -0.9 means what?",
+     "options": [
+      "Strong negative linear relationship",
+      "No relationship",
+      "Weak positive relationship",
+      "One causes the other"
+     ],
+     "answer": 0,
+     "explanation": "Values near -1 indicate a strong negative linear relationship."
+    },
+    {
+     "key": "py-statistics:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Variance is the square of what?",
+     "options": [
+      "The mean",
+      "The median",
+      "Standard deviation",
+      "The range"
+     ],
+     "answer": 2,
+     "explanation": "SD is the square root of variance."
+    },
+    {
+     "key": "py-statistics:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is the IQR?",
+     "options": [
+      "Max minus min",
+      "Mean minus median",
+      "Q3 minus Q1",
+      "Q2 minus Q1"
+     ],
+     "answer": 2,
+     "explanation": "The interquartile range spans the middle 50% of the data."
+    },
+    {
+     "key": "py-statistics:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which pandas method gives the correlation matrix?",
+     "options": [
+      "df.corr()",
+      "df.cov_matrix()",
+      "df.relate()",
+      "df.pearson()"
+     ],
+     "answer": 0,
+     "explanation": "corr computes pairwise correlations between numeric columns."
+    },
+    {
+     "key": "py-statistics:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is the mode of [2, 3, 3, 5]?",
+     "options": [
+      "2",
+      "3.25",
+      "5",
+      "3"
+     ],
+     "answer": 3,
+     "explanation": "The mode is the most frequent value."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "py-statistics:r01",
+     "prompt": "A news article says \"students who use laptops in class score 8% lower\". Explain what statistical questions you would ask before believing that laptops cause lower scores.",
+     "rubric": [
+      "Distinguishes correlation from causation",
+      "Names plausible confounders, such as prior grades or course type",
+      "Asks about sample size, how students were selected, and whether the difference is statistically significant",
+      "Mentions that a randomised experiment would be needed to support a causal claim"
+     ]
+    },
+    {
+     "key": "py-statistics:r02",
+     "prompt": "Explain what a p-value of 0.04 does and does not tell you, using an example of comparing two coaching methods.",
+     "rubric": [
+      "Defines the null hypothesis (no difference between methods)",
+      "Explains the p-value as the chance of data this extreme if the null were true",
+      "States it is not the probability that the null is true or that the method works",
+      "Notes statistical significance is not the same as a practically large effect, and mentions the 0.05 threshold is a convention"
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "py-ml-sklearn",
+   "choice": [
+    {
+     "key": "py-ml-sklearn:q01",
+     "kind": "QUIZ",
+     "prompt": "A decision tree scores 100% accuracy on training data but 62% on test data. What is happening?",
+     "options": [
+      "It is overfitting: memorising the training data",
+      "It is underfitting: too simple for the data",
+      "The test set must contain labelling errors",
+      "Accuracy is the wrong metric for every tree"
+     ],
+     "answer": 0,
+     "explanation": "A large gap between training and test performance is the signature of overfitting."
+    },
+    {
+     "key": "py-ml-sklearn:q02",
+     "kind": "QUIZ",
+     "prompt": "Why must you call `scaler.fit` on the training data only, then `transform` both train and test?",
+     "options": [
+      "transform raises an error unless fit was called twice",
+      "The test set is too small to compute a mean",
+      "Fitting on test data leaks test information into training",
+      "Scaling the test set makes accuracy worse by design"
+     ],
+     "answer": 2,
+     "explanation": "Statistics learned from test data would make the evaluation optimistic, which is data leakage."
+    },
+    {
+     "key": "py-ml-sklearn:q03",
+     "kind": "QUIZ",
+     "prompt": "A disease affects 1% of patients. A model that always predicts \"healthy\" gets 99% accuracy. Which metric exposes the problem?",
+     "options": [
+      "Accuracy on the whole test set",
+      "Recall on the disease class, which is 0",
+      "Mean squared error of the labels",
+      "The R squared score of the model"
+     ],
+     "answer": 1,
+     "explanation": "Recall measures how many real positives were caught, and this model catches none."
+    },
+    {
+     "key": "py-ml-sklearn:q04",
+     "kind": "QUIZ",
+     "prompt": "What does `cross_val_score(model, X, y, cv=5)` return?",
+     "options": [
+      "One score from a single random split",
+      "Five trained models ready to predict",
+      "The best hyperparameters for the model",
+      "Five scores, one per held-out fold"
+     ],
+     "answer": 3,
+     "explanation": "Each fold is used once as validation while the model trains on the other four."
+    },
+    {
+     "key": "py-ml-sklearn:q05",
+     "kind": "QUIZ",
+     "prompt": "You want to predict whether a student is placed (yes/no). Which model type fits?",
+     "options": [
+      "A regressor, such as LinearRegression",
+      "A classifier, such as LogisticRegression",
+      "A clustering model, such as KMeans",
+      "A scaler, such as StandardScaler"
+     ],
+     "answer": 1,
+     "explanation": "A yes/no target is a classification problem, despite the name logistic \"regression\"."
+    },
+    {
+     "key": "py-ml-sklearn:q06",
+     "kind": "QUIZ",
+     "prompt": "Increasing `max_depth` of a decision tree from 2 to 30 usually does what?",
+     "options": [
+      "Raises both training and test error",
+      "Has no effect on how the model fits",
+      "Lowers test error without any limit",
+      "Lowers training error but can raise test error"
+     ],
+     "answer": 3,
+     "explanation": "Deeper trees fit training data more closely, which past a point means overfitting."
+    },
+    {
+     "key": "py-ml-sklearn:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which method trains a scikit-learn model?",
+     "options": [
+      "fit",
+      "train",
+      "learn",
+      "run"
+     ],
+     "answer": 0,
+     "explanation": "All estimators learn from data with fit(X, y)."
+    },
+    {
+     "key": "py-ml-sklearn:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "By convention, what is y in scikit-learn?",
+     "options": [
+      "The feature matrix",
+      "The model",
+      "The target to predict",
+      "The test size"
+     ],
+     "answer": 2,
+     "explanation": "X holds features and y holds the target."
+    },
+    {
+     "key": "py-ml-sklearn:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which function splits data into train and test sets?",
+     "options": [
+      "split_data",
+      "KFold.fit",
+      "train_test_split",
+      "test_train"
+     ],
+     "answer": 2,
+     "explanation": "train_test_split shuffles and divides arrays into training and test parts."
+    },
+    {
+     "key": "py-ml-sklearn:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "Predicting a house price is which kind of task?",
+     "options": [
+      "Regression",
+      "Classification",
+      "Clustering",
+      "Dimensionality reduction"
+     ],
+     "answer": 0,
+     "explanation": "A continuous numeric target means regression."
+    },
+    {
+     "key": "py-ml-sklearn:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which metric is the average absolute prediction error?",
+     "options": [
+      "Accuracy",
+      "Recall",
+      "F1 score",
+      "MAE"
+     ],
+     "answer": 3,
+     "explanation": "Mean absolute error averages |y - y_pred|."
+    },
+    {
+     "key": "py-ml-sklearn:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `random_state=42` give you?",
+     "options": [
+      "Higher accuracy",
+      "Reproducible results",
+      "42 trees",
+      "A 42% test set"
+     ],
+     "answer": 1,
+     "explanation": "Fixing the seed makes random splits and models repeatable."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "py-ml-sklearn:r01",
+     "prompt": "Explain the bias-variance trade-off using a decision tree as the example, and describe how you would find a good tree depth in practice.",
+     "rubric": [
+      "Explains bias as error from a model too simple to capture the pattern (shallow tree, underfitting)",
+      "Explains variance as sensitivity to training data (deep tree, overfitting)",
+      "Describes comparing validation or cross-validation error across depths and picking the minimum",
+      "Mentions that the test set is kept untouched until the final check"
+     ]
+    },
+    {
+     "key": "py-ml-sklearn:r02",
+     "prompt": "A classmate reports 98% accuracy for their spam classifier. List the questions you would ask before trusting that number.",
+     "rubric": [
+      "Asks what share of messages are spam, since class imbalance can make accuracy misleading",
+      "Asks whether the score is on a held-out test set rather than training data",
+      "Asks for precision and recall or a confusion matrix",
+      "Asks about leakage, for example duplicates across train and test or preprocessing fit on all data"
+     ]
+    }
+   ]
+  },
+  {
+   "skill": "py-ml-project",
+   "choice": [
+    {
+     "key": "py-ml-project:q01",
+     "kind": "QUIZ",
+     "prompt": "A model predicting loan default includes a column \"days_overdue_after_due_date\". Test accuracy is 99%. What is the likely problem?",
+     "options": [
+      "The model is underfitting the training data",
+      "Accuracy cannot be above 95% for any real dataset",
+      "Target leakage: the column is only known after the outcome",
+      "The random forest needs more trees"
+     ],
+     "answer": 2,
+     "explanation": "A feature that is only available after the event effectively encodes the answer."
+    },
+    {
+     "key": "py-ml-project:q02",
+     "kind": "QUIZ",
+     "prompt": "Why put the imputer and scaler inside a Pipeline with the model before calling cross_val_score?",
+     "options": [
+      "Pipelines make every model train on the GPU",
+      "Each fold refits preprocessing on its own training part",
+      "cross_val_score refuses to run on plain models",
+      "It removes the need for any test set at all"
+     ],
+     "answer": 1,
+     "explanation": "Inside a pipeline, preprocessing is fit only on each fold's training data, so validation folds stay unseen."
+    },
+    {
+     "key": "py-ml-project:q03",
+     "kind": "QUIZ",
+     "prompt": "A \"city\" column has values like \"Delhi\", \"Pune\" and \"Patna\". Why is OneHotEncoder usually better than mapping them to 1, 2, 3?",
+     "options": [
+      "OneHotEncoder makes the dataset smaller",
+      "Models cannot read integer columns at all",
+      "Mapping to numbers deletes the missing values",
+      "Numbers 1, 2, 3 invent an order and distances that do not exist"
+     ],
+     "answer": 3,
+     "explanation": "Ordinal codes imply Patna is \"more\" than Delhi, which linear models will take literally."
+    },
+    {
+     "key": "py-ml-project:q04",
+     "kind": "QUIZ",
+     "prompt": "What does an ROC AUC of 0.5 mean for a binary classifier?",
+     "options": [
+      "It is correct on exactly half of the test rows",
+      "It ranks positives no better than random guessing",
+      "It is a perfect classifier for balanced data",
+      "Its precision and recall are both exactly 0.5"
+     ],
+     "answer": 1,
+     "explanation": "AUC is the chance a random positive is scored above a random negative, and 0.5 is chance level."
+    },
+    {
+     "key": "py-ml-project:q05",
+     "kind": "QUIZ",
+     "prompt": "Why does a random forest usually generalise better than a single deep decision tree?",
+     "options": [
+      "Each tree in it is deeper than a single tree",
+      "It always uses fewer features than a tree",
+      "It ignores the noisy rows in the training set",
+      "Averaging many varied trees reduces variance"
+     ],
+     "answer": 3,
+     "explanation": "Bootstrap samples and random feature choices make trees differ, and averaging them cancels much of their noise."
+    },
+    {
+     "key": "py-ml-project:q06",
+     "kind": "QUIZ",
+     "prompt": "You tried 200 hyperparameter settings and picked the best by test-set score. What is wrong with reporting that score?",
+     "options": [
+      "It is optimistic, since the test set chose the model",
+      "Nothing, the test set exists to pick models",
+      "The score is too low because of the many trials",
+      "Hyperparameters cannot change test-set scores"
+     ],
+     "answer": 0,
+     "explanation": "Selection on the test set turns it into a validation set; tune with cross-validation and test once."
+    },
+    {
+     "key": "py-ml-project:q07",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which scikit-learn class applies different preprocessing to different columns?",
+     "options": [
+      "Pipeline",
+      "GridSearchCV",
+      "ColumnTransformer",
+      "SimpleImputer"
+     ],
+     "answer": 2,
+     "explanation": "ColumnTransformer routes column subsets to separate transformers."
+    },
+    {
+     "key": "py-ml-project:q08",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which class tries every combination in a parameter grid with cross-validation?",
+     "options": [
+      "RandomForest",
+      "KFold",
+      "GridSearchCV",
+      "cross_val_predict"
+     ],
+     "answer": 2,
+     "explanation": "GridSearchCV fits and scores each combination."
+    },
+    {
+     "key": "py-ml-project:q09",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which transformer fills missing values?",
+     "options": [
+      "SimpleImputer",
+      "StandardScaler",
+      "OneHotEncoder",
+      "LabelBinarizer"
+     ],
+     "answer": 0,
+     "explanation": "SimpleImputer replaces missing values with a statistic or constant."
+    },
+    {
+     "key": "py-ml-project:q10",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is a sensible first baseline for a classifier?",
+     "options": [
+      "A deep neural network",
+      "The best Kaggle solution",
+      "A random forest with 1,000 trees",
+      "Always predict the majority class"
+     ],
+     "answer": 3,
+     "explanation": "A trivial baseline shows whether the real model adds any value."
+    },
+    {
+     "key": "py-ml-project:q11",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which attribute of a fitted random forest ranks features?",
+     "options": [
+      "coef_",
+      "feature_importances_",
+      "n_features_",
+      "classes_"
+     ],
+     "answer": 1,
+     "explanation": "Tree ensembles expose impurity-based feature_importances_."
+    },
+    {
+     "key": "py-ml-project:q12",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which table shows true and false positives and negatives?",
+     "options": [
+      "Confusion matrix",
+      "Correlation matrix",
+      "Pivot table",
+      "Covariance matrix"
+     ],
+     "answer": 0,
+     "explanation": "A confusion matrix counts predictions against true labels."
+    }
+   ],
+   "reasoning": [
+    {
+     "key": "py-ml-project:r01",
+     "prompt": "Describe, step by step, how you would take a raw CSV of student records to a trustworthy placement prediction model. Focus on the order of steps and where mistakes usually creep in.",
+     "rubric": [
+      "Frames the target and metric, and sets up a baseline first",
+      "Splits off a test set early, before exploring or fitting any preprocessing",
+      "Uses a Pipeline or ColumnTransformer so imputation, encoding and scaling are fit only on training data",
+      "Selects models and hyperparameters with cross-validation, then evaluates once on the test set",
+      "Mentions checking for leakage features and reporting limitations"
+     ]
+    },
+    {
+     "key": "py-ml-project:r02",
+     "prompt": "Your project README must explain the results to a non-technical placement officer. What would you include, and what would you avoid claiming?",
+     "rubric": [
+      "Explains the metric in plain terms, for example \"catches 8 out of 10 students who will need help\"",
+      "Compares against a simple baseline to show the model adds value",
+      "States limitations: small or local dataset, possible bias, correlation rather than causation",
+      "Avoids overclaiming, for example not presenting predictions as certain or causal advice"
+     ]
+    }
+   ]
+  }
+ ],
+ "practice": [
+  {
+   "skill": "py-basics",
+   "choice": [
+    {
+     "key": "py-basics:p01",
+     "kind": "QUIZ",
+     "prompt": "What does `print(\"3\" + str(4 * 2))` print?",
+     "options": [
+      "11",
+      "3 8",
+      "38",
+      "A TypeError"
+     ],
+     "answer": 2,
+     "explanation": "4 * 2 is 8, str makes it \"8\", and + joins it to \"3\"."
+    },
+    {
+     "key": "py-basics:p02",
+     "kind": "QUIZ",
+     "prompt": "What is the value of `round(2.5) + round(3.5)`?",
+     "options": [
+      "6",
+      "7",
+      "5",
+      "8"
+     ],
+     "answer": 0,
+     "explanation": "Python rounds halves to the nearest even number, so 2.5 becomes 2 and 3.5 becomes 4."
+    },
+    {
+     "key": "py-basics:p03",
+     "kind": "QUIZ",
+     "prompt": "For `age = 17`, what does `\"adult\" if age >= 18 else \"minor\"` evaluate to?",
+     "options": [
+      "\"adult\"",
+      "True",
+      "None",
+      "\"minor\""
+     ],
+     "answer": 3,
+     "explanation": "The condition is false, so the expression after else is used."
+    },
+    {
+     "key": "py-basics:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is `10 % 4`?",
+     "options": [
+      "2.5",
+      "2",
+      "0",
+      "6"
+     ],
+     "answer": 1,
+     "explanation": "% gives the remainder, and 10 divided by 4 leaves 2."
+    },
+    {
+     "key": "py-basics:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which value is falsy in Python?",
+     "options": [
+      "0",
+      "\"0\"",
+      "[0]",
+      "-1"
+     ],
+     "answer": 0,
+     "explanation": "Zero is falsy, while a non-empty string or list is truthy."
+    },
+    {
+     "key": "py-basics:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `\"ab\" * 2` give?",
+     "options": [
+      "\"ab2\"",
+      "\"aabb\"",
+      "\"abab\"",
+      "An error"
+     ],
+     "answer": 2,
+     "explanation": "Multiplying a string repeats it."
+    }
+   ]
+  },
+  {
+   "skill": "py-data-structures",
+   "choice": [
+    {
+     "key": "py-data-structures:p01",
+     "kind": "QUIZ",
+     "prompt": "What is `[n * n for n in range(5) if n % 2 == 0]`?",
+     "options": [
+      "[0, 1, 4, 9, 16]",
+      "[4, 16]",
+      "[1, 9]",
+      "[0, 4, 16]"
+     ],
+     "answer": 3,
+     "explanation": "The filter keeps 0, 2 and 4, which squared give 0, 4 and 16."
+    },
+    {
+     "key": "py-data-structures:p02",
+     "kind": "QUIZ",
+     "prompt": "After `t = (1, [2, 3])` and `t[1].append(4)`, what is `t`?",
+     "options": [
+      "A TypeError",
+      "(1, [2, 3, 4])",
+      "(1, [2, 3])",
+      "(1, 4)"
+     ],
+     "answer": 1,
+     "explanation": "The tuple is immutable, but the list inside it is still a mutable object."
+    },
+    {
+     "key": "py-data-structures:p03",
+     "kind": "QUIZ",
+     "prompt": "What is `{1, 2, 3} & {2, 3, 4}`?",
+     "options": [
+      "{2, 3}",
+      "{1, 2, 3, 4}",
+      "{1, 4}",
+      "A TypeError"
+     ],
+     "answer": 0,
+     "explanation": "& is set intersection, keeping items found in both."
+    },
+    {
+     "key": "py-data-structures:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `[3, 1, 2].sort()` return?",
+     "options": [
+      "[1, 2, 3]",
+      "[3, 2, 1]",
+      "None",
+      "3"
+     ],
+     "answer": 2,
+     "explanation": "list.sort sorts in place and returns None; sorted() returns a new list."
+    },
+    {
+     "key": "py-data-structures:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is `\"-\".join([\"a\", \"b\"])`?",
+     "options": [
+      "\"ab-\"",
+      "\"a-b\"",
+      "[\"a-b\"]",
+      "\"-ab\""
+     ],
+     "answer": 1,
+     "explanation": "join places the separator between the items."
+    },
+    {
+     "key": "py-data-structures:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "How do you get the number of keys in dict d?",
+     "options": [
+      "d.size()",
+      "d.count()",
+      "d.length",
+      "len(d)"
+     ],
+     "answer": 3,
+     "explanation": "len works on every built-in collection."
+    }
+   ]
+  },
+  {
+   "skill": "py-functions-oop",
+   "choice": [
+    {
+     "key": "py-functions-oop:p01",
+     "kind": "QUIZ",
+     "prompt": "What does `def f(): return 1; return 2` (two lines) return when called?",
+     "options": [
+      "2",
+      "(1, 2)",
+      "1",
+      "None"
+     ],
+     "answer": 2,
+     "explanation": "The first return ends the function immediately."
+    },
+    {
+     "key": "py-functions-oop:p02",
+     "kind": "QUIZ",
+     "prompt": "What does `sorted([(2, \"b\"), (1, \"z\")], key=lambda p: p[1])` return?",
+     "options": [
+      "[(2, \"b\"), (1, \"z\")]",
+      "[(1, \"z\"), (2, \"b\")]",
+      "[\"b\", \"z\"]",
+      "A TypeError"
+     ],
+     "answer": 0,
+     "explanation": "The key sorts by the second item, and \"b\" comes before \"z\"."
+    },
+    {
+     "key": "py-functions-oop:p03",
+     "kind": "QUIZ",
+     "prompt": "With `count = 0` at module level, a function runs `count += 1` without a global statement. What happens?",
+     "options": [
+      "count becomes 1 everywhere",
+      "A new global is created",
+      "Nothing, it is ignored",
+      "UnboundLocalError is raised"
+     ],
+     "answer": 3,
+     "explanation": "Assigning makes count local to the function, so reading it first fails."
+    },
+    {
+     "key": "py-functions-oop:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `isinstance(3, int)` return?",
+     "options": [
+      "False",
+      "True",
+      "int",
+      "None"
+     ],
+     "answer": 1,
+     "explanation": "3 is an int."
+    },
+    {
+     "key": "py-functions-oop:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which keyword defines a function?",
+     "options": [
+      "def",
+      "func",
+      "function",
+      "lambda def"
+     ],
+     "answer": 0,
+     "explanation": "def starts a function definition."
+    },
+    {
+     "key": "py-functions-oop:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does `list(filter(lambda n: n > 2, [1, 3, 5]))` give?",
+     "options": [
+      "[1]",
+      "[True, True]",
+      "[3, 5]",
+      "[1, 3, 5]"
+     ],
+     "answer": 2,
+     "explanation": "filter keeps items for which the function returns True."
+    }
+   ]
+  },
+  {
+   "skill": "py-files-errors-modules",
+   "choice": [
+    {
+     "key": "py-files-errors-modules:p01",
+     "kind": "QUIZ",
+     "prompt": "What does `f.readlines()` return for a file with three lines?",
+     "options": [
+      "One string with all three lines",
+      "A list of three lists of words",
+      "An iterator of integers",
+      "A list of three strings, each ending in a newline"
+     ],
+     "answer": 3,
+     "explanation": "readlines keeps the newline characters at the end of each line."
+    },
+    {
+     "key": "py-files-errors-modules:p02",
+     "kind": "QUIZ",
+     "prompt": "Which import lets you call `sqrt(16)` without a prefix?",
+     "options": [
+      "import math",
+      "from math import sqrt",
+      "import sqrt from math",
+      "using math.sqrt"
+     ],
+     "answer": 1,
+     "explanation": "from module import name brings the name directly into scope."
+    },
+    {
+     "key": "py-files-errors-modules:p03",
+     "kind": "QUIZ",
+     "prompt": "What does `json.dumps({\"ok\": True})` return?",
+     "options": [
+      "The string '{\"ok\": true}'",
+      "The dict {\"ok\": True}",
+      "The string \"{ok: True}\"",
+      "A file on disk"
+     ],
+     "answer": 0,
+     "explanation": "dumps produces JSON text, and Python True becomes JSON true."
+    },
+    {
+     "key": "py-files-errors-modules:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which block always runs, error or not?",
+     "options": [
+      "else",
+      "except",
+      "finally",
+      "with"
+     ],
+     "answer": 2,
+     "explanation": "finally runs in every case."
+    },
+    {
+     "key": "py-files-errors-modules:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "Opening a missing file for reading raises what?",
+     "options": [
+      "ValueError",
+      "FileNotFoundError",
+      "EOFError",
+      "KeyError"
+     ],
+     "answer": 1,
+     "explanation": "Reading a path that does not exist raises FileNotFoundError."
+    },
+    {
+     "key": "py-files-errors-modules:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which command creates a virtual environment?",
+     "options": [
+      "pip install venv",
+      "python --venv",
+      "import venv",
+      "python -m venv .venv"
+     ],
+     "answer": 3,
+     "explanation": "The venv module creates an isolated environment."
+    }
+   ]
+  },
+  {
+   "skill": "py-numpy",
+   "choice": [
+    {
+     "key": "py-numpy:p01",
+     "kind": "QUIZ",
+     "prompt": "What is `np.array([[1, 2], [3, 4]]) @ np.array([1, 1])`?",
+     "options": [
+      "[4, 6]",
+      "[1, 2, 3, 4]",
+      "[3, 7]",
+      "10"
+     ],
+     "answer": 2,
+     "explanation": "@ is matrix multiplication, so each row is dotted with [1, 1]."
+    },
+    {
+     "key": "py-numpy:p02",
+     "kind": "QUIZ",
+     "prompt": "What is `np.where(np.array([5, 50, 20]) >= 20, \"pass\", \"fail\")`?",
+     "options": [
+      "[\"fail\", \"pass\", \"pass\"]",
+      "[\"pass\", \"pass\", \"pass\"]",
+      "[1, 2]",
+      "[\"fail\", \"pass\", \"fail\"]"
+     ],
+     "answer": 0,
+     "explanation": "np.where picks from the second or third argument element-wise."
+    },
+    {
+     "key": "py-numpy:p03",
+     "kind": "QUIZ",
+     "prompt": "What shape is `np.arange(6).reshape(2, 3).T`?",
+     "options": [
+      "(2, 3)",
+      "(6,)",
+      "(1, 6)",
+      "(3, 2)"
+     ],
+     "answer": 3,
+     "explanation": ".T transposes, swapping the axes."
+    },
+    {
+     "key": "py-numpy:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is `np.array([4, 9]).mean()`?",
+     "options": [
+      "13",
+      "6.5",
+      "6",
+      "4.5"
+     ],
+     "answer": 1,
+     "explanation": "(4 + 9) / 2 is 6.5."
+    },
+    {
+     "key": "py-numpy:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which creates evenly spaced values including the end point?",
+     "options": [
+      "np.linspace",
+      "np.arange",
+      "np.zeros",
+      "np.repeat"
+     ],
+     "answer": 0,
+     "explanation": "linspace includes the stop value by default."
+    },
+    {
+     "key": "py-numpy:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is `a.size` for a 3 x 4 array?",
+     "options": [
+      "7",
+      "3",
+      "12",
+      "(3, 4)"
+     ],
+     "answer": 2,
+     "explanation": "size is the total number of elements."
+    }
+   ]
+  },
+  {
+   "skill": "py-pandas",
+   "choice": [
+    {
+     "key": "py-pandas:p01",
+     "kind": "QUIZ",
+     "prompt": "For `s = pd.Series([10, 20, 30], index=[\"a\", \"b\", \"c\"])`, what is `s.iloc[1] + s.loc[\"c\"]`?",
+     "options": [
+      "40",
+      "30",
+      "A KeyError",
+      "50"
+     ],
+     "answer": 3,
+     "explanation": "iloc[1] is 20 by position and loc[\"c\"] is 30 by label."
+    },
+    {
+     "key": "py-pandas:p02",
+     "kind": "QUIZ",
+     "prompt": "What does `df.sort_values(\"marks\", ascending=False).head(3)` give?",
+     "options": [
+      "The three lowest marks",
+      "The three rows with the highest marks",
+      "The first three rows unsorted",
+      "Three columns sorted by marks"
+     ],
+     "answer": 1,
+     "explanation": "Sorting descending puts the largest first, and head takes three."
+    },
+    {
+     "key": "py-pandas:p03",
+     "kind": "QUIZ",
+     "prompt": "What does `pd.concat([df1, df2])` do with two DataFrames with the same columns?",
+     "options": [
+      "Stacks the rows of df2 below df1",
+      "Joins them on a shared key column",
+      "Places df2's columns beside df1",
+      "Keeps only rows present in both"
+     ],
+     "answer": 0,
+     "explanation": "concat stacks along axis 0 by default."
+    },
+    {
+     "key": "py-pandas:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which method gives count, mean, std, min and max?",
+     "options": [
+      "info()",
+      "summary()",
+      "describe()",
+      "stats()"
+     ],
+     "answer": 2,
+     "explanation": "describe summarises numeric columns."
+    },
+    {
+     "key": "py-pandas:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which replaces missing values?",
+     "options": [
+      "dropna",
+      "fillna",
+      "isna",
+      "replace_na"
+     ],
+     "answer": 1,
+     "explanation": "fillna fills missing cells with a value or method."
+    },
+    {
+     "key": "py-pandas:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which writes a DataFrame to CSV?",
+     "options": [
+      "df.save_csv",
+      "pd.write_csv",
+      "df.export",
+      "df.to_csv"
+     ],
+     "answer": 3,
+     "explanation": "to_csv writes the frame to a file."
+    }
+   ]
+  },
+  {
+   "skill": "py-visualisation",
+   "choice": [
+    {
+     "key": "py-visualisation:p01",
+     "kind": "QUIZ",
+     "prompt": "Which chart is worst for comparing exact values across 12 branches?",
+     "options": [
+      "A sorted horizontal bar chart",
+      "A dot plot sorted by value",
+      "A pie chart with 12 slices",
+      "A simple table of values"
+     ],
+     "answer": 2,
+     "explanation": "People judge angles poorly, and 12 slices make comparison very hard."
+    },
+    {
+     "key": "py-visualisation:p02",
+     "kind": "QUIZ",
+     "prompt": "What does `df[\"marks\"].plot(kind=\"hist\")` use under the hood?",
+     "options": [
+      "Matplotlib",
+      "seaborn",
+      "Excel",
+      "NumPy only"
+     ],
+     "answer": 0,
+     "explanation": "The pandas plot accessor draws with Matplotlib."
+    },
+    {
+     "key": "py-visualisation:p03",
+     "kind": "QUIZ",
+     "prompt": "Why add `alpha=0.3` to a scatter plot of 50,000 points?",
+     "options": [
+      "It makes the plot render faster",
+      "It samples 30% of the points",
+      "It sets the marker size to 0.3",
+      "Transparency reveals where points pile up"
+     ],
+     "answer": 3,
+     "explanation": "With heavy overplotting, transparency shows density."
+    },
+    {
+     "key": "py-visualisation:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which call creates a figure and one Axes?",
+     "options": [
+      "plt.figure_axes()",
+      "plt.subplots()",
+      "plt.new()",
+      "plt.axes_only()"
+     ],
+     "answer": 1,
+     "explanation": "subplots with no arguments returns one figure and one Axes."
+    },
+    {
+     "key": "py-visualisation:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which method sets a title on an Axes?",
+     "options": [
+      "ax.set_title",
+      "ax.title_text",
+      "ax.header",
+      "ax.caption"
+     ],
+     "answer": 0,
+     "explanation": "set_title labels the Axes."
+    },
+    {
+     "key": "py-visualisation:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which chart shows counts per category?",
+     "options": [
+      "Line chart",
+      "Scatter plot",
+      "Bar chart",
+      "Heat map of time"
+     ],
+     "answer": 2,
+     "explanation": "Bars compare counts across categories."
+    }
+   ]
+  },
+  {
+   "skill": "py-statistics",
+   "choice": [
+    {
+     "key": "py-statistics:p01",
+     "kind": "QUIZ",
+     "prompt": "Marks are 10, 20, 30, 40 and 1000. What happens to the mean and median if you remove 1000?",
+     "options": [
+      "Both change by the same amount",
+      "The median drops a lot, the mean barely changes",
+      "Neither of them changes",
+      "The mean drops a lot, the median changes a little"
+     ],
+     "answer": 3,
+     "explanation": "The mean goes from 220 to 25, while the median moves from 30 to 25."
+    },
+    {
+     "key": "py-statistics:p02",
+     "kind": "QUIZ",
+     "prompt": "Two variables have correlation 0. Which is still possible?",
+     "options": [
+      "y is always exactly 3 times x",
+      "A strong curved (non-linear) relationship",
+      "y is always exactly x minus 5",
+      "y always falls by 2 when x rises by 1"
+     ],
+     "answer": 1,
+     "explanation": "Pearson correlation measures only linear association, so y = x squared on symmetric x can give 0."
+    },
+    {
+     "key": "py-statistics:p03",
+     "kind": "QUIZ",
+     "prompt": "Why do larger samples give more reliable estimates of a mean?",
+     "options": [
+      "The standard error shrinks as sample size grows",
+      "Larger samples always have no outliers",
+      "The population mean changes with sample size",
+      "Larger samples have zero variance"
+     ],
+     "answer": 0,
+     "explanation": "The standard error is sigma divided by the square root of n."
+    },
+    {
+     "key": "py-statistics:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is `statistics.mean([2, 4, 9])`?",
+     "options": [
+      "4",
+      "15",
+      "5",
+      "9"
+     ],
+     "answer": 2,
+     "explanation": "(2 + 4 + 9) / 3 is 5."
+    },
+    {
+     "key": "py-statistics:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "A z-score of 2 means what?",
+     "options": [
+      "Twice the mean",
+      "Two standard deviations above the mean",
+      "The second percentile",
+      "Two values above the median"
+     ],
+     "answer": 1,
+     "explanation": "z measures distance from the mean in SD units."
+    },
+    {
+     "key": "py-statistics:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "What is the 50th percentile also called?",
+     "options": [
+      "The mean",
+      "The mode",
+      "The range",
+      "The median"
+     ],
+     "answer": 3,
+     "explanation": "Half the data lies below the 50th percentile."
+    }
+   ]
+  },
+  {
+   "skill": "py-ml-sklearn",
+   "choice": [
+    {
+     "key": "py-ml-sklearn:p01",
+     "kind": "QUIZ",
+     "prompt": "What is the accuracy if `y_true = [1, 0, 1, 1]` and `y_pred = [1, 0, 0, 1]`?",
+     "options": [
+      "0.5",
+      "1.0",
+      "0.75",
+      "0.25"
+     ],
+     "answer": 2,
+     "explanation": "Three of the four predictions match."
+    },
+    {
+     "key": "py-ml-sklearn:p02",
+     "kind": "QUIZ",
+     "prompt": "Precision answers which question?",
+     "options": [
+      "Of the items predicted positive, how many were right?",
+      "Of the real positives, how many were found?",
+      "How many predictions were made in total?",
+      "How far off were the predictions on average?"
+     ],
+     "answer": 0,
+     "explanation": "Precision is true positives divided by all predicted positives."
+    },
+    {
+     "key": "py-ml-sklearn:p03",
+     "kind": "QUIZ",
+     "prompt": "Why keep a test set aside until the very end?",
+     "options": [
+      "scikit-learn deletes it after one use",
+      "It trains the model faster",
+      "It is needed to compute the training loss",
+      "Repeated tuning on it makes its score optimistic"
+     ],
+     "answer": 3,
+     "explanation": "Every decision made using the test set leaks information into the model choice."
+    },
+    {
+     "key": "py-ml-sklearn:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which method returns predictions?",
+     "options": [
+      "fit",
+      "predict",
+      "score_all",
+      "transform_y"
+     ],
+     "answer": 1,
+     "explanation": "predict(X) returns the model's outputs."
+    },
+    {
+     "key": "py-ml-sklearn:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "A model too simple for the data is said to be what?",
+     "options": [
+      "Underfitting",
+      "Overfitting",
+      "Leaking",
+      "Regularised"
+     ],
+     "answer": 0,
+     "explanation": "Underfit models have high error on both train and test data."
+    },
+    {
+     "key": "py-ml-sklearn:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which class is a linear model for classification?",
+     "options": [
+      "LinearRegression",
+      "KMeans",
+      "LogisticRegression",
+      "PCA"
+     ],
+     "answer": 2,
+     "explanation": "Logistic regression predicts class probabilities."
+    }
+   ]
+  },
+  {
+   "skill": "py-ml-project",
+   "choice": [
+    {
+     "key": "py-ml-project:p01",
+     "kind": "QUIZ",
+     "prompt": "Why should a train/test split be stratified for an imbalanced target?",
+     "options": [
+      "It removes the minority class from the test set",
+      "It makes the training set larger",
+      "It sorts rows by the target",
+      "It keeps the class ratio the same in both parts"
+     ],
+     "answer": 3,
+     "explanation": "stratify=y preserves class proportions, so the test set is representative."
+    },
+    {
+     "key": "py-ml-project:p02",
+     "kind": "QUIZ",
+     "prompt": "In `Pipeline([(\"scale\", StandardScaler()), (\"model\", LogisticRegression())])`, what does `pipe.fit(X, y)` do?",
+     "options": [
+      "Fits only the model and skips scaling",
+      "Fits the scaler, transforms X, then fits the model",
+      "Scales y and leaves X untouched",
+      "Fits both on the test set"
+     ],
+     "answer": 1,
+     "explanation": "A pipeline fits and transforms each step in order before fitting the final estimator."
+    },
+    {
+     "key": "py-ml-project:p03",
+     "kind": "QUIZ",
+     "prompt": "Which is the better use of the held-out test set?",
+     "options": [
+      "Evaluate the final chosen model once",
+      "Tune each hyperparameter against it",
+      "Fit the scaler on it",
+      "Merge it into training for more data first"
+     ],
+     "answer": 0,
+     "explanation": "The test set gives an unbiased estimate only if no choices were made with it."
+    },
+    {
+     "key": "py-ml-project:p04",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does handle_unknown=\"ignore\" in OneHotEncoder avoid?",
+     "options": [
+      "Missing values in numbers",
+      "Scaling problems",
+      "Errors on unseen categories",
+      "Duplicate rows"
+     ],
+     "answer": 2,
+     "explanation": "Unseen categories at prediction time get all-zero columns instead of an error."
+    },
+    {
+     "key": "py-ml-project:p05",
+     "kind": "RAPID_FIRE",
+     "prompt": "What does AUC stand for?",
+     "options": [
+      "Average unit cost",
+      "Area under the curve",
+      "Accuracy under classes",
+      "Automatic unit check"
+     ],
+     "answer": 1,
+     "explanation": "It is the area under the ROC curve."
+    },
+    {
+     "key": "py-ml-project:p06",
+     "kind": "RAPID_FIRE",
+     "prompt": "Which file lets others reinstall your project's packages?",
+     "options": [
+      "README.md",
+      ".gitignore",
+      "setup.cfg.bak",
+      "requirements.txt"
+     ],
+     "answer": 3,
+     "explanation": "pip install -r requirements.txt recreates the environment."
+    }
+   ]
+  }
+ ]
+}

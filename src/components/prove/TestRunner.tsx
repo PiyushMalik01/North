@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { ROUTES } from '@/constants';
-import { useSkillStore, primaryTree } from '@/store/skillStore';
+import { useSkillStore, treeOfNode } from '@/store/skillStore';
 import { Page } from '@/components/app/ui/Page';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { SectionRunner } from './SectionRunner';
@@ -18,7 +18,7 @@ export default function TestRunner({ skill, last = false }: { skill: string; las
     skill,
     last
   );
-  const tree = useSkillStore((s) => primaryTree(s.trees));
+  const tree = useSkillStore((s) => treeOfNode(s.trees, skill));
   const node = tree?.nodes.find((n) => n.slug === skill || n.id === skill);
   const hydrated = useSkillStore((s) => s.hydrated || s.loadFailed);
   // The server's refusal counts as locked even when the tree could not name what is missing.

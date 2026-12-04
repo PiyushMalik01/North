@@ -7,6 +7,10 @@ import { pistonGrader } from './piston';
 import { LANGUAGES, LANGUAGE_IDS, type Language } from './languages';
 import { CHALLENGES } from './testbank';
 import type { CodingChallenge } from './types';
+import reference from './bank-extra.reference.json';
+
+/** Whole solved programs for the added challenges, by id and language. Test-only. */
+const REFERENCE = reference as Record<string, Partial<Record<Language, string>>>;
 
 /** The body that replaces each starter's comment (and its stub line), per language. */
 const SOLUTIONS: Record<string, Record<Language, string>> = {
@@ -72,13 +76,28 @@ describe.skipIf(!process.env.PISTON_URL)('the Piston runner', () => {
     }
   }, 60_000);
 
-  for (const challenge of CHALLENGES) {
+  for (const challenge of CHALLENGES.filter((c) => SOLUTIONS[c.id])) {
     for (const language of LANGUAGE_IDS) {
       // Java compiles inside the 3 s run limit, so a busy machine can starve it: it gets a retry.
       it(`solves ${challenge.id} in ${LANGUAGES[language].label}`, { retry: language === 'java' ? 2 : 0 }, async () => {
         const r = await pistonGrader.grade(solve(challenge, language), language, challenge);
         expect(r.compileError).toBeUndefined();
         expect(r).toMatchObject({ passed: true, passedCount: 5, score: 100 });
+      });
+    }
+  }
+
+  // The challenges added for more skills carry whole reference programs, checked here in every language they offer.
+  for (const challenge of CHALLENGES.filter((c) => REFERENCE[c.id])) {
+    for (const language of Object.keys(challenge.starters) as Language[]) {
+      it(`solves ${challenge.id} in ${LANGUAGES[language].label}`, { retry: language === 'java' ? 2 : 0 }, async () => {
+        const r = await pistonGrader.grade(REFERENCE[challenge.id][language]!, language, challenge);
+        expect(r.compileError).toBeUndefined();
+        expect(r).toMatchObject({ passed: true, passedCount: challenge.tests.length, score: 100 });
+      });
+      it(`does not pass ${challenge.id}'s ${LANGUAGES[language].label} starter as given`, async () => {
+        const r = await pistonGrader.grade(challenge.starters[language]!, language, challenge);
+        expect(r.passed).toBe(false);
       });
     }
   }
