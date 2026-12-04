@@ -317,22 +317,23 @@ The client no longer invents XP: it sends the intent, the server decides the rew
 
 ### 7.1 - Streaks, friends, boards and play wave 2 (Section 7, 2026-12-04)
 Layers 1 and 2 (engine and server) are built and described in chapter 21 of `docs/NORTH-KNOWLEDGE.md`.
-The screens come in layer 3 and are not recorded here yet.
+The screens (layer 3) are built too: perch, halo, relight, the daily bug, Ranked Set, the speed board and the run panel.
 - [x] One day rule: every day boundary is IST (`playDay`, `periodBounds`), for the streak, quests, the hub board week and the award daily limit
 - [x] Streak freeze: one is earned at every 7th streak day, up to 2 held, and a missed day spends one
 - [x] Longest streak kept on the profile, and the shown streak (`displayStreak`) used by every reader
 - [x] Friends: requests, accept, remove, with caps, a pair lock, and a block that ends the friendship
 - [x] Duo streaks: two friends play on the same day, computed on read, one repair a week, at most 3 duos each
-- [x] Dim nodes, relight rounds on Sundays, Aura and titles on `GET /api/play/today` and on tree nodes
+- [x] Dim nodes and relight rounds on Sundays, with Aura and titles on `GET /api/play/today` (tree nodes carry only `dimmed` and `lastRecalledAt`)
 - [x] Profile attributes blended from real signals, refreshed once a play day
 - [x] Boards (`GET /api/leaderboard`): friends, college and all, by mastery, consistency or contribution, for the week or all time
 - [x] Ranked Sets and Call your shot: a weekly set of 10 practice questions, a rating and tiers, no XP
 - [x] The daily bug (5 XP once) with a discussion thread that opens after the try
 - [x] The friend speed board for the Daily One-Shot, and 36 bug hunt items
 - [x] The run (3 of 4 steps a day, no XP of its own) and the weekly quests Run, Echoes and One-Shot
-- [ ] Screens for all of this (layer 3)
+- [x] Screens for all of this (layer 3), recorded in the Screens part of chapter 21
 - [ ] Share cards, deferred to a follow-up: they wait for the public profile of Section 12
 - [ ] Wrapped, deferred to a follow-up: it waits for real data
+- [ ] Reminders: they wait for Section 9's notification function
 
 ---
 
@@ -410,8 +411,8 @@ Track major technical decisions here so we remember why.
 | 2026-08-22 | The server owns XP, streak, level and rank; the client only sends intent | The client used to award its own XP from localStorage, so the figures were only as honest as the browser. Local-only state is scoped to an account so it cannot leak between users. |
 | 2026-08-22 | `/api/activity` aggregates per day and joins `Material.minutes` rather than storing minutes on the log row | Keeps history correct for rows written before the aggregate existed, and stays correct if a material's length is later edited. |
 | 2026-12-04 | Share cards and Wrapped are deferred to a follow-up | Share cards need the public profile of Section 12, and Wrapped needs real data to be worth showing. |
-| 2026-12-04 | The Ranked Set is per learner | One set per learner per IST week, with a personal rating. Friends see only each other's tier, so nobody is ranked against a pool they did not choose. |
-| 2026-12-04 | Friendship is the consent for the friends board | A friend is already a person the learner chose to share with, so the friends board needs no extra switch. The college and all boards need the opt-in switch. |
+| 2026-12-04 | The Ranked Set is per learner | One set per learner per IST week with a personal rating, and friends see only each other's tier. |
+| 2026-12-04 | Friendship is the consent for the friends board | A friend is a person the learner chose to share with, so the friends board needs no extra switch, while the college and all boards do. |
 | 2026-12-04 | The all-learner board stays, opt-in only | Only learners who turned the switch on appear, and only the top 25 with a value above zero are listed. |
 
 ---
