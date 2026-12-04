@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/prisma';
 import { conflict, forbidden, notFound } from '@/lib/api/errors';
+import { notifySafe } from '@/lib/notifications/safe';
 import { lockCollege } from '@/lib/colleges/membership';
 import { collegeAdminAccess, isPlatformAdmin } from '@/lib/colleges/membership-admin';
 
@@ -70,6 +71,14 @@ export async function decideApplication(actorId: string, id: string, decision: '
       // Never demote a platform admin.
       await tx.user.updateMany({ where: { id: app.userId, role: { not: 'ADMIN' } }, data: { role: 'TEACHER' } });
     }
+  });
+  const ok = decision === 'APPROVED';
+  await notifySafe(app.userId, {
+    kind: 'SYSTEM',
+    title: ok ? 'You are now a teacher on North' : 'Your teacher application was not approved',
+    body: ok ? 'Your application was approved. You can answer doubts and post research help.' : 'Your application to teach was not approved.',
+    link: '/huddle/college',
+    key: `teacher:decided:${id}`,
   });
 }
 

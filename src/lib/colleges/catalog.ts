@@ -1,3 +1,4 @@
+import { notifySafe } from '@/lib/notifications/safe';
 import type { CollegeStatus, Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
@@ -98,8 +99,8 @@ export function createCollege(adminId: string, input: CollegeInput) {
   );
 }
 
-export function decideCollege(adminId: string, collegeId: string, status: 'APPROVED' | 'REJECTED') {
-  return prisma.$transaction(async (tx) => {
+export async function decideCollege(adminId: string, collegeId: string, status: 'APPROVED' | 'REJECTED') {
+  const { requestedById, ...college } = await prisma.$transaction(async (tx) => {
     // Only PENDING moves; the conditional update makes two racing decisions safe.
     const res = await tx.college.updateMany({
       where: { id: collegeId, status: 'PENDING' },
@@ -112,9 +113,20 @@ export function decideCollege(adminId: string, collegeId: string, status: 'APPRO
     if (status === 'REJECTED') await tx.collegeDomain.deleteMany({ where: { collegeId } });
     return tx.college.findUniqueOrThrow({
       where: { id: collegeId },
-      select: { id: true, slug: true, name: true, status: true, domains: { select: { domain: true } } },
+      select: { id: true, slug: true, name: true, status: true, requestedById: true, domains: { select: { domain: true } } },
     });
   });
+  if (requestedById) {
+    const ok = status === 'APPROVED';
+    await notifySafe(requestedById, {
+      kind: 'SYSTEM',
+      title: ok ? `${college.name} is on North` : `${college.name} was not approved`,
+      body: ok ? 'Your college request was approved. You can now join it with your college email.' : 'Your college request was not approved.',
+      link: '/huddle/college',
+      key: `college:decided:${collegeId}`,
+    });
+  }
+  return college;
 }
 
 export function addDomain(collegeId: string, input: string) {
