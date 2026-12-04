@@ -83,8 +83,8 @@ export function RunPanel() {
                   <Link
                     href={step.href}
                     className={cn(
-                      'flex min-h-11 items-center gap-3 rounded-[14px] px-3 py-2 text-[13.5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--active)]',
-                      next ? 'bg-[var(--panel-2)] font-bold text-[var(--ink)]' : 'font-semibold text-[var(--ink-2)]'
+                      'flex min-h-11 items-center gap-3 rounded-[16px] px-3.5 py-2 text-[13.5px] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--active)]',
+                      next ? 'bg-[var(--panel-2)] font-bold text-[var(--ink)] shadow-[inset_0_0_0_1px_var(--line)]' : 'font-semibold text-[var(--ink-2)]'
                     )}
                   >
                     <Icon size={16} aria-hidden className="shrink-0" />

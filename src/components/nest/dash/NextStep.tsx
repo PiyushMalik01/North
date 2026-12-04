@@ -1,21 +1,18 @@
 'use client';
 
 import Link from 'next/link';
-import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowRight, Clock3 } from 'lucide-react';
 import type { NextStep as Step, Snapshot } from '@/lib/dashboard/metrics';
 import { cn } from '@/lib/utils';
 import { useRecommendations } from '@/lib/recommend/useRecommendations';
-import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
 
 /**
- * "Your next move" - the one card that answers the question a student actually
+ * "Your next move" - the cream card set into the Your North frame. It answers the question a student actually
  * arrives with. It replaced a decorative sentence ("about 40 minutes from your
  * next unlock") that was true of nobody; the target, the reason and the time
  * cost are all computed from where this learner actually is.
  */
 export function NextStep({ snap }: { snap: Snapshot }) {
-  const reduce = useReducedMotion();
   const { data, loaded } = useRecommendations();
   const top = data?.recommendations[0];
   // The server's pick wins; the browser's guess is only the fallback.
@@ -27,69 +24,60 @@ export function NextStep({ snap }: { snap: Snapshot }) {
         cta: top.state === 'in-progress' ? 'Continue' : 'Open the skill',
       }
     : snap.nextStep;
+  const node = snap.nodes.available.find((n) => step.href === `/skills/${n.slug}`);
 
   return (
-    <motion.div
-      initial={reduce ? false : { y: 14, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.45, delay: 0.05, ease: [0.21, 0.6, 0.35, 1] }}
-      className="relative mt-5 overflow-hidden rounded-[24px] p-5"
-      style={{ background: PASTEL.gold.fill, color: INK }}
-    >
-      {/* the north star, the one mark this card gets */}
-      <svg
-        className="pointer-events-none absolute -right-6 -top-8 rotate-[12deg]"
-        width="150"
-        height="150"
-        viewBox="0 0 100 100"
-        fill={PASTEL.gold.deco}
-        aria-hidden
-      >
-        <path d="M50 0 L58 42 L100 50 L58 58 L50 100 L42 58 L0 50 L42 42 Z" />
-      </svg>
-
+    <div className="relative flex flex-wrap items-end justify-between gap-x-6 gap-y-4 rounded-[20px] border border-[var(--line)] bg-[var(--canvas)] px-5 py-4 shadow-[0_14px_30px_-18px_rgba(27,25,23,0.35)] sm:px-6 sm:py-[18px]">
       {/* Hidden, not removed, until the server answers: the card keeps its size and never shows one step then another. */}
-      <div
-        className={cn(
-          'relative flex flex-wrap items-end justify-between gap-x-6 gap-y-4',
-          !loaded && 'invisible'
+      <div className={cn('min-w-0 max-w-[46ch]', !loaded && 'invisible')}>
+        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--ink-3)]">
+          Your next move
+        </p>
+        <p className="mt-1.5 text-[20px] font-extrabold leading-[1.2] tracking-[-0.01em] text-[var(--ink)]">
+          {step.title}
+        </p>
+        <p className="mt-1 text-[13px] leading-[1.5] text-[var(--ink-2)]">{step.why}</p>
+        {node && node.lessonsTotal > 0 && (
+          <p className="mt-1 text-[12px] font-bold tabular-nums text-[var(--ink)]">
+            Lesson {Math.min(node.lessonsDone + 1, node.lessonsTotal)} of {node.lessonsTotal}
+          </p>
         )}
-      >
-        <div className="min-w-0 max-w-[46ch]">
-          <p
-            className="text-[10px] font-bold uppercase tracking-[0.14em]"
-            style={{ color: inkAlpha(0.55) }}
-          >
-            Your next move
-          </p>
-          <p className="mt-2 text-[21px] font-extrabold leading-[1.2] tracking-[-0.01em]">
-            {step.title}
-          </p>
-          <p className="mt-1.5 text-[13px] leading-[1.5]" style={{ color: inkAlpha(0.66) }}>
-            {step.why}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {step.minutes ? (
-            <span
-              className="flex items-center gap-1.5 text-[12px] font-semibold"
-              style={{ color: inkAlpha(0.6) }}
-            >
-              <Clock3 size={13} strokeWidth={2.2} />
-              about {step.minutes} min
-            </span>
-          ) : null}
-          <Link
-            href={step.href}
-            className="flex items-center gap-2 rounded-full px-5 py-3 text-[13.5px] font-bold transition-transform hover:scale-[1.03]"
-            style={{ background: INK, color: '#FFFFFF' }}
-          >
-            {step.cta}
-            <ArrowRight size={15} strokeWidth={2.4} />
-          </Link>
-        </div>
       </div>
-    </motion.div>
+
+      <div className={cn('flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-start', !loaded && 'invisible')}>
+        {step.minutes ? (
+          <span className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ink-2)]">
+            <Clock3 size={13} strokeWidth={2.2} />
+            about {step.minutes} min
+          </span>
+        ) : null}
+        <Link
+          href={step.href}
+          className="flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--ink)] px-5 text-[13.5px] font-bold text-[var(--canvas)] transition-transform hover:scale-[1.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--c-yellow-d)]"
+        >
+          {step.cta}
+          <ArrowRight size={15} strokeWidth={2.4} />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/** The same card before the learner's progress is here (or when it is not coming), so the frame never jumps. */
+export function NextStepPlaceholder({ failed }: { failed: boolean }) {
+  return (
+    <div className="flex min-h-[104px] flex-col justify-center rounded-[20px] border border-[var(--line)] bg-[var(--canvas)] px-5 py-4 shadow-[0_14px_30px_-18px_rgba(27,25,23,0.35)] sm:px-6">
+      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--ink-3)]">Your next move</p>
+      {failed ? (
+        <p className="mt-1.5 text-[13px] leading-[1.5] text-[var(--ink-2)]">
+          Your picture fills in once your progress loads.
+        </p>
+      ) : (
+        <div className="mt-2.5 space-y-2" aria-hidden>
+          <div className="h-4 w-2/3 animate-pulse rounded-full bg-[var(--panel-2)]" />
+          <div className="h-3 w-1/2 animate-pulse rounded-full bg-[var(--panel-2)]" />
+        </div>
+      )}
+    </div>
   );
 }
