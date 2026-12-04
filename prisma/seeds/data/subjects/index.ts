@@ -1,6 +1,6 @@
 import type { SubjectData } from './types';
 import { subject as dsa } from './dsa';
-import { subject as os } from './os';
+import { subject as cn } from './cn';
 
 /** Every subject tree the seed writes. Add a subject here; the data test and the seeder pick it up. */
-export const subjects: SubjectData[] = [dsa, os];
+export const subjects: SubjectData[] = [dsa, cn];
