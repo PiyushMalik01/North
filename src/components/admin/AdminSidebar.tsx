@@ -86,3 +86,35 @@ export function AdminSidebar() {
     </aside>
   );
 }
+
+/** The same links as a scrolling row for phones, where the sidebar is hidden. */
+export function AdminMobileNav() {
+  const pathname = usePathname();
+
+  return (
+    <nav
+      aria-label="Admin sections"
+      className="sticky top-0 z-10 flex gap-1 overflow-x-auto border-b border-border bg-card px-3 py-2 md:hidden"
+    >
+      {[...NAV, { href: '/dashboard', label: 'back to app', icon: ArrowLeft, exact: true }].map(
+        ({ href, label, icon: Icon, exact }) => {
+          const active = exact ? pathname === href : pathname.startsWith(href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
+                active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
+            >
+              <Icon className="size-3.5" />
+              {label}
+            </Link>
+          );
+        },
+      )}
+    </nav>
+  );
+}
