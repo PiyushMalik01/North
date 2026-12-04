@@ -122,7 +122,8 @@ describe('/api/subjects', () => {
     const user = await createUser();
     signInAs(user);
     const [a, b, c] = [await subject(), await subject(), await subject()];
-    await Promise.all([put([a.slug, b.slug]), put([c.slug])]);
+    const done = await Promise.all([put([a.slug, b.slug]), put([c.slug])]);
+    expect(done.map((r) => r.status)).toEqual([200, 200]);
     const got = await followedSlugs(user.id);
     expect([[a.slug, b.slug].sort(), [c.slug]]).toContainEqual(got);
   });

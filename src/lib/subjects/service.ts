@@ -26,6 +26,7 @@ export async function listSubjects(userId: string): Promise<SubjectSummary[]> {
     prisma.skillTree.findMany({
       where: await readableTreesOf(userId, 'SUBJECT'),
       orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      // shortcut: the cap applies before the followed-first sort, so a followed subject past it is not listed; page this when a learner can read more than MAX_SUBJECTS.
       take: MAX_SUBJECTS,
       select: { id: true, slug: true, name: true, description: true, category: true, ownerType: true },
     }),
