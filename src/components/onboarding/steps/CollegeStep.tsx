@@ -36,7 +36,7 @@ export function CollegeStep({ onNext }: CollegeStepProps) {
           where are you studying?
         </h1>
 
-        {/* College — free text */}
+        {/* College - free text */}
         <input
           type="text"
           value={data.college}

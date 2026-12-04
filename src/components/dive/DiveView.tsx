@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils';
 import { diveExercises, type DiveExercise } from '@/data/platform/dive';
 
 /**
- * dive — the editor.
+ * dive - the editor.
  *
  * The exercise list, the brief, the editor and the console each sat in their own
  * floating glass card, which made a single task read as four unrelated widgets.
@@ -61,7 +61,7 @@ export default function DiveView() {
       <PageHeader
         zone="dive"
         title="Write and run code"
-        lead="A real editor with a real console, in the browser. Nothing here is graded — it is for trying things until they work."
+        lead="A real editor with a real console, in the browser. Nothing here is graded - it is for trying things until they work."
         actions={
           <button
             type="button"

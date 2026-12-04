@@ -98,7 +98,7 @@ export function TaskPanel({ skillName, skillSlug, exercise, challenges }: TaskPa
         )}
       </div>
 
-      {/* Nor — placeholder */}
+      {/* Nor - placeholder */}
       <button
         type="button"
         disabled

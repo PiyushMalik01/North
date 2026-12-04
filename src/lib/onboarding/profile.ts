@@ -2,7 +2,7 @@ import type { OnboardingData, OnboardingProfile } from '@/types';
 import { LOVE_CARDS, DOMAIN_LABELS } from '@/data/onboardingData';
 
 /**
- * Turn raw onboarding answers into an inferred profile. Pure + deterministic —
+ * Turn raw onboarding answers into an inferred profile. Pure + deterministic -
  * this is the "hidden logic" behind the choices, and the source of Nor's
  * read-back (so Nor can never hallucinate about the user).
  */
@@ -51,7 +51,7 @@ export function interestLabels(profile: OnboardingProfile): string[] {
 }
 
 /**
- * Nor's opening read-back — a few short lines built from the profile.
+ * Nor's opening read-back - a few short lines built from the profile.
  * Always accurate because it is generated from the inferred data, not an LLM.
  */
 export function buildReadback(profile: OnboardingProfile, name: string): string[] {
@@ -61,15 +61,15 @@ export function buildReadback(profile: OnboardingProfile, name: string): string[
   lines.push(`alright ${who}, i've been paying attention.`);
 
   if (profile.buildStyle === 'ship') {
-    lines.push("you're a builder — you'd rather ship the thing than read about it. fast hands, you learn by breaking stuff.");
+    lines.push("you're a builder - you'd rather ship the thing than read about it. fast hands, you learn by breaking stuff.");
   } else if (profile.buildStyle === 'deep') {
-    lines.push("you're a craftsman — you go deep and get it right before you move on. quality over speed.");
+    lines.push("you're a craftsman - you go deep and get it right before you move on. quality over speed.");
   }
 
   const labels = interestLabels(profile);
   const goalBit =
     profile.goalLean === 'career'
-      ? 'and that future text? you want the offer — the internship’s the target.'
+      ? 'and that future text? you want the offer - the internship’s the target.'
       : profile.goalLean === 'maker'
         ? "and you're not chasing a title; you want to build things people actually use."
         : '';
