@@ -60,7 +60,7 @@ test('a teacher creates a subject with a unit and a topic, publishes it, and it 
   await form.getByLabel('Description', { exact: true }).fill('The formal definition of a limit.');
   await form.getByLabel('Unit', { exact: true }).selectOption({ label: 'Unit 1: Limits' });
   await form.getByRole('button', { name: 'Add topic', exact: true }).click();
-  await expect(page.getByText('Epsilon and delta')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit Epsilon and delta', exact: true })).toBeVisible();
 
   await page.getByRole('switch', { name: 'Not published' }).click();
   await expect(page.getByRole('switch', { name: 'Published', exact: true })).toBeChecked();
@@ -68,7 +68,7 @@ test('a teacher creates a subject with a unit and a topic, publishes it, and it 
 
   await page.reload();
   await expect(page.getByRole('switch', { name: 'Published', exact: true })).toBeChecked();
-  await expect(page.getByText('Epsilon and delta')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit Epsilon and delta', exact: true })).toBeVisible();
   await expect(page.getByLabel('Unit name', { exact: true })).toHaveValue('Unit 1: Limits');
   expect(errors).toEqual([]);
 });
@@ -81,7 +81,7 @@ test('a learner who is not staff sees the college staff state', async ({ page })
   await seedMember(learners[0], await seedCollege(t), 'STUDENT');
   await signIn(page, learners[0].email);
   await page.goto('/huddle/college/content');
-  await expect(page.getByRole('heading', { name: 'This page is for college staff' })).toBeVisible();
+  await expect(page.getByText('This page is for college staff', { exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'New subject' })).toHaveCount(0);
   await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);

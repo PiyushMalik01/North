@@ -75,7 +75,7 @@ describe('limits and shapes', () => {
     expect(slugRemaining('tc', 'a'.repeat(62), 64)).toBe(-1);
   });
   it('builds operation bodies', () => {
-    const f = { name: 'T', description: 'D', whyNow: null, branchId: null, difficulty: 'beginner', estimatedHours: 1, topics: [] } as const;
+    const f = { name: 'T', description: 'D', whyNow: null, branchId: null, difficulty: 'beginner' as const, estimatedHours: 1, topics: [] as string[] };
     expect(topicCreateOp('t1', f, 'ab12')).toEqual({ op: 'node.create', data: { treeId: 't1', slug: 't-ab12', ...f } });
     expect(topicUpdateOp('n1', f)).toEqual({ op: 'node.update', id: 'n1', data: f });
     expect(prerequisitesOp('n1', ['a', 'b'])).toEqual({ op: 'node.setPrerequisites', id: 'n1', prerequisiteIds: ['a', 'b'] });

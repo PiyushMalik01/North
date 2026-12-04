@@ -14,7 +14,7 @@ import { listSubjects } from '@/lib/subjects/service';
 import { listPapers } from '@/lib/papers/read';
 
 type Slugs = { slug: string; id?: string };
-const call = (h: (r: Request, c: { params: Promise<Slugs> }) => Promise<Response>, s: Slugs, method: string, body?: unknown) =>
+const call = async <P extends Slugs>(h: (r: Request, c: { params: Promise<P> }) => Response | Promise<Response>, s: P, method: string, body?: unknown) =>
   h(
     new Request('http://localhost/x', {
       method,
