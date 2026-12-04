@@ -96,7 +96,7 @@ export const topic: SubjectTopic = {
     {
       key: 'cn:data-link-layer:q10',
       kind: 'RAPID_FIRE',
-      prompt: 'Which of these cannot detect every 2-bit error?',
+      prompt: 'Which of these cannot detect every 2-bit error in a 1500-byte frame?',
       options: ['CRC-32 with its standard generator', 'A single even-parity bit', 'Two-dimensional parity', 'A Hamming code of distance 3'],
       answer: 1,
       explanation: 'One parity bit stays unchanged when two bits flip, while the other schemes detect all 2-bit errors.',

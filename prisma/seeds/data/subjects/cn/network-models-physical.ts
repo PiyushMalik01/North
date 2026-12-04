@@ -70,7 +70,7 @@ export const topic: SubjectTopic = {
       key: 'cn:network-models-physical:q06',
       kind: 'QUIZ',
       prompt: 'Which pairing of a device and the highest OSI layer it works at is correct?',
-      options: ['Hub and physical layer', 'Switch and network layer', 'Bridge and physical layer', 'Router and data link layer'],
+      options: ['Hub and physical layer', 'Ethernet switch and network layer', 'Bridge and physical layer', 'Router and data link layer'],
       answer: 0,
       explanation: 'A hub only repeats bits, so it stays at the physical layer; a switch and a bridge reach layer 2 and a router reaches layer 3.',
     },
