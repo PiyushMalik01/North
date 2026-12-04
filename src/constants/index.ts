@@ -63,6 +63,7 @@ export const ROUTES = {
   CHART_SPRINT_MISSES: '/chart/mock/sprint',
   ADMIN_PAPERS: '/admin/papers',
   ADMIN_PAPER_DRAFTS: '/admin/papers/drafts',
+  HUDDLE_COLLEGE_CONTENT: '/huddle/college/content',
 } as const;
 
 export type Route = (typeof ROUTES)[keyof typeof ROUTES];
