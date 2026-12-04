@@ -70,7 +70,12 @@ export function useMembership() {
 export function useCreateCommunity() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (vars: { name: string; description: string; forCollege: boolean }) =>
+    mutationFn: (vars: {
+      name: string;
+      description: string;
+      forCollege: boolean;
+      visibility: 'OPEN' | 'PRIVATE' | 'COLLEGE';
+    }) =>
       apiPost<CommunityDTO>('/api/huddle/communities', vars),
     onSuccess: () => qc.invalidateQueries({ queryKey: qk.communities }),
   });
@@ -103,7 +108,7 @@ export function useThreads() {
   });
 }
 
-export function useMessages(threadId: string) {
+export function useMessages(threadId: string, live = false) {
   return useInfiniteQuery({
     queryKey: qk.messages(threadId),
     queryFn: ({ pageParam }) =>
@@ -112,10 +117,9 @@ export function useMessages(threadId: string) {
       ),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
-    // The open conversation used to never refetch, so an incoming message only
-    // appeared if you navigated away and back. Poll while the tab is visible;
-    // swap for SSE/WS when there is a socket to hang it on.
-    refetchInterval: 6000,
+    // While the live stream is connected (useThreadStream) it triggers refetches;
+    // a slow poll stays as a safety net. Without it, poll every 6 seconds.
+    refetchInterval: live ? 30_000 : 6000,
     refetchIntervalInBackground: false,
   });
 }

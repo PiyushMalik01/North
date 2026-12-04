@@ -1,15 +1,18 @@
 'use client';
 
 import { useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { ChevronDown } from 'lucide-react';
 import { Page } from '@/components/app/ui/Page';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { ZoneTabs } from '@/components/app/ZoneSubnav';
 import { useCommunities } from '@/lib/huddle/hooks';
+import { useCommunity } from '@/lib/huddle/communityHooks';
 import { cn } from '@/lib/utils';
 import { CommunityRail } from './CommunityRail';
 import { NewPost } from './NewPost';
 import { Feed } from './Feed';
+import { CommunityHeader } from './CommunityHeader';
 
 /**
  * huddle - rooms.
@@ -19,10 +22,16 @@ import { Feed } from './Feed';
  * dead band under every feed.
  */
 export function RoomsView() {
-  const [community, setCommunity] = useState<string | undefined>(undefined);
+  // An invite link is /huddle?community=<slug>&code=<code>: open that community with the code filled in.
+  const params = useSearchParams();
+  const [community, setCommunity] = useState<string | undefined>(() => params.get('community') ?? undefined);
+  const inviteCode = params.get('code') ?? undefined;
   // Below md the rail is folded away so the feed is the first thing on screen.
   const [railOpen, setRailOpen] = useState(false);
   const { data: communities } = useCommunities();
+  const detail = useCommunity(community);
+  // A members-only community the caller has not joined shows only its header.
+  const locked = !!community && (detail.isError || detail.data?.canRead === false);
   const selected = community ? (communities?.find((c) => c.slug === community)?.name ?? community) : 'All';
 
   return (
@@ -30,7 +39,7 @@ export function RoomsView() {
       <PageHeader
         zone="huddle"
         title="Rooms"
-        lead="Ask, answer, and post what you are building. Rooms are public to everyone on North; chat is private."
+        lead="Ask, answer, and post what you are building. Most rooms are open to everyone on North; private and college rooms are for their members. Chat is private."
       />
       <ZoneTabs />
 
@@ -61,10 +70,19 @@ export function RoomsView() {
           </div>
         </aside>
         <div className="min-w-0">
-          <NewPost active={community} />
-          <div className="mt-4">
-            <Feed community={community} />
-          </div>
+          {community && (
+            <div className="mb-4">
+              <CommunityHeader key={community} slug={community} inviteCode={inviteCode} onGone={() => setCommunity(undefined)} />
+            </div>
+          )}
+          {!locked && (
+            <>
+              <NewPost active={community} />
+              <div className="mt-4">
+                <Feed community={community} />
+              </div>
+            </>
+          )}
         </div>
       </div>
     </Page>

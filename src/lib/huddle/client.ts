@@ -51,6 +51,7 @@ export function apiPost<T>(url: string, body: unknown): Promise<T> {
 export const qk = {
   me: ['huddle', 'me'] as QueryKey,
   communities: ['huddle', 'communities'] as QueryKey,
+  community: (slug: string) => ['huddle', 'community', slug] as QueryKey,
   feed: (community?: string) => ['huddle', 'feed', community ?? 'all'] as QueryKey,
   post: (id: string) => ['huddle', 'post', id] as QueryKey,
   threads: ['huddle', 'threads'] as QueryKey,

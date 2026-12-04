@@ -372,10 +372,13 @@ Older placeholder quest rows without a rule stay in existing databases and the A
 
 ### Community
 
-Posting and commenting need membership of the community; reading, voting, awarding and reporting do not.
+Posting and commenting need membership of the community; in an open community, reading, voting, awarding and reporting do not.
+A private or college community is readable only by its members (see "Who can see a community" below).
 Scores are cached counters kept in step inside a transaction.
 Removed content is soft-deleted and filtered from feeds.
-Chat is polling (threads every 8 seconds, the open conversation every 6, `src/lib/huddle/hooks.ts`).
+The open conversation is live: `threads/[id]/stream` is a server-sent events stream that checks the database every 1.5 seconds for 25 seconds and then ends, and the browser reconnects from the last message it saw (`Last-Event-ID`).
+It is server-side polling, not a push channel, so it needs no extra service; a new message reaches the other person in about 1.5 seconds.
+While the stream is up the conversation refetches every 30 seconds as a backstop, and every 6 without it; the thread list polls every 8 (`src/lib/huddle/hooks.ts`, `src/lib/huddle/useThreadStream.ts`).
 A group chat is a hub: it has an owner, a member list and an optional shared progress board.
 
 ### Community rules
@@ -388,9 +391,21 @@ The numbers live in constants or schemas and are the source of truth; this part 
   A name that matches an existing one ignoring case and spacing is refused with 409.
   The limit is 3 creations a day per learner (a 24-hour window), counted only once the request is valid and the name is free.
   The creator owns the community and is its first member.
-  "For my college" copies the profile's college onto the community as a label and is refused with 400 when the profile has none.
+  "Label it with my college" (open communities only) copies the profile's college onto the community as a label and is refused with 400 when the profile has none.
   The label gates nothing: any learner can still see, join and post.
-  Ownership gives no extra powers yet.
+- **Who can see a community** (`Community.visibility`, `src/lib/huddle/access.ts`): `OPEN` (the default), `PRIVATE` or `COLLEGE`.
+  An open community is listed, read and joined by anyone.
+  A private community is read only by its members and is listed only to them; anyone else joins with its invite code, compared in constant time, and a wrong or missing code gets the same neutral 403.
+  The code is 16 URL-safe characters, exists only while the community is private (a CHECK says so), and the owner shares it as a link `/huddle?community=<slug>&code=<code>`, which opens the community with the code filled in.
+  A college community is tied to a `College` row; it is listed to, read by and joined by verified (`ACTIVE`) members of that college only, and only a verified member can create one (400 "Verify your college membership first").
+  Every post, comment, vote, award and report route checks readability with the same `readableCommunity` / `readablePost` filter, so a non-member gets 404, never the content.
+- **Editing and archiving** (`communities/[slug]/route.ts`): the owner or an admin edits the name, the description and the visibility, and can replace the invite code so the old link stops working.
+  A rename keeps the slug, and a new name that matches another community is refused with 409.
+  Making a community private or college-only keeps its current members; everyone else stops seeing it.
+  Deleting archives: `archivedAt` is set, the community leaves every list and feed and takes no new posts or comments, and nothing is erased.
+  Only an admin can restore an archived community.
+  Every edit, archive and restore is written to the activity log.
+  Admins can manage any community but read a private one only after joining it.
 - **Joining and leaving** (`communities/[slug]/membership/route.ts`): any signed-in learner, no approval, 30 joins a minute.
   Leaving keeps the posts and comments already written.
 - **Search and order** (`src/lib/huddle/communities.ts`): the term is at most 50 characters and matches the name or the description, ignoring case, with `%` and `_` taken literally.
@@ -419,8 +434,13 @@ The numbers live in constants or schemas and are the source of truth; this part 
   The call is also limited to 20 a minute.
 - **Votes and social points** (`vote/route.ts`): a vote changes the author's `socialPoints` by the change in that voter's vote (up +1, down -1, a switch from up to down -2, clearing takes it back), in the same transaction as the score.
   A vote on your own content moves no points.
-  There is no cap on points from votes.
+  Votes pay at most `VOTE_GAIN_PER_DAY` = 50 points and take at most `VOTE_LOSS_PER_DAY` = 25 from one author per IST day (`src/lib/huddle/votePoints.ts`, table `SocialPointDay`, its row locked for the update).
+  Each vote row stores the points it actually moved (`PostVote.points`, `CommentVote.points`), so taking a vote back returns exactly what it gave, and a vote past the cap moves the score but no points.
+  Taking a vote back does not refund the day's allowance, so voting, clearing and voting again cannot farm points.
 - **Reports** (`report/route.ts`): reasons `SPAM`, `HARASSMENT`, `HATE`, `SELF_PROMO`, `OFF_TOPIC`, `OTHER`, a note up to 500 characters, never on your own content, one report per person per target, 20 a minute.
+  A report targets exactly one post, comment or chat message (a CHECK says so).
+  A chat message can be reported only by someone in that conversation; the report shows that one message to the admins and nothing else from the thread.
+  When an admin removes a message, its text is kept for audit but every reader sees "Removed by a moderator" in its place, and the thread preview says "Message removed".
 - **Upheld-report penalty** (`src/app/api/admin/moderation/route.ts`): when an admin removes reported content, its author loses `REPORT_UPHELD` = 10 social points, once.
   Restoring it gives them back.
   Approving a report moves no points.
@@ -680,15 +700,15 @@ Items 13 to 17, 19, 25 to 27, 30 and 31 were not re-checked on 2026-12-03.
 50. Placement limits use a rate-limit window, not a stored attempt, so there is no per-attempt history of placement checks.
 51. Other learners' avatars are not shown in the community; the avatar appears only in settings and the app rail.
 52. The quiz bank has 6 questions per skill and a placement check draws 5 of them, so a second check at the same skill repeats nearly everything.
-53. A community cannot be edited or deleted, and its owner has no extra powers.
-54. Communities cannot be private or limited to a college; the college is a label only.
-55. Chat messages cannot be reported, and the automatic first pass reads only posts and comments.
-56. Chat has no real-time push: the app polls (threads every 8 seconds, the open conversation every 6).
-57. Social points from votes have no cap, and an award cannot be taken back.
+53. Fixed: the owner or an admin edits and archives a community (see Community rules).
+54. Fixed: a community can be private (invite code) or limited to verified members of a college.
+55. Chat messages can now be reported and removed by an admin; the automatic first pass still reads only posts and comments.
+56. The open conversation is live through a server-sent events stream that polls the database every 1.5 seconds; there is no push service, and the thread list still polls every 8 seconds.
+57. Social points from votes are capped per author per IST day; an award still cannot be taken back.
 58. Lists are cut, not paged: communities at 50, people search at 10, the chat list at 100 (the last filters blocked pairs after the cut, so a page can come back short).
 59. The play mechanics that build on hubs (challenges, streak rules and rewards for a team) are not built; a hub today is a group chat with a progress board.
     The solo play layer is built (section 19), so what is missing is the team side, the wave 2 card kinds, and authored items for any skill but `js-modern` and any language but JavaScript.
-60. The report route (`src/app/api/huddle/report/route.ts`) has no database test.
+60. The report route (`src/app/api/huddle/report/route.ts`) is tested only for chat messages (`community-gaps.db.test.ts`); the post and comment branches have no database test.
 61. The limits of the play layer are listed at the end of section 19.
 
 ---
