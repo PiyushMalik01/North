@@ -15,6 +15,7 @@ import { AttributesPanel } from './AttributesPanel';
 import { AuraPanel } from './AuraPanel';
 import { HaloHero } from './HaloHero';
 import { HaloRail } from './HaloRail';
+import { ProofPanel } from './ProofPanel';
 
 /**
  * halo - your record.
@@ -59,6 +60,10 @@ export function HaloView() {
 
       <div className="mt-3.5">
         <GleamGrid states={gleamStates} ready={snap.status === 'ready' && activityStatus === 'ready'} />
+      </div>
+
+      <div className="mt-3.5">
+        <ProofPanel />
       </div>
 
       <div className="mt-3.5">
