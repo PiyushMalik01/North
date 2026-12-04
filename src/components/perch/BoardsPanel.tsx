@@ -43,7 +43,7 @@ function Row({ row, unitLabel }: { row: BoardRow; unitLabel: string }) {
       aria-current={row.you ? 'true' : undefined}
     >
       <span className="w-7 shrink-0 text-right text-[13px] font-bold tabular-nums text-[var(--ink-2)]">{row.rank}</span>
-      <Who person={row} size={32} note={row.you ? 'You' : undefined} />
+      <Who person={row} size={32} note={row.you ? 'You' : undefined} className="min-w-0" />
       {row.streak > 0 && (
         <span className="flex shrink-0 items-center gap-0.5 text-[12px] font-semibold text-[var(--ink-2)]">
           <Flame size={13} aria-hidden />

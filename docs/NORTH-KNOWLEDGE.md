@@ -1898,7 +1898,7 @@ The legacy bridge tokens (`--accent`, `--primary`, `--ring`) now follow `--activ
 **Pastel blocks.**
 The `PASTEL` fills and washes keep their hues and dark ink in both themes.
 Text that sits on a pastel block and reads `var(--ink)` gets the `on-pastel` class, which resets the ink tokens (and, in dark, the active token) inside it.
-It is applied in the halo gleams, the perch row for you, the skill map's open nodes, the chart timetable cells and the dive error output.
+It is applied in the halo gleams, the skill map's open nodes, the chart timetable cells and the dive error output.
 Any new screen that puts themed text on a pastel block needs the same class.
 
 The public pages and the Monaco editors keep their own dark and light switch, saved on the device; it sits under the app theme in the same panel.

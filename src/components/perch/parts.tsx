@@ -13,9 +13,20 @@ export const BTN =
 export const BTN_SOLID = cn(BTN, 'bg-[var(--active)] text-[var(--active-fg)]');
 export const BTN_QUIET = cn(BTN, 'border border-[var(--line-2)] bg-[var(--panel)] text-[var(--ink)]');
 
-export function Who({ person, size = 36, note }: { person: Person; size?: number; note?: string }) {
+export function Who({
+  person,
+  size = 36,
+  note,
+  className,
+}: {
+  person: Person;
+  size?: number;
+  note?: string;
+  /** Rows that never wrap pass `min-w-0` so a narrow screen truncates the name. */
+  className?: string;
+}) {
   return (
-    <div className="flex min-w-[9rem] flex-1 items-center gap-3">
+    <div className={cn('flex min-w-[9rem] flex-1 items-center gap-3', className)}>
       <BuiltAvatar value={person.avatar} size={size} label="" />
       <div className="min-w-0">
         <p className="truncate text-[14px] font-semibold text-[var(--ink)]">{person.name}</p>
