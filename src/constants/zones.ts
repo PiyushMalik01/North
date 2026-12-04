@@ -112,7 +112,7 @@ export const ZONES: NavZone[] = [
     group: 'main',
     hint: 'career & market - where the field is heading.',
     subs: [
-      { label: 'open roles', href: '/field' },
+      { label: 'roles', href: '/field' },
       { label: 'companies', href: '/field/firms' },
       { label: 'skill demand', href: '/field/market' },
     ],
@@ -126,6 +126,7 @@ export const ZONES: NavZone[] = [
     subs: [
       { label: 'subjects', href: '/chart' },
       { label: 'timetable', href: '/chart/timetable' },
+      { label: 'life planner', href: '/chart/planner' },
       { label: 'past papers', href: '/chart/pyqs' },
       { label: 'mock exams', href: '/chart/mock' },
     ],
@@ -138,6 +139,10 @@ export const ZONES: NavZone[] = [
     href: '/ping',
     group: 'utility',
     hint: 'messages in - broadcasts, reminders, and your newsletter.',
+    subs: [
+      { label: 'inbox', href: '/ping' },
+      { label: 'newsletter', href: '/ping/newsletter' },
+    ],
   },
   {
     id: 'halo',

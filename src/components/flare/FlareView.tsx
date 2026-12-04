@@ -52,7 +52,7 @@ export function FlareView() {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: [0.21, 0.6, 0.35, 1] }}
-          className="relative mb-6 overflow-hidden rounded-[24px] p-5"
+          className="on-pastel relative mb-6 overflow-hidden rounded-[24px] p-5"
           style={{ background: PASTEL.purple.fill, color: INK }}
         >
           <svg
@@ -159,7 +159,7 @@ function FlareRail({ registeredIds }: { registeredIds: string[] }) {
 
   return (
     <>
-      <div className="rounded-[24px] p-[18px]" style={{ background: PASTEL.salmon.fill, color: INK }}>
+      <div className="on-pastel rounded-[24px] p-[18px]" style={{ background: PASTEL.salmon.fill, color: INK }}>
         <p
           className="text-[10px] font-bold uppercase tracking-[0.12em]"
           style={{ color: inkAlpha(0.55) }}

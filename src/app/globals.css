@@ -489,8 +489,15 @@ html:not([style*="--disable-transitions"]) textarea {
   --line-2:   rgba(27, 25, 23, 0.16);
 
   /* active accent (black lens + CTAs, as in both references) */
-  --active:    #1B1917;
-  --active-fg: #FFFFFF;
+  --active:    var(--pick-ink);
+  --active-fg: var(--pick-ink-fg);
+  /* Section 13: the accents a learner can pick, for this theme. */
+  --pick-ink: #1B1917; --pick-ink-fg: #FFFFFF;
+  --pick-blue: #2F5BB7; --pick-blue-fg: #FFFFFF;
+  --pick-green: #2E6B3F; --pick-green-fg: #FFFFFF;
+  --pick-purple: #5B45B0; --pick-purple-fg: #FFFFFF;
+  --pick-pink: #A8326E; --pick-pink-fg: #FFFFFF;
+  --pick-orange: #A44A12; --pick-orange-fg: #FFFFFF;
 
   /* pop pastels - the exact reference hues */
   --c-yellow: #F6D869;  --c-yellow-d: #E7C84C;
@@ -526,9 +533,9 @@ html:not([style*="--disable-transitions"]) textarea {
   --card-hover:          var(--panel-2);
   --grid-line:           rgba(27, 25, 23, 0.05);
 
-  --accent:              #1B1917;
-  --accent-hover:        #000000;
-  --accent-fg:           #FFFFFF;
+  --accent:              var(--active);
+  --accent-hover:        var(--active);
+  --accent-fg:           var(--active-fg);
   --accent-text:         #B26B00;
   --accent-muted:        rgba(27, 25, 23, 0.06);
 
@@ -553,15 +560,71 @@ html:not([style*="--disable-transitions"]) textarea {
   --card-foreground: var(--ink);
   --popover: var(--panel);
   --popover-foreground: var(--ink);
-  --primary: #1B1917;
-  --primary-foreground: #FFFFFF;
+  --primary: var(--active);
+  --primary-foreground: var(--active-fg);
   --secondary: var(--panel-2);
   --secondary-foreground: var(--ink);
   --muted: var(--panel-2);
   --muted-foreground: var(--ink-2);
   --border: var(--line);
   --input: var(--line-2);
-  --ring: #1B1917;
+  --ring: var(--active);
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+   Section 13: the app world in dark, and the learner's accent.
+   Both key off attributes on <html> (data-app-theme, data-accent), set from
+   the profile by AppAppearance and before paint by the root layout's script,
+   so dialogs rendered in portals follow as well. Tokens only: the pastel
+   blocks keep their hues and their dark ink, which reads on any canvas.
+   Keep the accent names in step with src/lib/theme/accents.ts; the contrast
+   of every pair below is checked by src/lib/theme/contrast.test.ts.
+   ────────────────────────────────────────────────────────────────────────── */
+/* Screen only: a printed resume always uses the light tokens. */
+@media screen {
+  [data-app-theme="dark"] .napp {
+    color-scheme: dark;
+    --canvas:   #121114;
+    --panel:    #1C1B1F;
+    --panel-2:  #27252A;
+    --rail:     #18171B;
+    --ink:      #F3EEE6;
+    --ink-2:    rgba(243, 238, 230, 0.66);
+    --ink-3:    rgba(243, 238, 230, 0.46);
+    --line:     rgba(243, 238, 230, 0.10);
+    --line-2:   rgba(243, 238, 230, 0.18);
+    --pick-ink: #F3EEE6; --pick-ink-fg: #1B1917;
+    --pick-blue: #8DB0F2; --pick-blue-fg: #1B1917;
+    --pick-green: #8FD19E; --pick-green-fg: #1B1917;
+    --pick-purple: #BDB0FF; --pick-purple-fg: #1B1917;
+    --pick-pink: #F3A6CB; --pick-pink-fg: #1B1917;
+    --pick-orange: #F5B27A; --pick-orange-fg: #1B1917;
+    --surface-3:     #322F35;
+    --grid-line:     rgba(243, 238, 230, 0.05);
+    --accent-text:   #F0B85A;
+    --accent-muted:  rgba(243, 238, 230, 0.08);
+    --scene-card-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
+}
+
+[data-accent="blue"] .napp { --active: var(--pick-blue); --active-fg: var(--pick-blue-fg); }
+[data-accent="green"] .napp { --active: var(--pick-green); --active-fg: var(--pick-green-fg); }
+[data-accent="purple"] .napp { --active: var(--pick-purple); --active-fg: var(--pick-purple-fg); }
+[data-accent="pink"] .napp { --active: var(--pick-pink); --active-fg: var(--pick-pink-fg); }
+[data-accent="orange"] .napp { --active: var(--pick-orange); --active-fg: var(--pick-orange-fg); }
+
+/* Text sitting on a fixed pastel block (a PASTEL fill or wash) keeps the dark
+   ink in both themes, so the block reads the same on a dark canvas. */
+.napp .on-pastel {
+  --ink:   #1B1917;
+  --ink-2: rgba(27, 25, 23, 0.62);
+  --ink-3: rgba(27, 25, 23, 0.46);
+  --line:  rgba(27, 25, 23, 0.10);
+}
+/* In dark the accents are light; on a pastel block they would wash out. */
+[data-app-theme="dark"] .napp .on-pastel {
+  --active:    #1B1917;
+  --active-fg: #FFFFFF;
 }
 
 /* rounded floating panel inside the app world */

@@ -1,5 +1,6 @@
 'use client';
 
+import { AppAppearance } from './AppAppearance';
 import { AppIconRail } from './AppIconRail';
 import { AppToaster } from './AppToaster';
 import { AppTopbar } from './AppTopbar';
@@ -29,6 +30,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <NorDock />
       <AppToaster />
+      <AppAppearance />
     </div>
   );
 }

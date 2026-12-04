@@ -41,6 +41,14 @@ export const ROUTES = {
   SPARK_BUG: '/spark/bug',
   SPARK_RELIGHT: '/spark/relight',
   SPARK_RANKED: '/spark/ranked',
+  ADMIN_ANNOUNCEMENTS: '/admin/announcements',
+  CHART_TIMETABLE: '/chart/timetable',
+  CHART_PLANNER: '/chart/planner',
+  ADMIN_MARKET: '/admin/market',
+  RESUME: '/resume',
+  RECRUIT: '/recruit',
+  PING_NEWSLETTER: '/ping/newsletter',
+  ADMIN_NEWSLETTER: '/admin/newsletter',
 } as const;
 
 export type Route = (typeof ROUTES)[keyof typeof ROUTES];

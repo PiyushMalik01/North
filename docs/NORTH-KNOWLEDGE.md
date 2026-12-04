@@ -510,7 +510,10 @@ This is the most important table in the document.
 | Echoes (spaced recall of passed nodes), calm mode, the first win | Real | Echoes come due 1, 3, 7, 21 and 60 days apart; calm mode triples the windows; the first win is one short round in onboarding. |
 | Ghost runs on coding practice | Real, private | The learner's own best earlier sitting, from stored submissions; the times are measured in the browser. |
 | Perch leaderboard | Mock | Shows hardcoded people (`adminUsers`). The real `/api/leaderboard` and the opt-in setting are not connected to it. |
-| Drift feed, flare events, field jobs, chart, ping broadcasts | Static | Flare events are dated June. Chart shows every student the same grades. |
+| Ping inbox (`/ping`) | Real | Stored notifications sent by `notify()`, admin announcements from `/admin/announcements`, and the learner's own activity log. Read state is stored on the server. |
+| Study timetable (`/chart/timetable`), life planner (`/chart/planner`) | Real | Built from the learner's own plan and weekday hours; missed days repair themselves on read. |
+| Field zone (`/field`, `/field/market`, `/field/firms`) | Real | Curated roles, skill demand and companies from the database, edited at `/admin/market`; each role shows the learner's match from passed tests. Figures are labelled estimates with a source and date. |
+| Drift feed, flare events, chart subjects, past papers, mocks | Static | Flare events are dated June. Chart shows every student the same grades. |
 | Dive playground | Real, browser only | Runs code on the page with no timeout; nothing is saved. |
 | Skill exercises (`/skills/[slug]/exercise`) | Practice only | A practice space: editor tabs, paste allowed, and a live preview in a sandboxed frame for HTML, CSS, JavaScript and TypeScript files, rebuilt when the learner presses Run (Ctrl+Enter). Nothing is graded, awarded or sent to the server; a draft is kept in the browser tab. It links to the skill test and, when the skill has one, a graded challenge. |
 | `/codespaces` | Redirect | Sends the old address to the real practice list at `/prove/code`. |
@@ -614,7 +617,7 @@ Items 13 to 17, 19, 25 to 27, 30 and 31 were not re-checked on 2026-12-03.
 14. The Google button always shows even when Google sign-in is not configured; the GitHub and "Forgot?" buttons do nothing.
 15. The landing navbar always shows "Log in / Sign up", even when signed in.
 16. `/intro` (the story) is not linked from anywhere.
-17. Flare, drift, ping and chart present stale or generic static content as live.
+17. Flare, drift and chart present stale or generic static content as live (ping is real since Section 9).
 
 ### Bugs
 
@@ -727,7 +730,7 @@ The play layer's first wave (short practice cards, spaced recall and a daily puz
 The core promise, "prove a skill and it counts", is delivered for quiz, rapid-fire and written answers, and for code on the one skill that has a challenge, wherever a runner is configured.
 Production has no runner yet.
 Courses and standalone coding challenges still do not update skill nodes.
-Several zones are still static showcases (drift, flare, field, chart, ping broadcasts, perch).
+Several zones are still static showcases (drift, flare, chart subjects, perch).
 Teacher, college and recruiter features (Milestones 9 and 10) have not started beyond roles in the schema.
 
 Suggested order of work:
@@ -1691,3 +1694,211 @@ Each spec is listed with what its tests cover.
 - The browser spec makes the real relight call, but it gets a card only when run on a real Sunday; on other days it asserts the refusal, and the database tests (`src/app/api/play/dim.db.test.ts`) cover the Sunday flow.
 - The Ranked confirm is an inline group (`role="group"`), not a dialog.
 - Share cards, Wrapped and reminders are not built (reminders wait for Section 9's notification function).
+
+## 22. Section 9: planner, reminders, newsletter (lane B, 2026-12-04)
+
+Lane B builds Sections 9, 12 and 13 on the branch `feat/lane-b`.
+This chapter grows with each layer.
+
+### Inbox (layer a)
+
+**Tables** (migration `20261214000000_notifications`).
+
+- `Notification`: one message for one learner, with a `NotificationKind` (`SYSTEM`, `SOCIAL`, `STREAK`, `ACHIEVEMENT`, `EVENT`, `REMINDER`), title, body, an optional in-app `link`, an optional dedupe `key` and `readAt`.
+  Unique on (`userId`, `key`), so a second message with the same key is a no-op; a null key never collides.
+- `Announcement`: a message to every learner, stored once, with a `publishedAt` that may be in the future.
+- `AnnouncementRead`: per-learner read state for announcements, created when a learner marks one read.
+
+**The contract for other features.**
+`notify(userId, { kind, title, body, link?, key? })` in `src/lib/notifications/service.ts` is the only way to put a message in an inbox.
+It returns the new row, or null when the key was already used for that learner.
+It refuses an empty title and any link that is not an in-app path (`isInternalLink` in `types.ts`: one leading slash, no scheme, no `//host`).
+It never pays XP.
+Each learner keeps at most 200 notifications; older ones are pruned now and then on write.
+
+**Endpoints.**
+
+| Route | Who | What |
+|---|---|---|
+| `GET /api/notifications` | learner | The newest 50 notifications and 50 published announcements, merged newest first, and the unread count across both. 120 a minute. |
+| `POST /api/notifications/read` | learner | `{ ids: ["n:<id>" or "a:<id>"] }` (1 to 100) or `{ all: true }`; returns the new inbox. Only the caller's own rows change. 60 a minute. |
+| `GET/POST /api/admin/announcements` | admin | List with read counts; publish (`kind`, `title`, `body`, `link`, optional `publishAt`). 20 posts a minute. |
+| `DELETE /api/admin/announcements/[id]` | admin | Withdraw from every inbox. |
+
+**Screens.**
+`/ping` reads the server inbox through React Query (`src/lib/notifications/useInbox.ts`) and merges it with the activity log (`src/lib/platform/notifications.ts`).
+Activity rows are tagged "you" and are always read; announcements are tagged "everyone".
+Opening a stored message marks it read, and a message with a link goes there.
+"Mark all read" marks every stored message read on the server.
+The fixed list of broadcasts that used to live in `src/data/platform/ping.ts` is deleted.
+Admins publish and withdraw announcements at `/admin/announcements`.
+
+**Known limits.**
+
+- Announcements go to every learner; there is no audience by college or role yet (Section 10's college broadcasts will call `notify()` per member instead).
+- An unread dot in the sidebar is not built; the count shows on the ping page only.
+- No email is sent for a notification yet (layer c).
+
+### Timetable and life planner (layer b)
+
+**Tables** (migration `20261214000100_study_planner`).
+
+- `UserProfile.studyMinutes`: seven weekday budgets in minutes, Monday first, 0 to 600, or empty when not set.
+  When empty the week is spread from `weeklyHours` (or the plan's default of 6 hours) by `spreadWeekly`, and the screen says so.
+- `StudySession`: one block of study for one skill on one IST day (`playDay`), with a status of `PLANNED`, `DONE` or `MISSED`, a position in the day and a `lighter` flag.
+  Unique on learner, day and skill.
+- `LifeCheckpoint`: a checkpoint the learner wrote, with a horizon (`WEEK`, `MONTH`, `HALF_YEAR`, `YEAR`) and the first day of its period.
+
+**The timetable rule** (`src/lib/planner/schedule.ts`, pure, and `timetable.ts`).
+
+- The order comes from `loadPlan` (Section 4), so the timetable, the plan card and the next move card cannot disagree.
+- Blocks are whole quarter hours, at most 90 minutes of one skill a day and at most three blocks a day; a skill appears once per day.
+- Every read repairs first, under a per-learner advisory lock: `PLANNED` blocks before today become `MISSED`, then every `PLANNED` block from today on is deleted and the next 14 days are rebuilt.
+  `DONE` and `MISSED` rows are history and are never rebuilt.
+- The lighter day: when the last day before today that had blocks has a missed block and nothing done, today runs at 60 percent of its budget (`LIGHTER_SHARE`), its blocks are flagged, and the learner gets one `REMINDER` notification (key `planner:lighter:<day>`).
+- Minutes already done today come out of today's budget, and a skill done today is not scheduled again today.
+- Done minutes are taken off the skill's remaining hours (`shortcut:` comment: the plan's hours also shrink as lessons are ticked).
+- Ticking a block pays nothing; skills still count only through lessons and tests.
+  Today and the last six days can be ticked; the future cannot.
+
+**The life planner** (`src/lib/planner/life.ts`, pure, and `lifeService.ts`).
+
+- Periods: this week, this month, this half-year (January or July), then every academic year (July to June) from the current one to graduation.
+- Graduation comes from `User.year` on a four-year degree; with no year set, year 1 is assumed and the screen says so.
+- Checkpoints from the plan are computed on read and never stored: the week lists this week's timetable per skill (done when its minutes are done), the month lists the 1-month bucket, the half-year the 3 and 6 month buckets, and the year holding the plan's end says when the plan finishes.
+- Each year carries two general suggestions for that year of study, labelled as suggestions.
+- The learner's own checkpoints are stored and slotted into their period; at most 100 per learner.
+
+**Endpoints.**
+
+| Route | What |
+|---|---|
+| `GET /api/planner/timetable` | Repair, rebuild and return the last 7 days, today and 13 days ahead, with counts. 60 a minute. |
+| `PUT /api/planner/timetable` | `{ minutes: [7 values, multiples of 15, 0 to 600] }`, or `[]` to go back to weekly hours. |
+| `POST /api/planner/sessions` | `{ day, nodeId, done }`: tick or untick one block. 400 outside today and the last six days, 404 for a block that is not the caller's. |
+| `GET /api/planner/life` | The life plan. |
+| `POST /api/planner/checkpoints`, `PATCH`/`DELETE /api/planner/checkpoints/[id]` | The learner's own checkpoints; `day` is any day inside the period. Only the owner can change one. |
+
+**Known limits.**
+
+- No reminder is sent before a study day yet; that needs the cron jobs of layer (c).
+- The class timetable that `/chart/timetable` used to show (static rooms and times) is gone from that page; `ChartView` still holds its unused `Timetable` function, which belongs to lane A's chart home.
+
+### Email, newsletter, reminders and scheduled jobs (layer c)
+
+**Email** (`src/lib/email/transport.ts`).
+Every sender calls `sendEmail`; the transport comes from the environment.
+With `RESEND_API_KEY` and `EMAIL_FROM` set it posts to Resend's HTTP API over `fetch` (free tier, no package).
+Without them it runs in log mode: nothing is sent, one masked log line per message, and the last 50 kept in memory for tests.
+Another provider is one more `EmailTransport` and one more branch in `transportFromEnv`.
+
+**Newsletter** (migration `20261214000500_newsletter`, `src/lib/newsletter/`).
+Learners follow skills at `/ping/newsletter` (the ping zone now has inbox and newsletter tabs).
+An admin writes an issue at `/admin/newsletter`: a skill, a title, up to 20 curated links with notes, and a summary, which "Draft from the links with AI" can fill through the existing AI connection for the admin to edit.
+Sending is final: the issue freezes, every follower gets one inbox notification (key `newsletter:<issueId>`), and the first email batch goes out at once.
+`deliverPending` sends the rest in batches of 50 from the cron route.
+Each email is claimed by inserting its `NewsletterDelivery` row before sending, so two overlapping runs never email anyone twice; a crash between claim and send is recorded as a failure, not repeated.
+Every email carries a signed one-click unsubscribe link (HMAC over `AUTH_SECRET`, `/api/newsletter/unsubscribe`) and the `List-Unsubscribe` headers.
+
+**Study reminders** (`src/lib/planner/reminders.ts`).
+Once a day, every learner with study planned today and nothing ticked gets one inbox reminder (kind REMINDER, key `planner:remind:<day>`), never an email.
+
+**Scheduled jobs.**
+
+| Route | What | Suggested schedule |
+|---|---|---|
+| `GET /api/cron/newsletter` | The next batch of newsletter emails. | Every 15 minutes, or hourly on the Hobby plan's limits. |
+| `GET /api/cron/reminders` | The day's study reminders. | Once a day, 02:30 UTC (08:00 IST). |
+
+Both need `Authorization: Bearer $CRON_SECRET` (what Vercel cron sends) and answer 503 while `CRON_SECRET` is unset.
+They are not in `vercel.json` yet: adding them needs the owner's go-ahead, and the Vercel plan's cron limits decide the newsletter schedule.
+
+## 23. Section 12: careers and recruiters (lane B, 2026-12-04)
+
+### Careers dataset and the field zone (layers a and b)
+
+**Tables** (migration `20261214000200_careers_market`).
+
+- `MarketRole`: a kind of job with a summary, `demand` (0 to 100, how often it appears in postings), a `MarketTrend`, a yearly pay band for a fresher in India in lakh rupees (either end may be null), `source`, optional `sourceUrl`, `asOf` (the day checked), `published` and `sortOrder`.
+- `MarketRoleSkill`: the skills a role needs, weight 3 core, 2 useful, 1 a plus.
+- `Firm` and `FirmRole`: companies that hire for the roles, with a sector, a website and a short stack list.
+  There are no posting counts on purpose: they go stale in a day.
+
+**Seeding.**
+`prisma/seeds/market.ts` creates seven starter roles and six companies from `prisma/seeds/data/market.ts`, labelled "North starter estimate from public job postings. Check before relying on it."
+It is create-only: a row that exists is never overwritten, so admin edits survive a re-seed.
+
+**Rules** (`src/lib/careers/match.ts`, pure).
+
+- A role's match is the weighted share of its skills the learner has proven (node state `done`, that is, a passed test), rounded down; claimed and placed skills do not count.
+- A skill's demand is the sum over roles of the role's demand times weight over 3, scaled so the top skill is 100.
+
+**Endpoints.**
+
+| Route | Who | What |
+|---|---|---|
+| `GET /api/careers` | learner | Published roles with the caller's match and firms, skill demand, firms with the caller's match per role, and the latest `asOf`. 60 a minute. |
+| `GET/POST /api/admin/market/roles` | admin | The whole dataset with unpublished rows and the skill nodes to map; create a role. |
+| `PUT/DELETE /api/admin/market/roles/[id]` | admin | Replace a role whole, its skill list included; delete. |
+| `POST /api/admin/market/firms`, `PUT/DELETE /api/admin/market/firms/[id]` | admin | The same for companies and the roles they hire for. |
+
+Every write is a strict Zod schema: lower-case dashed slugs (409 on a clash), an ordered pay band, http or https links only, known skill nodes and roles only.
+
+**Screens.**
+`/field` lists roles closest match first, with core and useful skills as links that show whether each is proven.
+`/field/market` ranks skills by demand and names the roles that ask for each.
+`/field/firms` lists companies with the learner's match for each role they hire for.
+Every field page carries a note saying the figures are curated estimates, with the source and the date checked.
+The header search indexes roles and companies once the learner starts typing.
+`src/data/platform/field.ts` (fixed job postings and company counts) and `FieldView` are deleted.
+Admins edit the dataset at `/admin/market`.
+
+### Public profile, resume and recruiter search (layer c)
+
+**Consent** (migration `20261214000300_public_profile`).
+`UserProfile.username` is the public handle: 3 to 24 lower case letters, digits or underscores, unique, with a reserved list in `src/lib/careers/username.ts`.
+`publicProfile` and `recruiterVisible` both start off.
+The rules live in `src/lib/careers/sharing.ts`: going public needs a handle, recruiter visibility needs the public profile, and going private (or clearing the handle) also leaves recruiter search.
+A database CHECK backs up the last rule.
+
+**One report.**
+`src/lib/careers/report.ts` builds the student report from existing tables only: name, college, year, branch, bio, avatar, XP, level, rank, streak, skills proven (passed SKILL tests, best score in percent) and proof of work (first pass per coding challenge, with its title from the test bank).
+It never carries email, and a suspended or banned account has no report.
+The public profile, both resumes and recruiter search all read from it, so they agree.
+
+| Route or page | Who | What |
+|---|---|---|
+| `GET/PUT /api/profile/sharing` | learner | Read or change the handle and the two switches; 400 on a broken rule, 409 on a taken handle. 20 writes a minute. |
+| `/u/[username]` | anyone | The public profile; a 404 unless the learner switched it on. Listed in the proxy's public prefixes. `noindex`: sharing a link is not consent to search engines. |
+| `/u/[username]/resume` | anyone | The same report as a printable one-page resume. |
+| `/resume` | learner | Their own resume, public or not. Printing uses the browser's dialog; no package. |
+| `GET /api/recruit` | RECRUITER, ADMIN | Learners with both switches on, newest XP first, 20 a page, filtered by a proven skill slug and a name or college search. 30 a minute. Unknown query keys are a 400. |
+| `/recruit` | RECRUITER, ADMIN | The search screen. It sits outside the learner app so recruiters skip student onboarding; admins reach it from the admin sidebar. |
+
+The switches are in Settings under "Public profile".
+Known gap: a recruiter who signs in still lands on `/dashboard`, which sends them to onboarding; they open `/recruit` directly for now.
+
+## 24. Section 13: theme customisation (lane B, 2026-12-04)
+
+The signed-in app now has a dark theme and six accents, chosen in Settings under "Appearance" and stored on the profile (migration `20261214000400_app_theme`), so the choice follows the learner to another device.
+Light and `ink` are the defaults, which is the cream look the app always had.
+
+**How it applies.**
+Two attributes on `<html>`, `data-app-theme` and `data-accent`, switch the `.napp` tokens in `globals.css`.
+They sit on `<html>` rather than the shell so dialogs and menus in portals (which carry their own `.napp` class) follow too.
+`AppAppearance` in the app shell reads `GET /api/profile/appearance` and sets them; it also caches the choice in `localStorage` (`north-app-appearance`), which the root layout's inline script reads before paint, so a reload never flashes the wrong theme.
+`PUT /api/profile/appearance` takes `{ theme?: 'light' | 'dark', accent? }`, strict, 30 a minute.
+
+**Tokens.**
+The dark values override the surface, ink and line tokens inside `@media screen`, so a printed resume always uses the light tokens.
+Each accent is a pair of tokens per theme, `--pick-<name>` and `--pick-<name>-fg`, and `[data-accent]` points `--active` and `--active-fg` at them.
+The legacy bridge tokens (`--accent`, `--primary`, `--ring`) now follow `--active`.
+`src/lib/theme/contrast.test.ts` reads `globals.css` and checks, for both themes, that body ink is at least 4.5:1 on the canvas and panels, that every accent's label colour is at least 4.5:1 on the accent, and that every accent is at least 3:1 against the canvas and panels.
+
+**Pastel blocks.**
+The `PASTEL` fills and washes keep their hues and dark ink in both themes.
+Text that sits on a pastel block and reads `var(--ink)` gets the `on-pastel` class, which resets the ink tokens (and, in dark, the active token) inside it.
+It is applied in the halo gleams, the skill map's open nodes, the chart timetable cells and the dive error output.
+Any new screen that puts themed text on a pastel block needs the same class.
+
+The public pages and the Monaco editors keep their own dark and light switch, saved on the device; it sits under the app theme in the same panel.

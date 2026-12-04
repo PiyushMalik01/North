@@ -73,6 +73,11 @@ export default function RootLayout({
                       root.classList.add('light');
                     }
                   }
+                  // Section 13: the signed-in app's own theme and accent, saved
+                  // by AppAppearance, set before paint so there is no flash.
+                  var app = JSON.parse(localStorage.getItem('north-app-appearance') || 'null');
+                  if (app && (app.theme === 'dark' || app.theme === 'light')) root.dataset.appTheme = app.theme;
+                  if (app && /^[a-z]{1,12}$/.test(app.accent)) root.dataset.accent = app.accent;
                 } catch (e) {}
               })();
             `,

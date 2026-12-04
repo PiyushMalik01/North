@@ -1,76 +1,96 @@
 'use client';
 
 /**
- * Personal notifications, derived from what the learner actually did.
+ * The ping inbox, merged from two honest sources.
  *
- * The inbox used to ship a fixed list that told every account it was on a
- * seven-day streak and had earned a badge for binary search. These are built
- * from the activity log and the current progress, so an empty account has an
- * empty personal feed - which is the truth, and is a far better prompt than a
- * fake congratulation.
+ * - Messages stored on the server (`/api/notifications`): reminders, notices
+ *   created by `notify()`, and platform announcements. Read state is stored.
+ * - The learner's own activity log, shown as "what you did". These are
+ *   generated from real events and are always read: they record, not alert.
+ *
+ * Nothing here is a fixture. An empty account has an empty inbox.
  */
 import { useMemo } from 'react';
-import { useProgressStore } from '@/store/progressStore';
 import { relativeTime } from '@/lib/platform/activity';
-import { pings as broadcasts, type Ping } from '@/data/platform/ping';
+import type { Ping, PingKind } from '@/data/platform/ping';
 import { useActivityLog } from '@/lib/activity/useActivity';
+import { useServerInbox } from '@/lib/notifications/useInbox';
+import type { NotificationKindName } from '@/lib/notifications/types';
 
 export interface InboxItem extends Ping {
-  /** Personal items are generated; broadcasts come from the platform. */
+  /** Generated from the learner's own activity. */
   personal: boolean;
-  /** Sort key. Broadcasts keep their relative order after personal items. */
+  /** Sent by the platform to every learner. */
+  announcement: boolean;
+  /** Stored on the server, so it can be marked read there. */
+  stored: boolean;
+  link: string | null;
+  /** Sort key, epoch milliseconds. */
   at: number;
 }
 
-const STREAK_MILESTONES = [3, 7, 14, 30, 60, 100];
+const KIND: Record<NotificationKindName, PingKind> = {
+  SYSTEM: 'system',
+  SOCIAL: 'social',
+  STREAK: 'streak',
+  ACHIEVEMENT: 'achievement',
+  EVENT: 'event',
+  REMINDER: 'reminder',
+};
 
-export function useInbox(): InboxItem[] {
+export interface Inbox {
+  items: InboxItem[];
+  /** Unread count from the server, across every stored message, not only the ones listed. */
+  unread: number;
+  loading: boolean;
+  /** The server inbox could not be read; the list holds activity only. */
+  failed: boolean;
+}
+
+export function useInbox(): Inbox {
   const { events } = useActivityLog();
-  const streak = useProgressStore((s) => s.streakDays);
+  const { data, isPending } = useServerInbox();
 
   return useMemo(() => {
-    const items: InboxItem[] = [];
+    const stored: InboxItem[] = (data?.items ?? []).map((e) => {
+      const at = Date.parse(e.at);
+      return {
+        id: e.id,
+        kind: KIND[e.kind],
+        title: e.title,
+        body: e.body,
+        ago: relativeTime(at),
+        read: e.read,
+        personal: false,
+        announcement: e.source === 'announcement',
+        stored: true,
+        link: e.link,
+        at,
+      };
+    });
 
-    for (const ev of events.slice(0, 20)) {
-      items.push({
-        id: `ev-${ev.id}`,
-        kind: ev.kind === 'prove' || ev.kind === 'node' ? 'achievement' : 'streak',
-        title: ev.text,
-        body:
-          ev.xp > 0
-            ? `${ev.xp} xp added to your total.`
-            : 'Logged against today, so it counts towards your streak.',
-        ago: relativeTime(ev.at),
-        read: true,
-        personal: true,
-        at: ev.at,
-      });
-    }
-
-    // A streak milestone is worth calling out once it is genuinely reached.
-    const milestone = [...STREAK_MILESTONES].reverse().find((m) => streak >= m);
-    if (milestone) {
-      items.unshift({
-        id: `streak-${milestone}`,
-        kind: 'streak',
-        title: `${milestone} days in a row`,
-        body: `You have shown up ${streak} day${streak === 1 ? '' : 's'} running. Anything logged today holds it.`,
-        ago: 'today',
-        read: false,
-        personal: true,
-        // Ordered against the newest real event rather than the clock, so this
-        // stays a pure render.
-        at: (events[0]?.at ?? 0) + 1,
-      });
-    }
-
-    const broadcastItems: InboxItem[] = broadcasts.map((p, i) => ({
-      ...p,
-      personal: false,
-      // Broadcasts have no timestamp in the fixture; keep their authored order.
-      at: -i,
+    const activity: InboxItem[] = events.slice(0, 20).map((ev) => ({
+      id: `ev-${ev.id}`,
+      kind: ev.kind === 'prove' || ev.kind === 'node' ? 'achievement' : 'streak',
+      title: ev.text,
+      body:
+        ev.xp > 0
+          ? `${ev.xp} xp added to your total.`
+          : 'Logged against today, so it counts towards your streak.',
+      ago: relativeTime(ev.at),
+      read: true,
+      personal: true,
+      announcement: false,
+      stored: false,
+      link: null,
+      at: ev.at,
     }));
 
-    return [...items, ...broadcastItems];
-  }, [events, streak]);
+    return {
+      items: [...stored, ...activity].sort((a, b) => b.at - a.at),
+      unread: data?.unread ?? 0,
+      loading: isPending,
+      failed: !isPending && data == null,
+    };
+  }, [data, events, isPending]);
 }

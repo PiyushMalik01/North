@@ -5,7 +5,6 @@ import { signOut } from 'next-auth/react';
 import { toast } from 'sonner';
 import { LogOut, Save } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { Page } from '@/components/app/ui/Page';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { Panel, PanelTitle } from '@/components/app/ui/Panel';
@@ -14,6 +13,8 @@ import { PersonalDetailsPanel } from '@/components/settings/PersonalDetailsPanel
 import { AvatarPanel } from '@/components/settings/AvatarPanel';
 import { KnownSkillsPanel } from '@/components/settings/KnownSkillsPanel';
 import { CalmModePanel } from '@/components/settings/CalmModePanel';
+import { PublicProfilePanel } from '@/components/settings/PublicProfilePanel';
+import { AppearancePanel } from '@/components/settings/AppearancePanel';
 import { PersonalityLine } from '@/components/settings/PersonalityLine';
 import type { UserProfileView } from '@/lib/profile/service';
 
@@ -236,7 +237,7 @@ export function SettingsView({ profile }: { profile: UserProfileView }) {
           >
             <span
               className={cn(
-                'absolute top-1 h-4 w-4 rounded-full bg-white transition-transform',
+                'absolute left-0 top-1 h-4 w-4 rounded-full bg-[var(--active-fg)] transition-transform',
                 saved.leaderboardOptIn ? 'translate-x-6' : 'translate-x-1'
               )}
             />
@@ -244,15 +245,11 @@ export function SettingsView({ profile }: { profile: UserProfileView }) {
         </div>
       </Panel>
 
+      <PublicProfilePanel />
+
       <CalmModePanel initial={saved.calmMode} />
 
-      <Panel className="mt-6 space-y-4">
-        <PanelTitle>Appearance</PanelTitle>
-        <div className="flex items-center justify-between gap-4">
-          <p className="text-sm text-[var(--ink-2)]">Theme</p>
-          <ThemeToggle />
-        </div>
-      </Panel>
+      <AppearancePanel />
 
       <Panel className="mt-6 space-y-4">
         <PanelTitle>Session</PanelTitle>

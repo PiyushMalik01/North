@@ -9,7 +9,7 @@
  */
 import { NAV_ITEMS } from '@/components/app/nav';
 import type { SkillNodeSummary } from '@/lib/skills/types';
-import { jobs, companies } from '@/data/platform/field';
+import type { CareersPayload } from '@/lib/careers/types';
 import type { Course, Roadmap } from '@/data/platform/content';
 import type { PastelKey } from '@/components/app/ui/palette';
 
@@ -40,7 +40,8 @@ export const SCOPES: { value: SearchScope; label: string }[] = [
 export function buildIndex(
   courses: Course[],
   roadmaps: Roadmap[],
-  nodes: SkillNodeSummary[] = []
+  nodes: SkillNodeSummary[] = [],
+  careers: CareersPayload | null = null
 ): SearchHit[] {
   const hits: SearchHit[] = [];
 
@@ -92,27 +93,27 @@ export function buildIndex(
     });
   }
 
-  for (const j of jobs) {
+  for (const r of careers?.roles ?? []) {
     hits.push({
-      id: `job-${j.id}`,
-      title: j.title,
-      context: `${j.company} · ${j.location}`,
+      id: `role-${r.slug}`,
+      title: r.title,
+      context: `Role · ${r.match}% of its skills proven`,
       href: '/field',
       scope: 'jobs',
       hue: 'peach',
-      keywords: j.skills.join(' '),
+      keywords: `${r.summary} ${r.skills.map((x) => x.name).join(' ')}`,
     });
   }
 
-  for (const c of companies) {
+  for (const f of careers?.firms ?? []) {
     hits.push({
-      id: `company-${c.id}`,
-      title: c.name,
-      context: `Company · ${c.openRoles} open roles`,
+      id: `firm-${f.slug}`,
+      title: f.name,
+      context: `Company · ${f.sector}`,
       href: '/field/firms',
       scope: 'jobs',
       hue: 'peach',
-      keywords: `${c.blurb} ${c.stack.join(' ')}`,
+      keywords: `${f.blurb} ${f.stack.join(' ')} ${f.roles.map((x) => x.title).join(' ')}`,
     });
   }
 

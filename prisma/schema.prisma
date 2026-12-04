@@ -110,6 +110,16 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  // Section 9: inbox
+  notifications         Notification[]
+  announcementsAuthored Announcement[]           @relation("announcementAuthor")
+  announcementReads     AnnouncementRead[]
+  studySessions         StudySession[]
+  lifeCheckpoints       LifeCheckpoint[]
+  newsletterSubs        NewsletterSubscription[]
+  newsletterDeliveries  NewsletterDelivery[]
+  newsletterIssues      NewsletterIssue[]        @relation("newsletterAuthor")
+
   @@index([role])
   @@index([createdAt])
 }
@@ -222,28 +232,40 @@ model UserProfile {
   leaderboardOptIn Boolean @default(false)
 
   /// Personal details, all optional and set from Settings.
-  location    String?
+  location         String?
   /// One of woman, man, non_binary, self_described, prefer_not_to_say.
-  gender      String?
-  pronouns    String?
+  gender           String?
+  pronouns         String?
   /// Field of study.
-  branch      String?
+  branch           String?
   /// Avatar choices (a later pull request fills this).
-  avatar      Json?
+  avatar           Json?
   /// Hours the student can give per week, 1 to 80 (CHECK in the migration).
-  weeklyHours Int?
+  weeklyHours      Int?
   /// Ordered skill node ids of a saved custom track (a later pull request).
-  track       String[] @default([])
+  track            String[]  @default([])
   /// Triples every play answer window. Snapshotted onto a prompt when it opens.
-  calmMode    Boolean  @default(false)
+  calmMode         Boolean   @default(false)
   /// Longest day streak ever reached. Never falls.
-  longestStreak Int       @default(0)
+  longestStreak    Int       @default(0)
   /// Streak freezes held, 0 to 2 (CHECK in the migration).
-  streakFreezes Int       @default(0)
+  streakFreezes    Int       @default(0)
   /// When the five attributes were last derived from real signals.
-  attributesAt  DateTime?
+  attributesAt     DateTime?
   /// Earned when a learner marks a teacher's answer to their doubt helpful, 5 a doubt. Never negative (CHECK).
-  mentorPoints  Int       @default(0)
+  mentorPoints     Int       @default(0)
+  /// Minutes the learner can study on each weekday, Monday first (7 values, 0 to 600). Empty means not set.
+  studyMinutes     Int[]     @default([])
+  /// Section 12: the public handle for /u/[username]. Lower case letters, digits and underscores.
+  username         String?   @unique
+  /// The public profile is off until the learner switches it on.
+  publicProfile    Boolean   @default(false)
+  /// Listed in recruiter search. Needs publicProfile as well.
+  recruiterVisible Boolean   @default(false)
+  /// Section 13: the signed-in app's own theme, kept on the profile so it follows the learner across devices.
+  appTheme         AppTheme  @default(LIGHT)
+  /// Section 13: the accent for buttons and the active lens. One of APP_ACCENTS in src/lib/theme/accents.ts.
+  accent           String    @default("ink")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -341,13 +363,17 @@ model SkillNode {
   prerequisites SkillPrerequisite[] @relation("skill")
   dependents    SkillPrerequisite[] @relation("prerequisite")
 
-  progress    UserSkillProgress[]
-  assessments Assessment[]
-  questions   Question[]
-  content     LearningContent[]
-  courses     SkillNodeCourse[]
-  memories    NodeMemory[]
-  doubts      Doubt[]
+  progress         UserSkillProgress[]
+  assessments      Assessment[]
+  questions        Question[]
+  content          LearningContent[]
+  courses          SkillNodeCourse[]
+  memories         NodeMemory[]
+  doubts           Doubt[]
+  studySessions    StudySession[]
+  marketRoles      MarketRoleSkill[]
+  newsletterSubs   NewsletterSubscription[]
+  newsletterIssues NewsletterIssue[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -682,12 +708,12 @@ model LearningContent {
   modelAnswer   String?       @db.Text
   reviewedAt    DateTime?
 
-  progress     UserContentProgress[]
-  checkpoint   LessonCheckpoint?
-  feedback     LessonFeedback[]
-  explanations LessonExplanation[]
+  progress      UserContentProgress[]
+  checkpoint    LessonCheckpoint?
+  feedback      LessonFeedback[]
+  explanations  LessonExplanation[]
   /// Say it straight rubric points for the AI mark. Empty: the model answer is the only point.
-  explainRubric String[] @default([])
+  explainRubric String[]              @default([])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -757,17 +783,17 @@ model LessonFeedback {
 
 /// A learner's own-words explanation. The latest attempt overwrites the last.
 model LessonExplanation {
-  id        String          @id @default(cuid())
-  userId    String
-  contentId String
-  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  content   LearningContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
-  text      String          @db.Text
-  gotIt     Boolean
-  xpAwarded Boolean         @default(false)
+  id         String          @id @default(cuid())
+  userId     String
+  contentId  String
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content    LearningContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  text       String          @db.Text
+  gotIt      Boolean
+  xpAwarded  Boolean         @default(false)
   /// The one AI mark, made before the model answer is shown. Null: no usable mark.
   aiScore    Int?
-  aiFeedback String?   @db.Text
+  aiFeedback String?         @db.Text
   aiPassed   Boolean?
   aiMarkedAt DateTime?
 
@@ -1800,4 +1826,263 @@ model Broadcast {
   createdAt DateTime      @default(now())
 
   @@index([collegeId, createdAt])
+}
+
+// ─── Section 9: notifications ─────────────────────────────
+
+/// What a message is about. Matches the filters on the ping inbox.
+enum NotificationKind {
+  SYSTEM
+  SOCIAL
+  STREAK
+  ACHIEVEMENT
+  EVENT
+  REMINDER
+}
+
+/// One message for one learner. Created only on the server, through `notify()`.
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      NotificationKind
+  title     String
+  body      String
+  /// An in-app path such as `/skills/react`. Never an outside address.
+  link      String?
+  /// Optional dedupe key: a second notify with the same key for the same learner is a no-op.
+  key       String?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  @@unique([userId, key])
+  @@index([userId, createdAt])
+}
+
+/// A message to every learner. Stored once; read state is per learner in AnnouncementRead.
+model Announcement {
+  id          String             @id @default(cuid())
+  kind        NotificationKind   @default(SYSTEM)
+  title       String
+  body        String
+  link        String?
+  publishedAt DateTime           @default(now())
+  createdById String?
+  createdBy   User?              @relation("announcementAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  reads       AnnouncementRead[]
+  createdAt   DateTime           @default(now())
+
+  @@index([publishedAt])
+}
+
+model AnnouncementRead {
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  announcementId String
+  announcement   Announcement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  readAt         DateTime     @default(now())
+
+  @@id([userId, announcementId])
+  @@index([announcementId])
+}
+
+// ─── Section 9: timetable and life planner ───────────────
+
+enum StudySessionStatus {
+  PLANNED
+  DONE
+  MISSED
+}
+
+/// One block of study on one IST day for one skill, generated from the learner's plan.
+/// PLANNED rows from today on are rebuilt on read; DONE and MISSED rows are history.
+model StudySession {
+  id        String             @id @default(cuid())
+  userId    String
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The IST day (see `playDay`).
+  day       DateTime           @db.Date
+  nodeId    String
+  node      SkillNode          @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  minutes   Int
+  status    StudySessionStatus @default(PLANNED)
+  /// Position within the day.
+  order     Int                @default(0)
+  /// The day was a lighter day after a miss.
+  lighter   Boolean            @default(false)
+  updatedAt DateTime           @updatedAt
+  createdAt DateTime           @default(now())
+
+  @@unique([userId, day, nodeId])
+  @@index([userId, day])
+}
+
+enum CheckpointHorizon {
+  WEEK
+  MONTH
+  HALF_YEAR
+  YEAR
+}
+
+/// A checkpoint the learner wrote into their life planner. Checkpoints derived from
+/// the plan are computed on read and never stored.
+model LifeCheckpoint {
+  id          String            @id @default(cuid())
+  userId      String
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  horizon     CheckpointHorizon
+  /// First day of the period the checkpoint belongs to.
+  periodStart DateTime          @db.Date
+  title       String
+  done        Boolean           @default(false)
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  @@index([userId, periodStart])
+}
+
+// ─── Section 12: careers ──────────────────────────────────
+
+enum MarketTrend {
+  UP
+  FLAT
+  DOWN
+}
+
+/// A kind of job, curated by admins: what it is, how much it is asked for, what it pays,
+/// and which skills it needs. Every figure carries its source and the date it was checked.
+model MarketRole {
+  id           String            @id @default(cuid())
+  slug         String            @unique
+  title        String
+  summary      String
+  /// How often the role appears in postings, 0 to 100, as judged from the source.
+  demand       Int
+  trend        MarketTrend       @default(FLAT)
+  /// Yearly pay band for a fresher in India, in lakh rupees. Null when not known.
+  salaryMinLpa Int?
+  salaryMaxLpa Int?
+  source       String
+  sourceUrl    String?
+  /// The day the figures were last checked.
+  asOf         DateTime          @db.Date
+  published    Boolean           @default(true)
+  sortOrder    Int               @default(0)
+  skills       MarketRoleSkill[]
+  firms        FirmRole[]
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@index([published, sortOrder])
+}
+
+/// How much a role needs a skill: 3 core, 2 useful, 1 a plus.
+model MarketRoleSkill {
+  roleId String
+  role   MarketRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  nodeId String
+  node   SkillNode  @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  weight Int        @default(2)
+
+  @@id([roleId, nodeId])
+  @@index([nodeId])
+}
+
+/// A company that hires for the curated roles. No posting counts: those go stale in a day.
+model Firm {
+  id        String     @id @default(cuid())
+  slug      String     @unique
+  name      String
+  blurb     String
+  sector    String
+  url       String?
+  stack     String[]   @default([])
+  published Boolean    @default(true)
+  sortOrder Int        @default(0)
+  roles     FirmRole[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([published, sortOrder])
+}
+
+model FirmRole {
+  firmId String
+  firm   Firm       @relation(fields: [firmId], references: [id], onDelete: Cascade)
+  roleId String
+  role   MarketRole @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([firmId, roleId])
+  @@index([roleId])
+}
+
+/// Section 13: the signed-in app's theme. LIGHT is the cream world it has always had.
+enum AppTheme {
+  LIGHT
+  DARK
+}
+
+/// Section 9 layer (c): a learner's subscription to one skill's newsletter.
+model NewsletterSubscription {
+  userId    String
+  nodeId    String
+  createdAt DateTime @default(now())
+
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  node SkillNode @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+
+  @@id([userId, nodeId])
+  @@index([nodeId])
+}
+
+enum NewsletterStatus {
+  DRAFT
+  /// Sent to the inbox; emails go out in batches until every delivery has a row.
+  SENDING
+  SENT
+}
+
+/// One issue of a skill's newsletter: curated links with a short summary.
+model NewsletterIssue {
+  id          String           @id @default(cuid())
+  nodeId      String
+  title       String
+  summary     String
+  /// [{ title, url, note }], curated by an admin.
+  items       Json             @default("[]")
+  status      NewsletterStatus @default(DRAFT)
+  createdById String?
+  sentAt      DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  node       SkillNode            @relation(fields: [nodeId], references: [id], onDelete: Cascade)
+  createdBy  User?                @relation("newsletterAuthor", fields: [createdById], references: [id], onDelete: SetNull)
+  deliveries NewsletterDelivery[]
+
+  @@index([nodeId, status, sentAt])
+  @@index([status])
+}
+
+enum DeliveryStatus {
+  SENT
+  FAILED
+  /// The learner had unsubscribed or has no usable address by send time.
+  SKIPPED
+}
+
+/// One email for one issue to one learner. The primary key makes a send idempotent.
+model NewsletterDelivery {
+  issueId   String
+  userId    String
+  status    DeliveryStatus
+  /// The provider's message id, or a short failure reason.
+  detail    String?
+  createdAt DateTime       @default(now())
+
+  issue NewsletterIssue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  user  User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([issueId, userId])
+  @@index([userId])
 }

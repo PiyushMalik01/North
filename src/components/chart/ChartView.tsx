@@ -219,7 +219,7 @@ function Timetable() {
                     >
                       {slot ? (
                         <div
-                          className="rounded-[12px] px-3 py-2"
+                          className="on-pastel rounded-[12px] px-3 py-2"
                           style={{ background: PASTEL.green.wash }}
                         >
                           <p className="text-[12.5px] font-bold text-[var(--ink)]">

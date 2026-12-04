@@ -9,6 +9,7 @@ import { seedFlags } from './seeds/flags';
 import { seedQuests } from './seeds/quests';
 import { seedDemoProgress } from './seeds/demo-progress';
 import { seedEvents } from './seeds/events';
+import { seedMarket } from './seeds/market';
 
 /**
  * The one seed entrypoint. `npm run db:seed`, or `prisma db seed`.
@@ -37,6 +38,7 @@ async function main(): Promise<void> {
     await seedQuests(ctx.prisma);
     await seedDemoProgress(ctx.prisma, ctx.demo);
     await seedEvents(ctx.prisma, ctx.demo);
+    await seedMarket(ctx.prisma);
     console.log('Done.');
   } finally {
     await ctx.close();

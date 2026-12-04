@@ -34,6 +34,9 @@ const PUBLIC_PREFIXES = [
   // The skill catalogue is static, prerendered, and the main public surface
   // worth indexing. It shows no personal data to a signed-out visitor.
   '/skills',
+  // Public learner profiles and their resumes. Each page shows a 404 unless
+  // the learner switched the public profile on; never email.
+  '/u',
 ];
 
 /** Reachable without a session, exact match only. */

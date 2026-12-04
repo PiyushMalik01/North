@@ -12,6 +12,10 @@ import {
   Bot,
   SlidersHorizontal,
   ArrowLeft,
+  Megaphone,
+  Briefcase,
+  UserSearch,
+  Newspaper,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -24,6 +28,10 @@ const NAV = [
   { href: '/admin/content', label: 'Content', icon: Layers },
   { href: '/admin/ai', label: 'nor · AI', icon: Bot },
   { href: '/admin/system', label: 'System', icon: SlidersHorizontal },
+  { href: '/admin/announcements', label: 'Announcements', icon: Megaphone },
+  { href: '/admin/market', label: 'Careers data', icon: Briefcase },
+  { href: '/admin/newsletter', label: 'Newsletter', icon: Newspaper },
+  { href: '/recruit', label: 'Find learners', icon: UserSearch },
 ];
 
 /** Persistent admin sidebar with active-route highlighting. */

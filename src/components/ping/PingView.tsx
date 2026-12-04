@@ -1,55 +1,47 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { motion } from 'framer-motion';
-import { Award, Bell, CheckCheck, Flame, Users, Zap } from 'lucide-react';
+import { useState } from 'react';
+import { Bell, CheckCheck } from 'lucide-react';
 import { Page } from '@/components/app/ui/Page';
+import { ZoneTabs } from '@/components/app/ZoneSubnav';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { Pills, type PillOption } from '@/components/app/ui/Pills';
 import { EmptyState } from '@/components/app/ui/EmptyState';
-import { INK, PASTEL, inkAlpha, type PastelKey } from '@/components/app/ui/palette';
 import { pingKinds, type PingKind } from '@/data/platform/ping';
 import { useInbox, type InboxItem } from '@/lib/platform/notifications';
-import { cn } from '@/lib/utils';
+import { useMarkRead } from '@/lib/notifications/useInbox';
+import { PingRail } from './PingRail';
+import { PingRow } from './PingRow';
 
 /**
  * ping - the inbox.
  *
- * Two kinds of message live here and they are labelled as such: things you did,
- * generated from your own activity, and announcements sent to everyone. Read
- * state is per-session, which is honest about what it is rather than pretending
- * to sync.
+ * Stored messages (reminders, notices and announcements) carry read state on
+ * the server. "What you did" rows come from the activity log and are always
+ * read: they record, they do not alert.
  */
-
-const KIND_META: Record<PingKind, { icon: typeof Bell; hue: PastelKey }> = {
-  system: { icon: Bell, hue: 'blue' },
-  social: { icon: Users, hue: 'pink' },
-  streak: { icon: Flame, hue: 'gold' },
-  achievement: { icon: Award, hue: 'mint' },
-  event: { icon: Zap, hue: 'purple' },
-};
 
 type FilterTab = 'all' | 'unread' | 'you' | PingKind;
 
+function matches(p: InboxItem, tab: FilterTab): boolean {
+  if (tab === 'all') return true;
+  if (tab === 'unread') return !p.read;
+  if (tab === 'you') return p.personal;
+  return p.kind === tab;
+}
+
 export default function PingView() {
   const inbox = useInbox();
-  const [readOverrides, setReadOverrides] = useState<Record<string, boolean>>({});
+  const markRead = useMarkRead();
   const [tab, setTab] = useState<FilterTab>('all');
+  const { items } = inbox;
 
-  const items = useMemo(
-    () => inbox.map((p) => ({ ...p, read: readOverrides[p.id] ?? p.read })),
-    [inbox, readOverrides],
-  );
-
-  const unreadCount = items.filter((p) => !p.read).length;
+  const unreadListed = items.filter((p) => !p.read).length;
   const personalCount = items.filter((p) => p.personal).length;
-
-  const markAllRead = () =>
-    setReadOverrides(Object.fromEntries(items.map((p) => [p.id, true])));
 
   const options: PillOption[] = [
     { value: 'all', label: 'All', count: items.length },
-    { value: 'unread', label: 'Unread', count: unreadCount },
+    { value: 'unread', label: 'Unread', count: unreadListed },
     { value: 'you', label: 'What you did', count: personalCount },
     ...pingKinds
       .map((k) => ({
@@ -60,33 +52,42 @@ export default function PingView() {
       .filter((o) => o.count > 0),
   ];
 
-  const visible = items.filter((p) => {
-    if (tab === 'all') return true;
-    if (tab === 'unread') return !p.read;
-    if (tab === 'you') return p.personal;
-    return p.kind === tab;
-  });
+  const visible = items.filter((p) => matches(p, tab));
+
+  const open = (p: InboxItem) => {
+    if (p.stored && !p.read) markRead.mutate([p.id]);
+  };
 
   return (
-    <Page rail={<PingRail personalCount={personalCount} unreadCount={unreadCount} />}>
+    <Page
+      rail={
+        <PingRail
+          personalCount={personalCount}
+          unreadCount={inbox.unread}
+          loading={inbox.loading}
+        />
+      }
+    >
       <PageHeader
         zone="ping"
         title="Your inbox"
-        lead="Everything North has to tell you: what you finished, what is opening, and the occasional announcement."
+        lead="Everything North has to tell you: what you finished, what is coming up, and the occasional announcement."
         actions={
-          unreadCount > 0 ? (
+          inbox.unread > 0 ? (
             <button
               type="button"
-              onClick={markAllRead}
-              className="flex items-center gap-1.5 rounded-full px-4 py-2.5 text-[12.5px] font-bold transition-transform hover:scale-105"
+              onClick={() => markRead.mutate('all')}
+              disabled={markRead.isPending}
+              className="flex min-h-[44px] items-center gap-1.5 rounded-full px-4 py-2.5 text-[12.5px] font-bold transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] disabled:opacity-60"
               style={{ background: 'var(--active)', color: 'var(--active-fg)' }}
             >
-              <CheckCheck size={14} strokeWidth={2.3} />
+              <CheckCheck size={14} strokeWidth={2.3} aria-hidden />
               Mark all read
             </button>
           ) : undefined
         }
       />
+      <ZoneTabs />
 
       <Pills
         options={options}
@@ -97,131 +98,55 @@ export default function PingView() {
         className="mb-5"
       />
 
-      {visible.length === 0 ? (
+      {inbox.failed && (
+        <p
+          role="status"
+          className="mb-4 rounded-[16px] px-4 py-3 text-[12.5px] font-semibold text-[var(--ink-2)]"
+          style={{ background: 'var(--panel-2)' }}
+        >
+          Your messages could not be loaded just now. What you did is still listed below.
+        </p>
+      )}
+
+      {inbox.loading && items.length === 0 ? (
+        <ul className="flex flex-col gap-2.5" aria-busy="true" aria-label="Loading your inbox">
+          {[0, 1, 2].map((i) => (
+            <li
+              key={i}
+              className="h-[76px] animate-pulse rounded-[20px]"
+              style={{ background: 'var(--panel-2)' }}
+            />
+          ))}
+        </ul>
+      ) : visible.length === 0 ? (
         <EmptyState
           icon={Bell}
           hue="pink"
-          title={tab === 'you' ? 'Nothing from you yet' : 'Nothing here'}
-          body={
+          title={
             tab === 'you'
-              ? 'Once you finish a lesson, pass an assessment or claim a quest, it shows up here with the XP it paid.'
+              ? 'Nothing from you yet'
+              : tab === 'all'
+                ? 'Your inbox is empty'
+                : 'Nothing here'
+          }
+          body={
+            tab === 'you' || tab === 'all'
+              ? 'Once you finish a lesson, pass an assessment or claim a quest, it shows up here. Reminders and announcements land here too.'
               : 'No messages match this filter. Switch to All to see everything.'
           }
-          action={tab === 'you' ? { label: 'Find something to do', href: '/trace' } : undefined}
+          action={
+            tab === 'you' || tab === 'all'
+              ? { label: 'Find something to do', href: '/trace' }
+              : undefined
+          }
         />
       ) : (
         <ul className="flex flex-col gap-2.5">
           {visible.map((p) => (
-            <PingRow
-              key={p.id}
-              ping={p}
-              onRead={() => setReadOverrides((r) => ({ ...r, [p.id]: true }))}
-            />
+            <PingRow key={p.id} ping={p} onOpen={() => open(p)} />
           ))}
         </ul>
       )}
     </Page>
-  );
-}
-
-function PingRow({ ping, onRead }: { ping: InboxItem; onRead: () => void }) {
-  const meta = KIND_META[ping.kind];
-  const Icon = meta.icon;
-
-  return (
-    <motion.li
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
-    >
-      <button
-        type="button"
-        onClick={onRead}
-        className={cn(
-          'flex w-full items-start gap-3 rounded-[20px] p-4 text-left transition-colors',
-          !ping.read && 'hover:brightness-[0.99]',
-        )}
-        style={{
-          background: 'var(--panel)',
-          border: `1px solid ${ping.read ? 'var(--line)' : 'var(--line-2)'}`,
-        }}
-      >
-        <span
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px]"
-          style={{ background: PASTEL[meta.hue].fill, color: INK }}
-        >
-          <Icon size={17} strokeWidth={1.9} />
-        </span>
-
-        <span className="min-w-0 flex-1">
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <span
-              className="text-[13.5px] font-bold text-[var(--ink)]"
-              style={{ opacity: ping.read ? 0.75 : 1 }}
-            >
-              {ping.title}
-            </span>
-            {ping.personal && (
-              <span
-                className="rounded-full px-2 py-0.5 text-[10px] font-bold"
-                style={{ background: 'var(--panel-2)', color: 'var(--ink-2)' }}
-              >
-                you
-              </span>
-            )}
-            {!ping.read && (
-              <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: PASTEL.pink.deco }} />
-            )}
-          </span>
-          <span className="mt-1 block text-[12.5px] leading-[1.5] text-[var(--ink-2)]">
-            {ping.body}
-          </span>
-          <span className="mt-1.5 block text-[11px] font-semibold text-[var(--ink-3)]">
-            {ping.ago}
-          </span>
-        </span>
-      </button>
-    </motion.li>
-  );
-}
-
-function PingRail({
-  personalCount,
-  unreadCount,
-}: {
-  personalCount: number;
-  unreadCount: number;
-}) {
-  return (
-    <>
-      <div className="rounded-[24px] p-[18px]" style={{ background: PASTEL.pink.fill, color: INK }}>
-        <p
-          className="text-[10px] font-bold uppercase tracking-[0.12em]"
-          style={{ color: inkAlpha(0.55) }}
-        >
-          Unread
-        </p>
-        <p className="mt-2 text-[26px] font-extrabold leading-none tabular-nums">{unreadCount}</p>
-        <p className="mt-2.5 text-[12px] leading-[1.5]" style={{ color: inkAlpha(0.66) }}>
-          {personalCount === 0
-            ? 'Nothing of your own here yet. Finish a lesson and it lands in this inbox.'
-            : `${personalCount} of these are things you did.`}
-        </p>
-      </div>
-
-      <div className="rounded-[24px] p-[18px]" style={{ background: 'var(--panel-2)' }}>
-        <p className="text-[13.5px] font-bold text-[var(--ink)]">Where these come from</p>
-        <ul className="mt-2.5 flex flex-col gap-2 text-[12px] leading-[1.5] text-[var(--ink-2)]">
-          <li>
-            <span className="font-bold text-[var(--ink)]">Tagged “you”</span> - generated from your
-            own activity log. Nothing else can create one.
-          </li>
-          <li>
-            <span className="font-bold text-[var(--ink)]">Everything else</span> - announcements and
-            event notices sent to every student on North.
-          </li>
-        </ul>
-      </div>
-    </>
   );
 }
