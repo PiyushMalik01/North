@@ -120,7 +120,8 @@ test('with no discussion thread the result has no link and no broken text', asyn
   await lines(page).nth((await key(me)).bugLine).click();
   await expect(page.getByText('You found the bug.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Talk about this bug' })).toHaveCount(0);
-  await expect(page.getByText(/undefined|null|\[object/)).toHaveCount(0);
+  // Only a leaked value on its own: the day's bug is code and prose that may say "null" itself.
+  await expect(page.getByText(/^(undefined|null)$|\[object /)).toHaveCount(0);
   await page.reload();
   await expect(page.getByText('You found the bug.')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Talk about this bug' })).toHaveCount(0);

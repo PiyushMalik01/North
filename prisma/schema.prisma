@@ -2042,6 +2042,8 @@ enum AcademicResourceKind {
   PLAYLIST
   COURSE_SITE
   OTHER
+
+  @@map("CollegeResourceKind")
 }
 
 /// A subject in a college's own syllabus, with links to study material hosted
@@ -2063,6 +2065,8 @@ model AcademicSubject {
 
   @@unique([collegeId, slug])
   @@index([collegeId, year])
+
+  @@map("CollegeSubject")
 }
 
 model AcademicResource {
@@ -2077,6 +2081,8 @@ model AcademicResource {
   sortOrder Int                  @default(0)
 
   @@index([subjectId, kind, sortOrder])
+
+  @@map("CollegeResource")
 }
 
 model Broadcast {
