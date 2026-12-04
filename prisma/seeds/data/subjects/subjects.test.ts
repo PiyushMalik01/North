@@ -1,3 +1,4 @@
+import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { subjects } from './index';
 import { TOPIC_COUNTS, type SubjectData } from './types';
@@ -61,6 +62,13 @@ function allQuestions(subject: SubjectData) {
 it('has at least one subject, with unique slugs', () => {
   expect(subjects.length).toBeGreaterThan(0);
   expect(new Set(subjects.map((s) => s.slug)).size).toBe(subjects.length);
+});
+
+it('registers every subject folder', () => {
+  const folders = readdirSync(__dirname, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name);
+  expect(folders.sort()).toEqual(subjects.map((s) => s.slug).sort());
 });
 
 describe.each(subjects.map((s) => [s.slug, s] as const))('subject %s', (_slug, subject) => {
