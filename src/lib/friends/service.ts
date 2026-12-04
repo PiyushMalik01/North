@@ -74,7 +74,11 @@ export async function listFriends(me: string): Promise<FriendList> {
       orderBy: { createdAt: 'desc' },
       take,
     });
-    return rows.map((r) => person(r.lowId === me ? r.high : r.low));
+    // A learner deleted between Prisma's two queries comes back null; leave them out instead of failing the list.
+    return rows.flatMap((r) => {
+      const other: Parameters<typeof person>[0] | null = r.lowId === me ? r.high : r.low;
+      return other ? [person(other)] : [];
+    });
   };
   const [friends, incoming, outgoing] = await Promise.all([
     read({ status: 'ACCEPTED' }, MAX_FRIENDS),
