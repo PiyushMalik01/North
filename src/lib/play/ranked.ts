@@ -41,6 +41,8 @@ export interface RankedState {
   ratingChange: number | null;
   /** "Called it" is held. */
   title: boolean;
+  /** Ten eligible practice questions exist now. Always true once a set has started. */
+  canStart: boolean;
   friends: (FriendPerson & { tier: string })[];
 }
 
@@ -101,6 +103,23 @@ const lastRating = (e: { ratingAfter: number | null; ratingBefore: number; start
   startedAt: e.startedAt,
 });
 
+const STARTED: ('IN_PROGRESS' | 'COMPLETED' | 'REINFORCED')[] = ['IN_PROGRESS', 'COMPLETED', 'REINFORCED'];
+
+/** Practice questions a learner's own started skills make eligible for a set. */
+const eligible = (skillIds: string[]): Prisma.QuestionWhereInput => ({
+  ...choiceWhere,
+  practice: true,
+  skillId: { in: skillIds },
+});
+
+async function countEligible(userId: string): Promise<number> {
+  const skills = await prisma.userSkillProgress.findMany({
+    where: { userId, status: { in: STARTED } },
+    select: { skillId: true },
+  });
+  return prisma.question.count({ where: eligible(skills.map((s) => s.skillId)) });
+}
+
 /**
  * Start this week's set with the prediction. One per learner per IST week: asking
  * again returns the same set and ignores the new prediction.
@@ -114,12 +133,12 @@ export async function startRanked(userId: string, predicted: number): Promise<Ra
     if (await tx.rankedEntry.findUnique({ where: { userId_week: { userId, week } }, select: { id: true } }))
       return;
     const skills = await tx.userSkillProgress.findMany({
-      where: { userId, status: { in: ['IN_PROGRESS', 'COMPLETED', 'REINFORCED'] } },
+      where: { userId, status: { in: STARTED } },
       select: { skillId: true },
     });
     // Practice questions only: the skill tests' bank stays unseen. shortcut: loads every eligible id, sample in SQL past thousands.
     const pool = await tx.question.findMany({
-      where: { ...choiceWhere, practice: true, skillId: { in: skills.map((s) => s.skillId) } },
+      where: eligible(skills.map((s) => s.skillId)),
       select: { id: true, skillId: true, skill: { select: { difficulty: true } } },
       orderBy: { id: 'asc' },
     });
@@ -198,6 +217,8 @@ export async function readRanked(userId: string, now = new Date()): Promise<Rank
       select: { ratingAfter: true, user: { select: personSelect } },
     }),
   ]);
+  // Only before a set exists: the same pool the start draws from.
+  const canStart = entry ? true : (await countEligible(userId)) >= RANKED.setSize;
   const done = entry?.finishedAt && entry.score !== null && entry.ratingAfter !== null ? entry : null;
   const latest = finished[0];
   const rating = done
@@ -217,6 +238,7 @@ export async function readRanked(userId: string, now = new Date()): Promise<Rank
     rating,
     ratingChange: done ? done.ratingAfter! - done.ratingBefore : null,
     title: calledItHeld(finished.map((e) => ({ score: e.score!, predicted: e.predicted }))),
+    canStart,
     friends: friendRows.map((r) => ({ ...person(r.user), tier: tierOf(r.ratingAfter ?? 0) })),
   };
 }
