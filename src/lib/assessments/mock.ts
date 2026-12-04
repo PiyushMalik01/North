@@ -1,4 +1,4 @@
-import type { Difficulty, Prisma } from '@prisma/client';
+import type { AssessmentSectionKind, Difficulty, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { conflict, notFound } from '@/lib/api/errors';
 import { lockUser } from '@/lib/progress/service';
@@ -40,18 +40,24 @@ export function spread(byTopic: string[][], count: number): string[] {
   return out;
 }
 
-async function ensureMock(
+export async function ensureSitting(
   tx: Tx,
-  row: { id: string; title: string; description: string; difficulty: Difficulty; minutes: number },
-  target: { skillId: string } | { treeId: string },
-  questions: number,
-  coding: boolean
+  row: {
+    id: string;
+    type: 'MOCK' | 'BOSS' | 'SPRINT';
+    title: string;
+    description: string;
+    difficulty: Difficulty;
+    minutes: number;
+  },
+  target: { skillId: string } | { treeId: string } | { branchId: string },
+  sections: { kind: AssessmentSectionKind; sortOrder: number; weight: number; questionCount: number }[]
 ) {
   await tx.assessment.createMany({
     data: [
       {
         id: row.id,
-        type: 'MOCK',
+        type: row.type,
         title: row.title,
         description: row.description,
         difficulty: row.difficulty,
@@ -63,7 +69,7 @@ async function ensureMock(
     skipDuplicates: true,
   });
   await tx.assessmentSection.createMany({
-    data: mockSections(questions, coding).map((s) => ({ ...s, assessmentId: row.id })),
+    data: sections.map((s) => ({ ...s, assessmentId: row.id })),
     skipDuplicates: true,
   });
   return tx.assessment.findUniqueOrThrow({
@@ -77,7 +83,7 @@ export async function startMock(userId: string, target: MockTarget): Promise<Att
   const node = 'skillId' in target ? await resolveNode(userId, target.skillId) : null;
   const attemptId = await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
-    let assessment: Awaited<ReturnType<typeof ensureMock>>;
+    let assessment: Awaited<ReturnType<typeof ensureSitting>>;
     let topics: string[][];
     let challenge: ReturnType<typeof drawChallenge> = null;
 
@@ -95,18 +101,18 @@ export async function startMock(userId: string, target: MockTarget): Promise<Att
       });
       challenge = drawChallenge({ slug: n.slug, treeSlug: n.tree.slug });
       const { questions, minutes } = MOCK_DEFAULTS.skill;
-      assessment = await ensureMock(
+      assessment = await ensureSitting(
         tx,
         {
           id: mockId('skill', n.id),
+          type: 'MOCK',
           title: `Mock OA: ${n.name}`,
           description: `Timed practice for ${n.name}. It proves nothing and pays no XP.`,
           difficulty: n.difficulty,
           minutes,
         },
         { skillId: n.id },
-        questions,
-        true
+        mockSections(questions, true)
       );
       topics = [
         (
@@ -124,18 +130,18 @@ export async function startMock(userId: string, target: MockTarget): Promise<Att
       });
       if (!tree) throw notFound('Subject not found');
       const { questions, minutes } = MOCK_DEFAULTS.tree;
-      assessment = await ensureMock(
+      assessment = await ensureSitting(
         tx,
         {
           id: mockId('tree', tree.id),
+          type: 'MOCK',
           title: `Mock exam: ${tree.name}`,
           description: `Timed practice across ${tree.name}. It proves nothing and pays no XP.`,
           difficulty: 'INTERMEDIATE',
           minutes,
         },
         { treeId: tree.id },
-        questions,
-        false
+        mockSections(questions, false)
       );
       const rows = await tx.question.findMany({
         where: { ...mockPool, skill: { retiredAt: null, treeId: tree.id } },

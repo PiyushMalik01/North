@@ -15,6 +15,8 @@ export const PLAY_KINDS = [
   'EVENT_LOOP',
   'BIG_O',
   'REGEX',
+  'DUET',
+  'STITCH',
 ] as const;
 export type PlayKind = (typeof PLAY_KINDS)[number];
 
@@ -247,6 +249,33 @@ export interface RegexResponse {
   matches: string[];
 }
 export type RegexReveal = { strings: { id: string; match: boolean }[]; explanation: string };
+
+export interface DuetPayload {
+  task: string;
+  a: string;
+  b: string;
+  reasons: string[];
+}
+export interface DuetResponse {
+  pick: 'a' | 'b';
+  reason: 0 | 1 | 2;
+}
+export type DuetReveal = { pick: 'a' | 'b'; reason: number; explanation: string };
+
+export interface StitchPayload {
+  take: string;
+  replies: string[];
+  /** True when AI is configured, so a typed correction is offered. */
+  typed: boolean;
+}
+/** A scripted reply, or a typed correction (40 to 600 characters, needs AI). */
+export type StitchResponse = { reply: number } | { stitch: string };
+export type StitchReveal = {
+  answerIndex: number;
+  explanation: string;
+  /** The marker's note on a typed correction. */
+  feedback?: string;
+};
 
 // The Daily One-Shot.
 
