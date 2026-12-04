@@ -36,12 +36,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS "AcademicSubject_collegeId_slug_key" ON "Acade
 CREATE INDEX IF NOT EXISTS "AcademicSubject_collegeId_year_idx" ON "AcademicSubject"("collegeId", "year");
 CREATE INDEX IF NOT EXISTS "AcademicResource_subjectId_kind_sortOrder_idx" ON "AcademicResource"("subjectId", "kind", "sortOrder");
 
-CREATE OR REPLACE FUNCTION pg_temp.add_constraint(t TEXT, n TEXT, def TEXT) RETURNS void AS $$
+CREATE OR REPLACE FUNCTION pg_temp.add_constraint(tbl text, name text, definition text) RETURNS void AS $fn$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = n) THEN
-    EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I %s', t, n, def);
-  END IF;
-END $$ LANGUAGE plpgsql;
+  EXECUTE format('ALTER TABLE %I ADD CONSTRAINT %I %s', tbl, name, definition);
+EXCEPTION WHEN duplicate_object THEN NULL;
+END;
+$fn$ LANGUAGE plpgsql;
 
 SELECT pg_temp.add_constraint('AcademicSubject', 'AcademicSubject_collegeId_fkey',
   'FOREIGN KEY ("collegeId") REFERENCES "College"("id") ON DELETE CASCADE ON UPDATE CASCADE');
