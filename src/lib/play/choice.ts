@@ -159,18 +159,22 @@ async function dueEchoes(learner: Learner) {
 }
 
 /** For each node, its question the learner was shown least recently in play. */
-export async function leastRecent(userId: string, skillIds: string[]) {
-  const questions = await prisma.question.findMany({
+export async function leastRecent(
+  userId: string,
+  skillIds: string[],
+  db: Prisma.TransactionClient | typeof prisma = prisma
+) {
+  const questions = await db.question.findMany({
     // A tree the learner may no longer read (a college they left) deals no echo.
     where: {
       ...choiceWhere,
-      skill: { retiredAt: null, tree: await readableTrees(userId) },
+      skill: { retiredAt: null, tree: await readableTrees(userId, db) },
       skillId: { in: skillIds },
     },
     select: { id: true, skillId: true },
     orderBy: { id: 'asc' },
   });
-  const shown = await prisma.playPrompt.groupBy({
+  const shown = await db.playPrompt.groupBy({
     by: ['ref'],
     where: {
       userId,
