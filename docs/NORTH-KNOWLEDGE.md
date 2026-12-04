@@ -21,6 +21,8 @@ Updated 2026-12-04 for "Section 5 - notes and videos" (the lesson page #63 and t
 Section 18 summarises it.
 Updated 2026-12-04 for "Section 14 - play layer, wave 1" (the server, the screens, the first win and the ghost runs).
 Sections 4, 6, 7, 8, 9 and 11 reflect that work; section 19 summarises it.
+Updated 2026-12-04 for "Section 11 - subjects, past papers, mock exams and play wave 3" (the migrations `20261215000000_subjects_timed` and `20261215000100_papers_wave3`).
+Section 26 summarises it.
 
 Companion documents: `GOALS.md` (roadmap), `audit/2026-08-22-audit-and-fix-plan.md` (the August audit), `demo/demo-script.md` (demo walkthrough), `brand/lexicon.md` (vocabulary).
 
@@ -2184,3 +2186,341 @@ The idea is to add one row per college that names an identity provider, over OID
   A college that runs an OIDC or SAML provider, an administrator on their side who registers North as a client with a callback address, the issuer and keys, and the name of the claim that carries the email.
 - **Why not now.**
   No pilot college has offered a provider, and the Google path already verifies any college whose email runs on Google Workspace.
+
+## 26. Section 11: subjects, past papers, mock exams and play wave 3 (2026-12-04)
+
+This section adds subject trees, a mock exam on the assessment engine, past papers with timed online attempts, the branch boss, the Kal exam hai sprint, AI practice drafts that wait for an admin, and the wave 3 play mechanics: Duet, Stitch Nor, Roast my code and Voice explain.
+It was built in three layers.
+Layer 1 (schema and engine) carries the migration `20261215000000_subjects_timed`.
+Layer 2 (logic and content) carries the migration `20261215000100_papers_wave3`.
+Layer 3 is the screens.
+Every route uses `route()` and `requireUser()` or `requireAdmin()`, so an error body is `{ ok: false, error }` with a status: 400 for bad input, 404 for something the caller may not read, 409 for a refused state, 429 when a rate limit is hit.
+
+### What a learner and an admin can do now
+
+A learner can:
+
+- follow up to 12 subjects at `/chart` and see how many topics of each they have cleared;
+- sit a timed mock exam for a subject (30 questions, 60 minutes) or for one topic (12 questions, 30 minutes), none of which proves anything or pays XP;
+- read a past paper, print it, and attempt it online under a clock, then see the solutions, and mark their own written answers against a rubric;
+- fight the boss of a branch once every topic in it is cleared, for 150 XP on the first win;
+- run Kal exam hai, a 25 minute sprint over the likeliest topics of a subject, and read the sheet of what they missed;
+- play the Duet and Stitch Nor cards in free play, ask for a roast of their own passing JavaScript, and answer Say it straight by voice.
+
+An admin can write and publish past papers with questions at `/admin/papers`, and review AI-written practice questions at `/admin/papers/drafts`.
+
+### Data model
+
+**Enums.**
+
+- `AssessmentType` gained `MOCK`, `BOSS` and `SPRINT`.
+- `PlayKind` gained `DUET` and `STITCH`.
+- New: `PaperSource` (`NORTH_PRACTICE`, `COLLEGE_EXAM`), `PaperQuestionKind` (`CHOICE`, `WRITTEN`) and `DraftStatus` (`PENDING`, `APPROVED`, `REJECTED`).
+- `TreeKind` (`SKILL`, `SUBJECT`) and `TreeOwner` (`PLATFORM`, `COLLEGE`) existed since Section 1; Section 11 is what seeds `SUBJECT` trees.
+
+**Changed tables.**
+
+- `Assessment` has a nullable `skillId` and two new nullable columns, `treeId` and `branchId`.
+  The CHECK `Assessment_single_target` says exactly one of the three is set (`num_nonnulls("skillId", "treeId", "branchId") = 1`).
+  The layer 1 two-target CHECK `Assessment_one_target` is dropped by the layer 2 migration after the new one is added.
+  Indexes: (`treeId`, `type`) and (`branchId`, `type`).
+- `AssessmentAttempt.deadlineAt` (nullable): the whole-attempt deadline, fixed when a timed attempt starts.
+
+**New tables** (all with row level security enabled).
+
+- `UserSubject`: one row per learner per followed tree, unique on (`userId`, `treeId`).
+- `Paper`: `slug` (unique), `treeId`, optional `collegeId`, `title`, `source` (default `NORTH_PRACTICE`), optional `year`, `term` and `sourceUrl`, `minutes`, `published` (default false).
+  CHECK: `minutes` between 1 and 600.
+- `PaperQuestion`: unique on (`paperId`, `position`), an optional `skillId` (the topic, set null if the node is deleted), `kind`, `prompt`, `options`, `answerIndex`, `explanation`, `rubric`, `marks`.
+  CHECK `PaperQuestion_key_check`: a question is `CHOICE` exactly when it has an `answerIndex`, so a choice question has a key and a written one never does.
+  CHECK: `marks` between 1 and 100.
+- `PaperAttempt`: `status` (the existing `AttemptStatus`), `startedAt`, `deadlineAt` (not null), `submittedAt`, `timedOut`, `answers` and `selfMarks` (JSON), `score` and `maxScore`.
+- `QuestionDraft`: a proposed practice question with `skillId`, optional `paperId` and `sourceId` (plain columns, so the paper or source question may be gone), `prompt`, `options`, `answerIndex`, `explanation`, `status`, the `questionId` it became, and who created and reviewed it.
+
+Both migrations are additive and guarded, so running them twice does nothing.
+
+### The tree read rule
+
+`readableTrees(userId)` in `src/lib/skills/access.ts` is the one filter for every learner-facing read of a tree.
+
+- Signed out: published platform trees.
+- A platform admin: every published tree.
+- Anyone else: published platform trees plus the published trees of the college they are an ACTIVE member of.
+  A PENDING member is not a member.
+
+A tree the caller may not read answers 404, never 403.
+`readableTreesOf(userId, kind)` narrows it to one kind; the skill map reads `SKILL` trees only and the subjects list reads `SUBJECT` trees only.
+Papers add `readablePapers(userId)` in `src/lib/papers/access.ts`: published, on a readable tree, and either a platform paper (`collegeId` null) or one of the reader's own college.
+
+### Subjects
+
+Code: `src/lib/subjects/service.ts`, `src/lib/subjects/logic.ts`, `src/app/api/subjects/route.ts`.
+
+- `listSubjects` returns the readable `SUBJECT` trees (at most 100, by sort order then name) with `topics`, `passed` (topics cleared by reading, proving or placement) and `followed`; followed subjects come first.
+- `setSubjects` replaces the followed set with exactly the slugs sent, under the learner lock.
+  More than 12 (`MAX_FOLLOWED`) is a 400, a repeated slug is a 400, and any slug that is not a readable subject refuses the whole request with a 404.
+- `FOLLOW_CAP` in `logic.ts` repeats the number 12 for the browser, because `service.ts` cannot be imported there.
+  Change both together.
+
+### Timed sittings: mock, boss and sprint
+
+A mock, a boss and a sprint are all "sittings": an `Assessment` of type `MOCK`, `BOSS` or `SPRINT` (`isSitting` in `src/lib/assessments/defaults.ts`).
+They share one engine: the assessment attempt, with a `deadlineAt` for the whole attempt.
+The defaults all live in `src/lib/assessments/defaults.ts`.
+
+**The clock** (`src/lib/assessments/clock.ts`, `scoring.ts`).
+
+- `deadlineAt` is the start plus the assessment's minutes, set by the server.
+- `GRACE_MS` is 10 seconds: an attempt is past its deadline only when the time is more than `deadlineAt` plus 10 seconds.
+- The close is lazy and idempotent.
+  `settleIfExpired` runs first on every read and write of an attempt; when one is due it takes the learner lock and runs `closeExpired`.
+  That grades every section still open from its saved answers (code never submitted scores 0), stamps `submittedAt` with the deadline, and grades the attempt.
+  Run twice, or by two requests at once, it grades once, and it returns false when the attempt is not due.
+- A close that happens because the clock ran out does not credit a play day (`timedOut`), since it can run days later.
+
+**What a sitting draws.**
+Only practice questions, through `mockPool` in `src/lib/assessments/mock.ts`: live multiple-choice questions (`QUIZ` or `RAPID_FIRE`) with `practice: true` on a live topic.
+The proving bank (`practice: false`) is never dealt, because a mock would give its answers away.
+`spread` deals round-robin over topics so no single topic fills the paper.
+If fewer questions exist than the minimum the start is a 409 "not ready yet".
+
+**Scoring.**
+`gradeAttempt` (`src/lib/assessments/grading.ts`) scores a sitting by the section weights and writes `scorePercent`, with no result row and no node progress.
+A mock and a sprint have no pass mark and pay no XP.
+A handed-in mock or sprint counts as a play day (`play.mock`, `play.sprint`, 0 XP).
+
+| | Mock (topic) | Mock (subject) | Boss | Kal exam hai |
+|---|---|---|---|---|
+| Assessment id | `mock:skill:<nodeId>` | `mock:tree:<treeId>` | `boss:<branchId>` | `sprint:<treeId>` |
+| Target | a topic | a subject tree | a branch | a subject tree |
+| Questions | 12, plus 1 challenge when a runner and a challenge exist | 30 | 12 quiz and 8 rapid fire, plus 1 challenge | 20 |
+| Minutes | 30 | 60 | 30 | 25 |
+| Minimum questions | 5 | 5 | 10 | 5 |
+| Pass mark | none | none | 70 percent | none |
+| XP | none | none | 150, once | none |
+| Weights | quiz 60, code 40 | quiz 60 | quiz 40, rapid fire 25, code 35 | quiz 100 |
+
+- A topic mock needs the topic unlocked (`assertUnlocked`) and is offered in the list only for topics with at least 5 practice questions.
+  A subject mock is offered for every readable `SUBJECT` tree.
+- Starting a sitting that is still running returns the running attempt; an expired one is closed first.
+
+**Branch boss** (`src/lib/assessments/boss.ts`).
+
+- `BOSSES` in `defaults.ts` lists the bosses on offer.
+  It has one entry: the branch `core` of the tree `web-development`.
+- Unlock rule: every topic of the branch must be cleared, with the same standing that unlocks dependent nodes (`standingsFor`: done, read through or placed).
+  Otherwise the start is a 409 "Prove N more skills in <branch> first".
+- Cooldown: 48 hours (`cooldownMs`) from the start of the learner's last attempt, win or lose.
+  Inside it the start is a 409 with the time it opens again.
+- The 12 and 8 split is kept when the bank is short, and no question sits in both phases.
+  The coding phase takes the challenge of a randomly chosen topic of the branch, and is left out when none has one.
+- The first defeat (a score of 70 percent or more) pays `BOSS_DEFAULTS.xp`, 150, through `applyActivity` with the action `boss.defeated`.
+  The amount is decided on the server and paid once; later wins pay nothing.
+  It is not under the 150 a day practice cap, because the action does not start with `play.`.
+- A learner's boss row has a `state`: `running`, `locked`, `cooling`, `defeated` or `ready`.
+
+**Kal exam hai** (`src/lib/assessments/sprint.ts`, `sprint-misses.ts`).
+
+- The sprint topics are the 3 topics (`SPRINT_DEFAULTS.topics`) with the most questions in the published papers the learner may read, ties broken by topic order.
+  A subject with no paper questions is filled from its first topics.
+- When the sprint is graded, `scheduleEchoes` makes every missed topic due for a recall card now: it creates the `NodeMemory` row, or pulls a later `dueAt` forward.
+  It never pushes a date back and never touches the box, the lapses or the dim fields.
+- `GET /api/sprint/[attemptId]/misses` returns the "jo galat hua" sheet: wrong and blank answers grouped by topic, most misses first.
+  It is a 409 until the sprint is graded.
+
+**Never dim an unproven node.**
+A sprint can create recall rows for topics the learner never passed.
+`syncMemory` and `recordEcho` in `src/lib/play/choice.ts` count a lapse for such a row but never write `dimmedAt` for it, so only a node the learner has proven can dim.
+The same file keeps the recall card from drawing the proving bank before a node is passed: only practice questions, or the bank of a node the learner has passed.
+
+### Past papers
+
+Code: `src/lib/papers/` (`access.ts`, `read.ts`, `attempt.ts`, `clock.ts`, `schemas.ts`), `src/app/api/papers`.
+
+- A paper belongs to a `SUBJECT` tree.
+  `listPapers` returns the readable papers of a tree, newest year first (no year last), then by title, with the question count, choice marks, written marks, the best score, the number of attempts and the running attempt.
+- A paper question is multiple choice (2 to 6 options, one key, auto-graded) or written (a model answer in `explanation`, and a rubric of 1 to 8 points).
+- **Attempts.**
+  `startAttempt` takes the learner lock, resumes the running attempt (free) or creates one with `deadlineAt` = now plus the paper's minutes.
+  A learner may start 10 new attempts an hour across all papers, otherwise a 429 "Too many new attempts".
+  A paper with no questions is a 409.
+- **Saving.**
+  `saveAnswers` merges answers into the attempt after checking each against the paper's own questions: an id not on the paper is dropped, a choice must be null or an index inside the options, a written answer is text of at most 5000 characters (`MAX_ANSWER`), at most 100 answers per request.
+  After the deadline plus the grace the attempt is closed on what was saved and the call is a 409 "Time is up".
+- **Handing in.**
+  `submitAttempt` accepts optional last answers, closes the attempt and grades the choice questions only: `score` is the sum of marks of correct choice answers and `maxScore` the sum of all choice marks.
+  A second submit returns the graded attempt.
+  A handed-in paper counts as a play day (`play.paper`, 0 XP).
+  The lazy close (`settle` in `clock.ts`) works as for sittings and sets `timedOut`.
+- **Solutions gate.**
+  The answer key, explanation and rubric leave the server only for a graded attempt (`questionDto`), or from `GET /api/papers/[slug]?solutions=1`, which is a 409 "Hand in your attempt before you read the solutions" while the learner has a running attempt on that paper.
+  An expired running attempt is settled first, so the gate cannot be held open by an attempt that has already timed out.
+- **Self-marking.**
+  `selfMark` is allowed only on a graded attempt and only for written questions of the paper; a mark may not exceed the question's marks.
+  It writes `selfMarks` and never changes `score`.
+- Each paper page offers Print: the screen hides its controls and prints the paper on white (`print:` classes in `PaperScreen.tsx`).
+
+**Practice papers, not college exams.**
+`source` says what a paper is.
+`NORTH_PRACTICE` papers are written by North and may have no `year` (the schema refuses one).
+`COLLEGE_EXAM` papers are real papers an admin adds, with a year, a term and an optional https `sourceUrl`.
+The UI labels a North paper "North practice paper".
+
+**Reserved slugs.**
+`attempt` and `attempts` cannot be a paper slug, because they are path segments beside the slug in the app and in the API.
+
+### The six subjects and the six practice papers
+
+The seeder is `prisma/seeds/subjects.ts`, fed by `prisma/seeds/data/subjects/` (the `README.md` there is the writing guide).
+There are six platform subject trees: `dsa`, `dbms`, `os`, `cn`, `maths` and `web-tech`.
+Each has 6 topics, which are the nodes, grouped into units, which are the branches.
+Each topic carries 6 quiz and 6 rapid fire test questions, 2 reasoning tasks and 6 practice questions, 3 quiz and 3 rapid fire (`TOPIC_COUNTS` in `prisma/seeds/data/subjects/types.ts`, checked by `subjects.test.ts`).
+The practice questions are what mocks, sprints and bosses draw; the test questions prove the node.
+
+The papers are `prisma/seeds/papers.ts`, fed by `prisma/seeds/data/papers/`: one `North practice paper: <subject name>` per subject, slugs `dsa-practice-1`, `dbms-practice-1`, `os-practice-1`, `cn-practice-1`, `maths-practice-1` and `web-tech-practice-1`.
+Each is 60 minutes and 40 marks: 12 multiple-choice questions of 1 mark, then 4 written questions of 7 marks (`PAPER_SHAPE`).
+They are never presented as real college exams: no college, university, year or course code appears in them.
+
+### AI practice drafts
+
+Code: `src/lib/papers/drafts.ts`, `draft-queue.ts`, `draft-schemas.ts`.
+
+- An admin posts `{ paperId, questionIds?, perQuestion? }`.
+  `questionIds` is 1 to 5 questions of that paper; without it the first 5 questions that have a topic are used.
+  `perQuestion` is 1 to 3 (default 1).
+- With no AI connected the call is a 503; when every model call fails it is a 502.
+  Each call has a 60 second timeout and a 2500 token limit.
+- Each draft has a 10 to 1500 character prompt, exactly 4 distinct options, a key and an explanation.
+  A malformed item is dropped.
+- The duplicate check compares prompts with everything except letters and digits removed and lowercased (`norm`), against the source question, the topic's whole question bank and the topic's pending drafts.
+  A match is dropped.
+  The response is `{ stored, dropped }`, with the dropped count by reason: `ai_failed`, `malformed`, `duplicate`, `no_topic`, `topic_retired`.
+- A draft is stored as `PENDING` and reaches no learner.
+  Approve (optionally with an edit) creates one `Question` with `practice: true`, kind `QUIZ`, key `draft:<id>`; reject creates none.
+  Only a pending draft can be decided: the status change is the claim, so a second decision is a 409 "That draft was already decided".
+  Approving a draft whose topic was retired is a 409 and rolls the claim back.
+- The queue is oldest first, 50 a page, with a keyset cursor.
+
+### Duet, Stitch Nor, Roast my code and Voice explain
+
+**Duet** (`src/lib/play/cards-nor.ts`, `items/duet.ts`): two versions of a snippet; the learner picks the one to merge and the reason from three.
+Both must be right.
+3 XP, a 45 second window, and the sides and the reasons are shuffled by the card's variant.
+There are 12 authored items.
+
+**Stitch Nor** (`items/stitch.ts`, `src/lib/play/stitch.ts`): Nor makes a confident wrong take and the learner corrects it.
+Four replies to pick from, or, when an AI is connected, a typed correction of 40 to 600 characters marked against the item's rubric with the Say it straight pass mark (`AI_PASS_SCORE` 70 and `AI_PASS_CONFIDENCE` 0.7).
+The mark happens on the server before the transaction and the verdict is stored with the answer; a client can never send a verdict.
+3 XP, no time window, typed corrections limited to 10 an hour per learner (`STITCH_TYPED_PER_HOUR`).
+There are 10 authored items.
+Both cards are free play only: the Stack does not deal them.
+
+**Roast my code** (`src/lib/play/roast.ts`, `GET /api/roast`): a readability roast of the caller's own passing JavaScript submission.
+It has ten static rules (`var`, loose equality, nested ternary, long function, deep nesting, `console.log`, single letter names, magic numbers, commented-out code, long lines), returns at most 5 roasts (`MAX_ROASTS`) in rule order with one line per rule, and says so when the code is clean.
+There is no parser: a small scanner blanks strings, regex literals and comments first, so a rule about code never fires on text that is not code.
+It reads one row, pays no XP and stores nothing.
+A submission that did not pass is a 409, and so is one that is not JavaScript.
+
+**Voice explain** (`src/lib/lessons/practice.ts`, `src/app/api/lessons/[id]/explain/route.ts`): Say it straight accepts `via: 'voice' | 'text'` (default `text`).
+The browser sends the transcript, never audio.
+A typed answer is 1 to 200 characters (`EXPLAIN_MAX_TEXT`) and a spoken one 1 to 400 (`EXPLAIN_MAX_VOICE`).
+The marking and the XP are the same, and `via` is recorded in the activity details.
+The screen side is `useSpeechInput.ts` (the browser's Web Speech API) and `VoiceInput.tsx` (hold to talk).
+
+### Routes
+
+All routes need a signed-in caller unless stated.
+
+| Route | Who | What |
+|---|---|---|
+| `GET /api/subjects` | user | `{ ok, subjects }`, each `{ slug, name, description, category, owner, topics, passed, followed }`. |
+| `PUT /api/subjects` | user | Body `{ slugs }`; replaces the followed set, returns `{ ok, subjects }`. 30 a minute. |
+| `GET /api/mocks?tree=<slug>` | user | The mocks of one readable tree (default the primary tree): the subject mock, then one per topic with enough questions, each with minutes, best score and running attempt. |
+| `POST /api/mocks` | user | Body `{ skillId }` or `{ treeSlug }`; starts or resumes, returns `{ attempt }`. 10 an hour. |
+| `GET /api/boss` | user | `{ bosses }`, one entry per boss the learner may read: branch, tree, `state`, `remaining`, `nextAt`, `attemptId`, `best`, `defeatedAt`. |
+| `POST /api/boss` | user | Body `{ branch }` (a branch slug from `BOSSES`); returns `{ attempt }`. 10 an hour. |
+| `GET /api/sprint?tree=<slug>` | user | The sprint of a subject: topics, minutes, questions, `canStart`, `reason`, `attemptId`, `last`. |
+| `POST /api/sprint` | user | Body `{ treeSlug }`; returns `{ attempt }`. 10 an hour. |
+| `GET /api/sprint/[attemptId]/misses` | user | The sheet of misses by topic, with `score` and `maxScore`. |
+| `GET /api/assessments/attempts/[id]` | user | The attempt of any assessment, mock, boss and sprint included. |
+| `POST /api/assessments/attempts/[id]/sections` | user | Body `{ kind, action: open \| save \| run \| submit, ... }` for a section (`open` and `run` are for the coding section). Save 30 a minute, run 20 a minute. |
+| `GET /api/papers?tree=<slug>` | user | `{ papers }` of one readable subject. |
+| `GET /api/papers/[slug]` | user | `{ paper }`; add `?solutions=1` for keys, explanations and rubrics (409 during a running attempt). |
+| `POST /api/papers/[slug]/attempts` | user | Start or resume, returns `{ attempt }`. 10 new attempts an hour. |
+| `GET /api/papers/attempts/[id]` | owner | `{ attempt }` with the paper; keys only once graded. |
+| `POST /api/papers/attempts/[id]` | owner | Body `{ action: save, answers }` returns `{ saved }`; `{ action: submit, answers? }` and `{ action: mark, marks }` return `{ attempt }`. 30 a minute for each action. |
+| `GET /api/roast?submission=<id>` | owner of the submission | `{ lines, clean, note? }`. 30 an hour. |
+| `POST /api/lessons/[id]/explain` | user | Body `{ text, gotIt, via? }`; 60 a minute, and 10 a minute for the AI-marked ones. |
+| `GET /api/admin/papers` | admin | `{ papers }`, all of them. |
+| `POST /api/admin/papers` | admin | Creates an unpublished paper, 201 `{ paper }`; 409 for a taken slug. 60 a minute. |
+| `GET /api/admin/papers/[id]` | admin | `{ paper }`. |
+| `PUT /api/admin/papers/[id]` | admin | Replaces the fields and the whole ordered question list (a question with an `id` is updated, one without is created, one missing is deleted); returns `{ paper }`. A paper with no questions cannot be published. 60 a minute. |
+| `DELETE /api/admin/papers/[id]` | admin | Deletes the paper, its questions and its attempts; `{ ok }`. 60 a minute. |
+| `POST /api/admin/papers/drafts` | admin | Generates drafts, 201 `{ stored, dropped }`. 2 a minute. |
+| `GET /api/admin/papers/drafts?status&paperId&cursor` | admin | `{ items, nextCursor }`. |
+| `PATCH /api/admin/papers/drafts/[id]` | admin | Body `{ action: approve, edit? }` or `{ action: reject }`; returns `{ id, status, questionId }`. |
+
+`POST /api/play/prompts/[id]`, which already existed (Section 14), takes the Duet and Stitch answers, including a typed Stitch correction.
+
+### Screens
+
+- `/chart`: the subjects (`src/components/chart/`): follow and unfollow, topics with links to each topic's test, and links to past papers and mock exams.
+  The follow button is disabled at the cap with the message "You follow 12 subjects, the most allowed. Unfollow one to follow another."
+- `/chart/pyqs?tree=<slug>`: the paper list; `/chart/pyqs/[slug]`: the paper with Print and the attempt button; `/chart/pyqs/attempt/[id]`: the runner, the review and the self-marking step (`src/components/papers/`, `src/lib/papers/usePaperAttempt.ts`, which autosaves 800 ms after the last edit and retries after 4 seconds).
+- `/chart/mock`: the mock list with the sprint card; `/chart/mock/attempt/[id]`: the sitting runner for a mock, a boss and a sprint; `/chart/mock/sprint/[attemptId]`: the misses sheet (`src/components/mock/`, `src/lib/assessments/useSittingRunner.ts`).
+- The skill map shows the boss row of a branch (`src/components/trace/BranchBoss.tsx`, read by `SkillMap.tsx`).
+- `/admin/papers`, `/admin/papers/new`, `/admin/papers/[id]` and `/admin/papers/drafts`: the editor and the review queue (`src/components/admin/papers/`).
+- The Duet and Stitch cards are in `src/components/play/cards/`, the roast panel is `src/components/prove/RoastPanel.tsx`.
+
+### Rules for future work
+
+1. Practice questions never enter a proving test, and proving questions never enter a mock, boss or sprint.
+   `practice: false` is what the node test deals; `mockPool` demands `practice: true`.
+2. AI text reaches learners only through approval.
+   A draft is a `QuestionDraft` until an admin approves it; nothing else may write an AI question into `Question`.
+3. A practice paper is never labelled as a college exam, and a paper with a `NORTH_PRACTICE` source has no year.
+4. A re-seed overwrites the seeded paper text, keys and marks.
+   A seeded paper is owned by its data file in `prisma/seeds/data/papers/`, so a correction goes there, not in the admin screen.
+   A re-seed keeps the `published` flag of an existing paper and removes surplus questions only when the paper has no attempts.
+5. Solutions stay closed while an attempt is running: no key, explanation or rubric in an attempt that is not graded, and a 409 on `?solutions=1` during one.
+6. Never dim an unproven node.
+   Any new code that writes `dimmedAt` must check that the learner passed the node.
+7. A clock is the server's: the deadline is stored, the grace is 10 seconds, and every read and write of an attempt must run the lazy close first.
+8. Every read of a tree, paper or attempt goes through `readableTrees` and `readablePapers`, and answers 404 when the caller may not read it.
+9. A mock, a sprint and a paper pay no XP; a boss pays once.
+   A client never sends an amount.
+10. A new boss is one more entry in `BOSSES`, and the branch must exist in a readable tree.
+11. Every new table needs `ENABLE ROW LEVEL SECURITY`, as the two migrations do.
+
+### Migrations and seeding
+
+- Production needs `npm run db:deploy` (or the build, which runs `prisma migrate deploy`) for the two migrations, then `npm run db:seed` for the six subjects, their questions and the six papers.
+  The seed order is skills, questions, subjects, then papers.
+  Without the seed, `/chart` lists no subjects and mocks, sprints and bosses are "not ready yet".
+- A new subject tree is created unpublished and published once it is fully seeded; an existing tree keeps its `published` flag.
+- The seeded question bank is owned by the seed, so re-seeding overwrites an edit to a seeded question.
+
+### Code and tests
+
+Tests are `npm test` (unit), `npm run test:db` (database, needs `npm run db:up`) and `npm run test:e2e` (browser).
+Unit tests for this section: `src/lib/assessments/sitting.test.ts`, `src/lib/subjects/logic.test.ts`, `src/lib/papers/form.test.ts`, `logic.test.ts` and `schemas.test.ts`, `src/lib/play/roast.test.ts`, `src/lib/play/items-nor.test.ts`, `src/lib/lessons/voice.test.ts`, and the data tests `prisma/seeds/data/subjects/subjects.test.ts` and `prisma/seeds/data/papers/papers.test.ts`.
+Database tests: `src/app/api/subjects/subjects.db.test.ts`, `src/app/api/mocks/mocks.db.test.ts`, `src/app/api/boss/boss.db.test.ts`, `src/app/api/sprint/sprint.db.test.ts`, `src/app/api/papers/papers.db.test.ts`, `src/app/api/admin/papers/drafts/drafts.db.test.ts`, `src/app/api/roast/roast.db.test.ts`, `src/app/api/play/nor.db.test.ts`, `src/app/api/lessons/practice.db.test.ts`, `src/lib/skills/access.db.test.ts`, `src/test/db/seed-subjects.db.test.ts` and `src/test/db/seed-papers.db.test.ts`.
+There is no browser spec for this section yet.
+
+### Known limits and shortcuts
+
+- `listSubjects` reads at most 100 subjects before it puts the followed ones first, so a followed subject past 100 would not be listed.
+- The paper client saves on exit with a keepalive request, and browsers cap that body at 64 KB, so a very long attempt may not be saved by it; the debounced saves cover it.
+- The recall candidate query loads every eligible question id; that is fine for a bank of thousands.
+- The roast scanner reads a `/` after `)` or `}` as division, does not understand comments inside `${ }`, blanks a template nested more than 20 deep to the end of the file, and does not check class or object methods, only `function` and `=> {`.
+- The subjects seeder does not retire a topic that is dropped from the data; do that by hand.
+- Self-marking is the learner's own; nothing checks it, and it never counts toward `score`.
+- The sprint's likeliest topics come from the questions of the papers in the database, so a subject with no papers falls back to its first 3 topics.
+
+### Not in this section yet
+
+- College-owned subject trees and papers, with an editor scoped to college staff (layer 4).
+  The paper service already takes a `collegeId` scope and the read rules already honour it, but no route passes one and no college role may edit.
+- Real college exam papers: only the six North practice papers are seeded.
+- A topic page for the nodes of a subject: a topic links to its test only.
+- More than one boss: `BOSSES` has one entry, the `core` branch of the `web-development` tree.

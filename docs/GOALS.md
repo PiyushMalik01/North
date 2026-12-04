@@ -13,7 +13,7 @@ Audit and remaining work: `docs/audit/2026-08-22-audit-and-fix-plan.md` (this fi
 
 ---
 
-## Current State (August 2026, updated 2026-12-04 after the code runner, the coding section, Sections 4, 5, 8, 10 and 14)
+## Current State (August 2026, updated 2026-12-04 after the code runner, the coding section, Sections 4, 5, 8, 10, 11 and 14)
 
 The foundation is no longer missing.
 North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 66 API route handler files, and a signed-in product of 30+ pages across 13 zones on one design system.
@@ -50,6 +50,8 @@ CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Pist
 - [x] Section 8 - community completion (merged 2026-12-03, #42 to #44, #49, #51, #53, #54, #56 to #58 and #60): create, search, join and leave communities; start direct and group chats, block people; nested replies to 4 levels, awards and social points; an automatic first pass for moderation; hubs with a shared progress board
 - [x] Section 5 - notes and videos (2026-12-04): lesson page with Markdown notes and embedded videos, checkpoints, Say it straight, helpful feedback, AI-drafted notes with an admin review queue at `/admin/lessons`, and seeded notes, videos and checkpoints
 - [x] Section 14 - play layer, wave 1 (2026-12-04): a daily Stack of up to 12 practice cards, an arcade of eight card kinds, the Daily One-Shot with a share text, spaced recall (echoes) of passed nodes, calm mode, a practice XP cap of 150 a day, a first win in onboarding, and ghost runs on coding practice
+- [x] Section 11 - subjects, past papers, mock exams and play wave 3 (2026-12-04): six platform subject trees, follow up to 12 subjects, timed mock exams, past papers with timed online attempts and self-marking, six North practice papers, the Branch boss, the Kal exam hai sprint, AI practice drafts behind an admin review, Duet, Stitch Nor, Roast my code and Voice explain; chapter 26 of `docs/NORTH-KNOWLEDGE.md`
+- [ ] Not built in Section 11: college-owned subject trees and papers with an editor for college staff, real college exam papers (only North practice papers are seeded), a topic page for subject nodes (a topic links to its test only), and a second boss (only the `core` branch of `web-development` has one)
 - [ ] Not built in the community: editing or deleting a community, private or college-gated communities, reporting chat messages, real-time push in chat, and a cap on social points from votes
 - [ ] Not built in the play layer: team and hub mechanics (challenges, streak rules and rewards for a hub), the wave 2 card kinds, authored cards for skills other than `js-modern` and in languages other than JavaScript, and a board of play results
 - [ ] The play layer needs `npm run db:seed` where it is deployed, for the practice question pool
@@ -241,6 +243,22 @@ The paste block in a test is a deterrent, not a guarantee.
 Hidden test cases and their expected values never leave the server, so answers cannot be hard-coded to the visible checks.
 The `Grader` interface keeps the runner swappable; the remaining work is a production runner host and challenges for more skills.
 
+### 4.5 - Subjects, past papers and mock exams (Section 11, 2026-12-04)
+Built in three layers and described in chapter 26 of `docs/NORTH-KNOWLEDGE.md`.
+- [x] Subject trees (kind `SUBJECT`) read through one rule (`readableTrees`): platform trees for everyone, a college's trees for its active members only
+- [x] Six platform subjects: data structures and algorithms, DBMS, operating systems, computer networks, engineering mathematics and web technologies, each with 6 topics and its own question bank
+- [x] Follow subjects at `/chart`, at most 12 (`PUT /api/subjects`)
+- [x] Timed mock exams (`/api/mocks`): a topic mock of 12 questions in 30 minutes and a subject mock of 30 in 60, drawn from practice questions only, with a server deadline, a 10 second grace and a lazy idempotent close; they prove nothing and pay no XP
+- [x] Past papers: six North practice papers (60 minutes, 40 marks), a read rule, timed online attempts, solutions closed during a running attempt, self-marking of written answers, and print
+- [x] Admin paper editor and AI practice drafts (`/admin/papers`): a draft reaches learners only after an admin approves it
+- [x] Branch boss: 12 quiz and 8 rapid fire questions plus a coding task in 30 minutes, open once every topic of the branch is cleared, pass at 70 percent, 150 XP on the first win only, 48 hour cooldown; one boss exists
+- [x] Kal exam hai: a 25 minute sprint of 20 practice questions over the 3 likeliest topics of a subject, with a sheet of misses and recall cards scheduled for the topics missed, never dimming a topic the learner has not proven
+- [ ] College-owned subject trees and papers, with an editor scoped to college staff (the scope exists in the paper service and the read rules, but no route or role uses it)
+- [ ] Real college exam papers: the `COLLEGE_EXAM` source exists and an admin can add one, but none is seeded
+- [ ] A topic page for the nodes of a subject
+- [ ] More bosses than one
+- [ ] Browser tests for the subject, paper, mock, boss and sprint screens
+
 ---
 
 ## Milestone 5: Learning Content (Week 10-11)
@@ -274,6 +292,9 @@ A failed content fetch keeps what is already on screen rather than blanking the 
 - [x] Seeded content: 25 North notes, 21 YouTube videos and 119 checkpoints
 - [ ] Timers on the lesson page (calm mode now exists, so they are unblocked, but they are not built)
 - [x] AI marking of Say it straight (Section 6, 2026-12-04): scored against a rubric per lesson, a pass pays 5 XP in place of the 2 XP self-check
+- [x] Duet and Stitch Nor cards (Section 11, 2026-12-04): free-play cards worth 3 XP each, with 12 and 10 authored items; a typed Stitch correction is AI-marked when an AI is connected
+- [x] Roast my code (Section 11, 2026-12-04): ten static readability rules over a passing JavaScript submission, at most 5 roasts, no XP; other languages are not roasted
+- [x] Voice explain (Section 11, 2026-12-04): Say it straight takes a spoken answer by hold to talk in the browser, up to 400 characters of transcript against 200 typed, marked the same way
 - [ ] The other wave 2 mechanics
 
 ---
