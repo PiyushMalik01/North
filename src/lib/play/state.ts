@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/prisma';
-import { readableTreesOf } from '@/lib/skills/access';
+import { readableTrees, readableTreesOf } from '@/lib/skills/access';
 import { auraOf, titlesOf } from '@/lib/play/rules';
 import type { DimNode, Title } from '@/lib/play/types';
 
@@ -14,17 +14,19 @@ export async function readDimAndAura(
 ): Promise<{ dim: DimNode[]; aura: number; titles: Title[] }> {
   // Branches of the skill map only: never a subject tree or a tree the learner may not read.
   const tree = await readableTreesOf(userId, 'SKILL');
+  // Passed, best score and memory feed echoes, dim and Aura, which span every readable tree of any kind.
+  const readable = await readableTrees(userId);
   const [progress, results, memories, branches] = await Promise.all([
     prisma.userSkillProgress.findMany({
-      where: { userId, completedAt: { not: null }, skill: { retiredAt: null } },
+      where: { userId, completedAt: { not: null }, skill: { retiredAt: null, tree: readable } },
       select: { skillId: true },
     }),
     prisma.assessmentResult.findMany({
-      where: { userId, passed: true },
+      where: { userId, passed: true, assessment: { skill: { tree: readable } } },
       select: { score: true, assessment: { select: { skillId: true } } },
     }),
     prisma.nodeMemory.findMany({
-      where: { userId },
+      where: { userId, skill: { tree: readable } },
       select: {
         skillId: true,
         box: true,
