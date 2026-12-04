@@ -39,6 +39,8 @@ const PUBLIC_PREFIXES = [
   // Public learner profiles and their resumes. Each page shows a 404 unless
   // the learner switched the public profile on; never email.
   '/u',
+  // A credential's public verification page: anyone holding the link can check it.
+  '/c',
 ];
 
 /** Reachable without a session, exact match only. */

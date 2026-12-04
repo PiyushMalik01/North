@@ -41,6 +41,7 @@ export const ROUTES = {
   ADMIN_CONTENT: '/admin/content',
   ADMIN_MODERATION: '/admin/moderation',
   ADMIN_REVIEWS: '/admin/reviews',
+  ADMIN_SIMILARITY: '/admin/similarity',
   ADMIN_COLLEGES: '/admin/colleges',
   ADMIN_TEACHERS: '/admin/teachers',
   ADMIN_LESSONS: '/admin/lessons',

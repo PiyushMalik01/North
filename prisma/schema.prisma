@@ -43,6 +43,7 @@ model User {
   sessions        Session[]
   passwordResets  PasswordReset[]
   socialPointDays SocialPointDay[]
+  credentials     Credential[]
 
   profile          UserProfile?
   skillProgress    UserSkillProgress[]
@@ -391,6 +392,7 @@ model SkillNode {
 
   progress         UserSkillProgress[]
   assessments      Assessment[]
+  credentials      Credential[]
   questions        Question[]
   content          LearningContent[]
   courses          SkillNodeCourse[]
@@ -594,6 +596,39 @@ model AssessmentSection {
 }
 
 /// One sitting. Questions are drawn when it starts and fixed for the attempt.
+/// The key North signs credentials with (Ed25519). The private half is stored
+/// encrypted with `SECRETS_ENCRYPTION_KEY`; a retired key still verifies what it signed.
+model IssuerKey {
+  id            String    @id
+  publicKeyPem  String
+  privateKeyEnc String
+  createdAt     DateTime  @default(now())
+  retiredAt     DateTime?
+}
+
+/// A signed, verifiable record that a learner passed a skill test
+/// (W3C Verifiable Credential 2.0 shaped as an Open Badges 3.0 credential).
+/// The signed document is kept verbatim so it verifies byte for byte later.
+model Credential {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillId      String
+  skill        SkillNode @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  /// The passing attempt it was issued from.
+  attemptId    String    @unique
+  scorePercent Int
+  /// The full signed credential, proof included.
+  document     Json
+  keyId        String
+  issuedAt     DateTime  @default(now())
+  revokedAt    DateTime?
+  revokeReason String?
+
+  @@unique([userId, skillId])
+  @@index([skillId])
+}
+
 model AssessmentAttempt {
   id           String        @id @default(cuid())
   userId       String
@@ -1954,6 +1989,8 @@ model Notification {
 
   @@unique([userId, key])
   @@index([userId, createdAt])
+  /// Read receipts count a broadcast's rows by key across every member.
+  @@index([key])
 }
 
 /// A message to every learner. Stored once; read state is per learner in AnnouncementRead.

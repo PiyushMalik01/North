@@ -15,7 +15,10 @@ const text = (b: Fan) => (b.body.length > 200 ? `${b.body.slice(0, 197)}...` : b
  */
 export async function fanOut(b: Fan, reminder = false): Promise<number> {
   const key = `${reminder ? 'broadcast-remind' : 'broadcast'}:${b.id}`;
-  const college = await prisma.college.findUnique({ where: { id: b.collegeId }, select: { name: true } });
+  const college = await prisma.college.findUnique({
+    where: { id: b.collegeId },
+    select: { name: true },
+  });
   const title = reminder ? `Reminder: ${b.title}` : b.title;
   const kind = reminder ? 'REMINDER' : b.kind === 'ANNOUNCEMENT' ? 'SYSTEM' : 'SOCIAL';
   const body = `${college?.name ?? 'Your college'}: ${text(b)}`;
