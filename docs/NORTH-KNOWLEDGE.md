@@ -1347,7 +1347,7 @@ The view returns `repairedDay` (the most recent repaired day, or null; null when
 
 **The cap.**
 Each person can have 3 active duos (`MAX_DUOS`).
-`listDuos` reads at most `MAX_DUOS + MAX_DUO_INVITES` rows (3 plus 30), active duos first.
+`listDuos` reads at most `MAX_DUOS + MAX_DUO_INVITES` rows in total (33), active duos first.
 
 | Route | Purpose |
 |---|---|
@@ -1593,7 +1593,7 @@ Every `// shortcut:` in the Section 7 files, in one line each:
 - Pending outgoing requests: capped at 30; raise it when asking people stops being spam-prone.
 - Incoming requests: only the newest 100 are shown; add paging when someone has more.
 - Duos: 3 active duos each; raise it when people ask and the list query stays bounded (`src/lib/friends/duo.ts`).
-- Duo invites: the list reads at most 3 duos plus 30 invites, active duos first; add paging when someone has more.
+- Duo invites: the list reads at most 33 rows in total, active duos first; add paging when someone has more.
 - Duo streaks look back 366 days, and the played-days read starts at the oldest duo and is bounded by that look-back; store a running count when a streak can pass a year.
 - Boards: `college` and `all` rank the whole opted-in pool on each request; use a cached table or materialized view beyond the low thousands (`src/lib/progress/boards.ts`).
 - Ranked Set draw: loads every eligible question id; sample in SQL past thousands (`src/lib/play/ranked.ts`, and `choice.ts` for the same reason).
@@ -1655,7 +1655,7 @@ The streak pill in the top bar is `StreakPill` in `src/components/app/StatusPill
 - Map node: `src/components/trace/SkillMapNode.tsx` draws a proven node with `dimmed` as a moon and a softer name, and labels it "proven, needs a recall" while it keeps its XP.
 - Skill page: `DimNotice` (`src/components/skill-detail/DimNotice.tsx`) says the skill stays proven and counts half toward Aura, and shows a Relight link only when `relightOpen` is true.
 - `/spark/relight`: `RelightPlayer.tsx` lists the dim nodes, read-only unless it is Sunday (IST), and `RelightRound.tsx` plays Echo cards with `relight: true` and shows the run as "n of 3 right in a row".
-- Today panel: `DimLink` in `src/components/nest/dash/TodayPanel.tsx` links to `/spark/relight` when any proven skill is dim, and the panel also links to `/spark/bug`.
+- Today panel: `DimLink` (`src/components/play/DimLink.tsx`, rendered by `src/components/nest/dash/TodayPanel.tsx`) links to `/spark/relight` when any proven skill is dim, and the panel also links to `/spark/bug`.
 
 **The daily bug (`/spark/bug`).**
 `BugPlayer.tsx` shows "Daily bug #n" with one card and its clock (no clock in calm mode), through `useDailyBug.ts` over `GET /api/play/dailybug`.
@@ -1664,13 +1664,13 @@ After a 409 (the IST day changed) the page reads again and shows the new bug wit
 
 **The speed board.**
 `SpeedBoard.tsx` sits under the Daily One-Shot in `DailyPlayer.tsx` and reads `GET /api/play/speedboard` on its own, so a failure never touches the puzzle.
-Each row shows solves, tries and time, or "Time hidden (calm mode)", and an empty board links to perch to find friends.
+Each row shows solves, tries and time, or "Time hidden (calm mode)", and a board with only the viewer on it links to perch to find friends.
 
 **Ranked Set (`/spark/ranked`, `src/components/play/ranked/`).**
 `RankedPlayer.tsx` switches between `RankedOpen.tsx` (the "Call your shot" slider from 0 to 100 in steps of 10, then a confirm step), `RankedSet.tsx` (the ten stored prompts in order, untimed, resuming at the first unanswered one after a reload), and `RankedDone.tsx` (score, "Called it", rating change, the next Monday).
 `RankedFriends.tsx` shows friends' tiers and nothing else.
 `GET /api/play/ranked` also returns `canStart` (`src/lib/play/ranked.ts`): true once ten eligible practice questions exist, and always true once a set has started.
-When it is false, or a start returns 409, the page says "Ranked sets need ten practice questions. Start a few more skills first." instead of the slider.
+When it is false, or a start returns 409, the page shows the "Ranked sets need ten practice questions" empty state with a link to the skill map instead of the slider.
 
 **The run.**
 `src/components/nest/dash/RunPanel.tsx` is the "Today's run" panel in `NestDashboard.tsx`.
@@ -1687,7 +1687,7 @@ Each spec is listed with what its tests cover.
 
 **Known screen limits.**
 - People search results in perch show no avatar (the search route sends none).
-- The kit's `Pills` are about 35 px tall and have no arrow-key handling.
-- The real Sunday relight flow is covered by the database tests (`src/app/api/play/dim.db.test.ts`), not by the browser spec.
+- The kit's `Pills` are shorter than a 44 px touch target (`py-2` on 13 px text) and have no arrow-key handling.
+- The browser spec makes the real relight call, but it gets a card only when run on a real Sunday; on other days it asserts the refusal, and the database tests (`src/app/api/play/dim.db.test.ts`) cover the Sunday flow.
 - The Ranked confirm is an inline group (`role="group"`), not a dialog.
 - Share cards, Wrapped and reminders are not built (reminders wait for Section 9's notification function).
