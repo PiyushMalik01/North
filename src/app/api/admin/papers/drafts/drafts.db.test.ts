@@ -110,7 +110,7 @@ describe('paper drafts: generating', () => {
     completion.mockResolvedValue(
       reply(
         item('  what IS 2 + 2 here? '),
-        item('In the bank ALREADY'),
+        item('In the bank, ALREADY!'),
         item('A fresh problem about sums'),
         item('a fresh problem about SUMS'),
         item('Bad index problem', { answerIndex: 4 }),
@@ -125,10 +125,31 @@ describe('paper drafts: generating', () => {
     expect((await prisma.questionDraft.findMany()).map((d) => d.prompt)).toEqual(['A fresh problem about sums']);
   });
 
+  it('keeps a partial failure as 201 with counts', async () => {
+    const { node, paper } = await setup();
+    const second = await prisma.paperQuestion.create({
+      data: { paperId: paper.id, position: 3, skillId: node.id, kind: 'CHOICE', prompt: 'Another one', options: ['a', 'b', 'c', 'd'], answerIndex: 0 },
+    });
+    completion.mockRejectedValueOnce(new Error('boom')).mockResolvedValueOnce(reply(item('A fresh partial problem')));
+    const res = await post({ paperId: paper.id, questionIds: [paper.questions[0].id, second.id] });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ stored: 1, dropped: { ai_failed: 1 } });
+  });
+
+  it('makes no model call for a retired topic or a paper with no topic', async () => {
+    const { node, paper } = await setup();
+    await prisma.skillNode.update({ where: { id: node.id }, data: { retiredAt: new Date() } });
+    expect(await (await post({ paperId: paper.id, questionIds: [paper.questions[0].id] })).json()).toMatchObject({ dropped: { topic_retired: 1 } });
+    await prisma.paperQuestion.update({ where: { id: paper.questions[0].id }, data: { skillId: null } });
+    expect(await (await post({ paperId: paper.id })).json()).toMatchObject({ stored: 0, dropped: { no_topic: 0 } });
+    expect(completion).not.toHaveBeenCalled();
+  });
+
   it('survives a failing model call and rejects a question from another paper', async () => {
     const { paper } = await setup();
     completion.mockRejectedValue(new Error('boom'));
-    expect(await (await post({ paperId: paper.id })).json()).toMatchObject({ stored: 0, dropped: { ai_failed: 1 } });
+    expect((await post({ paperId: paper.id })).status).toBe(502);
+    expect(await prisma.questionDraft.count()).toBe(0);
     expect((await post({ paperId: paper.id, questionIds: ['nope'] })).status).toBe(400);
   });
 });
@@ -147,13 +168,20 @@ describe('paper drafts: the queue', () => {
       sourcePrompt: 'What is 2 + 2 here?',
     });
     expect(page1.items[1]).toMatchObject({ paper: null, sourcePrompt: null });
-    const many = await pending(node.id, 52);
+    expect((await get('?cursor=garbage')).status).toBe(400);
+    for (let i = 0; i < 52; i++) {
+      await prisma.questionDraft.create({
+        data: { skillId: node.id, prompt: `More ${i}`, options: ['a', 'b', 'c', 'd'], answerIndex: 0, createdAt: new Date(10_000 + i) },
+      });
+    }
+    const all = (await prisma.questionDraft.findMany({ orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })).map((d) => d.id);
     const a = (await (await get()).json()) as { items: { id: string }[]; nextCursor: string };
-    expect(a.items).toHaveLength(50);
+    expect(a.items.map((i) => i.id)).toEqual(all.slice(0, 50));
+    // The admin approves the last row of page one; page two must still be the rest.
+    expect((await patch(a.items[49].id, { action: 'approve' })).status).toBe(200);
     const b = (await (await get(`?cursor=${a.nextCursor}`)).json()) as { items: { id: string }[]; nextCursor: string | null };
-    expect(b.items).toHaveLength(5);
+    expect(b.items.map((i) => i.id)).toEqual(all.slice(50));
     expect(b.nextCursor).toBeNull();
-    expect(many.length).toBe(52);
   });
 });
 

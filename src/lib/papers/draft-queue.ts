@@ -1,16 +1,31 @@
 import { prisma } from '@/lib/prisma';
-import { conflict, notFound } from '@/lib/api/errors';
+import { badRequest, conflict, notFound } from '@/lib/api/errors';
 import type { Decision } from '@/lib/papers/draft-schemas';
 
 const PAGE = 50;
 
+const encode = (d: { createdAt: Date; id: string }) =>
+  Buffer.from(`${d.createdAt.toISOString()}|${d.id}`).toString('base64url');
+
+function decode(cursor: string) {
+  const [iso, id] = Buffer.from(cursor, 'base64url').toString().split('|');
+  const at = new Date(iso);
+  if (!id || Number.isNaN(at.getTime())) throw badRequest('Invalid cursor');
+  return { at, id };
+}
+
 /** The review queue, oldest first. Paper and source are plain columns, so they are looked up and may be gone. */
 export async function listDrafts(q: { status: 'PENDING' | 'APPROVED' | 'REJECTED'; paperId?: string; cursor?: string }) {
+  const after = q.cursor ? decode(q.cursor) : null;
   const rows = await prisma.questionDraft.findMany({
-    where: { status: q.status, ...(q.paperId ? { paperId: q.paperId } : {}) },
+    where: {
+      status: q.status,
+      ...(q.paperId ? { paperId: q.paperId } : {}),
+      // Keyset paging: still right when the row the cursor came from has left the filter.
+      ...(after ? { OR: [{ createdAt: { gt: after.at } }, { createdAt: after.at, id: { gt: after.id } }] } : {}),
+    },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     take: PAGE + 1,
-    ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}),
     include: { skill: { select: { slug: true, name: true, tree: { select: { slug: true } } } } },
   });
   const page = rows.slice(0, PAGE);
@@ -26,7 +41,7 @@ export async function listDrafts(q: { status: 'PENDING' | 'APPROVED' | 'REJECTED
     paper: papers.find((p) => p.id === d.paperId) ?? null,
     sourcePrompt: sources.find((s) => s.id === d.sourceId)?.prompt ?? null,
   }));
-  return { items, nextCursor: rows.length > PAGE ? page[PAGE - 1].id : null };
+  return { items, nextCursor: rows.length > PAGE ? encode(page[PAGE - 1]) : null };
 }
 
 /** Approve makes one practice Question; reject makes none. Only a PENDING draft can be decided. */

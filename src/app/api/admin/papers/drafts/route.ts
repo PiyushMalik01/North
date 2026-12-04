@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
 export const POST = route(async (req: Request) => {
   const admin = await requireAdmin();
   const body = generateBody.parse(await readJson(req));
-  await enforce(`papers:draft:${admin.id}`, 5, 60_000);
+  await enforce(`papers:draft:${admin.id}`, 2, 60_000);
   const { paperId, ...opts } = body;
   return NextResponse.json(await generateDrafts(admin.id, paperId, opts), { status: 201 });
 });

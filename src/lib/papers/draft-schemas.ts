@@ -12,21 +12,21 @@ export const draftItem = z
 
 export type DraftItem = z.infer<typeof draftItem>;
 
-/** Lowercased, whitespace collapsed: the form two prompts are compared in. */
+/** Letters and digits only, lowercased: the form two prompts are compared in. */
 export function norm(s: string): string {
-  return s.toLowerCase().replace(/\s+/g, ' ').trim();
+  return s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 }
 
 export const generateBody = z.strictObject({
   paperId: z.string().min(1).max(64),
-  questionIds: z.array(z.string().min(1).max(64)).min(1).max(10).optional(),
+  questionIds: z.array(z.string().min(1).max(64)).min(1).max(5).optional(),
   perQuestion: z.number().int().min(1).max(3).default(1),
 });
 
 export const listQuery = z.strictObject({
   status: z.enum(['PENDING', 'APPROVED', 'REJECTED']).default('PENDING'),
   paperId: z.string().min(1).max(64).optional(),
-  cursor: z.string().min(1).max(64).optional(),
+  cursor: z.string().min(1).max(120).optional(),
 });
 
 export const decisionBody = z.discriminatedUnion('action', [
