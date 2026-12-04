@@ -2,16 +2,19 @@ import type { CollegeStatus, Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
 import { badRequest, conflict, notFound } from '@/lib/api/errors';
-import { normalizeDomain } from '@/lib/colleges/domains';
+import { domainCandidates, normalizeDomain } from '@/lib/colleges/domains';
 import type { CollegeInput } from '@/lib/colleges/schemas';
 
 const PAGE = 50;
 
-/** Mail providers and bare public suffixes: no college owns these. */
+/** Mail providers and public suffixes no college owns; admin approval is the real gate. */
 export const BLOCKED_DOMAINS = new Set([
   'gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com', 'yahoo.com',
   'yahoo.co.in', 'icloud.com', 'proton.me', 'protonmail.com', 'rediffmail.com',
   'ac.in', 'edu.in', 'edu', 'co.in', 'org.in', 'gov.in', 'nic.in',
+  'ac.uk', 'co.uk', 'org.uk', 'edu.au', 'com.au', 'ac.nz', 'edu.pk', 'edu.sg', 'ac.jp', 'ac.kr',
+  'edu.cn', 'ac.za', 'com.br', 'edu.br',
+  'aol.com', 'gmx.com', 'mail.com', 'zoho.com', 'yandex.com', 'qq.com', '163.com',
 ]);
 
 export function slugify(name: string): string {
@@ -28,7 +31,20 @@ export function vetDomain(input: string): string {
 }
 
 function vetDomains(inputs: string[]): string[] {
-  return [...new Set(inputs.map(vetDomain))];
+  const list = [...new Set(inputs.map(vetDomain))];
+  if (list.some((a) => list.some((b) => a !== b && a.endsWith(`.${b}`)))) {
+    throw badRequest('List each domain once; one of them contains another');
+  }
+  return list;
+}
+
+/** 409 when any domain equals, contains or sits inside a domain some college already holds (any status). */
+async function assertFree(tx: Prisma.TransactionClient, domains: string[]) {
+  const parents = domains.flatMap((d) => domainCandidates(`x@${d}`));
+  const children = domains.map((d) => `%.${d}`);
+  const hit = await tx.$queryRaw<{ id: string }[]>`
+    SELECT id FROM "CollegeDomain" WHERE domain = ANY(${parents}) OR domain LIKE ANY(${children}) LIMIT 1`;
+  if (hit.length > 0) throw conflict('That domain is already taken');
 }
 
 const isUniqueViolation = (e: unknown) => (e as { code?: unknown })?.code === 'P2002';
@@ -38,7 +54,7 @@ async function guarded<T>(fn: () => Promise<T>): Promise<T> {
   try {
     return await fn();
   } catch (e) {
-    if (isUniqueViolation(e)) throw conflict('That domain or name is already taken');
+    if (isUniqueViolation(e)) throw conflict('That domain is already taken');
     throw e;
   }
 }
@@ -51,8 +67,7 @@ async function insertCollege(
   const domains = vetDomains(input.domains);
   // One lock for every creation: the slug and domain checks below cannot interleave.
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('college:create'))`;
-  const taken = await tx.collegeDomain.findFirst({ where: { domain: { in: domains } }, select: { domain: true } });
-  if (taken) throw conflict(`${taken.domain} is already taken`);
+  await assertFree(tx, domains);
 
   const base = slugify(input.name);
   let slug = base;
@@ -104,21 +119,28 @@ export function decideCollege(adminId: string, collegeId: string, status: 'APPRO
 
 export function addDomain(collegeId: string, input: string) {
   const domain = vetDomain(input);
-  return guarded(async () => {
-    const college = await prisma.college.findUnique({ where: { id: collegeId }, select: { id: true } });
-    if (!college) throw notFound('College not found');
-    const taken = await prisma.collegeDomain.findUnique({ where: { domain } });
-    if (taken) throw conflict(`${domain} is already taken`);
-    const count = await prisma.collegeDomain.count({ where: { collegeId } });
-    if (count >= 5) throw badRequest('A college can have at most 5 domains');
-    await prisma.collegeDomain.create({ data: { collegeId, domain } });
-    return { domain };
-  });
+  return guarded(() =>
+    prisma.$transaction(async (tx) => {
+      // Same lock order as creation: global first, then this college.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('college:create'))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'college:domains:' + collegeId}))`;
+      const college = await tx.college.findUnique({ where: { id: collegeId }, select: { status: true } });
+      if (!college) throw notFound('College not found');
+      if (college.status === 'REJECTED') throw conflict('This college was rejected');
+      await assertFree(tx, [domain]);
+      if ((await tx.collegeDomain.count({ where: { collegeId } })) >= 5) {
+        throw badRequest('A college can have at most 5 domains');
+      }
+      await tx.collegeDomain.create({ data: { collegeId, domain } });
+      return { domain };
+    })
+  );
 }
 
 export async function removeDomain(collegeId: string, input: string) {
   const domain = normalizeDomain(input);
-  const res = domain ? await prisma.collegeDomain.deleteMany({ where: { collegeId, domain } }) : { count: 0 };
+  if (!domain) throw badRequest('Not a valid domain');
+  const res = await prisma.collegeDomain.deleteMany({ where: { collegeId, domain } });
   if (res.count === 0) throw notFound('Domain not found on this college');
   return { domain };
 }
@@ -142,16 +164,21 @@ export async function listApproved(q?: string, cursor?: string | null) {
   };
 }
 
-export async function listForAdmin(status?: CollegeStatus) {
+export async function listForAdmin(status?: CollegeStatus, cursor?: string | null) {
   const rows = await prisma.college.findMany({
     where: status ? { status } : {},
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    take: 200,
+    take: PAGE + 1,
+    ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
     select: {
       id: true, slug: true, name: true, city: true, status: true, createdAt: true, decidedAt: true,
       domains: { select: { domain: true }, orderBy: { domain: 'asc' } },
       requestedBy: { select: { id: true, name: true, email: true } },
     },
   });
-  return rows.map(({ domains, ...c }) => ({ ...c, domains: domains.map((d) => d.domain) }));
+  const page = rows.slice(0, PAGE);
+  return {
+    items: page.map(({ domains, ...c }) => ({ ...c, domains: domains.map((d) => d.domain) })),
+    nextCursor: rows.length > PAGE ? page[page.length - 1].id : null,
+  };
 }

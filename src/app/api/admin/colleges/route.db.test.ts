@@ -68,11 +68,57 @@ describe('/api/admin/colleges', () => {
   it('adds and removes domains', async () => {
     await admin();
     const c = await pending((await createUser()).id);
-    expect((await patch(c.id, { action: 'addDomain', domain: 'Mail.P.edu.in' })).status).toBe(200);
-    expect((await patch(c.id, { action: 'addDomain', domain: 'mail.p.edu.in' })).status).toBe(409);
+    expect((await patch(c.id, { action: 'addDomain', domain: 'Other.edu.in' })).status).toBe(200);
+    expect((await patch(c.id, { action: 'addDomain', domain: 'other.edu.in' })).status).toBe(409);
     expect((await patch(c.id, { action: 'addDomain', domain: 'gmail.com' })).status).toBe(400);
-    expect((await patch(c.id, { action: 'removeDomain', domain: 'mail.p.edu.in' })).status).toBe(200);
-    expect((await patch(c.id, { action: 'removeDomain', domain: 'mail.p.edu.in' })).status).toBe(404);
+    expect((await patch(c.id, { action: 'removeDomain', domain: 'other.edu.in' })).status).toBe(200);
+    expect((await patch(c.id, { action: 'removeDomain', domain: 'other.edu.in' })).status).toBe(404);
     expect((await patch(c.id, { action: 'nope' })).status).toBe(400);
+  });
+
+  it('refuses parent and child overlaps', async () => {
+    await admin();
+    await post({ name: 'Base College', domains: ['base.edu.in'] });
+    expect((await post({ name: 'Child', domains: ['cs.base.edu.in'] })).status).toBe(409);
+    await post({ name: 'Deep College', domains: ['cs.deep.edu.in'] });
+    expect((await post({ name: 'Up', domains: ['deep.edu.in'] })).status).toBe(409);
+    expect((await post({ name: 'Both', domains: ['x.y.edu.in', 'y.edu.in'] })).status).toBe(400);
+  });
+
+  it('refuses overlap and rejected colleges on addDomain', async () => {
+    await admin();
+    await post({ name: 'Base College', domains: ['base.edu.in'] });
+    const c = await pending((await createUser()).id, 'q.edu.in');
+    expect((await patch(c.id, { action: 'addDomain', domain: 'cs.base.edu.in' })).status).toBe(409);
+    await patch(c.id, { action: 'decide', status: 'REJECTED' });
+    expect((await patch(c.id, { action: 'addDomain', domain: 'free.edu.in' })).status).toBe(409);
+  });
+
+  it('keeps the 5-domain cap under concurrent adds', async () => {
+    await admin();
+    const c = await pending((await createUser()).id, 'd0.edu.in');
+    const res = await Promise.all(
+      [1, 2, 3, 4, 5, 6].map((i) => patch(c.id, { action: 'addDomain', domain: `d${i}.edu.in` }))
+    );
+    expect(res.filter((r) => r.status === 200)).toHaveLength(4);
+    expect(await prisma.collegeDomain.count({ where: { collegeId: c.id } })).toBe(5);
+  });
+
+  it('paginates the admin list', async () => {
+    await admin();
+    await prisma.college.createMany({
+      data: Array.from({ length: 55 }, (_, i) => ({ slug: `c${i}`, name: `C${i}`, status: 'APPROVED' as const })),
+    });
+    const first = await (await get()).json();
+    expect(first.items).toHaveLength(50);
+    const second = await (await get(`?cursor=${first.nextCursor}`)).json();
+    expect(second.items).toHaveLength(5);
+    expect(second.nextCursor).toBeNull();
+  });
+
+  it('400s a malformed domain on removeDomain', async () => {
+    await admin();
+    const c = await pending((await createUser()).id);
+    expect((await patch(c.id, { action: 'removeDomain', domain: 'not a domain' })).status).toBe(400);
   });
 });

@@ -9,9 +9,11 @@ export const dynamic = 'force-dynamic';
 
 export const GET = route(async (req: Request) => {
   await requireAdmin();
-  const raw = new URL(req.url).searchParams.get('status');
+  const params = new URL(req.url).searchParams;
+  const raw = params.get('status');
   const status = raw ? collegeStatusSchema.parse(raw) : undefined;
-  return NextResponse.json({ items: await listForAdmin(status) });
+  const cursor = params.get('cursor')?.slice(0, 64) || null;
+  return NextResponse.json(await listForAdmin(status, cursor));
 });
 
 export const POST = route(async (req: Request) => {
