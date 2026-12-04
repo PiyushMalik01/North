@@ -20,7 +20,9 @@ export function collegePapersConfig(college: StaffCollege, onStatus: (status: nu
       const left = slugRemaining(college.slug, typed, MAX_PAPER_SLUG);
       return <>Stored as <code className="break-all font-bold">{storedSlug(college.slug, typed || '...')}</code>. {left >= 0 ? `${left} characters left.` : `${-left} characters too many.`} It cannot change later.</>;
     },
-    header: ({ title, description, actions }) => (
+    header: ({ title, description, actions }) => !actions ? (
+      <p className="mb-3.5 text-[12.5px] leading-[1.5] text-[var(--ink-2)]">{description}</p>
+    ) : (
       <div className="mb-3.5 flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-[17px] font-bold tracking-[-0.01em] text-[var(--ink)]">{title}</h2>

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AdminTree } from '@/lib/skills/admin';
+import { scopeOf } from '@/lib/college-content/logic';
 import { call, failOf, treesUrl, type Fail } from './api';
 
 /**
@@ -13,7 +14,7 @@ import { call, failOf, treesUrl, type Fail } from './api';
 export function useCollegeTrees(collegeSlug: string, onStatus: (status: number) => void) {
   const [trees, setTrees] = useState<AdminTree[] | null>(null);
   const [loadFail, setLoadFail] = useState<Fail | null>(null);
-  const [fail, setFail] = useState<Fail | null>(null);
+  const [fail, setFail] = useState<(Fail & { scope: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const alive = useRef(true);
@@ -41,7 +42,7 @@ export function useCollegeTrees(collegeSlug: string, onStatus: (status: number) 
     if (!alive.current) return null;
     setBusy(false);
     if (r.data) return r.data;
-    setFail(failOf(r));
+    setFail({ ...failOf(r), scope: scopeOf(body) });
     onStatus(r.status);
     // Gone or changed by someone else: show what is there now.
     if (r.status === 404 || r.status === 409) void load();
@@ -57,5 +58,6 @@ export function useCollegeTrees(collegeSlug: string, onStatus: (status: number) 
 
   const create = useCallback(async (body: unknown) => (await write<{ tree: AdminTree }>(body))?.tree ?? null, [write]);
 
-  return { trees, loadFail, fail, busy, op, create, reload: load };
+  const failIn = useCallback((scope: string) => (fail?.scope === scope ? fail : null), [fail]);
+  return { trees, loadFail, fail, failIn, busy, op, create, reload: load };
 }

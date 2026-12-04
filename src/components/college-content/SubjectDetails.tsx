@@ -4,11 +4,12 @@ import { useState } from 'react';
 import { Panel, PanelTitle } from '@/components/app/ui/Panel';
 import type { AdminTree } from '@/lib/skills/admin';
 import { liveTopics, treeUpdateOp } from '@/lib/college-content/logic';
+import { ErrorNote } from './ErrorNote';
 import type { Ops } from './types';
 import { Field, Toggle, btnPrimary, inputCls } from './ui';
 
 /** Rename and describe the subject, and publish it. */
-export function SubjectDetails({ tree, busy, op }: { tree: AdminTree } & Ops) {
+export function SubjectDetails({ tree, busy, op, failIn }: { tree: AdminTree } & Ops) {
   const [name, setName] = useState(tree.name);
   const [description, setDescription] = useState(tree.description);
   const [problem, setProblem] = useState<string | null>(null);
@@ -25,10 +26,11 @@ export function SubjectDetails({ tree, busy, op }: { tree: AdminTree } & Ops) {
   return (
     <Panel>
       <PanelTitle>Details</PanelTitle>
+      <div className="mt-3"><ErrorNote fail={failIn('tree')} /></div>
       <form onSubmit={save} className="mt-3 grid gap-4" noValidate>
         <Field id="sd-name" label="Name"><input id="sd-name" className={inputCls} value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></Field>
         <Field id="sd-desc" label="Description"><textarea id="sd-desc" className={inputCls} rows={3} value={description} maxLength={600} onChange={(e) => setDescription(e.target.value)} /></Field>
-        <Field id="sd-slug" label="Stored slug"><p id="sd-slug" className="break-all text-[13px] font-bold text-[var(--ink)]">{tree.slug}</p></Field>
+        <p className="break-all text-[12.5px] text-[var(--ink-2)]">Stored slug: <span className="font-bold text-[var(--ink)]">{tree.slug}</span></p>
         {problem && <p role="alert" className="text-[13px] font-bold text-[var(--ink)]">{problem}</p>}
         <div><button type="submit" className={btnPrimary} disabled={busy || !dirty}>{busy ? 'Saving...' : 'Save details'}</button></div>
       </form>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createTreeBody, innerSlug, retireOp, slugLengthProblem, slugRemaining, staffCollege, storedSlug, topicFields, topicsByUnit, type MeResponse } from './logic';
+import { createTreeBody, innerSlug, prerequisitesOp, retireOp, scopeOf, topicCreateOp, topicUpdateOp, unitCreateOp, slugLengthProblem, slugRemaining, staffCollege, storedSlug, topicFields, topicsByUnit, type MeResponse } from './logic';
 
 const me = (role: string, status = 'ACTIVE', college = 'APPROVED') =>
   ({ member: { role, status, college: { id: 'c1', name: 'Test College', slug: 'tc', status: college } } }) as MeResponse;
@@ -52,5 +52,38 @@ describe('operations and grouping', () => {
     const t = { branches: [{ id: 'b1', slug: 'u1', name: 'U1', description: '' }, { id: 'b2', slug: 'u2', name: 'U2', description: '' }], nodes: [{ id: 'n1', branchId: 'b1' }, { id: 'n2', branchId: null }] } as never;
     const g = topicsByUnit(t);
     expect(g.map((x) => [x.unit?.id ?? null, x.nodes.length])).toEqual([['b1', 1], ['b2', 0], [null, 1]]);
+  });
+});
+
+describe('limits and shapes', () => {
+  const base = { name: 'N', description: 'D', whyNow: '', branchId: '', difficulty: 'beginner', syllabus: '' } as const;
+  it('checks hours at the edges', () => {
+    expect(topicFields({ ...base, estimatedHours: '0.5' })).toMatchObject({ estimatedHours: 0.5 });
+    expect(topicFields({ ...base, estimatedHours: '500' })).toMatchObject({ estimatedHours: 500 });
+    expect(topicFields({ ...base, estimatedHours: '500.1' })).toMatch(/hours/);
+    expect(topicFields({ ...base, estimatedHours: 'abc' })).toMatch(/hours/);
+  });
+  it('caps syllabus points at 20', () => {
+    const pts = (n: number) => Array.from({ length: n }, (_, i) => `p${i}`).join(String.fromCharCode(10));
+    expect(typeof topicFields({ ...base, estimatedHours: '1', syllabus: pts(20) })).toBe('object');
+    expect(topicFields({ ...base, estimatedHours: '1', syllabus: pts(21) })).toMatch(/20/);
+  });
+  it('trims the typed slug before counting', () => {
+    expect(storedSlug('tc', ' ab ')).toBe('tc-ab');
+    expect(slugRemaining('tc', 'a'.repeat(61), 64)).toBe(0);
+    expect(slugRemaining('tc', ` ${'a'.repeat(61)} `, 64)).toBe(0);
+    expect(slugRemaining('tc', 'a'.repeat(62), 64)).toBe(-1);
+  });
+  it('builds operation bodies', () => {
+    const f = { name: 'T', description: 'D', whyNow: null, branchId: null, difficulty: 'beginner', estimatedHours: 1, topics: [] } as const;
+    expect(topicCreateOp('t1', f, 'ab12')).toEqual({ op: 'node.create', data: { treeId: 't1', slug: 't-ab12', ...f } });
+    expect(topicUpdateOp('n1', f)).toEqual({ op: 'node.update', id: 'n1', data: f });
+    expect(prerequisitesOp('n1', ['a', 'b'])).toEqual({ op: 'node.setPrerequisites', id: 'n1', prerequisiteIds: ['a', 'b'] });
+    expect(unitCreateOp('t1', ' Unit 1 ', 'ab12')).toEqual({ op: 'branch.create', data: { treeId: 't1', slug: 'unit-1-ab12', name: 'Unit 1', description: 'Unit 1' } });
+  });
+  it('puts a topic with an unknown unit last, and scopes failures', () => {
+    const t = { branches: [{ id: 'b1', slug: 'u', name: 'U', description: '' }], nodes: [{ id: 'n1', branchId: 'gone' }] } as never;
+    expect(topicsByUnit(t).map((g) => [g.unit?.id ?? null, g.nodes.length])).toEqual([['b1', 0], [null, 1]]);
+    expect([scopeOf({ op: 'tree.update' }), scopeOf({ op: 'branch.create' }), scopeOf({ op: 'node.create' }), scopeOf({ op: 'node.retire', id: 'n1' })]).toEqual(['tree', 'unit', 'node.create', 'node:n1']);
   });
 });

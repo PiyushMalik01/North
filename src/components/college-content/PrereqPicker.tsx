@@ -7,7 +7,7 @@ import type { Ops } from './types';
 import { btnPrimary, btnQuiet } from './ui';
 
 /** Choose which other topics of the subject must come first. */
-export function PrereqPicker({ node, others, busy, op, onClose }: { node: AdminNode; others: AdminNode[] } & Ops & { onClose: () => void }) {
+export function PrereqPicker({ node, others, busy, op, onClose }: { node: AdminNode; others: AdminNode[] } & Pick<Ops, 'busy' | 'op'> & { onClose: () => void }) {
   const [picked, setPicked] = useState(() => new Set(node.prerequisiteIds));
   const toggle = (id: string) => setPicked((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   return (

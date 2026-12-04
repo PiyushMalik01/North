@@ -4,13 +4,14 @@ import { useState } from 'react';
 import { Chip } from '@/components/app/ui/Chip';
 import type { AdminNode, AdminTree } from '@/lib/skills/admin';
 import { retireOp, topicToForm, topicUpdateOp } from '@/lib/college-content/logic';
+import { ErrorNote } from './ErrorNote';
 import { PrereqPicker } from './PrereqPicker';
 import { TopicForm } from './TopicForm';
 import type { Ops } from './types';
 import { btnQuiet } from './ui';
 
 /** One topic with its actions: edit, prerequisites, retire or restore. */
-export function TopicRow({ node, tree, busy, op }: { node: AdminNode; tree: AdminTree } & Ops) {
+export function TopicRow({ node, tree, busy, op, failIn }: { node: AdminNode; tree: AdminTree } & Ops) {
   const [mode, setMode] = useState<'view' | 'edit' | 'prereq'>('view');
   const names = new Map(tree.nodes.map((n) => [n.id, n.name]));
   const others = tree.nodes.filter((n) => n.id !== node.id && !n.retired);
@@ -31,11 +32,13 @@ export function TopicRow({ node, tree, busy, op }: { node: AdminNode; tree: Admi
           <Chip>{node.estimatedHours} h</Chip>
         </div>
       </div>
+      <ErrorNote fail={failIn(`node:${node.id}`)} />
       {mode === 'view' && (
         <div className="mt-3 flex flex-wrap gap-2">
           {!node.retired && <button type="button" className={btnQuiet} disabled={busy} onClick={() => setMode('edit')}>Edit<span className="sr-only"> {node.name}</span></button>}
           {!node.retired && <button type="button" className={btnQuiet} disabled={busy} onClick={() => setMode('prereq')}>Prerequisites<span className="sr-only"> of {node.name}</span></button>}
           <button type="button" className={btnQuiet} disabled={busy} onClick={() => void op(retireOp(node.id, !node.retired))}>{node.retired ? 'Restore' : 'Retire'}<span className="sr-only"> {node.name}</span></button>
+          <p className="basis-full text-[12px] text-[var(--ink-2)]">Retiring removes this topic as a prerequisite of other topics. Restoring it does not bring those links back.</p>
         </div>
       )}
       {mode === 'edit' && (

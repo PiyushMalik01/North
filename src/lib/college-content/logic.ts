@@ -21,15 +21,15 @@ export function staffCollege(me: MeResponse | null | undefined): StaffCollege | 
 }
 
 /** The slug the server stores for something typed. */
-export const storedSlug = (collegeSlug: string, typed: string) => `${collegeSlug}-${typed}`;
+export const storedSlug = (collegeSlug: string, typed: string) => `${collegeSlug}-${typed.trim()}`;
 /** How many characters may still be typed. Negative when over. */
-export const slugRemaining = (collegeSlug: string, typed: string, max: number) => max - collegeSlug.length - 1 - typed.length;
+export const slugRemaining = (collegeSlug: string, typed: string, max: number) => max - collegeSlug.length - 1 - typed.trim().length;
 
 /** The server's own length rule, said before the request. */
 export function slugLengthProblem(collegeSlug: string, typed: string, max: number): string | null {
   const room = max - collegeSlug.length - 1;
   if (room < 1) return 'This college name is too long to create content with.';
-  return typed.length > room ? `Use a shorter slug: at most ${room} characters.` : null;
+  return typed.trim().length > room ? `Use a shorter slug: at most ${room} characters.` : null;
 }
 
 export const slugify = (text: string) =>
@@ -85,4 +85,13 @@ export function topicsByUnit(t: Pick<AdminTree, 'branches' | 'nodes'>) {
   const known = new Set(t.branches.map((b) => b.id));
   const loose = t.nodes.filter((n) => !n.branchId || !known.has(n.branchId));
   return loose.length ? [...groups, { unit: null, nodes: loose }] : groups;
+}
+
+/** Which panel a write belongs to, so its failure is shown there. */
+export function scopeOf(body: unknown): string {
+  const b = body as { op?: string; id?: string };
+  if (b.op === 'tree.update') return 'tree';
+  if (b.op?.startsWith('branch.')) return 'unit';
+  if (b.op === 'node.create') return 'node.create';
+  return `node:${b.id ?? ''}`;
 }

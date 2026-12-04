@@ -18,15 +18,15 @@ function Screen({ id, college, onStatus }: { id?: string; college: StaffCollege;
   const [signedOut, setSignedOut] = useState(false);
   const status = useCallback((s: number) => { if (s === 401) setSignedOut(true); onStatus(s); }, [onStatus]);
   const config = useMemo(() => collegePapersConfig(college, status), [college, status]);
-  const { trees, error } = useSubjectChoices(college.slug, status);
+  const { trees, choices, error } = useSubjectChoices(college.slug, status);
   return (
     <Page>
-      <PageHeader zone="huddle" title={id ? 'Edit past paper' : 'New past paper'} lead="A paper is visible to learners only when it is published." />
+      <PageHeader zone="huddle" title={id ? 'Edit past paper' : 'New past paper'} lead="A paper is visible to verified members of your college only when it is published." />
       <Link href={ROUTES.HUDDLE_COLLEGE_CONTENT} className="mb-3.5 inline-flex min-h-11 items-center gap-1.5 self-start text-[13px] font-bold text-[var(--ink)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">
         <ArrowLeft size={14} /> Back to college content
       </Link>
       {signedOut && <ErrorNote fail={{ status: 401, message: 'You were signed out. Sign in again, then retry.' }} />}
-      <Panel><PaperEditorView key={id ?? 'new'} id={id} trees={trees} treeError={error} config={config} /></Panel>
+      <Panel><PaperEditorView key={id ?? 'new'} id={id} trees={trees} choices={choices} treeError={error} config={config} /></Panel>
     </Page>
   );
 }

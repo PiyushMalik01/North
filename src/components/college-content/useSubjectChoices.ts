@@ -13,7 +13,7 @@ import { call, failOf, treesUrl } from './api';
  * own published ones. The server checks the choice again.
  */
 export function useSubjectChoices(collegeSlug: string, onStatus: (status: number) => void) {
-  const [state, setState] = useState<{ trees: TreeOption[] | null; error: string | null }>({ trees: null, error: null });
+  const [state, setState] = useState<{ trees: TreeOption[] | null; choices: TreeOption[] | null; error: string | null }>({ trees: null, choices: null, error: null });
   useEffect(() => {
     let live = true;
     void Promise.all([
@@ -23,13 +23,15 @@ export function useSubjectChoices(collegeSlug: string, onStatus: (status: number
     ]).then(([subjects, skills, own]) => {
       if (!live) return;
       const bad = [subjects, skills, own].find((r) => !r.data);
-      if (bad) { onStatus(bad.status); return setState({ trees: null, error: failOf(bad).message }); }
+      if (bad) { onStatus(bad.status); return setState({ trees: null, choices: null, error: failOf(bad).message }); }
       const platform = new Set(subjects.data!.subjects.filter((s) => s.owner === 'platform').map((s) => s.slug));
       const opt = (t: { slug: string; name: string; nodes: { id: string; name: string; retired?: boolean }[] }): TreeOption =>
         ({ slug: t.slug, name: t.name, kind: 'subject', nodes: t.nodes.map((n) => ({ id: n.id, name: n.name, retired: n.retired ?? false })) });
-      const mine = own.data!.trees.filter((t) => t.published).map(opt);
+      const ownTrees = own.data!.trees;
+      const mine = ownTrees.map(opt);
       const theirs = skills.data!.trees.filter((t) => platform.has(t.slug)).map(opt);
-      setState({ trees: [...theirs, ...mine], error: null });
+      // Every own tree resolves topics (an existing paper may sit in one since unpublished); only published ones can be chosen.
+      setState({ trees: [...theirs, ...mine], choices: [...theirs, ...ownTrees.filter((t) => t.published).map(opt)], error: null });
     });
     return () => { live = false; };
   }, [collegeSlug, onStatus]);

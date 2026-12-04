@@ -16,7 +16,7 @@ import { btnPrimary } from './ui';
 import { useCollegeTrees } from './useCollegeTrees';
 
 function Editor({ id, collegeSlug, onStatus }: { id: string; collegeSlug: string; onStatus: (status: number) => void }) {
-  const { trees, loadFail, fail, busy, op, reload } = useCollegeTrees(collegeSlug, onStatus);
+  const { trees, loadFail, failIn, busy, op, reload } = useCollegeTrees(collegeSlug, onStatus);
   const tree = trees?.find((t) => t.id === id);
   const back = (
     <Link href={ROUTES.HUDDLE_COLLEGE_CONTENT} className="mb-3.5 inline-flex min-h-11 items-center gap-1.5 self-start text-[13px] font-bold text-[var(--ink)] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2">
@@ -38,13 +38,13 @@ function Editor({ id, collegeSlug, onStatus }: { id: string; collegeSlug: string
 
   return (
     <Page>
-      <PageHeader zone="huddle" title={tree.name} lead="Edit this subject, its units and its topics. Every change is saved as you make it." actions={<Chip>{tree.published ? 'Published' : 'Draft'}</Chip>} />
+      <PageHeader zone="huddle" title={tree.name} lead="Edit this subject, its units and its topics. The details form saves with Save details. Units, topics, prerequisites, retiring and publishing save as soon as you use them." actions={<Chip>{tree.published ? 'Published' : 'Draft'}</Chip>} />
       {back}
-      <ErrorNote fail={fail} />
+      <ErrorNote fail={loadFail} />
       <div className="grid gap-3.5">
-        <SubjectDetails key={`${tree.name}|${tree.description}`} tree={tree} busy={busy} op={op} />
-        <UnitsPanel tree={tree} busy={busy} op={op} />
-        <TopicsPanel tree={tree} busy={busy} op={op} />
+        <SubjectDetails key={`${tree.name}|${tree.description}`} tree={tree} busy={busy} op={op} failIn={failIn} />
+        <UnitsPanel tree={tree} busy={busy} op={op} failIn={failIn} />
+        <TopicsPanel tree={tree} busy={busy} op={op} failIn={failIn} />
       </div>
     </Page>
   );

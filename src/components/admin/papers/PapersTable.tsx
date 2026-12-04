@@ -32,7 +32,7 @@ export function PapersTable({ config = ADMIN_PAPERS_CONFIG }: { config?: PaperSc
   );
   return (
     <div>
-      {config.header({ title: 'Past papers', description: config.ai ? 'Practice papers and college exams learners can sit.' : 'Past exam papers of your college. A paper is visible to learners only when it is published.', actions })}
+      {config.header({ title: 'Past papers', description: config.ai ? 'Practice papers and college exams learners can sit.' : 'Past exam papers of your college. A paper is visible to verified members of your college only when it is published.', actions })}
       {error && (
         <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
           {error}

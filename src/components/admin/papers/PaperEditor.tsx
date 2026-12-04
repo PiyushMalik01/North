@@ -27,8 +27,8 @@ export function PaperEditor({ id }: { id?: string }) {
 const blank = (config: PaperScreenConfig): PForm => (config.fixedExam ? { ...emptyPaper(), source: 'COLLEGE_EXAM' } : emptyPaper());
 
 /** Create (no id) or edit (id) a paper. Mount it with `key` so a route change starts clean. */
-export function PaperEditorView({ id, trees, treeError, config = ADMIN_PAPERS_CONFIG }: {
-  id?: string; trees: TreeOption[] | null; treeError: string | null; config?: PaperScreenConfig;
+export function PaperEditorView({ id, trees, choices, treeError, config = ADMIN_PAPERS_CONFIG }: {
+  id?: string; trees: TreeOption[] | null; /** What the create select offers; defaults to `trees`. */ choices?: TreeOption[] | null; treeError: string | null; config?: PaperScreenConfig;
 }) {
   const router = useRouter();
   const [form, setForm] = useState<PForm>(() => blank(config));
@@ -104,7 +104,7 @@ export function PaperEditorView({ id, trees, treeError, config = ADMIN_PAPERS_CO
       {config.header({ title: id ? 'Edit paper' : 'New paper', description: id ? 'One Save stores the paper and its whole question list.' : 'Create the paper first, then add its questions.' })}
       {treeError && <p role="alert" className={errorBox}>Subjects could not be loaded: {treeError}</p>}
       <PaperFields form={form} config={config} onChange={patch} subject={paper?.tree.slug}
-        create={id ? undefined : { slug, treeSlug, trees: trees ?? [], onChange: (p) => { if (p.slug !== undefined) setSlug(p.slug); if (p.treeSlug !== undefined) setTreeSlug(p.treeSlug); } }} />
+        create={id ? undefined : { slug, treeSlug, trees: choices ?? trees ?? [], onChange: (p) => { if (p.slug !== undefined) setSlug(p.slug); if (p.treeSlug !== undefined) setTreeSlug(p.treeSlug); } }} />
       {id && <QuestionList form={form} topics={topics} onChange={setForm} />}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={saving || (id !== undefined && !dirty)}>{saving ? 'Saving...' : id ? 'Save paper' : 'Create paper'}</Button>
