@@ -87,7 +87,9 @@ function BoardList({ board }: { board: BoardResponse }) {
     <div className="flex flex-col gap-3">
       <Notice board={board} />
       {scope === 'college' && board.college && (
-        <p className="text-[12.5px] text-[var(--ink-2)]">College on your profile: {board.college}</p>
+        <p className="text-[12.5px] text-[var(--ink-2)]">
+          {board.verified ? `Verified college: ${board.college}` : `College on your profile (unverified): ${board.college}`}
+        </p>
       )}
       {!noCollege && rows.length === 0 && (
         <p className="py-6 text-center text-[13px] text-[var(--ink-2)]">Nobody is on this board yet.</p>
