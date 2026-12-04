@@ -285,7 +285,7 @@ SELECT pg_temp.add_constraint('EventRegistration', 'EventRegistration_eventId_fk
 SELECT pg_temp.add_constraint('EventRegistration', 'EventRegistration_userId_fkey',
   'FOREIGN KEY ("userId") REFERENCES "User"("id") ON DELETE CASCADE ON UPDATE CASCADE');
 SELECT pg_temp.add_constraint('Challenge', 'Challenge_collegeId_fkey',
-  'FOREIGN KEY ("collegeId") REFERENCES "College"("id") ON DELETE CASCADE ON UPDATE CASCADE');
+  'FOREIGN KEY ("collegeId") REFERENCES "College"("id") ON DELETE RESTRICT ON UPDATE CASCADE');
 SELECT pg_temp.add_constraint('Challenge', 'Challenge_postedById_fkey',
   'FOREIGN KEY ("postedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE');
 SELECT pg_temp.add_constraint('ChallengeSubmission', 'ChallengeSubmission_challengeId_fkey',

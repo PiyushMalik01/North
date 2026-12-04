@@ -1677,6 +1677,7 @@ enum SubmissionStatus {
 }
 
 /// Posted by a platform admin (no college) or a college admin. The poster judges.
+/// A college with challenges cannot be deleted: the submissions are proof of work.
 model Challenge {
   id         String    @id @default(cuid())
   slug       String    @unique
@@ -1686,7 +1687,7 @@ model Challenge {
   /// Plain text; North pays nothing.
   prize      String?
   collegeId  String?
-  college    College?  @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  college    College?  @relation(fields: [collegeId], references: [id], onDelete: Restrict)
   postedById String?
   postedBy   User?     @relation(fields: [postedById], references: [id], onDelete: SetNull)
   opensAt    DateTime  @default(now())
