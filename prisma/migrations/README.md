@@ -29,6 +29,7 @@ The migrations, in order.
 | `20261214000300_public_profile` | Section 12 consent: `UserProfile.username` (unique, CHECK lower case 3 to 24), `publicProfile` and `recruiterVisible`, both default false, with a CHECK that recruiter visibility needs the public profile. Additive. |
 | `20261214000400_app_theme` | Section 13: the `AppTheme` enum and `UserProfile.appTheme` (default LIGHT) and `accent` (default `ink`, CHECK against the six accents in `src/lib/theme/accents.ts`). Additive; existing learners see no change. |
 | `20261214000500_newsletter` | Section 9 layer (c): `NewsletterSubscription` (learner and skill), `NewsletterIssue` (curated links and summary, DRAFT, SENDING or SENT) and `NewsletterDelivery` (one email per issue and learner; the primary key makes sending idempotent), with CHECKs and RLS. Additive. |
+| `20261215000000_broadcast_reminded` | Section 10: `Broadcast.remindedAt` (set when the reminder fan-out has finished) and a partial index on `remindAt` for broadcasts not yet reminded. Additive. |
 
 ## A fresh database
 
