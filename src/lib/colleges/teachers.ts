@@ -40,12 +40,16 @@ export async function applyToTeach(userId: string, input: { collegeId?: string; 
 export async function decideApplication(actorId: string, id: string, decision: 'APPROVED' | 'REJECTED') {
   const app = await prisma.teacherApplication.findUnique({ where: { id } });
   if (!app) throw notFound('Application not found');
-  if (app.collegeId) await collegeAdminAccess(actorId, app.collegeId);
-  else if (!(await isPlatformAdmin(actorId))) throw forbidden('Admin access required');
+  if (app.userId === actorId) throw forbidden('You cannot decide your own application');
 
   await prisma.$transaction(async (tx) => {
-    // Hold the college so a removal cannot slip between the check and the promotion.
-    if (app.collegeId) await lockCollege(tx, app.collegeId);
+    // Hold the college so a removal or a leave cannot slip between the checks and the promotion.
+    if (app.collegeId) {
+      await lockCollege(tx, app.collegeId);
+      await collegeAdminAccess(actorId, app.collegeId, tx);
+    } else if (!(await isPlatformAdmin(actorId, tx))) {
+      throw forbidden('Admin access required');
+    }
     const { count } = await tx.teacherApplication.updateMany({
       where: { id, status: 'PENDING' },
       data: { status: decision, decidedById: actorId, decidedAt: new Date() },

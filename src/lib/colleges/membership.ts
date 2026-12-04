@@ -37,10 +37,12 @@ export async function verifyFromGoogle(userId: string, email: string, emailVerif
     const existing = await tx.collegeMember.findUnique({ where: { userId } });
     if (existing?.status === 'ACTIVE') return existing;
     if (existing) {
-      return tx.collegeMember.update({
-        where: { userId },
+      // Only a row still PENDING, so an admin approval is never relabelled.
+      await tx.collegeMember.updateMany({
+        where: { userId, status: 'PENDING' },
         data: { collegeId: college.id, ...googleProof() },
       });
+      return tx.collegeMember.findUnique({ where: { userId } });
     }
     return tx.collegeMember.create({ data: { userId, collegeId: college.id, ...googleProof() } });
   });
@@ -78,6 +80,7 @@ export async function requestJoin(userId: string, collegeId: string) {
     select: { email: true, accounts: { where: { provider: 'google' }, select: { provider: true } } },
   });
   if (!user) throw notFound('User not found');
+  // shortcut: proof uses User.email with a linked Google account, safe while no email change exists; store the Google verified email when one is added
   const candidates = user.email ? domainCandidates(user.email) : [];
   const proven =
     user.accounts.length > 0 && college.domains.some((d) => candidates.includes(d.domain));
@@ -93,20 +96,30 @@ export async function requestJoin(userId: string, collegeId: string) {
   });
 }
 
-/** Leave your college. The last college admin cannot leave; North hands over first. */
+/**
+ * Leave your college, cancelling a pending teacher application there. The last
+ * college admin cannot leave; North hands over first.
+ */
 export async function leaveCollege(userId: string): Promise<void> {
   await prisma.$transaction(async (tx) => {
     await lockUserMembership(tx, userId);
     const member = await tx.collegeMember.findUnique({ where: { userId } });
     if (!member) throw notFound('You are not in a college');
+    // Always held, so a teacher decision or a removal cannot interleave with leaving.
+    await lockCollege(tx, member.collegeId);
     if (member.role === 'COLLEGE_ADMIN' && member.status === 'ACTIVE') {
-      await lockCollege(tx, member.collegeId);
       const others = await tx.collegeMember.count({
         where: { collegeId: member.collegeId, role: 'COLLEGE_ADMIN', status: 'ACTIVE', userId: { not: userId } },
       });
       if (others === 0) throw forbidden('You are the only college admin. Ask North to hand over first.');
     }
-    await tx.collegeMember.delete({ where: { userId } });
+    await tx.teacherApplication.updateMany({
+      where: { userId, collegeId: member.collegeId, status: 'PENDING' },
+      data: { status: 'REJECTED', decidedAt: new Date(), decidedById: null },
+    });
+    const { count } = await tx.collegeMember.deleteMany({ where: { userId, collegeId: member.collegeId } });
+    // Removed by an admin between the read and the lock.
+    if (count === 0) throw conflict('Your membership just changed. Try again.');
   });
 }
 

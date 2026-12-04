@@ -95,4 +95,18 @@ describe('/api/teachers/applications', () => {
     const results = await Promise.all([decide(id, 'APPROVED'), decide(id, 'REJECTED')]);
     expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
   });
+
+  it('nobody decides their own application, college admin or platform admin', async () => {
+    const college = await createCollege('c.edu');
+    const admin = await addMember(college.id, 'COLLEGE_ADMIN');
+    await prisma.collegeMember.update({ where: { userId: admin.id }, data: { role: 'CLUB_OWNER' } });
+    const own = await applied(admin, college.id);
+    await prisma.collegeMember.update({ where: { userId: admin.id }, data: { role: 'COLLEGE_ADMIN' } });
+    expect((await decide(own, 'APPROVED')).status).toBe(403);
+    const platform = await createUser('ADMIN');
+    await prisma.teacherApplication.update({ where: { id: own }, data: { status: 'REJECTED' } });
+    const mine = await prisma.teacherApplication.create({ data: { userId: platform.id, note: 'x' } });
+    signInAs(platform);
+    expect((await decide(mine.id, 'APPROVED')).status).toBe(403);
+  });
 });

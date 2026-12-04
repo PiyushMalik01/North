@@ -1,43 +1,52 @@
-import type { CollegeRole, MemberStatus } from '@prisma/client';
+import type { CollegeRole, MemberStatus, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { conflict, forbidden, notFound } from '@/lib/api/errors';
-import { lockCollege } from '@/lib/colleges/membership';
+import { lockCollege, lockUserMembership } from '@/lib/colleges/membership';
 
-export async function isPlatformAdmin(userId: string): Promise<boolean> {
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { role: true, status: true } });
+type Db = Prisma.TransactionClient;
+
+export async function isPlatformAdmin(userId: string, db: Db = prisma): Promise<boolean> {
+  const user = await db.user.findUnique({ where: { id: userId }, select: { role: true, status: true } });
   return user?.role === 'ADMIN' && user.status === 'ACTIVE';
 }
 
-/** `{ platform }` when the actor may run this college, else a 403. Read from the database, not the session. */
-export async function collegeAdminAccess(actorId: string, collegeId: string): Promise<{ platform: boolean }> {
-  if (await isPlatformAdmin(actorId)) return { platform: true };
-  const member = await prisma.collegeMember.findUnique({ where: { userId: actorId } });
+/**
+ * `{ platform }` when the actor may run this college, else a 403. Read from the
+ * database, not the session; writers call it inside their transaction after
+ * `lockCollege`, so an admin removed meanwhile cannot act.
+ */
+export async function collegeAdminAccess(
+  actorId: string,
+  collegeId: string,
+  db: Db = prisma
+): Promise<{ platform: boolean }> {
+  if (await isPlatformAdmin(actorId, db)) return { platform: true };
+  const member = await db.collegeMember.findUnique({ where: { userId: actorId } });
   const ok = member?.collegeId === collegeId && member.status === 'ACTIVE' && member.role === 'COLLEGE_ADMIN';
   if (!ok) throw forbidden('College admin access required');
   return { platform: false };
 }
 
-async function targetIn(collegeId: string, userId: string) {
-  const member = await prisma.collegeMember.findUnique({ where: { userId } });
-  if (!member || member.collegeId !== collegeId) throw notFound('Member not found');
-  return member;
-}
-
 export async function approveMember(actorId: string, collegeId: string, userId: string) {
-  const { platform } = await collegeAdminAccess(actorId, collegeId);
-  const { count } = await prisma.collegeMember.updateMany({
-    where: { userId, collegeId, status: 'PENDING' },
-    data: {
-      status: 'ACTIVE',
-      verifiedBy: platform ? 'PLATFORM_ADMIN' : 'COLLEGE_ADMIN',
-      verifiedById: actorId,
-      verifiedAt: new Date(),
-    },
-  });
-  if (count === 0) {
-    await targetIn(collegeId, userId);
+  await prisma.$transaction(async (tx) => {
+    // User lock before college lock, the same order as leaving.
+    await lockUserMembership(tx, userId);
+    await lockCollege(tx, collegeId);
+    const { platform } = await collegeAdminAccess(actorId, collegeId, tx);
+    const { count } = await tx.collegeMember.updateMany({
+      where: { userId, collegeId, status: 'PENDING' },
+      data: {
+        status: 'ACTIVE',
+        verifiedBy: platform ? 'PLATFORM_ADMIN' : 'COLLEGE_ADMIN',
+        verifiedById: actorId,
+        verifiedAt: new Date(),
+      },
+    });
+    if (count > 0) return;
+    const member = await tx.collegeMember.findUnique({ where: { userId } });
+    if (member?.collegeId !== collegeId) throw notFound('Member not found');
     throw conflict('Already approved');
-  }
+  });
 }
 
 /**
@@ -46,9 +55,9 @@ export async function approveMember(actorId: string, collegeId: string, userId: 
  * one; a platform admin may, and can appoint another.
  */
 async function changeMember(actorId: string, collegeId: string, userId: string, role: CollegeRole | null) {
-  const { platform } = await collegeAdminAccess(actorId, collegeId);
   await prisma.$transaction(async (tx) => {
     await lockCollege(tx, collegeId);
+    const { platform } = await collegeAdminAccess(actorId, collegeId, tx);
     const member = await tx.collegeMember.findUnique({ where: { userId } });
     if (!member || member.collegeId !== collegeId) throw notFound('Member not found');
     const touchesAdmin = member.role === 'COLLEGE_ADMIN' || role === 'COLLEGE_ADMIN';

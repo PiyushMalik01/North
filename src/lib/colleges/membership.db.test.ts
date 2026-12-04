@@ -101,3 +101,24 @@ describe('requestJoin and leaveCollege', () => {
     expect(mine.application?.note).toBe('hi');
   });
 });
+
+describe('leaving with a pending teacher application', () => {
+  it('cancels the application at that college in the same step', async () => {
+    const college = await createCollege('c.edu');
+    const user = await addMember(college.id);
+    const app = await prisma.teacherApplication.create({ data: { userId: user.id, collegeId: college.id, note: 'hi' } });
+    await leaveCollege(user.id);
+    expect(await prisma.teacherApplication.findUniqueOrThrow({ where: { id: app.id } })).toMatchObject({
+      status: 'REJECTED',
+      decidedById: null,
+    });
+  });
+
+  it('leaves a no-college application alone', async () => {
+    const college = await createCollege('c.edu');
+    const user = await addMember(college.id);
+    const app = await prisma.teacherApplication.create({ data: { userId: user.id, note: 'hi' } });
+    await leaveCollege(user.id);
+    expect((await prisma.teacherApplication.findUniqueOrThrow({ where: { id: app.id } })).status).toBe('PENDING');
+  });
+});
