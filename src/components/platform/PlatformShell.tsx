@@ -8,7 +8,8 @@ interface PlatformShellProps {
 }
 
 /**
- * Wraps the `(platform)` pages that live outside the `(zones)` group: settings,
+ * Wraps the `(platform)` pages that live outside the `(zones)` group: settings
+ * and the public skill pages (which stay cached: this wrapper is client-only),
  * in the same AppShell the zones use, so the whole
  * product shares one chrome. Zone routes carry their own AppShell via
  * `(zones)/layout.tsx`, so those pass straight through to avoid double-wrapping.
@@ -16,7 +17,7 @@ interface PlatformShellProps {
 export default function PlatformShell({ children }: PlatformShellProps) {
   const pathname = usePathname();
 
-  const shellPaths = ['/settings'];
+  const shellPaths = ['/settings', '/skills'];
   const usesShell = shellPaths.some((p) => pathname.startsWith(p));
 
   if (!usesShell) {
