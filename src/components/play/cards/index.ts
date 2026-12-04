@@ -2,12 +2,14 @@ import type { ComponentType } from 'react';
 import type { PlayKind } from '@/lib/play/types';
 import type { CardProps } from './types';
 import { BigOCard } from './BigOCard';
+import { DuetCard } from './DuetCard';
 import { BugHuntCard } from './BugHuntCard';
 import { EchoCard, QuizCard } from './ChoiceCard';
 import { EventLoopCard } from './EventLoopCard';
 import { ParsonsCard } from './ParsonsCard';
 import { PredictCard } from './PredictCard';
 import { RegexCard } from './RegexCard';
+import { StitchCard } from './StitchCard';
 import { SwipeSortCard } from './SwipeSortCard';
 import { WaitForItCard } from './WaitForItCard';
 
@@ -26,4 +28,6 @@ export const CARDS: Partial<Record<PlayKind, ComponentType<CardProps>>> = {
   EVENT_LOOP: EventLoopCard,
   BIG_O: BigOCard,
   REGEX: RegexCard,
+  DUET: DuetCard,
+  STITCH: StitchCard,
 };

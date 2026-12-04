@@ -584,3 +584,61 @@ export async function endChallenge(title: string): Promise<void> {
     db.query(`UPDATE "Challenge" SET "opensAt" = now() - interval '2 days', "closesAt" = now() - interval '1 hour' WHERE title = $1`, [title])
   );
 }
+
+/** Runs `run` with the seeded student's id; every Section 11 cleanup below starts here. */
+async function withStudent(run: (db: Client, userId: string) => Promise<void>): Promise<void> {
+  await withDb(async (db) => {
+    const { rows } = await db.query<{ id: string }>('SELECT id FROM "User" WHERE email = $1', [STUDENT_EMAIL]);
+    if (!rows[0]) throw new Error(`Seeded student ${STUDENT_EMAIL} not found`);
+    await run(db, rows[0].id);
+  });
+}
+
+/** The student follows no subject, and the subject list's rate limit is spent no more. */
+export async function forgetStudentSubjects(): Promise<void> {
+  await withStudent(async (db, userId) => {
+    await db.query('DELETE FROM "UserSubject" WHERE "userId" = $1', [userId]);
+    await db.query('DELETE FROM "RateLimitWindow" WHERE key = $1', [`subjects:${userId}`]);
+  });
+}
+
+/** The student has no past paper attempt, and the paper rate limits are spent no more. */
+export async function forgetStudentPaperAttempts(): Promise<void> {
+  await withStudent(async (db, userId) => {
+    await db.query('DELETE FROM "PaperAttempt" WHERE "userId" = $1', [userId]);
+    await db.query('DELETE FROM "RateLimitWindow" WHERE key LIKE $1', [`papers:%:${userId}`]);
+  });
+}
+
+/** The student has no mock or sprint sitting (any assessment attempt), and their start limits are spent no more. */
+export async function forgetStudentSittings(): Promise<void> {
+  await forgetStudentAttempts();
+  await withStudent(async (db, userId) => {
+    await db.query('DELETE FROM "RateLimitWindow" WHERE key = ANY($1)', [
+      [`sprint:start:${userId}`, `mocks:start:${userId}`],
+    ]);
+  });
+}
+
+/** Removes every paper a browser test made (slug starts `e2e-`) with its questions and attempts, and the admin edit limit. */
+export async function forgetE2ePapers(): Promise<void> {
+  await withDb(async (db) => {
+    await db.query(`DELETE FROM "Paper" WHERE slug LIKE 'e2e-%'`);
+    await db.query(`DELETE FROM "RateLimitWindow" WHERE key LIKE 'admin-papers:%'`);
+  });
+}
+
+/**
+ * Marks the student's `insertStudentSubmission` rows for one challenge as passed (that helper writes a
+ * failed one), and spends none of the roast limit. The rows go when their remover runs.
+ */
+export async function passStudentSubmissions(challengeId: string): Promise<void> {
+  await withStudent(async (db, userId) => {
+    await db.query(
+      `UPDATE "CodeSubmission" SET passed = true, "passedCount" = total
+        WHERE "userId" = $1 AND "challengeId" = $2 AND id LIKE 'e2e-history-%'`,
+      [userId, challengeId]
+    );
+    await db.query('DELETE FROM "RateLimitWindow" WHERE key = $1', [`roast:${userId}`]);
+  });
+}

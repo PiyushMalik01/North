@@ -36,7 +36,7 @@ export function AppIconRail() {
 
   return (
     <div
-      className="relative z-30 shrink-0"
+      className="relative z-30 shrink-0 print:hidden"
       style={{ width: COLLAPSED }}
       onMouseEnter={() => setOpen(true)}
       onMouseLeave={() => setOpen(false)}

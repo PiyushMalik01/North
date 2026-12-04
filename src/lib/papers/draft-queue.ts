@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/prisma';
 import { badRequest, conflict, notFound } from '@/lib/api/errors';
 import type { Decision } from '@/lib/papers/draft-schemas';
+import { DRAFT_DECIDED, TOPIC_RETIRED } from '@/lib/papers/draft-messages';
 
 const PAGE = 50;
 
@@ -56,12 +57,12 @@ export async function decideDraft(adminId: string, draftId: string, decision: De
     });
     if (claimed.count === 0) {
       if (!(await tx.questionDraft.count({ where: { id: draftId } }))) throw notFound('Draft not found');
-      throw conflict('That draft was already decided');
+      throw conflict(DRAFT_DECIDED);
     }
     const draft = await tx.questionDraft.findUniqueOrThrow({ where: { id: draftId } });
     if (decision.action === 'reject') return { id: draft.id, status: draft.status, questionId: null };
     const node = await tx.skillNode.findUnique({ where: { id: draft.skillId }, select: { retiredAt: true } });
-    if (!node || node.retiredAt) throw conflict('That topic is retired'); // rolls the claim back
+    if (!node || node.retiredAt) throw conflict(TOPIC_RETIRED); // rolls the claim back
     const question = await tx.question.create({
       data: {
         key: `draft:${draft.id}`,

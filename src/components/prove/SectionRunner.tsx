@@ -11,6 +11,7 @@ import type {
   AttemptDTO,
   AttemptSectionDTO,
   OpenedSection,
+  SectionKind,
 } from '@/lib/assessments/types';
 import { Panel, PanelTitle } from '@/components/app/ui/Panel';
 import { PrimaryButton } from './PrimaryButton';
@@ -29,6 +30,8 @@ interface SectionRunnerProps {
   onRestart: () => Promise<boolean>;
   /** The attempt moved on without this screen: ask the server where it is now. */
   onRecover: (attemptId: string, kind: FailKind) => Promise<void>;
+  /** Timed sittings only: the quiz choices as they change, for autosave. */
+  onAnswers?: (kind: SectionKind, answers: (number | null)[]) => void;
 }
 
 type Load =
@@ -42,7 +45,7 @@ type Load =
  * are reached. Rapid fire waits for a press, because opening it starts the
  * clock: unless it was already open, in which case the clock is already running.
  */
-export function SectionRunner({ attempt, spec, onSettle, onRestart, onRecover }: SectionRunnerProps) {
+export function SectionRunner({ attempt, spec, onSettle, onRestart, onRecover, onAnswers }: SectionRunnerProps) {
   const [load, setLoad] = useState<Load>({ name: 'loading' });
   const [armed, setArmed] = useState(spec.kind !== 'RAPID_FIRE' || spec.opened);
   const [nonce, setNonce] = useState(0);
@@ -146,6 +149,7 @@ export function SectionRunner({ attempt, spec, onSettle, onRestart, onRecover }:
       section={load.section}
       offsetMs={load.offsetMs}
       onSubmit={submit}
+      onChange={onAnswers && ((a) => onAnswers(spec.kind, a))}
     />
   );
 }

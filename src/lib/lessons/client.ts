@@ -80,8 +80,8 @@ async function postPractice<T>(
 export const postCheckpoint = (id: string, choice: number) =>
   postPractice<CheckpointResultDTO>(id, 'checkpoint', { choice });
 
-export const postExplain = (id: string, text: string, gotIt: boolean) =>
-  postPractice<ExplainResultDTO>(id, 'explain', { text, gotIt });
+export const postExplain = (id: string, text: string, gotIt: boolean, via: 'voice' | 'text' = 'text') =>
+  postPractice<ExplainResultDTO>(id, 'explain', { text, gotIt, via });
 
 /** The caller's stored checkpoint answer, or null. Quiet on failure: it only pre-fills. */
 export async function getCheckpointAnswer(id: string): Promise<StoredCheckpoint | null> {

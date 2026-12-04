@@ -6,6 +6,7 @@ import { ROUTES } from '@/constants';
 import { CARDS } from './cards';
 import { Clock } from './Clock';
 import { Verdict } from './Verdict';
+import { STITCH_TYPED_OFF } from '@/lib/play/stitch-messages';
 import { describeError } from './api';
 import type { PromptPlay, RetryState } from './usePromptSlot';
 
@@ -31,7 +32,15 @@ export function PromptBody({ play, retry, onNext, onSkip, pending, plain, childr
   const opened = slot?.opened;
   const Card = opened ? CARDS[opened.kind] : undefined;
   const error = slot?.error;
-  const fault = error ? describeError(error.cause, error.at, !!onSkip) : null;
+  // A typed Stitch answer explains its own 409 (AI off) and 503 (marker down) inside the card.
+  const cardSays =
+    opened?.kind === 'STITCH' &&
+    error?.at === 'answer' &&
+    (error.cause.status === 503 ||
+      error.cause.status === 429 ||
+      (error.cause.status === 409 && error.cause.message === STITCH_TYPED_OFF)) &&
+    !!slot?.response && typeof slot.response === 'object' && 'stitch' in slot.response;
+  const fault = error && !cardSays ? describeError(error.cause, error.at, !!onSkip) : null;
   const result = slot?.result;
   // A first miss on PARSONS reveals only where it went wrong; a retry reveals the solution.
   const retrying = retry.state.status === 'busy';
@@ -50,6 +59,7 @@ export function PromptBody({ play, retry, onNext, onSkip, pending, plain, childr
             calm={opened.calm}
             locked={!!slot.sending || !!result}
             reveal={result?.reveal ?? null}
+            failed={error?.at === 'answer' ? { status: error.cause.status, message: error.cause.message } : null}
             onRespond={(r) => void play.respond(r)}
           />
         </div>

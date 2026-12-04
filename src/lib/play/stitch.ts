@@ -4,6 +4,7 @@ import { enforce } from '@/lib/api/rate-limit';
 import { isAIConnected } from '@/lib/ai/openai-client';
 import { scoreReasoning } from '@/lib/assessments/rubric';
 import { AI_PASS_CONFIDENCE, AI_PASS_SCORE } from '@/lib/lessons/practice';
+import { STITCH_TYPED_OFF } from '@/lib/play/stitch-messages';
 import { stitchItem, type StitchStored } from '@/lib/play/cards-nor';
 import { prisma } from '@/lib/prisma';
 
@@ -27,7 +28,7 @@ export async function markTyped(userId: string, id: string, raw: unknown): Promi
   if (!p) throw notFound('Card not found');
   if (p.kind !== 'STITCH' || p.answeredAt || !p.issuedAt) return null;
   const { stitch } = typed.parse(raw);
-  if (!(await isAIConnected())) throw conflict('Typed answers need AI, which is not connected. Pick a reply.');
+  if (!(await isAIConnected())) throw conflict(STITCH_TYPED_OFF);
   await enforce(`play-stitch:${userId}`, STITCH_TYPED_PER_HOUR, 3_600_000);
   const item = stitchItem(p.ref);
   const verdict = await scoreReasoning({
