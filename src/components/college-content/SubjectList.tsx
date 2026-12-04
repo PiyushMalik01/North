@@ -21,7 +21,7 @@ export function SubjectList({ collegeSlug, onStatus }: { collegeSlug: string; on
   return (
     <Panel>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="min-w-0 flex-1 text-[13px] text-[var(--ink-2)]">A published subject is visible to verified members of your college only. It needs at least one topic.</p>
+        <p className="min-w-0 flex-1 text-[13px] text-[var(--ink-2)]">A subject needs at least one topic before you can publish it.</p>
         {!adding && <button type="button" className={btnPrimary} onClick={() => setAdding(true)}><Plus size={14} /> New subject</button>}
       </div>
       <ErrorNote fail={fail ?? loadFail} />
