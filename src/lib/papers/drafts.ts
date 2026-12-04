@@ -105,7 +105,7 @@ export async function generateDrafts(
 
   // Ask in parallel, then dedupe in paper order so the result does not depend on timing.
   const answers = await Promise.all(sources.map((s) => ask(s, opts.perQuestion).catch(() => null)));
-  if (sources.length && answers.every((a) => a === null)) throw new HttpError(502, 'AI did not return a usable note');
+  if (sources.length && answers.every((a) => a === null)) throw new HttpError(502, 'AI did not return usable questions');
   const skillIds = [...new Set(sources.map((s) => s.skill.id))];
   const [bank, queued] = await Promise.all([
     prisma.question.findMany({ where: { skillId: { in: skillIds } }, select: { prompt: true } }),
