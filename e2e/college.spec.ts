@@ -182,7 +182,7 @@ test('broadcasts: an admin posts, members see it and get it in their inbox, role
   await expect(studentPage.getByRole('button', { name: `Delete ${title}` })).toHaveCount(0);
   await expectNoSidewaysScroll(studentPage);
   await studentPage.goto('/ping');
-  await expect(studentPage.getByText(title).first()).toBeVisible();
+  await expect(studentPage.getByText(title)).toHaveCount(1);
   await expectNoSidewaysScroll(studentPage);
 
   const teacherPage = await learnerPage(browser, page, teacher.email);
@@ -193,7 +193,9 @@ test('broadcasts: an admin posts, members see it and get it in their inbox, role
   await tform.getByLabel('Title').fill(`Need a reviewer ${t}`);
   await tform.getByLabel('Message').fill('Looking for someone to read my draft paper.');
   await tform.getByRole('button', { name: 'Post' }).click();
-  await expect(teacherPage.getByRole('list', { name: 'Broadcasts' }).getByText('Research help', { exact: true })).toBeVisible();
+  const tlist = teacherPage.getByRole('list', { name: 'Broadcasts' });
+  await expect(tlist.getByText(`Need a reviewer ${t}`)).toBeVisible();
+  await expect(tlist.getByText('Research help', { exact: true })).toBeVisible();
   await teacherPage.context().close();
 
   await page.getByRole('button', { name: `Delete ${title}` }).click();
@@ -204,6 +206,7 @@ test('broadcasts: an admin posts, members see it and get it in their inbox, role
   await expect(studentPage.getByText(title, { exact: true })).toHaveCount(0);
   await studentPage.context().close();
 
+  // Exactly one console error, and it is the duplicate refusal asserted above.
+  expect(errors.filter((e) => /Failed to load resource.*status of 409/.test(e))).toHaveLength(1);
   expect(errors).toHaveLength(1);
-  expect(errors[0]).toMatch(/status of 409/);
 });

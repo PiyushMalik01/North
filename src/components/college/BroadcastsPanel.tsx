@@ -82,7 +82,7 @@ export default function BroadcastsPanel({ slug, role }: { slug: string; role: Co
   return (
     <Panel as="section" className="min-w-0">
       <h2 ref={heading} tabIndex={-1} className="text-[15px] font-bold tracking-[-0.01em] outline-none">Broadcasts</h2>
-      {canPost && <BroadcastComposer slug={slug} role={role} onPosted={refresh} />}
+      {canPost && <BroadcastComposer slug={slug} role={role} onPosted={refresh} focusAfter={heading} />}
       <div className="mt-3">
         {first.loading && <Skeleton rows={2} />}
         {first.error && !first.data && <LoadFailed text={describe(first.error, 'load the broadcasts')} onRetry={first.reload} />}

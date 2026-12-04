@@ -40,7 +40,7 @@ export async function perchRequest<T>(
 const FIELD_LABEL: Record<string, string> = {
   title: 'Title', brief: 'Brief', repoUrl: 'Repository link', demoUrl: 'Demo link', note: 'Note', closesAt: 'Closes', opensAt: 'Opens',
   host: 'Run by', blurb: 'What it is', startsAt: 'Starts', endsAt: 'Ends', url: 'Link', location: 'Where', capacity: 'Places', prize: 'Prize',
-  collegeSlug: 'College slug'
+  collegeSlug: 'College slug', remindAt: 'Reminder', kind: 'Type', body: 'Message'
 };
 
 /** What to tell the learner. The server's own sentence is used where it is written for people (400, 403, 404, 409). */

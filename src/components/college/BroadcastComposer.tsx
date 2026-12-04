@@ -1,20 +1,28 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { BTN_SOLID, ErrorLine } from '@/components/perch/parts';
 import { INPUT, useAction, type CollegeRole } from './shared';
 
 const DAY = 24 * 60 * 60 * 1000;
+/** `datetime-local` wants local time without a zone: now plus `ms`. */
+const local = (ms: number) => {
+  const d = new Date(Date.now() + ms - new Date().getTimezoneOffset() * 60_000);
+  return d.toISOString().slice(0, 16);
+};
 
 /** Post to the college. Admins pick the kind; teachers can only ask for research help. */
 export default function BroadcastComposer({
   slug,
   role,
   onPosted,
+  focusAfter,
 }: {
   slug: string;
   role: CollegeRole;
   onPosted: () => void;
+  /** The panel heading, where focus goes once the post is in. */
+  focusAfter: React.RefObject<HTMLElement | null>;
 }) {
   const admin = role === 'COLLEGE_ADMIN';
   const [kind, setKind] = useState<'ANNOUNCEMENT' | 'RESEARCH_HELP'>(admin ? 'ANNOUNCEMENT' : 'RESEARCH_HELP');
@@ -24,7 +32,7 @@ export default function BroadcastComposer({
   const [problem, setProblem] = useState<string | null>(null);
   const post = useAction();
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     const at = remind ? new Date(remind) : null;
     if (at && (Number.isNaN(at.getTime()) || at.getTime() <= Date.now() || at.getTime() > Date.now() + 60 * DAY)) {
@@ -42,6 +50,7 @@ export default function BroadcastComposer({
       setBody('');
       setRemind('');
       onPosted();
+      focusAfter.current?.focus();
     }
   };
 
@@ -77,7 +86,7 @@ export default function BroadcastComposer({
       </label>
       <label className="text-[13px] font-semibold">
         Remind everyone on (optional)
-        <input type="datetime-local" className={`${INPUT} mt-1.5 font-normal`} value={remind} onChange={(e) => setRemind(e.target.value)} />
+        <input type="datetime-local" className={`${INPUT} mt-1.5 font-normal`} value={remind} min={local(0)} max={local(60 * DAY)} onChange={(e) => { setRemind(e.target.value); setProblem(null); }} />
       </label>
       <div>
         <button type="submit" className={BTN_SOLID} disabled={post.busy || title.trim().length < 3 || body.trim().length < 10}>
