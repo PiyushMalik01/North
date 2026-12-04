@@ -205,6 +205,34 @@ describe('helpful', () => {
   });
 });
 
+describe('answer changes by role', () => {
+  it('a demoted teacher keeps the answer but cannot change it', async () => {
+    const { asker, teacher } = await setup();
+    const a = await reply(teacher, await askId(asker));
+    await prisma.collegeMember.update({ where: { userId: teacher.id }, data: { role: 'STUDENT' } });
+    signInAs(teacher);
+    expect((await ansPatch(send('PATCH', `/api/doubts/answers/${a.id}`, { body: 'edited text' }), p(a.id))).status).toBe(403);
+    expect((await ansDelete(send('DELETE', `/api/doubts/answers/${a.id}`), p(a.id))).status).toBe(403);
+    expect(await prisma.doubtAnswer.count()).toBe(1);
+  });
+
+  it('admin deleting the helpful answer reopens the doubt and keeps the points', async () => {
+    const { asker, teacher } = await setup();
+    const id = await askId(asker);
+    const a = await reply(teacher, id);
+    await helpful(asker, a.id);
+    signInAs(await createUser('ADMIN'));
+    expect((await ansDelete(send('DELETE', `/api/doubts/answers/${a.id}`), p(a.id))).status).toBe(200);
+    expect((await prisma.doubt.findUniqueOrThrow({ where: { id } })).resolvedAt).toBeNull();
+    expect(await points(teacher.id)).toBe(5);
+  });
+
+  it('a malformed path id is a 404', async () => {
+    signInAs(await createUser());
+    expect((await doubtGet(getRequest('/api/doubts/x'), p('bad id!'))).status).toBe(404);
+  });
+});
+
 describe('deleting a doubt', () => {
   const del = (u: U, id: string) => (signInAs(u), doubtDelete(send('DELETE', `/api/doubts/${id}`), p(id)));
 
@@ -239,7 +267,9 @@ describe('mentor board', () => {
       [teacher.id, 5, 1],
     ]);
     expect(JSON.stringify(body)).not.toContain('@');
-    expect((await get(await createUser())).status).toBe(403);
+    expect((await get(await createUser())).status).toBe(404);
+    expect((await get(await addPending(college.id))).status).toBe(404);
+    expect((await get(await addMember((await createCollege('b.edu.in')).id))).status).toBe(404);
     expect((await get(await createUser('ADMIN'))).status).toBe(200);
   });
 });

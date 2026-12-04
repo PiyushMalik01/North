@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { notFound } from '@/lib/api/errors';
 
 const text = (min: number, max: number) => z.string().trim().min(min).max(max);
 
@@ -21,3 +22,12 @@ export const listQuery = z.object({
 
 export type AskInput = z.infer<typeof askSchema>;
 export type ListQuery = z.infer<typeof listQuery>;
+
+const pathId = z.string().min(1).max(64).regex(/^[A-Za-z0-9_-]+$/);
+
+/** A route path id; a malformed one is a 404, like a missing row. */
+export function parseId(raw: string): string {
+  const r = pathId.safeParse(raw);
+  if (!r.success) throw notFound();
+  return r.data;
+}

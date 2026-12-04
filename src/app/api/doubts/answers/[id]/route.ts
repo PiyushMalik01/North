@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireUser } from '@/lib/api/guard';
 import { readJson, route } from '@/lib/api/errors';
 import { deleteAnswer, editAnswer } from '@/lib/doubts/answers';
-import { answerSchema } from '@/lib/doubts/schemas';
+import { answerSchema, parseId } from '@/lib/doubts/schemas';
 
 export const dynamic = 'force-dynamic';
 
@@ -12,13 +12,13 @@ export const PATCH = route(async (req: Request, ctx: Ctx) => {
   const user = await requireUser();
   const { id } = await ctx.params;
   const { body } = answerSchema.parse(await readJson(req));
-  await editAnswer(user, id.slice(0, 64), body);
+  await editAnswer(user, parseId(id), body);
   return NextResponse.json({ ok: true });
 });
 
 export const DELETE = route(async (_req: Request, ctx: Ctx) => {
   const user = await requireUser();
   const { id } = await ctx.params;
-  await deleteAnswer(user, id.slice(0, 64));
+  await deleteAnswer(user, parseId(id));
   return NextResponse.json({ ok: true });
 });

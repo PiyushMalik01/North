@@ -35,6 +35,11 @@ async function ownAnswer(tx: Tx, viewer: Viewer, answerId: string, adminMayAct: 
   await readableDoubt(viewer, a.doubtId, tx);
   const admin = adminMayAct && viewer.role === 'ADMIN';
   if (a.authorId !== viewer.id && !admin) throw forbidden('Only the author can change this answer');
+  if (!admin) {
+    // A demoted teacher keeps their answers but can no longer change them.
+    const m = await tx.collegeMember.findUnique({ where: { userId: viewer.id } });
+    if (!m || m.collegeId !== a.doubt.collegeId || !CAN_ANSWER.includes(m.role)) throw forbidden('Only teachers of this college can change answers');
+  }
   if (a.helpfulAt && !admin) throw conflict('A helpful answer cannot be changed');
   return a;
 }
@@ -48,8 +53,10 @@ export function editAnswer(viewer: Viewer, answerId: string, body: string) {
 
 export function deleteAnswer(viewer: Viewer, answerId: string) {
   return prisma.$transaction(async (tx) => {
-    await ownAnswer(tx, viewer, answerId, true);
+    const a = await ownAnswer(tx, viewer, answerId, true);
     await tx.doubtAnswer.delete({ where: { id: answerId } });
+    // An admin removing the helpful answer reopens the doubt; points already paid stay.
+    if (a.helpfulAt) await tx.doubt.update({ where: { id: a.doubtId }, data: { resolvedAt: null } });
   });
 }
 

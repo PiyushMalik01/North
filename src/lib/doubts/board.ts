@@ -1,12 +1,12 @@
 import { prisma } from '@/lib/prisma';
-import { activeMembership, type Viewer } from '@/lib/doubts/access';
-import { forbidden } from '@/lib/api/errors';
+import type { Viewer } from '@/lib/doubts/access';
+import { notFound } from '@/lib/api/errors';
 
 /** Top 25 teachers and college admins of a college by mentor points. Visible to its members. */
 export async function mentorBoard(viewer: Viewer, collegeId: string) {
   if (viewer.role !== 'ADMIN') {
-    const m = await activeMembership(viewer.id);
-    if (m.collegeId !== collegeId) throw forbidden('College access required');
+    const m = await prisma.collegeMember.findUnique({ where: { userId: viewer.id } });
+    if (m?.collegeId !== collegeId || m.status !== 'ACTIVE') throw notFound('College not found');
   }
   const members = await prisma.collegeMember.findMany({
     where: { collegeId, status: 'ACTIVE', role: { in: ['TEACHER', 'COLLEGE_ADMIN'] } },
