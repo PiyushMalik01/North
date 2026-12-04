@@ -416,3 +416,81 @@ export async function clearSignInLimits(emails: string[]): Promise<void> {
     ])
   );
 }
+
+/** The database's IST today and yesterday, asked once, so every expectation and row in a test agrees. */
+export async function istDays(): Promise<{ today: string; yesterday: string }> {
+  return withDb(async (db) => {
+    const { rows } = await db.query<{ today: string; yesterday: string }>(
+      `SELECT d::text AS today, (d - 1)::text AS yesterday
+         FROM (SELECT ((now() AT TIME ZONE 'UTC') + interval '5 hours 30 minutes')::date AS d) t`
+    );
+    return rows[0];
+  });
+}
+
+/**
+ * Gives a learner a streak state, active now, and one `streak.freeze` row for `frozenDay` when
+ * given. The learner is deleted by `forgetLearners`, which removes these rows with it.
+ */
+export async function giveStreak(
+  learner: Learner,
+  state: { streak: number; longest: number; freezes: number; frozenDay?: string }
+): Promise<void> {
+  await withDb(async (db) => {
+    await db.query(
+      `UPDATE "UserProfile" SET "dayStreak" = $2, "longestStreak" = $3, "streakFreezes" = $4, "lastActiveDate" = now()
+        WHERE "userId" = $1`,
+      [learner.id, state.streak, state.longest, state.freezes]
+    );
+    if (state.frozenDay) {
+      await db.query(
+        `INSERT INTO "ActivityLog" (id, "userId", action, details, "xpEarned") VALUES ($1, $2, 'streak.freeze', $3, 0)`,
+        [`${learner.id}-freeze`, learner.id, JSON.stringify({ day: state.frozenDay })]
+      );
+    }
+  });
+}
+
+/** Marks one skill proven for a learner: a completed node and a passed skill test scored 80 of 100 (Aura 8). */
+export async function giveProof(learner: Learner): Promise<void> {
+  await withDb(async (db) => {
+    const { rows } = await db.query<{ skillId: string; id: string }>(
+      `SELECT a."skillId", a.id FROM "Assessment" a JOIN "SkillNode" n ON n.id = a."skillId"
+        WHERE a.type = 'SKILL' AND n."retiredAt" IS NULL ORDER BY a.id LIMIT 1`
+    );
+    if (!rows[0]) throw new Error('No seeded skill test to prove');
+    await db.query(
+      `INSERT INTO "UserSkillProgress" (id, "userId", "skillId", status, "completedAt", "updatedAt")
+       VALUES ($1, $2, $3, 'COMPLETED', now(), now())`,
+      [`${learner.id}-proof`, learner.id, rows[0].skillId]
+    );
+    await db.query(
+      `INSERT INTO "AssessmentResult" (id, "userId", "assessmentId", score, "maxScore", "timeSpent", passed)
+       VALUES ($1, $2, $3, 80, 100, 60, true)`,
+      [`${learner.id}-result`, learner.id, rows[0].id]
+    );
+  });
+}
+
+/**
+ * Dims the skill `seedPractice` passed: a recall row with `dimmedAt` set. The pass was three days ago, so
+ * `due` false puts the next echo days away (a relight card is a standalone one) and `due` true makes it
+ * due now. Returns the node's name and slug. The row goes with the learner.
+ */
+export async function dimPassedSkill(
+  learner: Learner,
+  opts: { run?: number; due?: boolean; recalled?: boolean } = {}
+): Promise<{ name: string; slug: string }> {
+  return withDb(async (db) => {
+    const { rows } = await db.query<{ id: string; name: string; slug: string }>(
+      'SELECT id, name, slug FROM "SkillNode" ORDER BY id LIMIT 1'
+    );
+    const node = rows[0];
+    await db.query(
+      `INSERT INTO "NodeMemory" (id, "userId", "skillId", box, "dueAt", lapses, "lastRecalledAt", "dimmedAt", "rightInARow", "updatedAt")
+       VALUES ($1, $2, $3, 0, now() + ($4 || ' hours')::interval, 2, CASE WHEN $6::boolean THEN now() - interval '9 days' END, now() - interval '1 day', $5, now())`,
+      [`e2e-dim-${learner.id}`, learner.id, node.id, opts.due ? '-1' : '120', opts.run ?? 0, opts.recalled ?? true]
+    );
+    return { name: node.name, slug: node.slug };
+  });
+}

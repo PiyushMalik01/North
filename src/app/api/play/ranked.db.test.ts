@@ -81,6 +81,15 @@ describe('Ranked Set API', () => {
     expect(await prisma.rankedEntry.count()).toBe(0);
   });
 
+  it('says before the start whether ten eligible questions exist', async () => {
+    await learner(9);
+    expect((await state(await read())).canStart).toBe(false);
+    signOut();
+    await learner(10);
+    expect((await state(await read())).canStart).toBe(true);
+    expect((await state(await start({ predicted: 50 }))).canStart).toBe(true);
+  });
+
   it('starts ten distinct practice questions from the learner own skills, and the same set again', async () => {
     const { user, first } = await learner();
     expect((await state(await read())).state).toBe('open');

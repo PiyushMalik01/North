@@ -5,6 +5,7 @@ import Google from 'next-auth/providers/google';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
 import { authBaseConfig } from '@/lib/auth.config';
+import { verifyCollegeOnSignIn } from '@/lib/colleges/membership';
 import { callerKey, checkShared } from '@/lib/api/rate-limit';
 import {
   PLACEHOLDER_PASSWORD_HASH,
@@ -70,6 +71,10 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
   ...authBaseConfig,
   adapter: PrismaAdapter(prisma),
   providers,
+  events: {
+    // A verified Google email on an approved college domain proves membership. Never throws.
+    signIn: verifyCollegeOnSignIn,
+  },
   callbacks: {
     ...authBaseConfig.callbacks,
 

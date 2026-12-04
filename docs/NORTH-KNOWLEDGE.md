@@ -1140,7 +1140,8 @@ Without them a learner who has passed nothing gets no `QUIZ` card.
 
 - Authored items exist for one skill only: all of them, and the Swipe sort pool, belong to `js-modern`, so a learner who has not opened that node gets no authored cards.
   The practice pool covers all 25 skills.
-- The day streak counts UTC days (`dayIndex` in `src/lib/progress/shared.ts`) while play days, the cap and the One-Shot count IST days, so the two day boundaries differ by 5 hours 30 minutes.
+- The day streak counted UTC days until Section 7, while play days, the cap and the One-Shot counted IST days.
+  Since Section 7 the streak counts the IST day too (see chapter 21).
 - The grade history keeps 30 rows per learner and challenge (`HISTORY_LIMIT`), so the ghost is chosen from at most the last 30 submissions and cannot reach further back.
 - The ghost's times are measured in the browser and sent as `elapsedMs`, and are not verified.
   They are only used for the learner's own replay.
@@ -1230,7 +1231,471 @@ Only the first sentence of an explanation is marked.
 Long code is cut by line count, not by meaning; indented code and inline code are left alone.
 The Markdown reply is trusted for formatting only; it never runs HTML.
 
-## 21. Section 9: planner, reminders, newsletter (lane B, 2026-12-04)
+---
+
+## 21. Section 7: streaks, friends, boards and play wave 2 (2026-12-04)
+
+This section adds the streak freeze, friends, duo streaks, dim nodes with Aura, profile attributes, boards, and the wave 2 server side of the play layer: Ranked Sets, the daily bug, the friend speed board and the run.
+It was built in layers.
+Layer 1 (the engine) and layer 2 (play wave 2, server side) are described here.
+The screens are layer 3 and are described under Screens at the end.
+Two migrations carry the schema: `20261212000000_streaks_friends` and `20261212000100_ranked_sets`.
+Every route uses `route()` and `requireUser()`, so an error body is `{ ok: false, error }` with a status: 400 for bad input, 403, 404, 409 for a refused state, and 429 when a rate limit is hit.
+
+### The one day rule
+
+Every "day" in North is an IST calendar day (UTC+5:30, no daylight saving), taken from the server clock.
+Three helpers in `src/lib/play/rules.ts` hold the rule:
+
+- `playDay(now)` gives the date a `@db.Date` column stores.
+- `playDayStart(now)` gives the instant that day began (IST midnight).
+- `dayKey(day)` gives `YYYY-MM-DD`.
+
+`periodBounds(period, now)` in `src/lib/quests/rules.ts` gives the start and end of a daily or weekly period as real instants.
+A week starts on Monday, IST.
+`dayIndex` in `src/lib/progress/shared.ts` counts IST days from the epoch and is built on `playDay`.
+
+These places use the rule, so they cannot disagree about when a day ends:
+
+- the streak (`advanceStreak` and `displayStreak` in `src/lib/progress/shared.ts`);
+- quests (`src/lib/quests/rules.ts` and `service.ts`);
+- the hub board week (`src/lib/huddle/hubs.ts`) and the award daily limit (`src/lib/huddle/awards.ts`);
+- the activity calendar (`src/app/api/activity/route.ts`, `src/lib/platform/activity.ts` and the metrics in `src/lib/dashboard/metrics.ts`);
+- the play layer, duo streaks, boards and the profile attributes.
+
+**The dated grace.**
+Streaks earned on UTC days would have broken at the switch.
+`IST_SWITCH_GRACE_UNTIL` (2026-12-15T00:00:00Z, in `src/lib/progress/shared.ts`) makes `streakGap` count two IST days as one when the last activity was before that instant and the two days are consecutive UTC days.
+After that date, delete the constant, the branch in `streakGap`, and the two grace tests in `src/lib/progress/shared.test.ts` ("keeps a streak earned on consecutive UTC days across the switch" and "resets for the same gap once the grace has ended").
+
+### Streak and streak freeze
+
+`advanceStreak` (`src/lib/progress/shared.ts`) is the one rule for moving the streak, and `applyActivity` (`src/lib/progress/service.ts`) calls it under the learner lock.
+
+- Same IST day as the last activity: the streak is unchanged.
+- The next day: the streak goes up by 1.
+- A longer gap: each missed day spends one freeze, if the learner holds enough of them.
+  The streak continues and the frozen days add nothing.
+  With too few freezes the streak goes back to 1 and no freeze is spent.
+- Reaching a multiple of 7 (`FREEZE_EVERY`) earns one freeze, while fewer than 2 are held (`MAX_FREEZES`).
+  The column `UserProfile.streakFreezes` has a CHECK for 0 to 2.
+- Taking XP back (a negative delta) is not activity and leaves the streak alone.
+
+Each frozen day writes an `ActivityLog` row with action `streak.freeze`, no XP and `details: { day }`.
+These rows mark a day a freeze covered and are never activity: `/api/activity` and `/api/admin/stats` leave them out of every count.
+`UserProfile.longestStreak` keeps the best streak (the migration starts it from the current streak).
+`GET /api/activity` returns `frozen`, the IST day keys inside the calendar window that a freeze covered.
+
+**Every reader shows `displayStreak`.**
+The stored `dayStreak` goes stale when the learner stops.
+`displayStreak` returns the stored value while the learner was active today or yesterday, or while the held freezes still cover every missed day; otherwise 0.
+`readProgress`, the hub board (`src/lib/huddle/hubs.ts`), the boards, the admin users list and the profile attributes all use it, and `advanceStreak` continues exactly the streaks it shows.
+The progress snapshot has `streakDays` (the shown value), `longestStreak` and `streakFreezes`.
+
+### Friends
+
+Code: `src/lib/friends/service.ts`, `src/lib/friends/schemas.ts`, `src/app/api/friends/`.
+A friendship is one `Friendship` row per pair, stored in id order (`lowId` below `highId`, enforced by a CHECK) with a `requesterId` and a status `PENDING` or `ACCEPTED`.
+Only active people count: a row whose other side is not `ACTIVE` is hidden and cannot be accepted.
+
+Limits (`service.ts`): 200 friends (`MAX_FRIENDS`), 30 pending outgoing requests (`MAX_PENDING_OUT`), and the newest 100 incoming requests are shown.
+
+**The pair lock.**
+`lockPair` takes one advisory lock per pair.
+A request, an accept, a removal and a block of the same two people therefore run one after the other.
+The block handler (`POST` in `src/app/api/huddle/blocks/route.ts`) takes the same lock, writes the block and deletes the friendship in one transaction, so a request cannot slip in beside a block.
+A block ends the friendship and any duo on it, and unblocking restores nothing.
+
+**What a blocker looks like.**
+If a person blocked you, asking them to be a friend returns 404 "Person not found", the same as for someone who does not exist.
+If you blocked them, you get 403 "Unblock this person first".
+
+| Route | Purpose |
+|---|---|
+| `GET /api/friends` | `{ friends, incoming, outgoing }`, each a list of `{ id, name, avatar }`. |
+| `POST /api/friends` | Body `{ userId }`, returns `{ state: "friends" \| "outgoing" }`, limited to 30 per day per learner. |
+| `PATCH /api/friends/[userId]` | Body `{ action: "accept" }`, returns `{ ok: true }`, and only the person who was asked can accept. |
+| `DELETE /api/friends/[userId]` | Decline, cancel or unfriend by deleting the row (which also ends a duo), returns `{ ok: true }`. |
+
+Asking twice is not an error.
+If the other person asked first, asking back accepts, and the state is `friends`.
+Status codes: 400 for asking yourself, 403 when you blocked them, 404 for a person who is missing, inactive or blocked you, and for an accept with no request to accept, 409 for too many pending requests and for a full friend list.
+The full-list message is the same for either side ("This request cannot be accepted right now"), so it never says whose list is full.
+The `PATCH` and `DELETE` routes are limited to 60 per minute.
+
+### Duo streaks
+
+Code: `src/lib/friends/duo.ts`, `src/app/api/friends/duos/route.ts` and `src/app/api/friends/[userId]/duo/route.ts`.
+A duo is two accepted friends who both play on the same IST day.
+It is stored on the friendship row (`duoInvitedBy`, `duoSince`) and the streak itself is never stored.
+
+**How the streak is computed.**
+`listDuos` reads the days each person "played" and `duoState` counts back from today.
+A person played on a day if they answered a play prompt, or guessed the Daily One-Shot, on that IST day (`playedDays`).
+Only days from `duoSince` count.
+Today is still open until both have played: it neither adds to the streak nor breaks it.
+The look-back is 366 days (`LOOKBACK_DAYS`).
+
+**The repair rule.**
+`duoState` counts back from the newest day.
+A day on which both did not play counts as repaired only when all of these hold:
+
+- both friends played together on at least 5 of the 7 days before it (days before `duoSince` do not count);
+- no repair was used yet in the same IST week (Monday to Sunday);
+- it is after `duoSince`, and the day before it counted;
+- the day after it counted, or the day after it is today (today is accepted even while it is still open).
+
+A repaired day adds nothing to the streak and never covers two days in a row.
+The view returns `repairedDay` (the most recent repaired day, or null; null when the streak is 0) and `repairAvailable` (this week's repair is unused and the 7 days before today qualify).
+
+**The cap.**
+Each person can have 3 active duos (`MAX_DUOS`).
+`listDuos` reads at most `MAX_DUOS + MAX_DUO_INVITES` rows in total (33), active duos first.
+
+| Route | Purpose |
+|---|---|
+| `GET /api/friends/duos` | Returns `{ duos }`, each with `friend`, `state` (`invited`, `incoming` or `active`), `since`, `streak`, `bothToday`, `meToday`, `friendToday`, `repairedDay` and `repairAvailable`. |
+| `POST /api/friends/[userId]/duo` | Invite a friend, or accept their invite, and return `{ state: "invited" \| "active" }`. |
+| `DELETE /api/friends/[userId]/duo` | Decline an invite, cancel mine, or end an active duo, and return `{ ok: true }` (the friendship stays). |
+
+Errors: `POST` returns 404 when the friendship row is missing, is not accepted, or either person is not active, and `DELETE` returns 404 when there is no duo or invite to end.
+A `POST` that would start a duo returns 409 "This streak cannot start right now" when either side already has 3 duos.
+Both routes are limited to 60 per minute.
+Starting a duo needs two locks, the pair lock and one per person (`lockPeople`), so two accepts for different friends cannot both pass the cap.
+
+### Dimming, relight, Aura and titles
+
+**Dim rule.**
+A passed node goes dim after two lapses in a row with no right answer between them (`dimAfter` in `src/lib/play/rules.ts`).
+Dimming never touches the node's status, XP or prerequisites: a dim node is still done and still clears what depends on it.
+It is stored on `NodeMemory.dimmedAt`, with `rightInARow`.
+
+**Relight.**
+A dim node is lit again by 3 right answers in a row (`RELIGHT_RUN`).
+Relight rounds are open on Sundays, IST (`isRelightDay`).
+The learner asks with `POST /api/play/prompts` and `{ kind: "ECHO", skill, relight: true }` (the schema refuses `relight` for any other kind or without a skill).
+`issueRelight` (`src/lib/play/service.ts`) then:
+
+- refuses with 409 on a day that is not Sunday, or for a node that is not dim;
+- hands back the normal scheduled echo when the node is due, so a relight can never skip a due echo;
+- hands back the same card while one is unanswered, and allows 6 cards per node per play day (`RELIGHT_CARDS_PER_DAY`);
+- stores a `relight` marker in the card's `answer`.
+
+A relight answer pays no XP and counts no lapse: `recordEcho` (`src/lib/play/choice.ts`) moves only the run and the dim mark.
+A wrong relight answer resets the run to 0.
+Relight cards do not count for the echo quest, the run or the weekly mastery board.
+
+**Aura.**
+`auraOf` gives each passed node `round(best score / 10) + 2 * box`, halved (rounded down) while the node is dim, and sums them.
+Only passed nodes count, and a passed node with no stored best score counts 0 for the score part.
+`readDimAndAura` (`src/lib/play/state.ts`) reads dim nodes, Aura and titles in four queries.
+
+**Titles.**
+Titles are derived, never stored (`titlesOf`): "First proof" (one node passed), "<Branch> complete" for each branch whose nodes are all passed, and "Sharp memory" (at least 5 passed nodes, none dim, all in box 2 or higher).
+
+**Where it shows up.**
+`GET /api/play/today` now also returns `dim` (each `{ skillId, slug, name, dimmedAt, rightInARow }`), `relightOpen`, `aura` and `titles` (each `{ id, name, earned }`).
+Each skill tree node (`src/lib/skills/types.ts`) has `dimmed` and `lastRecalledAt`.
+
+### Profile attributes
+
+Code: `src/lib/progress/attributes.ts`.
+The five attributes (depth, execution, consistency, collaboration, clarity) move from a base towards a signal score as evidence grows.
+
+- The base is recomputed from the onboarding answers kept on the profile, never read back from the attribute columns, so refreshing cannot drift.
+- Each axis has a signal score from 0 to 100 and an amount of evidence.
+  `blendAttributes` weights the signal by `min(1, evidence / FULL[axis])`, so an axis is fully on its signal after `FULL` pieces of evidence (depth 10, execution 8, consistency 28, collaboration 10, clarity 6).
+- Signals: depth from passed skill tests and the last 30 echo answers; execution from graded coding sections and passed challenges; consistency from active IST days in the last 28, plus up to 10 points for the shown streak; collaboration from social points, awards received and hubs joined; clarity from reasoning sections, Say it straight "got it" marks and CLEAR awards.
+- All numbers are in one block at the top of the file so they are easy to retune.
+
+**When it refreshes.**
+`refreshAttributes` runs at most once per IST play day, from `readProgress` and the profile read, and always (`force`) after a skill test is graded.
+It reads `attributesAt`, and one conditional update decides the winner of two simultaneous calls.
+It takes no learner lock, skips a learner who has not finished onboarding, and never throws: a failure is logged by name and message only.
+
+### Boards
+
+Code: `src/lib/progress/boards.ts` and `src/app/api/leaderboard/route.ts`.
+`GET /api/leaderboard?scope=&metric=&range=` returns `{ scope, metric, range, rows, me, optedIn, college, verified: false }`.
+Defaults are `friends`, `mastery` and `week`.
+A repeated parameter is a 400, an unknown value is a 400, and the route is limited to 60 per minute.
+Each row is `{ id, name, avatar, value, rank, you, streak }`, where `streak` is the shown streak.
+Ties share a rank.
+
+**Scopes.**
+
+- `friends`: the viewer plus accepted, active friends.
+  Everyone is listed, even with a value of 0.
+- `college`: opted-in people whose college text matches the viewer's, compared trimmed and in lower case.
+  A viewer with no college gets no rows.
+  The college is free text, so `verified` is always false until a later section verifies it.
+- `all`: every opted-in person.
+
+On `college` and `all`, only the top 25 (`BOARD_TOP`) with a value above 0 are listed.
+`me` holds the viewer's own row when they are in the pool but outside the list (and above 0 on a shared board).
+Both pools hold active people only, and a block in either direction hides the pair.
+
+**Consent.**
+Friendship is the consent for the friends board: no switch is needed.
+College and all need the opt-in switch, `UserProfile.leaderboardOptIn`, set with `PATCH /api/profile` and `{ leaderboardOptIn: true }`.
+Someone who has not opted in is not in the pool of those two boards, and `optedIn: false` lets a screen offer the switch.
+
+**Metrics and ranges.**
+
+| Metric | Week (Monday to Sunday, IST) | All time |
+|---|---|---|
+| `mastery` | Proof XP from `assessment.passed` this week, plus 10 for each right scheduled echo answer and minus 10 for each wrong one, never below 0. | Aura, summed in SQL by the same rule as `auraOf`. |
+| `consistency` | Count of distinct IST days with XP above 0 this week (0 to 7). | `UserProfile.longestStreak`. |
+| `contribution` | 5 points (`AWARD_POINTS`) per award received this week, plus net votes from others on the person's own live posts and comments, never below 0. | `User.socialPoints`, never below 0. |
+
+**Known limit.**
+`college` and `all` rank the whole opted-in pool on each request (a `// shortcut:` in `boards.ts`).
+That is fine into the low thousands of learners.
+Beyond that, move to a cached weekly table or a materialized view.
+
+### Ranked Sets and Call your shot
+
+Code: `src/lib/play/ranked-rules.ts` (pure maths), `src/lib/play/ranked.ts` and `src/app/api/play/ranked/route.ts`.
+A Ranked Set is per learner: 10 practice questions a week, with a rating that carries over.
+Before it starts, the learner calls their shot: the score they expect, 0 to 100.
+
+- **One per IST week.**
+  `RankedEntry` is unique per learner and week.
+  The 10 questions are practice questions (`Question.practice`) from skills the learner has started or passed, drawn with a seed from the week and the learner.
+  Fewer than 10 eligible questions is a 409 "Ranked sets need ten practice questions. Start a few more skills first."
+  Asking again returns the same set and ignores the new prediction.
+- **Answering.**
+  The 10 cards are normal `QUIZ` prompts, issued up front with no time window, so speed never changes a score.
+  They are answered through `POST /api/play/prompts/[id]` like any card.
+  The marker `ranked: <entry id>` and the question's difficulty rating (`level`) are stored in the prompt's `answer` (`rankedOf`, `levelOf`).
+- **Score.**
+  10 points per right answer (`scoreOf`), so 0 to 100.
+  A question left unanswered counts wrong.
+  The set closes when the tenth is answered (`afterRankedAnswer`), or when the next set is read after the week has passed (`finaliseStale`).
+  A set that is finished, or from an earlier week, takes no more answers: 409 "This set is over.", which rolls the answer back.
+- **Rating and tier.**
+  An Elo rating starting at 1000 (`RANKED.startRating`), moved by `ratingAfter` with a K factor of 16.
+  Difficulty comes from the skill node: 900, 1100 or 1300.
+  Tiers (`TIERS`): Bronze below 1000, Silver from 1000, Gold from 1150, Platinum from 1300, Diamond from 1450.
+  The names are placeholders.
+  The rating resets halfway to 1000 at a new IST month (`openingRating`, `seasonOf`).
+- **Called it.**
+  A score within 5 points of the prediction (`calledWithin`) is "Called it".
+  The title is held when the newest set that was called comes before any over-prediction; an under-prediction neither earns nor loses it.
+- **No XP.**
+  A ranked answer is rank, not XP.
+  In `answerPrompt` (`src/lib/play/service.ts`) a prompt with the ranked marker gets `xp = 0`, skips `awardPractice` (so it writes no activity row, uses no cap and does not touch the streak), and is left out of the combo and the pay-once check (`notRanked`).
+
+| Route | Purpose |
+|---|---|
+| `GET /api/play/ranked` | Returns `{ week, state ("open", "in_progress" or "done"), predicted, answered, promptIds, score, calledIt, tier, rating, ratingChange, title, canStart, friends }`, where `promptIds` is filled only while in progress, `canStart` is true once ten eligible practice questions exist (and always once a set has started), and `friends` lists the tier, not the rating, of friends who finished a set this season. |
+| `POST /api/play/ranked` | Body `{ predicted }` (a whole number from 0 to 100, no other field) starts the set and returns the same shape, limited to 20 per 10 minutes. |
+
+### The daily bug
+
+Code: `src/lib/play/dailybug.ts`, `src/lib/play/bugday.ts` and `src/app/api/play/dailybug/route.ts`.
+One bug hunt card a day, the same for everyone, one try, a line pick only.
+
+- `GET /api/play/dailybug` (limited to 60 per 10 minutes) returns `{ number, state ("open" or "done"), promptId, solved, xp, share, discussion }`.
+  The first read of the day creates the day's `DailyPuzzle` (kind `BUG_HUNT`), the learner's one `PlayPrompt` and an attempt row.
+  The card is then opened and answered through the normal prompt routes.
+- `bugRefFor(number)` picks the bug: every bug once, in a new seeded order each round, then again.
+  Puzzle numbers use `puzzleNumber`, the same as the One-Shot.
+- The first correct answer of the day pays 5 XP (`DAILY_BUG_XP`) under the action `play.dailybug`, so it counts toward the daily cap.
+  A wrong pick ends the try and pays nothing.
+  `finishDailyBug` runs in the answer's own transaction.
+  A card whose day has passed is refused with 409 "A new bug has started." (`dailyBugPuzzle`).
+- `share` and `discussion` appear only once done.
+  The share text is `North bug #<number>: found it` or `missed it`, then the site URL, and it never contains the line or the code.
+- **Kept out of the arcade and the Stack.**
+  The answer of the day's bug is shown when the learner answers it, so the same item must not be dealt as a normal card that day.
+  `bugHuntCard.candidates` in `src/lib/play/cards-code.ts` leaves out `todaysBugRef(now)`.
+  A normal card issued on an earlier day and answered today is still accepted.
+- **Discussion thread.**
+  Once a learner has finished, the server writes one post per puzzle (id `daily-bug-<puzzle id>`, `DAILY_BUG_POST_PREFIX`) in the `daily-bug` community, authored by the oldest active admin.
+  `ensurePost` skips membership and AI moderation, because they are for learners' text.
+  `GET /api/huddle/posts/[id]` keeps that thread shut until the learner has a finished attempt for that puzzle: 403 "Try today's bug first".
+  Admins always read it.
+- Without the `daily-bug` community or an admin, `ensurePost` returns null and `discussion` is null; the bug itself still works.
+
+### The friend speed board
+
+Code: `src/lib/play/speedboard.ts` and `src/app/api/play/speedboard/route.ts`.
+`GET /api/play/speedboard` (60 per 10 minutes) returns `{ rows }` for the viewer and their accepted friends (at most 201 people).
+Each row is `{ id, name, avatar, solved, tries, seconds, calm, rank, you }` for the week's Daily One-Shot (Monday to Sunday, IST).
+
+- A row is ranked by puzzles solved (more is better), then total tries (fewer is better), then total time (less is better).
+  Ties share a rank.
+- **The calm rule.**
+  A learner in calm mode has `seconds: null`, and time is never compared when either person is calm, so calm mode cannot cost a rank.
+  A person with nothing solved also has `seconds: null`.
+- It is a board among friends only and is not part of any profile.
+
+### The run and the weekly quests
+
+Code: `src/lib/play/run.ts`, `src/app/api/play/run/route.ts`, `src/lib/quests/rules.ts`, `src/lib/quests/service.ts` and `prisma/seeds/data/quests.ts`.
+The run is a long daily session of four steps, ticked from rows that already exist.
+Reading it never writes.
+`GET /api/play/run` (60 per minute) returns `{ day, steps, done, next, runsThisWeek }`.
+Each step is `{ id, state ("todo", "done" or "skipped"), href }`.
+
+| Step | Done when (that IST day) | Skipped when |
+|---|---|---|
+| `echoes` | An echo was answered (not a Sunday relight card). | Nothing is due. |
+| `lesson` | A material was completed and a checkpoint answered. | There is no lesson to recommend. |
+| `code` | A coding challenge was passed. | Never. |
+| `explain` | Say it straight was submitted (`lesson.explain` or `lesson.explain.ai`). | Never. |
+
+A run is done at 3 of the 4 steps (`RUN_STEPS_NEEDED`).
+`skipped` is only a display state for today and never counts.
+The run pays no XP of its own, because each step already pays through its own feature.
+`runsThisWeek` counts the days of this IST week, up to today, that reached 3 steps, by one rule for every day (`daysDone`).
+
+**Weekly quests.**
+`QUEST_RULES` has three new weekly quests, with new metrics `runs`, `echoesRight` and `oneShotsSolved`:
+
+| Key | Target | Reward (seed) | Counts |
+|---|---|---|---|
+| `weekly-runs` | 3 | 200 | Days with a finished run (`runDays`). |
+| `weekly-echoes` | 10 | 150 | Right echo answers this week, not relight cards. |
+| `weekly-one-shots` | 3 | 150 | Daily One-Shots solved this week. |
+
+The server recomputes the number at claim time, a claim pays once per period, and a client never sends an amount.
+The titles, descriptions and rewards live in `prisma/seeds/data/quests.ts`.
+
+### Bug hunt pool
+
+`src/lib/play/items/bughunt.ts` now has 36 items, all for the skill `js-modern`.
+`src/lib/play/items/items.runner.test.ts` runs every bug hunt function on a real Piston with the bug and with the fix, so no stored output was written from memory.
+The rotation of the daily bug depends on this pool (see Known limits).
+
+### Migrations and what production needs after a deploy
+
+Both migrations are additive and idempotent, and every new table has row level security on.
+
+- `20261212000000_streaks_friends`: `UserProfile.longestStreak` (starts from the current streak), `streakFreezes` (CHECK 0 to 2) and `attributesAt`; `NodeMemory.dimmedAt` and `rightInARow`; the `FriendStatus` enum and the `Friendship` table (unique pair, a CHECK on id order, requester and duo inviter).
+- `20261212000100_ranked_sets`: `RankedEntry` (unique per learner and week, CHECKs for the predicted and final score) and two indexes for reads of one learner's play history by time: `DailyPuzzleAttempt (userId, createdAt)` and `PlayPrompt (userId, answeredAt)`.
+
+After a deploy, production needs `npm run db:seed` once (with `ALLOW_SEED=true`, see Seeding in section 4) for two things:
+
+- the `daily-bug` community (`prisma/seeds/community.ts`);
+- the quest rows for `weekly-runs`, `weekly-echoes` and `weekly-one-shots`.
+
+What works without it:
+
+- The daily bug works, but `discussion` stays null and the thread cannot be made.
+- A quest rule with no `Quest` row is not listed and cannot be claimed (404 "Quest not found"), so the three weekly quests do not appear.
+  The run, the speed board and the other routes do not depend on the seed.
+- Everything else in this chapter needs no seed.
+
+### Known limits
+
+Every `// shortcut:` in the Section 7 files, in one line each:
+
+- Friends: capped at 200; move to a paged list and a higher cap when someone nears it (`src/lib/friends/service.ts`).
+- Pending outgoing requests: capped at 30; raise it when asking people stops being spam-prone.
+- Incoming requests: only the newest 100 are shown; add paging when someone has more.
+- Duos: 3 active duos each; raise it when people ask and the list query stays bounded (`src/lib/friends/duo.ts`).
+- Duo invites: the list reads at most 33 rows in total, active duos first; add paging when someone has more.
+- Duo streaks look back 366 days, and the played-days read starts at the oldest duo and is bounded by that look-back; store a running count when a streak can pass a year.
+- Boards: `college` and `all` rank the whole opted-in pool on each request; use a cached table or materialized view beyond the low thousands (`src/lib/progress/boards.ts`).
+- Ranked Set draw: loads every eligible question id; sample in SQL past thousands (`src/lib/play/ranked.ts`, and `choice.ts` for the same reason).
+- "Called it" reads only the last 52 sets, so the title lapses after a year of only under-predictions (`src/lib/play/ranked.ts`).
+- Daily bug rotation: it depends on the pool's size and key order, so adding or removing a bug reshuffles the days not yet played; played days keep their stored item (`src/lib/play/bugday.ts`).
+- Run: a learner with no lessons left and nothing due cannot finish a run (`src/lib/play/run.ts`).
+- Run: it does not sync echo rows, so a node passed but not yet seen by the play home is not counted as due there.
+- Speed board: calm is the learner's mode now, not at each guess, because it is not stored per guess (`src/lib/play/speedboard.ts`).
+- Also not built: share cards (they wait for the public profile of Section 12) and Wrapped (it waits for real data).
+
+### How to add a board metric
+
+1. Add the name to `METRICS` in `src/lib/progress/boards.ts`.
+   The route reads the list from there, so the query check accepts it with no other change.
+2. Add its two ranges to `aggregate(metric, range, now)`.
+   Each branch is a SQL fragment that returns one row per learner with the columns `userId` and `value`, limited to `"userId" IN (SELECT id FROM pool)`.
+   Use `periodBounds('weekly', now)` for the week, so the week is the IST week.
+   Count days and times in IST (`interval '5 hours 30 minutes'`).
+   A learner with no row gets 0, because the board joins with `COALESCE`.
+3. Make sure the value is derived on the server from rows that a client cannot write freely.
+   If it counts activity, use explicit action names and leave out `streak.freeze` and relight cards.
+4. If the value must match a number shown elsewhere (as mastery all-time matches Aura), write the rule once in TypeScript and say in a comment that the SQL repeats it.
+5. Add cases to `src/app/api/leaderboard/route.db.test.ts` for the new metric: a value, a tie, a zero, a blocked pair and a person who has not opted in.
+6. Add the label and the unit to `BoardsPanel.tsx` in `src/components/perch/` (the `unit` function and the metric pills).
+
+### Code and tests
+
+- Server: `src/lib/friends/`, `src/lib/progress/` (`shared.ts`, `service.ts`, `attributes.ts`, `boards.ts`), `src/lib/play/` (`rules.ts`, `state.ts`, `ranked-rules.ts`, `ranked.ts`, `dailybug.ts`, `bugday.ts`, `speedboard.ts`, `run.ts`), `src/lib/quests/`, and the routes under `src/app/api/friends/`, `src/app/api/leaderboard/` and `src/app/api/play/`.
+- Unit tests: `src/lib/progress/shared.test.ts`, `src/lib/progress/attributes.test.ts`, `src/lib/friends/duo.test.ts`, `src/lib/play/rules.test.ts`, `ranked-rules.test.ts`, `dailybug.test.ts`, `speedboard.test.ts`, `run.test.ts` and `src/lib/quests/rules.test.ts`.
+- Database tests: `src/app/api/friends/route.db.test.ts` and `duo.db.test.ts`, `src/app/api/leaderboard/route.db.test.ts`, `src/app/api/activity/route.db.test.ts`, `src/app/api/play/dim.db.test.ts`, `ranked.db.test.ts`, `dailybug.db.test.ts` and `run.db.test.ts`, `src/app/api/quests/play-quests.db.test.ts`, and `src/lib/progress/attributes.db.test.ts`.
+
+### Screens
+
+Layer 3 added the screens, one zone page or panel for each feature above.
+All of them read the server routes described in this chapter and decide no number themselves.
+The app kit in `src/components/app/ui` is used throughout (`Page`, `PageHeader`, `Panel`, `Pills`, `Stat`, `Chip`).
+The new routes are `SPARK_BUG: '/spark/bug'`, `SPARK_RELIGHT: '/spark/relight'` and `SPARK_RANKED: '/spark/ranked'` in `src/constants/index.ts`.
+`src/constants/zones.ts` lists "Daily Bug" and "Relight" as spark sub-routes (Ranked Set is linked from `src/components/spark/SparkRail.tsx`).
+
+**Perch (`/perch`, `src/components/perch/`).**
+`PerchView.tsx` loads `GET /api/friends` and `GET /api/friends/duos`, and any friend or duo change reloads both lists and the board.
+
+- `BoardsPanel.tsx`: three `Pills` groups choose the scope (Friends, College, Everyone), the metric (Mastery, Consistency, Contribution) and the range (This week, All time).
+  The list shows rank, person, shown streak and value, with a line naming what the number counts, and a "Your place" row when the viewer is outside the list.
+  A notice appears when a college board has no college on the profile, or when a shared board is opened without the opt-in.
+  The opt-in switch is not in perch: it is "Show me on the leaderboard" in the Privacy panel of `src/components/settings/SettingsView.tsx`, and the notices link to settings.
+- `FriendsPanel.tsx` and `AddFriend.tsx`: a name search (three letters or more, through `/api/huddle/users`) with an Add button, incoming requests with Accept and Decline, friends with "Duo streak" and Remove, and outgoing requests with Cancel.
+- `DuosPanel.tsx`: active duos with the streak, today's state, a note when a repair was used or is available, and End duo; invites with Accept, Decline or Cancel.
+- Remove and End duo ask first in `ConfirmDialog.tsx`, and a server refusal is shown as its message (`describe` in `api.ts`).
+
+**Halo (`/halo`, `src/components/halo/`).**
+`StreakPanel.tsx` shows the current streak, the longest streak, "Freezes held" as `n of 2`, a one-line note (for example when a freeze covered yesterday), and `StreakGrid.tsx`, the five-week calendar of real IST days with a snowflake on frozen days.
+`AttributesPanel.tsx` shows the five attributes and what moves each one.
+`AuraPanel.tsx` reads `GET /api/play/today` for Aura and titles, shows how to earn each title that is not earned, and a failed read there never touches the rest of halo.
+Nothing shows a zero before its read has answered.
+The streak pill in the top bar is `StreakPill` in `src/components/app/StatusPill.tsx`: it shows the shown streak, a dash while loading, and links to `/halo`.
+
+**Dim nodes and relight.**
+- Map node: `src/components/trace/SkillMapNode.tsx` draws a proven node with `dimmed` as a moon and a softer name, and labels it "proven, needs a recall" while it keeps its XP.
+- Skill page: `DimNotice` (`src/components/skill-detail/DimNotice.tsx`) says the skill stays proven and counts half toward Aura, and shows a Relight link only when `relightOpen` is true.
+- `/spark/relight`: `RelightPlayer.tsx` lists the dim nodes, read-only unless it is Sunday (IST), and `RelightRound.tsx` plays Echo cards with `relight: true` and shows the run as "n of 3 right in a row".
+- Today panel: `DimLink` (`src/components/play/DimLink.tsx`, rendered by `src/components/nest/dash/TodayPanel.tsx`) links to `/spark/relight` when any proven skill is dim, and the panel also links to `/spark/bug`.
+
+**The daily bug (`/spark/bug`).**
+`BugPlayer.tsx` shows "Daily bug #n" with one card and its clock (no clock in calm mode), through `useDailyBug.ts` over `GET /api/play/dailybug`.
+After the answer, `BugResult.tsx` shows the verdict, the XP paid, the share text and a "Talk about this bug" link when the thread exists.
+After a 409 (the IST day changed) the page reads again and shows the new bug with a note.
+
+**The speed board.**
+`SpeedBoard.tsx` sits under the Daily One-Shot in `DailyPlayer.tsx` and reads `GET /api/play/speedboard` on its own, so a failure never touches the puzzle.
+Each row shows solves, tries and time, or "Time hidden (calm mode)", and a board with only the viewer on it links to perch to find friends.
+
+**Ranked Set (`/spark/ranked`, `src/components/play/ranked/`).**
+`RankedPlayer.tsx` switches between `RankedOpen.tsx` (the "Call your shot" slider from 0 to 100 in steps of 10, then a confirm step), `RankedSet.tsx` (the ten stored prompts in order, untimed, resuming at the first unanswered one after a reload), and `RankedDone.tsx` (score, "Called it", rating change, the next Monday).
+`RankedFriends.tsx` shows friends' tiers and nothing else.
+`GET /api/play/ranked` also returns `canStart` (`src/lib/play/ranked.ts`): true once ten eligible practice questions exist, and always true once a set has started.
+When it is false, or a start returns 409, the page shows the "Ranked sets need ten practice questions" empty state with a link to the skill map instead of the slider.
+
+**The run.**
+`src/components/nest/dash/RunPanel.tsx` is the "Today's run" panel in `NestDashboard.tsx`.
+It reads `GET /api/play/run` on its own, lists the four steps as links with their state and a "Next" chip, shows "Runs this week", and a failed read leaves the rest of the dashboard working with a retry button.
+
+**Browser tests.**
+Each spec is listed with what its tests cover.
+
+- `e2e/halo.spec.ts`: halo loads without errors and shows no zero streak before the data arrives, a frozen day and the longest streak, a new learner's first-day state, and Aura and a title after a proven skill.
+- `e2e/perch.spec.ts`: the three boards and the pills, the alone and not-opted-in states, a friend request through accept, duo and remove, decline and cancel, and a college board with two opted-in learners.
+- `e2e/dim-relight.spec.ts`: a dim node on the map and its page, the relight page read-only off Sunday, and a 409 shown as its message; Sunday is faked by editing the `GET /api/play/today` response.
+- `e2e/play-dailybug.spec.ts`: one card with a clock, a right pick that pays and survives a reload, a wrong pick, calm mode, the midnight 409, and the speed board.
+- `e2e/play-ranked.spec.ts`: call a shot, play ten questions, resume after a reload, too few questions, a set finished elsewhere, a friend's tier, and the run panel.
+
+**Known screen limits.**
+- People search results in perch show no avatar (the search route sends none).
+- The kit's `Pills` are shorter than a 44 px touch target (`py-2` on 13 px text) and have no arrow-key handling.
+- The browser spec makes the real relight call, but it gets a card only when run on a real Sunday; on other days it asserts the refusal, and the database tests (`src/app/api/play/dim.db.test.ts`) cover the Sunday flow.
+- The Ranked confirm is an inline group (`role="group"`), not a dialog.
+- Share cards, Wrapped and reminders are not built (reminders wait for Section 9's notification function).
+
+## 22. Section 9: planner, reminders, newsletter (lane B, 2026-12-04)
 
 Lane B builds Sections 9, 12 and 13 on the branch `feat/lane-b`.
 This chapter grows with each layer.
@@ -1348,7 +1813,7 @@ Once a day, every learner with study planned today and nothing ticked gets one i
 Both need `Authorization: Bearer $CRON_SECRET` (what Vercel cron sends) and answer 503 while `CRON_SECRET` is unset.
 They are not in `vercel.json` yet: adding them needs the owner's go-ahead, and the Vercel plan's cron limits decide the newsletter schedule.
 
-## 22. Section 12: careers and recruiters (lane B, 2026-12-04)
+## 23. Section 12: careers and recruiters (lane B, 2026-12-04)
 
 ### Careers dataset and the field zone (layers a and b)
 
@@ -1413,7 +1878,7 @@ The public profile, both resumes and recruiter search all read from it, so they 
 The switches are in Settings under "Public profile".
 Known gap: a recruiter who signs in still lands on `/dashboard`, which sends them to onboarding; they open `/recruit` directly for now.
 
-## 23. Section 13: theme customisation (lane B, 2026-12-04)
+## 24. Section 13: theme customisation (lane B, 2026-12-04)
 
 The signed-in app now has a dark theme and six accents, chosen in Settings under "Appearance" and stored on the profile (migration `20261214000400_app_theme`), so the choice follows the learner to another device.
 Light and `ink` are the defaults, which is the cream look the app always had.

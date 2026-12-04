@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Panel, PanelTitle } from '@/components/app/ui/Panel';
 import { ROUTES } from '@/constants';
 import { useToday } from '@/components/play/useToday';
+import { DimLink } from '@/components/play/DimLink';
 import type { PlayToday } from '@/lib/play/types';
 
 const LINK =
@@ -49,6 +50,12 @@ export function TodayPanel() {
         <span className="block text-[11.5px] font-semibold text-[var(--ink-2)]">Today&apos;s One-Shot:</span>{' '}
         <span className="block text-[17px] font-extrabold text-[var(--ink)]">{today ? oneShotLine(today.oneShot) : '-'}</span>
       </Link>
+      {/* No state here: reading the bug makes the learner's card, which a dashboard load must not do. */}
+      <Link href={ROUTES.SPARK_BUG} className={`${LINK} mt-2.5`}>
+        <span className="block text-[11.5px] font-semibold text-[var(--ink-2)]">Today&apos;s bug:</span>{' '}
+        <span className="block text-[17px] font-extrabold text-[var(--ink)]">one try</span>
+      </Link>
+      {today && <DimLink count={today.dim.length} className="mt-2.5" />}
       {failed && (
         <div role="alert" className="mt-3 flex flex-wrap items-center gap-3">
           <p className="text-[13px] font-semibold text-[var(--ink)]">Could not load today&apos;s practice.</p>

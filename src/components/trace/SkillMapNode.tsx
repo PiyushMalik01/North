@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Check, CircleDashed, Lock, Unlock } from 'lucide-react';
+import { ArrowRight, Check, CircleDashed, Lock, Moon, Unlock } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { INK, PASTEL, inkAlpha, type PastelKey } from '@/components/app/ui/palette';
 import type { NodeState, SkillNodeSummary } from '@/lib/skills/types';
 
@@ -29,7 +30,9 @@ function caption(node: SkillNodeSummary, blockedBy: string[]): string {
     case 'locked':
       return blockedBy.length > 0 ? `Needs ${blockedBy.join(' and ')}` : 'Locked';
     case 'done':
-      return `Proven · ${node.xp} xp earned`;
+      return node.dimmed
+        ? `Proven · dim, needs a recall · ${node.xp} xp kept`
+        : `Proven · ${node.xp} xp earned`;
     case 'in-progress':
       return node.cleared
         ? 'Lessons finished · the skills after it are open'
@@ -44,7 +47,9 @@ export function SkillMapNode({ node, hue, last, blockedBy }: SkillMapNodeProps) 
   const reduce = useReducedMotion();
   const { state } = node;
   const locked = state === 'locked';
-  const Icon = ICON[state];
+  // A dim node is still proven: softer name and dot, a moon and its caption say so. Text keeps full contrast.
+  const dim = state === 'done' && node.dimmed;
+  const Icon = dim ? Moon : ICON[state];
 
   const body = (
     <motion.div
@@ -58,11 +63,11 @@ export function SkillMapNode({ node, hue, last, blockedBy }: SkillMapNodeProps) 
       <span className="min-w-0 flex-1">
         <span
           className="block text-[13.5px] font-bold leading-tight"
-          style={{ color: locked ? 'var(--ink-3)' : 'var(--ink)' }}
+          style={{ color: locked ? 'var(--ink-3)' : dim ? 'var(--ink-2)' : 'var(--ink)' }}
         >
           {node.name}
         </span>
-        <span className="mt-0.5 block text-[11.5px] leading-[1.4] text-[var(--ink-2)]">
+        <span className={cn('mt-0.5 block text-[11.5px] leading-[1.4]', dim ? 'text-[var(--ink)]' : 'text-[var(--ink-2)]')}>
           {caption(node, blockedBy)}
         </span>
       </span>
@@ -78,7 +83,7 @@ export function SkillMapNode({ node, hue, last, blockedBy }: SkillMapNodeProps) 
     <li className="relative flex gap-2.5">
       <span className="relative flex w-6 shrink-0 flex-col items-center">
         <span
-          className="z-[1] flex h-6 w-6 items-center justify-center rounded-full"
+          className={cn('z-[1] flex h-6 w-6 items-center justify-center rounded-full', dim && 'opacity-75')}
           style={DOT[state]}
           aria-hidden
         >
@@ -99,7 +104,7 @@ export function SkillMapNode({ node, hue, last, blockedBy }: SkillMapNodeProps) 
           <Link
             href={`/skills/${node.slug}`}
             className="flex rounded-[14px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]"
-            aria-label={`${node.name}, ${state === 'done' ? 'proven' : state === 'open' ? 'open' : 'in progress'}`}
+            aria-label={`${node.name}, ${dim ? 'proven, needs a recall' : state === 'done' ? 'proven' : state === 'open' ? 'open' : 'in progress'}`}
           >
             {body}
           </Link>
