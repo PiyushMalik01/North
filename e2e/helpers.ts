@@ -494,3 +494,79 @@ export async function dimPassedSkill(
     return { name: node.name, slug: node.slug };
   });
 }
+
+export interface College {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+/** An approved college for one test. `forgetCollege` removes it with its events and challenges. */
+export async function seedCollege(tag: string): Promise<College> {
+  const college = { id: `e2e-college-${tag}`, slug: `e2e-college-${tag}`, name: `E2E College ${tag}` };
+  await withDb((db) =>
+    db.query(`INSERT INTO "College" (id, slug, name, status) VALUES ($1, $2, $3, 'APPROVED')`, [college.id, college.slug, college.name])
+  );
+  return college;
+}
+
+/** Makes a learner a member of a college (ACTIVE means verified). The row goes with the learner. */
+export async function seedMember(
+  learner: Learner,
+  college: College,
+  role: 'STUDENT' | 'COLLEGE_ADMIN' = 'STUDENT',
+  status: 'ACTIVE' | 'PENDING' = 'ACTIVE'
+): Promise<void> {
+  await withDb((db) =>
+    db.query(
+      `INSERT INTO "CollegeMember" (id, "collegeId", "userId", role, status, "verifiedBy", "verifiedAt")
+       VALUES ($1, $2, $3, $4::"CollegeRole", $5::"MemberStatus",
+               CASE WHEN $5 = 'ACTIVE' THEN 'PLATFORM_ADMIN'::"MemberVerification" END, CASE WHEN $5 = 'ACTIVE' THEN now() END)`,
+      [`e2e-cm-${learner.id}`, college.id, learner.id, role, status]
+    )
+  );
+}
+
+/** Challenges are restricted from deleting their college, and events and challenges are the test's own. */
+export async function forgetCollege(college: College): Promise<void> {
+  await withDb(async (db) => {
+    await db.query('DELETE FROM "Event" WHERE "collegeId" = $1', [college.id]);
+    await db.query('DELETE FROM "Challenge" WHERE "collegeId" = $1', [college.id]);
+    await db.query('DELETE FROM "College" WHERE id = $1', [college.id]);
+  });
+}
+
+/** A public (or college) event starting `hours` from now. Returns its title. */
+export async function seedEvent(
+  tag: string,
+  opts: { hours?: number; capacity?: number | null; college?: College; kind?: string } = {}
+): Promise<string> {
+  const title = `E2E Event ${tag}`;
+  await withDb((db) =>
+    db.query(
+      `INSERT INTO "Event" (id, slug, kind, title, host, blurb, tags, "startsAt", capacity, audience, "collegeId")
+       VALUES ($1, $1, $2::"EventKind", $3, 'E2E Host', 'An event made by a browser test.', ARRAY['e2e']::text[],
+               now() + ($4 || ' hours')::interval, $5, $6::"EventAudience", $7)`,
+      [`e2e-ev-${tag}`, opts.kind ?? 'WORKSHOP', title, String(opts.hours ?? 1), opts.capacity ?? null, opts.college ? 'COLLEGE' : 'PUBLIC', opts.college?.id ?? null]
+    )
+  );
+  return title;
+}
+
+export async function registerFor(tag: string, learner: Learner): Promise<void> {
+  await withDb((db) =>
+    db.query(`INSERT INTO "EventRegistration" (id, "eventId", "userId") VALUES ($1, $2, $3)`, [`e2e-reg-${tag}-${learner.id}`, `e2e-ev-${tag}`, learner.id])
+  );
+}
+
+/** Removes the events a test seeded or created through the screen, whatever their audience. */
+export async function forgetEvents(tags: string[]): Promise<void> {
+  await withDb((db) => db.query('DELETE FROM "Event" WHERE id = ANY($1)', [tags.map((t) => `e2e-ev-${t}`)]));
+}
+
+/** Moves a challenge's deadline into the past, so it is in judging without waiting. */
+export async function endChallenge(title: string): Promise<void> {
+  await withDb((db) =>
+    db.query(`UPDATE "Challenge" SET "opensAt" = now() - interval '2 days', "closesAt" = now() - interval '1 hour' WHERE title = $1`, [title])
+  );
+}

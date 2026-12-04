@@ -28,6 +28,8 @@ export const ROUTES = {
   SPARK_ARCADE: '/spark/arcade',
   SPARK_DAILY: '/spark/daily',
   SKILL_MAP: '/trace/map',
+  FLARE: '/flare',
+  FLARE_CHALLENGES: '/flare/challenges',
 
   // admin
   ADMIN: '/admin',
