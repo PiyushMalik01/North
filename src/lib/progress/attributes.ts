@@ -139,6 +139,7 @@ async function readSignals(userId: string, now: Date): Promise<SignalRow> {
       (SELECT count(*)::int AS "codingSections",
               count(*) FILTER (WHERE s.score = s."maxScore")::int AS "codingPassed"
          FROM "AttemptSection" s JOIN "AssessmentAttempt" a ON a.id = s."attemptId"
+          JOIN "Assessment" asm ON asm.id = a."assessmentId" AND asm.type = 'SKILL'
         WHERE a."userId" = ${userId} AND a.status = 'GRADED' AND s.kind = 'CODING' AND s."maxScore" > 0) coding,
       (SELECT count(DISTINCT "challengeId")::int AS challenges
          FROM "CodeSubmission" WHERE "userId" = ${userId} AND passed) challenges,
@@ -156,6 +157,7 @@ async function readSignals(userId: string, now: Date): Promise<SignalRow> {
       (SELECT count(*)::int AS "reasoningSections",
               avg(100.0 * s.score / s."maxScore")::float AS "reasoningMean"
          FROM "AttemptSection" s JOIN "AssessmentAttempt" a ON a.id = s."attemptId"
+          JOIN "Assessment" asm ON asm.id = a."assessmentId" AND asm.type = 'SKILL'
         WHERE a."userId" = ${userId} AND a.status = 'GRADED' AND s.kind = 'REASONING'
           AND s.score IS NOT NULL AND s."maxScore" > 0) reasoning,
       (SELECT count(*)::int AS explained FROM "LessonExplanation"
