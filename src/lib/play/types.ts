@@ -93,22 +93,11 @@ export interface StackDTO {
 }
 
 /** POST /api/play/prompts */
-export interface IssueBody {
-  kind: PlayKind;
-  /** A skill node id, to practise one node. */
-  skill?: string;
-  /** PARSONS only: the id of the learner's own missed card, to try the same item again once. */
-  retryOf?: string;
-  /** SWIPE_SORT only: a round of 3 lines for a learner who has not finished onboarding. */
-  firstWin?: true;
-}
 export interface IssuedPrompt {
   promptId: string;
 }
 
 /** POST /api/play/prompts/[id] */
-export type PromptActionBody = { action: 'open' } | { action: 'answer'; response: JsonValue };
-
 export interface OpenedPrompt {
   kind: PlayKind;
   /** What the card shows. Never contains the answer. */
@@ -268,8 +257,6 @@ export interface StitchPayload {
   /** True when AI is configured, so a typed correction is offered. */
   typed: boolean;
 }
-/** A scripted reply, or a typed correction (40 to 600 characters, needs AI). */
-export type StitchResponse = { reply: number } | { stitch: string };
 export type StitchReveal = {
   answerIndex: number;
   explanation: string;
