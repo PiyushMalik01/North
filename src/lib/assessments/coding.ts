@@ -3,6 +3,7 @@ import { grader } from '@/lib/grader';
 import { graderEnabled } from '@/lib/grader/enabled';
 import type { Language } from '@/lib/grader/languages';
 import { CHALLENGES, findChallenge } from '@/lib/grader/testbank';
+import { PRIMARY_TREE_SLUG } from '@/lib/skills/primary';
 import { RunnerError, type CodingChallenge, type GraderResult } from '@/lib/grader/types';
 import type { CodeVerdict } from '@/lib/assessments/types';
 
@@ -11,9 +12,10 @@ import type { CodeVerdict } from '@/lib/assessments/types';
  * when the attempt gets no coding section: the runner is off, or the test bank
  * has nothing for the skill.
  */
-export function drawChallenge(skillSlug: string): CodingChallenge | null {
-  if (!graderEnabled()) return null;
-  const pool = CHALLENGES.filter((c) => c.skill === skillSlug);
+export function drawChallenge(node: { slug: string; treeSlug: string }): CodingChallenge | null {
+  // The test bank is keyed by slugs of the primary skill tree; a node of another tree has none.
+  if (!graderEnabled() || node.treeSlug !== PRIMARY_TREE_SLUG) return null;
+  const pool = CHALLENGES.filter((c) => c.skill === node.slug);
   return pool[Math.floor(Math.random() * pool.length)] ?? null;
 }
 

@@ -34,6 +34,8 @@ export async function gradeAttempt(tx: Tx, attemptId: string): Promise<void> {
   if (attempt.status === 'GRADED') return;
 
   const { skill } = attempt.assessment;
+  // Grading proves a node; a tree-wide test has none and is never graded here.
+  if (!skill) throw conflict('This test does not prove a skill.');
   const weights = new Map(attempt.assessment.sections.map((s) => [s.kind, s.weight]));
   const percent = scorePercent(
     attempt.sections.map((s) => ({

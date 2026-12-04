@@ -62,13 +62,13 @@ async function ensureAssessment(
 
 /** Begin a test, or hand back the one the learner already has running. */
 export async function startAttempt(userId: string, ref: string): Promise<AttemptDTO> {
-  const found = await resolveNode(ref);
+  const found = await resolveNode(userId, ref);
   const attemptId = await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     await assertUnlocked(tx, userId, found);
     const node = await tx.skillNode.findUniqueOrThrow({
       where: { id: found.id },
-      select: { id: true, slug: true, name: true, difficulty: true },
+      select: { id: true, slug: true, name: true, difficulty: true, tree: { select: { slug: true } } },
     });
     const assessmentId = await ensureAssessment(tx, node);
 
@@ -93,7 +93,7 @@ export async function startAttempt(userId: string, ref: string): Promise<Attempt
     for (const spec of specs) {
       if (spec.kind === 'CODING') {
         // Fixed for the attempt, like the drawn questions: no runner or no challenge means no section.
-        const challenge = drawChallenge(node.slug);
+        const challenge = drawChallenge({ slug: node.slug, treeSlug: node.tree.slug });
         if (challenge) {
           sections.push({
             kind: 'CODING',

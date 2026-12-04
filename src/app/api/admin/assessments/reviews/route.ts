@@ -28,7 +28,7 @@ export const GET = route(async () => {
       attempt: {
         select: {
           user: { select: { name: true } },
-          assessment: { select: { skill: { select: { name: true } } } },
+          assessment: { select: { title: true, skill: { select: { name: true } } } },
         },
       },
     },
@@ -45,7 +45,8 @@ export const GET = route(async () => {
       return {
         id: r.id,
         learner: r.attempt.user.name ?? 'Unnamed learner',
-        skill: r.attempt.assessment.skill.name,
+        // A tree-wide test has no node; its title names it.
+        skill: r.attempt.assessment.skill?.name ?? r.attempt.assessment.title,
         submittedAt: r.submittedAt?.toISOString() ?? null,
         prompt: question?.prompt ?? '',
         rubric: question?.rubric ?? [],
