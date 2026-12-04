@@ -38,7 +38,7 @@ The migrations, in order.
 | `20261221000000_credentials_receipts` | Signed credentials: `IssuerKey` (Ed25519, private half encrypted) and `Credential` (one per learner and skill, from one passing attempt; score CHECK 0 to 100, a revocation needs a reason), plus an index on `Notification.key` for broadcast read receipts. RLS on. Additive. |
 | `20261221000100_placements` | College placement records: the `PlacementKind` enum, `PlacementSeason` (one per college and session), `PlacementCompany`, `PlacementOffer` and `PlacementBranchStat`. Aggregates only, no student named. RLS on. Additive. |
 | `20261221000200_course_notes` | `Course.notes`: North's own study notes for a catalog course (Markdown). Additive. |
-| `20261221000300_academic_library` | A college's study library: the `AcademicResourceKind` enum, `AcademicSubject` (unique per college and slug, year CHECK 1 to 5) and `AcademicResource` (https links only, CHECK). RLS on. Additive. |
+| `20261221000300_academic_library` | A college's study library: the `CollegeResourceKind` enum, `CollegeSubject` (unique per college and slug, year CHECK 1 to 5) and `CollegeResource` (https links only, CHECK). The Prisma models are `AcademicSubject` and `AcademicResource`, mapped to these names because the shared database already holds `Academic*` objects from another branch. RLS on. Additive. |
 
 ## A fresh database
 
