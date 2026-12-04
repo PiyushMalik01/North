@@ -88,7 +88,8 @@ export async function readReport(userId: string): Promise<StudentReport | null> 
       },
     }),
     prisma.assessmentResult.findMany({
-      where: { userId, passed: true, assessment: { type: 'SKILL' } },
+      // A college's own nodes stay inside the college: the public report lists platform trees only.
+      where: { userId, passed: true, assessment: { type: 'SKILL', skill: { tree: { ownerType: 'PLATFORM' } } } },
       select: {
         score: true,
         maxScore: true,
