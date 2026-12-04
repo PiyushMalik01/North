@@ -41,6 +41,7 @@ import type {
   StackRecap,
 } from '@/lib/play/types';
 import { awardPractice, practiceEarned } from '@/lib/play/xp';
+import { markTyped } from '@/lib/play/stitch';
 
 type Tx = Prisma.TransactionClient;
 
@@ -332,6 +333,8 @@ export async function answerPrompt(
   id: string,
   raw: unknown
 ): Promise<AnswerResult> {
+  // A typed Stitch answer is marked by AI first: no transaction may stay open during that call.
+  const typed = await markTyped(userId, id, raw);
   return prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     const p = await tx.playPrompt.findFirst({ where: { id, userId } });
@@ -340,7 +343,7 @@ export async function answerPrompt(
     if (p.answeredAt) return resultOf(tx, p, def);
     if (!p.issuedAt) throw conflict('Open the card before answering it.');
 
-    const response = def.response.parse(raw);
+    const response = typed ?? def.response.parse(raw);
     const now = new Date();
     // The Daily Bug: a stored marker, so a card from yesterday is refused and today's pays 5.
     const dailyId = (p.answer as { daily?: unknown }).daily;
@@ -506,7 +509,8 @@ async function planDeal(userId: string, now: Date) {
 
   const queues: { kind: PlayKind; items: Candidate[] }[] = [];
   for (const [kind, def] of Object.entries(CARDS) as [PlayKind, CardDef][]) {
-    if (kind === 'ECHO' || kind === 'WAIT_FOR_IT') continue;
+    // DUET and STITCH are free-play only: the Stack has no screen for them yet.
+    if (kind === 'ECHO' || kind === 'WAIT_FOR_IT' || kind === 'DUET' || kind === 'STITCH') continue;
     queues.push({ kind, items: rankCandidates(await def.candidates(learner), seen, missRate) });
   }
   const next = (q: { kind: PlayKind; items: Candidate[] }) => {
