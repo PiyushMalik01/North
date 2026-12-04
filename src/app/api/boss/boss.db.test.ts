@@ -177,4 +177,32 @@ describe('branch boss', () => {
     const closed = await read(attempt.id);
     expect([closed.status, closed.passed, closed.xpAwarded]).toEqual(['GRADED', true, 150]);
   });
+
+  it('counts a placed node like the unlock rule does, and never deals a proving-bank question', async () => {
+    const { nodes, user, first } = await seed({ prove: false });
+    await prove(user.id, [nodes[0].id, nodes[1].id]);
+    expect(await bosses()).toMatchObject({ state: 'locked', remaining: 1 });
+    // A placed node clears its dependents, so it clears the boss gate too.
+    await prisma.userSkillProgress.create({
+      data: { userId: user.id, skillId: nodes[2].id, status: 'IN_PROGRESS', placedAt: new Date() },
+    });
+    expect(await bosses()).toMatchObject({ state: 'ready', remaining: 0 });
+
+    await prisma.question.createMany({
+      data: Array.from({ length: 10 }, (_, i) => ({
+        key: `bank-${first.id}-${i}`,
+        skillId: first.id,
+        kind: 'QUIZ' as const,
+        prompt: `BANK ${i}`,
+        options: ['a', 'b', 'c'],
+        answerIndex: 1,
+        practice: false,
+      })),
+    });
+    const attempt = await startOk();
+    const ids = (await prisma.attemptSection.findMany({ where: { attemptId: attempt.id } })).flatMap(
+      (s) => s.questionIds
+    );
+    expect(await prisma.question.count({ where: { id: { in: ids }, practice: false } })).toBe(0);
+  });
 });

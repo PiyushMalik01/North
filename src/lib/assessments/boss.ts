@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { conflict, notFound } from '@/lib/api/errors';
 import { lockUser } from '@/lib/progress/service';
 import { readableTrees } from '@/lib/skills/access';
+import { standingsFor } from '@/lib/skills/service';
 import { closeExpired, settleIfExpired } from '@/lib/assessments/clock';
 import { drawChallenge } from '@/lib/assessments/coding';
 import { BOSSES, BOSS_DEFAULTS, bossSections } from '@/lib/assessments/defaults';
@@ -24,18 +25,14 @@ async function bossBranch(db: Db, userId: string, branchSlug: string) {
       slug: boss.branchSlug,
       tree: { AND: [{ slug: boss.treeSlug }, await readableTrees(userId, db)] },
     },
-    select: { id: true, slug: true, name: true, tree: { select: { slug: true } } },
+    select: { id: true, slug: true, name: true, treeId: true, tree: { select: { slug: true } } },
   });
   if (!branch) throw notFound('Boss not found');
-  const nodes = await db.skillNode.findMany({
-    where: { branchId: branch.id, retiredAt: null },
-    select: { id: true, slug: true },
-  });
-  // Proven the way a skill test proves a node: the node is completed.
-  const proven = await db.userSkillProgress.count({
-    where: { userId, skillId: { in: nodes.map((n) => n.id) }, completedAt: { not: null } },
-  });
-  return { branch, nodes, remaining: nodes.length - proven };
+  // The same standing that unlocks dependents: a node counts when it is cleared (done, read through, or placed).
+  const { byTree } = await standingsFor(db, userId, [branch.treeId]);
+  const nodes = (byTree.get(branch.treeId) ?? []).filter((n) => n.branchId === branch.id);
+  const remaining = nodes.filter((n) => !n.cleared).length;
+  return { branch, nodes, remaining };
 }
 
 /** One entry per boss the learner may read. */

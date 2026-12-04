@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { prisma } from '@/lib/prisma';
-import { echoCard } from '@/lib/play/choice';
+import { echoCard, syncMemory } from '@/lib/play/choice';
 import type { AttemptDTO, SprintInfo, SprintMisses } from '@/lib/assessments/types';
 import { GET as getSprint, POST as postSprint } from './route';
 import { GET as getMisses } from './[attemptId]/misses/route';
@@ -185,5 +185,74 @@ describe('exam-eve sprint', () => {
     expect((await start(tree.slug)).status).toBe(404); // a skill tree is not a subject
     await prisma.skillTree.update({ where: { id: tree.id }, data: { kind: 'SUBJECT' } });
     expect((await start(tree.slug)).status).toBe(409);
+  });
+
+  it('ignores papers of another college and of a college where the learner is pending', async () => {
+    const { tree, nodes, user } = await seed();
+    const college = (slug: string) =>
+      prisma.college.create({ data: { slug, name: slug, status: 'APPROVED' } });
+    const mine = await college('mine');
+    const other = await college('other');
+    batch += 1;
+    const owned = (collegeId: string, skillId: string) =>
+      prisma.paper.create({
+        data: {
+          slug: `cp-${batch}-${collegeId}`,
+          treeId: tree.id,
+          collegeId,
+          title: 'College paper',
+          minutes: 60,
+          published: true,
+          questions: {
+            create: [0, 1, 2].map((position) => ({
+              position,
+              skillId,
+              kind: 'CHOICE' as const,
+              prompt: 'P',
+              options: ['a', 'b'],
+              answerIndex: 0,
+            })),
+          },
+        },
+      });
+    await owned(other.id, nodes[2].id);
+    await owned(mine.id, nodes[1].id);
+    await prisma.collegeMember.create({ data: { collegeId: mine.id, userId: user.id, status: 'PENDING' } });
+    expect((await info(tree.slug)).topics.map((t) => t.count)).toEqual([0, 0, 0]);
+    await prisma.collegeMember.update({ where: { userId: user.id }, data: { status: 'ACTIVE', verifiedBy: 'COLLEGE_ADMIN', verifiedAt: new Date() },
+    });
+    expect((await info(tree.slug)).topics[0]).toMatchObject({ slug: 'second', count: 3 });
+  });
+
+  it('lists a blank answer on the sheet and schedules its echo', async () => {
+    const { tree, user } = await seed();
+    const attempt = await startOk(tree.slug);
+    const n = attempt.sections[0].questionCount;
+    await section(attempt.id, { kind: 'QUIZ', action: 'open' });
+    await section(attempt.id, {
+      kind: 'QUIZ',
+      action: 'submit',
+      answers: Array.from({ length: n }, (_, i) => (i === 0 ? null : 1)),
+    });
+    const sheet = (await (await misses(attempt.id)).json()) as SprintMisses;
+    expect(sheet.topics).toHaveLength(1);
+    expect(sheet.topics[0].questions[0].chosen).toBeNull();
+    expect(await prisma.nodeMemory.findMany({ where: { userId: user.id } })).toHaveLength(1);
+  });
+
+  it('never dims an unproven node on a lapse, and still dims a proven one', async () => {
+    const { nodes, user } = await seed();
+    const [unproven, proven] = nodes;
+    await prisma.userSkillProgress.create({
+      data: { userId: user.id, skillId: proven.id, status: 'COMPLETED', progressPercent: 100, completedAt: new Date() },
+    });
+    const overdue = new Date(Date.now() - 5 * 86_400_000);
+    for (const n of [unproven, proven]) {
+      await prisma.nodeMemory.create({ data: { userId: user.id, skillId: n.id, dueAt: overdue, lapses: 1 } });
+    }
+    await syncMemory(user.id, new Date());
+    const row = (id: string) => prisma.nodeMemory.findFirstOrThrow({ where: { userId: user.id, skillId: id } });
+    expect(await row(unproven.id)).toMatchObject({ lapses: 2, dimmedAt: null });
+    expect((await row(proven.id)).dimmedAt).not.toBeNull();
   });
 });
