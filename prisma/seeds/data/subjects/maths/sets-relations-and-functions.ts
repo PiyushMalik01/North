@@ -263,13 +263,13 @@ export const topic: SubjectTopic = {
         'On the integers, which rule "a R b when ..." defines an equivalence relation?',
       options: [
         'a - b is divisible by 5',
-        'a <= b',
-        '|a - b| <= 1',
-        'a divides b',
+        'a - b is at most 5',
+        '|a - b| is at most 1',
+        'a divides b or b divides a',
       ],
       answer: 0,
       explanation:
-        'Congruence mod 5 is reflexive, symmetric and transitive. The others fail symmetry or transitivity (for |a - b| <= 1, 1 to 2 and 2 to 3 but not 1 to 3).',
+        'Congruence mod 5 is reflexive, symmetric and transitive. The others fail: at most 5 is not symmetric, and the last two are not transitive (1 to 2 and 2 to 3 but not 1 to 3; 2 to 6 and 6 to 3 but not 2 to 3).',
     },
     {
       key: 'maths:sets-relations-and-functions:p04',

@@ -307,14 +307,14 @@ export const topic: SubjectTopic = {
       prompt:
         'Which formula is a contradiction?',
       options: [
-        'p -> p',
+        'p -> (p or q)',
+        '(p and q) -> p',
         'p or (not p)',
-        'p <-> p',
         'p <-> (not p)',
       ],
       answer: 3,
       explanation:
-        'p and not p always differ, so the biconditional is false in every row. The other three are true in every row.',
+        'p and not p always differ, so the biconditional is false in every row. The other three are true in every row (tautologies).',
     },
   ],
 };

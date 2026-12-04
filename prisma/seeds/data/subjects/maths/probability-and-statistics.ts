@@ -116,10 +116,10 @@ export const topic: SubjectTopic = {
       prompt:
         'X is binomial with n = 20 and p = 0.3. What is its variance?',
       options: [
-        '6',
+        '6.0',
         '1.8',
         '4.2',
-        '14',
+        '14.0',
       ],
       answer: 2,
       explanation:
@@ -249,7 +249,7 @@ export const topic: SubjectTopic = {
       options: [
         '-0.4',
         '0.4',
-        '7',
+        '7.0',
         '-2.4',
       ],
       answer: 0,
@@ -265,7 +265,7 @@ export const topic: SubjectTopic = {
         '1/16',
         '15/16',
         '7/8',
-        '1/2',
+        '12/16',
       ],
       answer: 1,
       explanation:

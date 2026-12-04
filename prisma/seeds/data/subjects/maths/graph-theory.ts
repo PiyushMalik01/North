@@ -176,7 +176,7 @@ export const topic: SubjectTopic = {
       prompt:
         'What is the least number of edges a connected simple graph with n vertices can have?',
       options: [
-        'n',
+        '2n - 2',
         'n + 1',
         'n - 1',
         'n / 2',
