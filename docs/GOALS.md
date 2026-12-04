@@ -51,7 +51,8 @@ CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Pist
 - [x] Section 5 - notes and videos (2026-12-04): lesson page with Markdown notes and embedded videos, checkpoints, Say it straight, helpful feedback, AI-drafted notes with an admin review queue at `/admin/lessons`, and seeded notes, videos and checkpoints
 - [x] Section 14 - play layer, wave 1 (2026-12-04): a daily Stack of up to 12 practice cards, an arcade of eight card kinds, the Daily One-Shot with a share text, spaced recall (echoes) of passed nodes, calm mode, a practice XP cap of 150 a day, a first win in onboarding, and ghost runs on coding practice
 - [x] Section 11 - subjects, past papers, mock exams and play wave 3 (2026-12-04): six platform subject trees, follow up to 12 subjects, timed mock exams, past papers with timed online attempts and self-marking, six North practice papers, the Branch boss, the Kal exam hai sprint, AI practice drafts behind an admin review, Duet, Stitch Nor, Roast my code and Voice explain; chapter 26 of `docs/NORTH-KNOWLEDGE.md`
-- [ ] Not built in Section 11: college-owned subject trees and papers with an editor for college staff, real college exam papers (only North practice papers are seeded), a topic page for subject nodes (a topic links to its test only), and a second boss (only the `core` branch of `web-development` has one)
+- [x] College content (Section 11, 2026-12-04): a teacher or college admin keeps up to 40 subject trees and 200 past papers of their own college at `/huddle/college/content`, visible to that college's verified members only; staff set no XP or pass mark; chapter 26 of `docs/NORTH-KNOWLEDGE.md`
+- [ ] Not built in Section 11: real college exam papers (only North practice papers are seeded), a topic page for subject nodes (a topic links to its test only), and a second boss (only the `core` branch of `web-development` has one)
 - [ ] Not built in the community: editing or deleting a community, private or college-gated communities, reporting chat messages, real-time push in chat, and a cap on social points from votes
 - [ ] Not built in the play layer: team and hub mechanics (challenges, streak rules and rewards for a hub), the wave 2 card kinds, authored cards for skills other than `js-modern` and in languages other than JavaScript, and a board of play results
 - [ ] The play layer needs `npm run db:seed` where it is deployed, for the practice question pool
@@ -253,7 +254,7 @@ Built in three layers and described in chapter 26 of `docs/NORTH-KNOWLEDGE.md`.
 - [x] Admin paper editor and AI practice drafts (`/admin/papers`): a draft reaches learners only after an admin approves it
 - [x] Branch boss: 12 quiz and 8 rapid fire questions plus a coding task in 30 minutes, open once every topic of the branch is cleared, pass at 70 percent, 150 XP on the first win only, 48 hour cooldown; one boss exists
 - [x] Kal exam hai: a 25 minute sprint of 20 practice questions over the 3 likeliest topics of a subject, with a sheet of misses and recall cards scheduled for the topics missed, never dimming a topic the learner has not proven
-- [ ] College-owned subject trees and papers, with an editor scoped to college staff (the scope exists in the paper service and the read rules, but no route or role uses it)
+- [x] College-owned subject trees and papers, with an editor scoped to college staff (`/huddle/college/content`, routes under `/api/colleges/[slug]/content`)
 - [ ] Real college exam papers: the `COLLEGE_EXAM` source exists and an admin can add one, but none is seeded
 - [ ] A topic page for the nodes of a subject
 - [ ] More bosses than one

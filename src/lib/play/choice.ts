@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { notFound } from '@/lib/api/errors';
 import { shuffle } from '@/lib/assessments/scoring';
 import type { CardDef, Learner } from '@/lib/play/cards';
-import { readableTrees, readableTreesOf } from '@/lib/skills/access';
+import { PUBLIC_TREE, readableTrees, readableTreesOf } from '@/lib/skills/access';
 import { dimAfter, echoAfter, firstEchoes, isRelightDay, lapses, seeded } from '@/lib/play/rules';
 import type { ChoiceReveal, EchoResponse, QuizResponse } from '@/lib/play/types';
 
@@ -12,12 +12,15 @@ import type { ChoiceReveal, EchoResponse, QuizResponse } from '@/lib/play/types'
 
 const WINDOW_MS = 30_000;
 
-/** A live multiple-choice question on a live, published node. */
+/**
+ * A live multiple-choice question on a live node of a published platform tree.
+ * A college's own tree is readable by its members only, and this filter knows no reader, so play leaves those out.
+ */
 export const choiceWhere = {
   kind: { in: ['QUIZ', 'RAPID_FIRE'] },
   retiredAt: null,
   answerIndex: { not: null },
-  skill: { retiredAt: null, tree: { published: true } },
+  skill: { retiredAt: null, tree: PUBLIC_TREE },
 } satisfies Prisma.QuestionWhereInput;
 
 interface ChoiceKey {

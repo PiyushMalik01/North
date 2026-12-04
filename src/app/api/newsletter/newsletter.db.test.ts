@@ -14,6 +14,7 @@ import { unsubscribeToken } from '@/lib/newsletter/token';
 import { playDay } from '@/lib/play/rules';
 import { NO_PARAMS, createSkillTree, createUser, jsonRequest } from '@/test/db/helpers';
 import { signInAs, signOut } from '@/test/db/session';
+import { addMember, createCollege } from '@/test/db/college-members';
 
 const put = (url: string, body: unknown) =>
   new Request(`http://localhost${url}`, {
@@ -191,5 +192,25 @@ describe('cron routes', () => {
     expect(
       await prisma.notification.count({ where: { userId: { in: [ticked.id, idle.id] } } })
     ).toBe(0);
+  });
+
+  it('shows and subscribes to a college tree skill only to members of that college', async () => {
+    const [a, b] = [await createCollege(`na${Date.now()}.edu`), await createCollege(`nb${Date.now()}.edu`)];
+    const { tree, first } = await createSkillTree();
+    await prisma.skillTree.update({ where: { id: tree.id }, data: { ownerType: 'COLLEGE', collegeId: a.id } });
+    const [inA, inB] = [await addMember(a.id), await addMember(b.id)];
+    const subscribeTo = () =>
+      subscribe(put('/api/newsletter/subscriptions', { nodeId: first.id, subscribed: true }), NO_PARAMS);
+    const seen = async () =>
+      ((await (await learner(new Request('http://localhost/api/newsletter'), NO_PARAMS)).json()).skills as { nodeId: string }[]).map((x) => x.nodeId);
+
+    signInAs(inB);
+    expect(await seen()).not.toContain(first.id);
+    expect((await subscribeTo()).status).toBe(404);
+    expect(await prisma.newsletterSubscription.count()).toBe(0);
+
+    signInAs(inA);
+    expect(await seen()).toContain(first.id);
+    expect((await subscribeTo()).status).toBe(200);
   });
 });

@@ -3,12 +3,11 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { AdminHeader } from '@/components/admin/AdminHeader';
 import { Button } from '@/components/ui/button';
-import { ROUTES } from '@/constants';
 import { validateSlug } from '@/lib/papers/draft-form';
 import { applySaved, emptyPaper, fromPaper, isDirty, validate, toBody, type PForm, type SavedPaper } from '@/lib/papers/form';
-import { call, type PaperRow } from './api';
+import { call, type PaperRow, type TreeOption } from './api';
+import { ADMIN_PAPERS_CONFIG, type PaperScreenConfig } from './config';
 import { DeletePaperDialog } from './DeletePaperDialog';
 import { DraftPanel } from './DraftPanel';
 import { PaperFields } from './PaperFields';
@@ -18,12 +17,22 @@ import { useTrees } from './useTrees';
 
 type Paper = Omit<PaperRow, 'questions'> & SavedPaper;
 
-/** Create (no id) or edit (id) a paper. Mount it with `key` so a route change starts clean. */
+/** The platform admin's editor. */
 export function PaperEditor({ id }: { id?: string }) {
+  const { trees, error } = useTrees();
+  return <PaperEditorView id={id} trees={trees} treeError={error} />;
+}
+
+/** A blank form; a college paper is always a college exam. */
+const blank = (config: PaperScreenConfig): PForm => (config.fixedExam ? { ...emptyPaper(), source: 'COLLEGE_EXAM' } : emptyPaper());
+
+/** Create (no id) or edit (id) a paper. Mount it with `key` so a route change starts clean. */
+export function PaperEditorView({ id, trees, choices, treeError, config = ADMIN_PAPERS_CONFIG }: {
+  id?: string; trees: TreeOption[] | null; /** What the create select offers; defaults to `trees`. */ choices?: TreeOption[] | null; treeError: string | null; config?: PaperScreenConfig;
+}) {
   const router = useRouter();
-  const { trees, error: treeError } = useTrees();
-  const [form, setForm] = useState<PForm>(emptyPaper);
-  const [baseline, setBaseline] = useState<PForm>(emptyPaper);
+  const [form, setForm] = useState<PForm>(() => blank(config));
+  const [baseline, setBaseline] = useState<PForm>(() => blank(config));
   const [paper, setPaper] = useState<Paper | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [slug, setSlug] = useState('');
@@ -35,17 +44,17 @@ export function PaperEditor({ id }: { id?: string }) {
   useEffect(() => {
     if (!id) return;
     let live = true;
-    void call<{ paper: Paper }>(`/api/admin/papers/${id}`, 'GET').then((r) => {
+    void call<{ paper: Paper }>(`${config.base}/${id}`, 'GET').then((r) => {
       if (!live) return;
-      if (!r.data) return setLoadError(r.message);
+      if (!r.data) { config.onStatus?.(r.status); return setLoadError(r.message); }
       setPaper(r.data.paper);
       setForm(fromPaper(r.data.paper));
       setBaseline(fromPaper(r.data.paper));
     });
     return () => { live = false; };
-  }, [id]);
+  }, [id, config]);
 
-  const dirty = id ? isDirty(form, baseline) : isDirty(form, emptyPaper()) || slug !== '';
+  const dirty = id ? isDirty(form, baseline) : isDirty(form, blank(config)) || slug !== '';
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -60,15 +69,15 @@ export function PaperEditor({ id }: { id?: string }) {
 
   async function save() {
     if (lock.current) return;
-    const problem = validate(form) ?? (!id && (validateSlug(slug) ?? (!treeSlug ? 'Choose a subject.' : null)));
+    const problem = validate(form) ?? (!id && (validateSlug(slug) ?? config.slugProblem?.(slug) ?? (!treeSlug ? 'Choose a subject.' : null)));
     if (problem) return setError(problem);
     lock.current = true;
     setSaving(true); setError(null);
     const sent = form;
     const body = toBody(sent);
     const r = id
-      ? await call<{ paper: Paper }>(`/api/admin/papers/${id}`, 'PUT', body)
-      : await call<{ paper: Paper }>('/api/admin/papers', 'POST', { slug, treeSlug, ...body, questions: undefined, published: undefined });
+      ? await call<{ paper: Paper }>(`${config.base}/${id}`, 'PUT', body)
+      : await call<{ paper: Paper }>(config.base, 'POST', { slug, treeSlug, ...body, questions: undefined, published: undefined });
     if (r.data && id) {
       const out = applySaved(form, sent, r.data.paper);
       setForm((cur) => applySaved(cur, sent, r.data!.paper).form);
@@ -77,8 +86,11 @@ export function PaperEditor({ id }: { id?: string }) {
       toast.success('Saved');
     } else if (r.data) {
       setBaseline(form); setSlug('');
-      router.replace(`${ROUTES.ADMIN_PAPERS}/${r.data.paper.id}`);
-    } else setError(r.status === 409 ? `${r.message} Choose another slug.` : r.message);
+      router.replace(`${config.listHref}/${r.data.paper.id}`);
+    } else {
+      setError(r.status === 409 ? `${r.message} Choose another slug.` : r.message);
+      config.onStatus?.(r.status);
+    }
     setSaving(false);
     lock.current = false;
   }
@@ -89,10 +101,10 @@ export function PaperEditor({ id }: { id?: string }) {
   const patch = (p: Partial<PForm>) => setForm((f) => ({ ...f, ...p }));
   return (
     <form className="space-y-6" onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <AdminHeader title={id ? 'Edit paper' : 'New paper'} description={id ? 'One Save stores the paper and its whole question list.' : 'Create the paper first, then add its questions.'} />
+      {config.header({ title: id ? 'Edit paper' : 'New paper', description: id ? 'One Save stores the paper and its whole question list.' : 'Create the paper first, then add its questions.' })}
       {treeError && <p role="alert" className={errorBox}>Subjects could not be loaded: {treeError}</p>}
-      <PaperFields form={form} onChange={patch} subject={paper?.tree.slug}
-        create={id ? undefined : { slug, treeSlug, trees: trees ?? [], onChange: (p) => { if (p.slug !== undefined) setSlug(p.slug); if (p.treeSlug !== undefined) setTreeSlug(p.treeSlug); } }} />
+      <PaperFields form={form} config={config} onChange={patch} subject={paper?.tree.slug}
+        create={id ? undefined : { slug, treeSlug, trees: choices ?? trees ?? [], onChange: (p) => { if (p.slug !== undefined) setSlug(p.slug); if (p.treeSlug !== undefined) setTreeSlug(p.treeSlug); } }} />
       {id && <QuestionList form={form} topics={topics} onChange={setForm} />}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={saving || (id !== undefined && !dirty)}>{saving ? 'Saving...' : id ? 'Save paper' : 'Create paper'}</Button>
@@ -101,9 +113,9 @@ export function PaperEditor({ id }: { id?: string }) {
       </div>
       {id && paper && (
         <>
-          <DraftPanel paperId={id} form={form} dirty={dirty} />
+          {config.ai && <DraftPanel paperId={id} form={form} dirty={dirty} />}
           <div className="border-t border-border pt-4">
-            <DeletePaperDialog id={id} title={paper.title} attempts={paper.attempts} onDeleted={() => router.push(ROUTES.ADMIN_PAPERS)} />
+            <DeletePaperDialog id={id} title={paper.title} attempts={paper.attempts} base={config.base} className={config.dialogClass} onStatus={config.onStatus} onDeleted={() => router.push(config.listHref)} />
           </div>
         </>
       )}

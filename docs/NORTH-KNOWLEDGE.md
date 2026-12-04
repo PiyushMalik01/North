@@ -2202,10 +2202,11 @@ The idea is to add one row per college that names an identity provider, over OID
 ## 26. Section 11: subjects, past papers, mock exams and play wave 3 (2026-12-04)
 
 This section adds subject trees, a mock exam on the assessment engine, past papers with timed online attempts, the branch boss, the Kal exam hai sprint, AI practice drafts that wait for an admin, and the wave 3 play mechanics: Duet, Stitch Nor, Roast my code and Voice explain.
-It was built in three layers.
+It was built in four layers.
 Layer 1 (schema and engine) carries the migration `20261215000000_subjects_timed`.
 Layer 2 (logic and content) carries the migration `20261215000100_papers_wave3`.
 Layer 3 is the screens.
+Layer 4 is college content and carries the migration `20261215000300_college_trees`.
 Every route uses `route()` and `requireUser()` or `requireAdmin()`, so an error body is `{ ok: false, error }` with a status: 400 for bad input, 404 for something the caller may not read, 409 for a refused state, 429 when a rate limit is hit.
 
 ### What a learner and an admin can do now
@@ -2532,8 +2533,86 @@ No browser spec covers a Branch boss sitting.
 
 ### Not in this section yet
 
-- College-owned subject trees and papers, with an editor scoped to college staff (layer 4).
-  The paper service already takes a `collegeId` scope and the read rules already honour it, but no route passes one and no college role may edit.
 - Real college exam papers: only the six North practice papers are seeded.
 - A topic page for the nodes of a subject: a topic links to its test only.
 - More than one boss: `BOSSES` has one entry, the `core` branch of the `web-development` tree.
+
+### College content: a college's own subjects and past papers
+
+Layer 4 lets the staff of a college keep that college's own subject trees and past papers.
+Staff are an ACTIVE `TEACHER` or `COLLEGE_ADMIN` of an APPROVED college, or a platform admin.
+The migration is `20261215000300_college_trees`.
+
+**Who may write.**
+Every route calls `requireCollegeStaff(slug, write)` in `src/lib/skills/college-staff.ts`, in this order:
+- signed out is 401 (`requireUser`);
+- no college with that slug is 404;
+- not active staff of that college (`requireCollegeRole`, which a platform admin always passes) is 403 while the college is APPROVED, and 404 while it is not, so nobody outside learns that a pending or rejected college exists;
+- staff of a college that is not APPROVED get 403 ("This college is not approved yet.");
+- a write (not a GET) then spends the rate limit `college-content:<user id>`, 30 a minute, 429 after that.
+
+**Routes** (all under `/api/colleges/[slug]/content`):
+
+| Route | What |
+|---|---|
+| `GET /trees` | `{ trees }`: the college's own trees, published or not, as the admin sees them. |
+| `POST /trees` with `{ action: 'create', tree: { slug, name, description, category } }` | Creates an unpublished tree, 201 `{ tree }`. The body is strict. 409 for a taken slug or the cap. |
+| `POST /trees` with `{ op, ... }` | One change, returns `{ trees }`. Ops: `tree.update` (`id`, `data` with any of `name`, `description`, `category`, `published`), `branch.create` (`data` with `treeId`, `slug`, `name`, `description`), `branch.update` (`id`, `data` with `name`, `description`), `node.create` (`data` with `treeId`, `slug` and the topic fields), `node.update` (`id`, `data`), `node.retire` (`id`, `retired`), `node.setPrerequisites` (`id`, `prerequisiteIds`, at most 50). Any other `op` is 403 before the shape is read. |
+| `GET /papers` | `{ papers }` of this college only. |
+| `POST /papers` | Body of the admin paper create (`slug`, `treeSlug`, paper fields); 201 `{ paper }`. |
+| `GET`, `PUT`, `DELETE /papers/[id]` | One paper of this college, update, delete. |
+
+The topic fields are `name` (160), `description` (600), `whyNow` (600 or null), `branchId` or null, `difficulty`, `estimatedHours` (0.5 to 500) and `topics` (20 points of 80 characters).
+Units are branches.
+Every id from a request is looked up with the college's id as well, so another college's tree, a platform tree and a missing one all answer 404.
+A paper's `source` is replaced with `COLLEGE_EXAM` whatever the client sent.
+A paper is created on a published subject of the platform or of this college; anything else is 404.
+
+**Slugs.**
+The stored slug of a tree or paper is `<college slug>-<typed>`, made by `namespacedSlug`.
+The typed part is checked against the full length: a tree slug is at most 64 characters stored (`MAX_TREE_SLUG`), a paper slug at most 80 (`MAX_PAPER_SLUG`).
+A longer one is 400 with the room left, and a college whose own slug leaves no room gets 400 too.
+Unit and topic slugs are made by the screens from the name plus a short suffix (`innerSlug`).
+
+**What staff cannot set.**
+The staff schemas have no `xp` and no `passPercent`, and a body that carries them has them dropped.
+A new topic gets 0 XP (`COLLEGE_NODE_XP`) and a 70 percent pass mark (`DEFAULT_PASS_PERCENT`).
+An update never touches either.
+Staff cannot set `kind`, `ownerType` or `collegeId` either: a tree is always a `SUBJECT` owned by the college and created unpublished.
+Publishing a tree with no live topic is 409.
+
+**Caps.**
+At most 40 trees per college (`MAX_COLLEGE_TREES`) and 200 papers per college (`MAX_COLLEGE_PAPERS`), both 409.
+Both are counted inside a transaction that holds an advisory lock for the college, so two requests at once cannot both pass.
+
+**The CHECK constraint.**
+`SkillTree_owner_college_check` makes `("ownerType" = 'COLLEGE') = ("collegeId" IS NOT NULL)`, so a tree is college-owned exactly when it names a college.
+The migration `20261215000300_college_trees` adds it guarded, as a no-op when re-applied.
+
+**Who can read it.**
+`readableTrees` in `src/lib/skills/access.ts`: a signed-out visitor reads published platform trees only; a platform admin reads every published tree; anyone else reads published platform trees plus the published trees of the college they are an ACTIVE member of.
+A PENDING member is not a member.
+A draft is read through the staff routes only.
+`readablePapers` in `src/lib/papers/access.ts` adds that a paper is published, on a readable tree, and either a platform paper or one of the reader's own college.
+Everything else answers 404, never 403.
+
+**Deliberately platform-only.**
+- Play questions: `choiceWhere` in `src/lib/play/choice.ts` takes only live nodes of a published platform tree (`PUBLIC_TREE`), because that filter knows no reader.
+- Recruiter views: `src/lib/careers/recruit.ts` counts and lists only passed skill tests on platform trees, and its skill list is platform nodes only.
+- The public report in `src/lib/careers/report.ts` lists passed tests on platform trees only.
+- The newsletter uses `readableTrees` for the learner, so a college node reaches only its own members.
+
+**Screens** (`src/components/college-content/`, pages under `src/app/(platform)/(zones)/huddle/college/content/`):
+- `/huddle/college/content`: `ContentHome.tsx`, the subject list (`SubjectList.tsx`, `NewSubjectForm.tsx`) and the past paper table;
+- `/huddle/college/content/subjects/[id]`: `SubjectEditor.tsx` with `SubjectDetails.tsx` (rename, publish), `UnitsPanel.tsx` and `TopicsPanel.tsx` (`TopicForm.tsx`, `TopicRow.tsx`, `PrereqPicker.tsx`);
+- `/huddle/college/content/papers`, `/papers/new` and `/papers/[id]`: `CollegePaperScreen.tsx`, which reuses the admin paper editor through `papersConfig.tsx`;
+- `StaffGate.tsx` reads `/api/colleges/me` and shows "This page is for college staff" to anyone who is not staff; a 403 from any later call drops the page back to that state;
+- the pure rules (who is staff, stored slugs, the body of each op) are in `src/lib/college-content/logic.ts`, and `CollegeView.tsx` links to the screen through `ContentLink.tsx`.
+
+Tests: `src/lib/college-content/logic.test.ts`, `src/app/api/colleges/content.db.test.ts` and the browser spec `e2e/college-content.spec.ts`.
+
+**Known gaps.**
+- There is no cap on the number of topics in a college tree, only on trees and papers.
+- A request makes one tree operation, so a change that spans several (a unit and then a topic) is several requests, and one can fail after another succeeded.
+- Retiring a topic deletes its prerequisite links, both ways, for good; restoring it does not bring them back.
+- A topic is retired, never deleted.

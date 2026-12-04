@@ -3,6 +3,8 @@ import { z } from 'zod';
 export const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 export const MAX_ANSWER = 5000;
 export const MAX_QUESTIONS = 100;
+export const MAX_PAPER_SLUG = 80;
+
 
 export const paperListQuery = z.object({ tree: z.string().regex(SLUG).max(80) });
 

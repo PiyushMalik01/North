@@ -6,6 +6,7 @@ import { PageHeader } from '@/components/app/ui/PageHeader';
 import { describe, useLoad } from '@/components/perch/api';
 import { LoadFailed, Skeleton } from '@/components/perch/parts';
 import ApplicationsPanel from './ApplicationsPanel';
+import ContentLink from '@/components/college-content/ContentLink';
 import BroadcastsPanel from './BroadcastsPanel';
 import FindCollege from './FindCollege';
 import MemberCard from './MemberCard';
@@ -63,6 +64,7 @@ export default function CollegeView() {
               <MemberCard member={member} notice={notice} onChange={changed} onLeft={() => setLeft(true)} />
               {member.status === 'ACTIVE' && <MentorBoard slug={member.college.slug} />}
               {member.status === 'ACTIVE' && <BroadcastsPanel slug={member.college.slug} role={member.role} />}
+              {member.status === 'ACTIVE' && (member.role === 'TEACHER' || isAdmin) && <ContentLink />}
               {canApply && <TeachApply collegeId={member.college.id} application={application} onChange={changed} />}
             </div>
           )}

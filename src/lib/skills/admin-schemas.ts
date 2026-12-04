@@ -5,21 +5,21 @@ import { z } from 'zod';
  * so an unknown operation or a stray field is refused before any query runs.
  */
 
-const id = z.string().min(1).max(64);
-const slug = z
+export const id = z.string().min(1).max(64);
+export const slug = z
   .string()
   .trim()
   .min(1)
   .max(64)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase words separated by hyphens');
-const text = (max: number) => z.string().trim().min(1).max(max);
+export const text = (max: number) => z.string().trim().min(1).max(max);
 /** A web link. Other schemes are refused: the value is rendered as an href. */
 const webUrl = z
   .url()
   .max(2000)
   .regex(/^https?:\/\//i, 'Use a link that starts with http:// or https://');
 
-const nodeFields = {
+export const nodeFields = {
   name: text(160),
   description: text(600),
   whyNow: z.string().trim().max(600).nullable(),
