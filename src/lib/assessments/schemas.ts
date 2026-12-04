@@ -73,6 +73,5 @@ export const sprintQuery = z.object({ tree: z.string().min(1).max(64) });
 
 export const mockListQuery = z.object({ tree: z.string().min(1).max(64).optional() });
 
-export type QuestionSectionBody = z.infer<typeof questionBody>;
 export type CodingSectionBody = z.infer<typeof codingBody>;
 export type SectionBody = z.infer<typeof sectionBody>;

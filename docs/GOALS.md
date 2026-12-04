@@ -167,7 +167,7 @@ A skill is now marked done by passing its test (Milestone 4).
 Remaining work:
 - Links between skills use the slug alone; they must carry the tree once subject trees exist.
 - Finishing a course does not clear a skill node.
-- The old practice quizzes and the skip checks are deleted; `/diagnostic` redirects to `/prove`.
+- The old practice quizzes, the skip checks and the `/diagnostic` page are deleted.
 
 ---
 

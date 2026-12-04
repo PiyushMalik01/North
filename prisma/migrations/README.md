@@ -69,3 +69,5 @@ npx prisma migrate deploy
 - The database is shared across git worktrees. Assume someone else is using it: migrations here are additive and idempotent by design.
 - New tables need RLS enabled, because every existing public table has it on. `_upgrade_from_db_push` and `_enable_rls` both handle this; do the same for anything added later.
 - `npm run build` now runs `prisma migrate deploy` before `next build`. Use `npm run build:no-migrate` when building without database access.
+- On Vercel only the production deployment applies migrations (`buildCommand` in `vercel.json`).
+  Preview deployments share the production database, so a branch build that migrated would change it before the branch is merged.

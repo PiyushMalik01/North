@@ -108,5 +108,4 @@ export const paperUpdateBody = z
 
 export type PaperCreateInput = z.infer<typeof paperCreateBody>;
 export type PaperUpdateInput = z.infer<typeof paperUpdateBody>;
-export type AttemptBody = z.infer<typeof attemptBody>;
 export type AnswerMap = z.infer<typeof answers>;

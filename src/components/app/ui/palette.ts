@@ -28,14 +28,6 @@ export const PASTEL = {
 
 export type PastelKey = keyof typeof PASTEL;
 
-/** Deterministic hue from any string, so a person keeps the same colour. */
-const KEYS = Object.keys(PASTEL) as PastelKey[];
-export function hueOf(seed: string): PastelKey {
-  let h = 0;
-  for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
-  return KEYS[h % KEYS.length];
-}
-
 /** Ink at a given opacity - for secondary text sitting on a pastel block. */
 export const inkAlpha = (alpha: number) =>
   `rgba(25, 26, 29, ${Math.round(alpha * 100) / 100})`;

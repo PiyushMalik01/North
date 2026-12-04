@@ -77,6 +77,7 @@ The demo walkthrough, including the seeded accounts, is in [`docs/demo/demo-scri
 
 `npm run build` applies migrations to whatever database `DIRECT_URL` points at.
 Use `build:no-migrate` when you only want to check that the code compiles.
+On Vercel only the production deployment applies migrations; preview deployments build with `build:no-migrate` (see `vercel.json`).
 
 ## Project structure
 

@@ -63,5 +63,3 @@ export function VisibilityPicker({
     </fieldset>
   );
 }
-
-export const VISIBILITY_LABEL: Record<Visibility, string> = { OPEN: 'Open', PRIVATE: 'Private', COLLEGE: 'College' };

@@ -484,7 +484,7 @@ One `maintenance` flag plus one per main zone except nest.
    The server derives the profile from the raw answers, and `POST /api/onboarding` writes only the parts that were answered, so a skipped part never overwrites an earlier one.
    A learner who has not finished onboarding is first offered one short Swipe sort round, the first win, which Skip leaves at once (section 19).
    Finishing pays +50 XP, once.
-   The gate: a signed-in learner who has not finished onboarding is sent to `/onboarding` from every zone and from `/settings`, `/profile` and `/diagnostic` (the `(gated)` group, `src/lib/onboarding/gate.ts`).
+   The gate: a signed-in learner who has not finished onboarding is sent to `/onboarding` from every zone and from `/settings` and `/profile` (the `(gated)` group, `src/lib/onboarding/gate.ts`).
    Admins are exempt, and a failed database read lets the request through rather than taking every page down.
 4. **Dashboard** (nest): a "next move" card (the recommender's top pick), stat tiles, course shelf, profile rail.
    The "next move" for a newcomer with nothing to start points at `/prove`.
@@ -534,7 +534,7 @@ This is the most important table in the document.
 | Settings: personal details, avatar builder, skills you know, retake personality | Real | Saved through `PATCH /api/profile` and `PUT /api/skills/known`. The avatar shows in the settings preview and the app rail only. |
 | Recommendations, saved track, "Your plan" (`/trace`, dashboard card) | Real | Computed on the server from the learner's real state. Weights are first guesses. |
 | Placement check (skill page) | Real | Five questions, signed single-use token; a pass clears the skill as a prerequisite, with no XP. |
-| Onboarding gate | Real | Zones, settings, profile and diagnostic need finished onboarding; public skill and exercise pages do not. |
+| Onboarding gate | Real | Zones, settings and profile need finished onboarding; public skill and exercise pages do not. |
 | Admin: users, moderation, content, flags, AI, stats, health | Real | |
 | Halo profile, gleams (badges), ping personal items | Derived | Computed from real progress and activity. |
 | Skill tree, skill map (`/trace/map`), `/skills/[slug]` | Real | 25 skills from the database; state computed on the server. A skill is done when its test is passed. |
@@ -551,7 +551,6 @@ This is the most important table in the document.
 | Dive playground | Real, browser only | Runs code on the page with no timeout; nothing is saved. |
 | Skill exercises (`/skills/[slug]/exercise`) | Practice only | A practice space: editor tabs, paste allowed, and a live preview in a sandboxed frame for HTML, CSS, JavaScript and TypeScript files, rebuilt when the learner presses Run (Ctrl+Enter). Nothing is graded, awarded or sent to the server; a draft is kept in the browser tab. It links to the skill test and, when the skill has one, a graded challenge. |
 | `/codespaces` | Redirect | Sends the old address to the real practice list at `/prove/code`. |
-| `/diagnostic` | Redirect | Redirects to `/prove`, where each skill has a real server-graded test. The old skip checks are deleted. |
 | Teacher, college and recruiter features, public profiles, resume, crest | Not built | |
 | Team and hub play mechanics, wave 2 card kinds | Not built | A hub is still a group chat with a progress board. |
 
@@ -647,7 +646,7 @@ Items 13 to 17, 19, 25 to 27, 30 and 31 were not re-checked on 2026-12-03.
 10. (Fixed) No screen claims XP it did not award: the exercise page is a practice space with no submit, the old practice quizzes are gone and a quest claim pays real XP.
 11. The leaderboard page is hardcoded and the opt-in switch has no visible effect.
 12. (Fixed) The debug "Test nav" bar on the onboarding screen is gone (no reference to it remains in `src`).
-13. (Fixed) Onboarding is enforced for the zones, settings, profile and diagnostic; the public cached skill and exercise pages are not behind the gate (item 46).
+13. (Fixed) Onboarding is enforced for the zones, settings and profile; the public cached skill and exercise pages are not behind the gate (item 46).
 14. The Google button always shows even when Google sign-in is not configured; the GitHub and "Forgot?" buttons do nothing.
 15. The landing navbar always shows "Log in / Sign up", even when signed in.
 16. `/intro` (the story) is not linked from anywhere.
@@ -693,7 +692,7 @@ Items 13 to 17, 19, 25 to 27, 30 and 31 were not re-checked on 2026-12-03.
 44. The coding section cannot be submitted while the runner is down.
     The learner keeps the typed code and the section stays open.
 45. The recommender's weights (interest 3, unlock value 1 capped at 6, claimed level 4, stretch 1.5) are first guesses, not tuned against real learners.
-46. The public cached skill and exercise pages (`/skills/*`) are not behind the onboarding gate; only the signed-in zones, settings, profile and diagnostic are.
+46. The public cached skill and exercise pages (`/skills/*`) are not behind the onboarding gate; only the signed-in zones, settings and profile are.
 47. A placed skill can be tested without its prerequisites.
     This is intended: the learner proved they know it.
 48. Interest matching uses a small hand-written map (`src/lib/recommend/interests.ts`), so a new domain needs a new row.
@@ -805,7 +804,6 @@ Lesson and course material links must be http or https.
 
 - Every learner reads "0 of 25 proven" until the assessment engine exists.
 - The exercise runner submits nowhere.
-- The diagnostic page redirects to prove.
 - Links between skills use the slug alone.
 - Un-ticking a lesson still counts as activity for the day streak.
 - Vercel deployments are failing because the build cannot reach the production database, so none of this is live.
@@ -840,7 +838,7 @@ Coding challenges name their skill.
 The prove zone lists one test per skill on the learner's tree, with filters for to do, in review and passed.
 `/prove/test/[skill]` runs the test section by section (`src/components/prove/`), and `/prove/test/[skill]/result` reopens the last result.
 The skill page has a "Take the test" button (`src/components/skill-detail/SkillTestCta.tsx`).
-`src/data/platform/prove.ts` and `src/data/skip-challenges.ts` are deleted, and `/diagnostic` redirects to `/prove`.
+`src/data/platform/prove.ts` and `src/data/skip-challenges.ts` are deleted, and so is the `/diagnostic` page.
 
 **Audit fixes.**
 A per-learner lock around XP writes; the onboarding bonus is paid once; un-ticking does not extend the streak; an empty course cannot be completed; the leaderboard filters before taking the top rows and skips suspended accounts; the last-admin guard runs under a lock; admin stats are grouped in SQL; the toaster is on `/skills/*`; the admin system-prompt field, `/api/dashboard` and `useDashboard` are deleted.
