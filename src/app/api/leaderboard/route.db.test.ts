@@ -175,6 +175,14 @@ describe('GET /api/leaderboard', () => {
       expect(body).toMatchObject({ college: college.name, verified: true });
     });
 
+    it('keeps a viewer whose membership is still pending on the unverified label board', async () => {
+      const college = await createCollege('pending.edu.in');
+      const me = await learner({ optIn: true, points: 1, college: 'Typed Label' });
+      await prisma.collegeMember.create({ data: { userId: me.id, collegeId: college.id } });
+      const body = await board(me, '?scope=college&metric=contribution&range=all');
+      expect(body).toMatchObject({ college: 'Typed Label', verified: false });
+    });
+
     it('gives a viewer with no college an empty college board', async () => {
       const me = await learner({ optIn: true, points: 1 });
       await learner({ optIn: true, points: 4 });
