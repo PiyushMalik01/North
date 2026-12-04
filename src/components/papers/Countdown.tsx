@@ -10,7 +10,7 @@ import { formatLeft, milestone, msLeft, type Clock } from '@/lib/papers/logic';
  * tab catches up and a wrong device clock changes nothing. Calls `onExpire` once when it reaches zero.
  */
 export function Countdown({ clock, onExpire }: { clock: Clock; onExpire: () => void }) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(() => performance.now());
   const fired = useRef(false);
   const expire = useRef(onExpire);
   useEffect(() => {
@@ -18,7 +18,7 @@ export function Countdown({ clock, onExpire }: { clock: Clock; onExpire: () => v
   });
 
   useEffect(() => {
-    const tick = () => setNow(Date.now());
+    const tick = () => setNow(performance.now());
     const t = setInterval(tick, 1000);
     document.addEventListener('visibilitychange', tick);
     return () => {

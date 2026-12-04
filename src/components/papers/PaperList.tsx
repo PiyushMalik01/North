@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/app/ui/EmptyState';
 import { Panel } from '@/components/app/ui/Panel';
 import { describe, useLoad } from '@/components/perch/api';
 import { ROUTES } from '@/constants';
+import { paperStatusLine } from '@/lib/papers/logic';
 import type { PaperRow, SubjectOption } from '@/lib/papers/client';
 import { BUTTON_PRIMARY, BUTTON_QUIET, LoadFailed, PlainText, Skeleton, sourceLabel } from './parts';
 
@@ -27,9 +28,7 @@ function PaperCard({ p }: { p: PaperRow }) {
           {`${p.minutes} minutes, ${p.questions} ${p.questions === 1 ? 'question' : 'questions'}, ${p.choiceMarks + p.writtenMarks} marks`}
         </PlainText>
         <p className="mt-1 text-[12.5px] text-[var(--ink-2)]">
-          {p.score !== null && p.maxScore !== null
-            ? `Best score on the choice questions: ${p.score} of ${p.maxScore}`
-            : 'Not attempted yet'}
+          {paperStatusLine(p)}
         </p>
       </div>
       <Link href={href} className={p.runningAttemptId ? BUTTON_PRIMARY : BUTTON_QUIET}>
@@ -42,7 +41,7 @@ function PaperCard({ p }: { p: PaperRow }) {
 
 function Papers({ tree }: { tree: string }) {
   const { data, error, loading, reload } = useLoad<{ papers: PaperRow[] }>(`/api/papers?tree=${encodeURIComponent(tree)}`);
-  if (error) return <LoadFailed message={describe(error, 'load the papers')} onRetry={reload} />;
+  if (error) return <LoadFailed message={describe(error, 'load the papers')} status={error.status} onRetry={reload} />;
   if (loading || !data) return <Skeleton />;
   if (data.papers.length === 0)
     return (
@@ -79,7 +78,7 @@ export default function PaperList() {
       />
       <ZoneTabs />
       {subjects.error ? (
-        <LoadFailed message={describe(subjects.error, 'load your subjects')} onRetry={subjects.reload} />
+        <LoadFailed message={describe(subjects.error, 'load your subjects')} status={subjects.error.status} onRetry={subjects.reload} />
       ) : subjects.loading ? (
         <Skeleton />
       ) : !tree ? (

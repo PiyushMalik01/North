@@ -7,7 +7,7 @@ export interface Clock {
   deadlineAt: string;
   /** The server's clock when it answered. */
   serverNow: string;
-  /** The device clock when the answer arrived. Only its change over time is used. */
+  /** `performance.now()` at the middle of the request. Only its change over time is used. */
   receivedAt: number;
 }
 
@@ -73,7 +73,22 @@ export function attemptStep(a: {
 }
 
 /** A marks box holds free text; turn it into a whole number from 0 up to the question's marks. */
-export function clampMark(raw: string, max: number): number {
+export function clampMark(raw: string, max: number): number | null {
+  if (raw.trim() === '') return null;
   const n = Math.trunc(Number(raw));
-  return Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : 0;
+  return Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : null;
+}
+
+/** The score line of a paper in the list. A choice score exists only when the paper has choice marks. */
+export function paperStatusLine(p: {
+  score: number | null;
+  maxScore: number | null;
+  choiceMarks: number;
+  runningAttemptId: string | null;
+}): string {
+  if (p.score !== null && p.maxScore !== null && p.maxScore > 0)
+    return `Best score on the choice questions: ${p.score} of ${p.maxScore}`;
+  if (p.runningAttemptId) return 'In progress';
+  if (p.choiceMarks === 0) return 'Written questions only: you mark your own answers';
+  return 'Not attempted yet';
 }

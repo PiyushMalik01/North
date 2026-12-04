@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { FileQuestion } from 'lucide-react';
 import { EmptyState } from '@/components/app/ui/EmptyState';
 import { cn } from '@/lib/utils';
+import { ROUTES } from '@/constants';
 import type { PaperRow } from '@/lib/papers/client';
 
 /** A practice paper is never presented as a real exam. */
@@ -34,14 +35,36 @@ export function Skeleton({ className }: { className?: string }) {
   );
 }
 
-export function LoadFailed({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function LoadFailed({
+  message,
+  status,
+  onRetry,
+}: {
+  message: string;
+  status?: number;
+  onRetry: () => void;
+}) {
   return (
     <EmptyState
       icon={FileQuestion}
       title="This did not load"
       body={message}
-      action={{ label: 'Try again', onClick: onRetry }}
+      action={status === 401 ? { label: 'Sign in', href: ROUTES.LOGIN } : { label: 'Try again', onClick: onRetry }}
     />
+  );
+}
+
+/** A message under a button. A 401 gets a sign-in link, since retrying cannot help. */
+export function Notice({ text, status, className }: { text: string; status?: number; className?: string }) {
+  return (
+    <p role="alert" className={cn('text-[13px] font-semibold text-[var(--ink)]', className)}>
+      {text}{' '}
+      {status === 401 && (
+        <Link href={ROUTES.LOGIN} className="font-bold underline underline-offset-2">
+          Sign in
+        </Link>
+      )}
+    </p>
   );
 }
 

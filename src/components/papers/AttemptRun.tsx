@@ -10,7 +10,7 @@ import type { Attempt } from '@/lib/papers/client';
 import type { usePaperAttempt } from '@/lib/papers/usePaperAttempt';
 import { Countdown } from './Countdown';
 import { QuestionField } from './QuestionField';
-import { BUTTON_PRIMARY, BUTTON_QUIET, BackLink, sourceLabel } from './parts';
+import { BUTTON_PRIMARY, BUTTON_QUIET, BackLink, Notice, sourceLabel } from './parts';
 
 type Run = ReturnType<typeof usePaperAttempt>;
 
@@ -66,14 +66,10 @@ export function AttemptRun({ run, attempt, clock }: { run: Run; attempt: Attempt
               </div>
             </div>
           )}
-          {run.notice && (
-            <p role="alert" className="text-[13px] font-semibold text-[var(--ink)]">
-              {run.notice}
-            </p>
-          )}
+          {run.notice && <Notice text={run.notice.text} status={run.notice.status} />}
         </Panel>
       </div>
-      <h1 className="text-[22px] font-extrabold text-[var(--ink)]">{attempt.paper.title}</h1>
+      <h1 className="break-words text-[22px] font-extrabold text-[var(--ink)]">{attempt.paper.title}</h1>
       <p className="mb-4 mt-1 text-[13px] text-[var(--ink-2)]">{sourceLabel(attempt.paper)}</p>
       <nav aria-label="Question index" className="mb-4 flex flex-wrap gap-2">
         {qs.map((q, i) => (
@@ -93,6 +89,7 @@ export function AttemptRun({ run, attempt, clock }: { run: Run; attempt: Attempt
           </button>
         ))}
       </nav>
+      <fieldset disabled={run.submitting} className="min-w-0 border-0 p-0">
       <ol className="flex flex-col gap-3.5">
         {qs.map((q, i) => (
           <QuestionField
@@ -105,6 +102,7 @@ export function AttemptRun({ run, attempt, clock }: { run: Run; attempt: Attempt
           />
         ))}
       </ol>
+      </fieldset>
     </Page>
   );
 }

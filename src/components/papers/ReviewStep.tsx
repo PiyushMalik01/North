@@ -19,12 +19,18 @@ export function ReviewStep({ attempt: a, onMark }: { attempt: Attempt; onMark: (
   return (
     <Page>
       <BackLink href={ROUTES.CHART_PYQS}>Back to past papers</BackLink>
-      <h1 className="text-[22px] font-extrabold text-[var(--ink)]">{a.paper.title}</h1>
+      <h1 className="break-words text-[22px] font-extrabold text-[var(--ink)]">{a.paper.title}</h1>
       <p className="mt-1 text-[13px] text-[var(--ink-2)]">{sourceLabel(a.paper)}</p>
       <Panel className="my-4" radius={18}>
         {a.timedOut && <p className="mb-2 text-[13px] font-bold text-[var(--ink)]">Time ran out, so your saved answers were handed in for you.</p>}
-        <p className="text-[26px] font-extrabold text-[var(--ink)]">{`${a.score ?? 0} of ${a.maxScore ?? 0}`}</p>
-        <p className="text-[13px] text-[var(--ink-2)]">on the multiple choice questions</p>
+        {(a.maxScore ?? 0) > 0 ? (
+          <>
+            <p className="text-[26px] font-extrabold text-[var(--ink)]">{`${a.score ?? 0} of ${a.maxScore}`}</p>
+            <p className="text-[13px] text-[var(--ink-2)]">on the multiple choice questions</p>
+          </>
+        ) : (
+          <p className="text-[13.5px] font-bold text-[var(--ink)]">This paper has only written questions, so there is no automatic score.</p>
+        )}
         {written.length > 0 && (
           <p className="mt-2 text-[13.5px] text-[var(--ink)]">
             {marked ? `Written answers, marked by you: ${writtenGot} of ${writtenMax}` : `Written answers: not marked yet (${writtenMax} marks)`}

@@ -6,6 +6,7 @@ import {
   formatLeft,
   milestone,
   msLeft,
+  paperStatusLine,
   unansweredCount,
 } from './logic';
 
@@ -20,6 +21,9 @@ describe('msLeft', () => {
   it('uses the server gap, not the device date', () => {
     expect(msLeft(c, 1000)).toBe(600_000);
     expect(msLeft(c, 61_000)).toBe(540_000);
+  });
+  it('is zero when the server is already past the deadline', () => {
+    expect(msLeft({ ...c, serverNow: '2026-01-01T10:20:00Z' }, 2000)).toBe(0);
   });
   it('never goes below zero or up when the device clock steps back', () => {
     expect(msLeft(c, 5_000_000)).toBe(0);
@@ -59,13 +63,31 @@ describe('attemptStep', () => {
     expect(attemptStep({ status: 'GRADED', paper, selfMarks: { b: 2 } })).toBe('review');
     expect(attemptStep({ status: 'GRADED', paper: { questions: [qs[0]] } })).toBe('review');
   });
+  it('treats empty marks as unmarked, a zero mark as marked, and a timed-out attempt like a handed-in one', () => {
+    expect(attemptStep({ status: 'GRADED', paper, selfMarks: {} })).toBe('mark');
+    expect(attemptStep({ status: 'GRADED', paper, selfMarks: { b: 0 } })).toBe('review');
+    expect(attemptStep({ status: 'GRADED', paper, selfMarks: null, ...{ timedOut: true } })).toBe('mark');
+  });
 });
 
 describe('clampMark', () => {
   it('bounds and cleans', () => {
     expect(clampMark('7', 5)).toBe(5);
     expect(clampMark('-2', 5)).toBe(0);
-    expect(clampMark('', 5)).toBe(0);
+    expect(clampMark('', 5)).toBeNull();
+    expect(clampMark('abc', 5)).toBeNull();
+    expect(clampMark('0', 5)).toBe(0);
+    expect(clampMark('3', 0)).toBe(0);
     expect(clampMark('2.9', 5)).toBe(2);
+  });
+});
+
+describe('paperStatusLine', () => {
+  const base = { score: null, maxScore: null, choiceMarks: 4, runningAttemptId: null };
+  it('says what is true', () => {
+    expect(paperStatusLine({ ...base, score: 3, maxScore: 4 })).toContain('3 of 4');
+    expect(paperStatusLine({ ...base, runningAttemptId: 'x' })).toBe('In progress');
+    expect(paperStatusLine({ ...base, choiceMarks: 0, score: 0, maxScore: 0 })).toContain('Written questions only');
+    expect(paperStatusLine(base)).toBe('Not attempted yet');
   });
 });

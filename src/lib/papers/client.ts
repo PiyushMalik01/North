@@ -120,3 +120,6 @@ export const retryable = (e: unknown) => {
   const s = statusOf(e);
   return s === 0 || s === 429 || s >= 500;
 };
+
+/** The failure as text plus its status, so a screen can offer "Sign in" on a 401. */
+export const errorOf = (e: unknown, what: string) => ({ text: paperError(e, what), status: statusOf(e) });

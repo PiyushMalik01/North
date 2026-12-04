@@ -9,8 +9,8 @@ import { ZoneTabs } from '@/components/app/ZoneSubnav';
 import { Chip } from '@/components/app/ui/Chip';
 import { PerchError, describe, perchRequest, useLoad } from '@/components/perch/api';
 import { ROUTES } from '@/constants';
-import { paperError, startAttempt, type PaperMeta } from '@/lib/papers/client';
-import { BUTTON_PRIMARY, BUTTON_QUIET, BackLink, LoadFailed, Skeleton, sourceLabel } from './parts';
+import { errorOf, startAttempt, type PaperMeta } from '@/lib/papers/client';
+import { BUTTON_PRIMARY, BUTTON_QUIET, BackLink, LoadFailed, Notice, Skeleton, sourceLabel } from './parts';
 import { QuestionList } from './QuestionList';
 
 export default function PaperScreen({ slug }: { slug: string }) {
@@ -18,10 +18,10 @@ export default function PaperScreen({ slug }: { slug: string }) {
   const url = `/api/papers/${encodeURIComponent(slug)}`;
   const paper = useLoad<{ paper: PaperMeta }>(url);
   const [starting, setStarting] = useState(false);
-  const [startError, setStartError] = useState<string | null>(null);
+  const [startError, setStartError] = useState<{ text: string; status: number } | null>(null);
   const [keys, setKeys] = useState<PaperMeta | null>(null);
   const [keysBusy, setKeysBusy] = useState(false);
-  const [keysNote, setKeysNote] = useState<{ text: string; blocked: boolean } | null>(null);
+  const [keysNote, setKeysNote] = useState<{ text: string; status: number; blocked: boolean } | null>(null);
   const startLock = useRef(false);
   const keysLock = useRef(false);
 
@@ -37,7 +37,7 @@ export default function PaperScreen({ slug }: { slug: string }) {
     } catch (e) {
       startLock.current = false;
       setStarting(false);
-      setStartError(paperError(e, 'start the attempt'));
+      setStartError(errorOf(e, 'start the attempt'));
     }
   }
 
@@ -51,9 +51,9 @@ export default function PaperScreen({ slug }: { slug: string }) {
     } catch (e) {
       const blocked = e instanceof PerchError && e.status === 409;
       setKeysNote({
-        text: blocked
-          ? 'Solutions open after the running attempt is handed in.'
-          : paperError(e, 'load the solutions'),
+        ...(blocked
+          ? { text: 'Solutions open after the running attempt is handed in.', status: 409 }
+          : errorOf(e, 'load the solutions')),
         blocked,
       });
     } finally {
@@ -65,7 +65,7 @@ export default function PaperScreen({ slug }: { slug: string }) {
   if (paper.error)
     return (
       <Page>
-        <LoadFailed message={describe(paper.error, 'load this paper')} onRetry={paper.reload} />
+        <LoadFailed message={describe(paper.error, 'load this paper')} status={paper.error.status} onRetry={paper.reload} />
         <BackLink href={ROUTES.CHART_PYQS}>Back to past papers</BackLink>
       </Page>
     );
@@ -75,7 +75,7 @@ export default function PaperScreen({ slug }: { slug: string }) {
   return (
     <Page>
       <div className="print:hidden">
-        <PageHeader zone="chart" title={p.title} lead={`${sourceLabel(p)}. ${p.minutes} minutes, ${p.questions.length} questions.`} />
+        <PageHeader zone="chart" title={<span className="break-words">{p.title}</span>} lead={`${sourceLabel(p)}. ${p.minutes} minutes, ${p.questions.length} questions.`} />
         <ZoneTabs />
         <BackLink href={ROUTES.CHART_PYQS}>Back to past papers</BackLink>
         <div className="mb-5 mt-2 flex flex-wrap gap-2">
@@ -97,22 +97,22 @@ export default function PaperScreen({ slug }: { slug: string }) {
           )}
         </div>
         <div role="status" aria-live="polite">
-          {startError && <p className="mb-3 text-[13px] font-semibold text-[var(--ink)]">{startError}</p>}
+          {startError && <Notice text={startError.text} status={startError.status} className="mb-3" />}
           {keysNote && (
-            <p className="mb-3 text-[13px] font-semibold text-[var(--ink)]">
-              {keysNote.text}{' '}
+            <div className="mb-3">
+              <Notice text={keysNote.text} status={keysNote.status} className="inline" />{' '}
               {keysNote.blocked && (
                 <button type="button" onClick={() => void start()} className="font-bold underline underline-offset-2">
                   Resume the attempt
                 </button>
               )}
-            </p>
+            </div>
           )}
         </div>
       </div>
       <article className="rounded-[24px] border border-[var(--line)] bg-[var(--panel)] p-[18px] sm:p-7 print:rounded-none print:border-0 print:bg-white print:p-0 print:text-black">
         <header className="mb-5 hidden border-b border-neutral-400 pb-3 print:block">
-          <h1 className="text-[20px] font-extrabold">{p.title}</h1>
+          <h1 className="break-words text-[20px] font-extrabold">{p.title}</h1>
           <p className="text-[12px]">{`${sourceLabel(p)}. Time allowed: ${p.minutes} minutes. Total marks: ${p.questions.reduce((n, q) => n + q.marks, 0)}.`}</p>
         </header>
         <div className="mb-4 flex flex-wrap gap-2 print:hidden">

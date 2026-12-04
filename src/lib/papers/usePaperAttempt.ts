@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   getAttempt,
-  paperError,
+  errorOf,
   retryable,
   saveAnswers,
   saveOnExit,
@@ -29,8 +29,9 @@ export function usePaperAttempt(id: string) {
   const [answers, setAnswers] = useState<Answers>({});
   const [clock, setClock] = useState<Clock | null>(null);
   const [saveState, setSaveState] = useState<SaveState>('saved');
-  const [notice, setNotice] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; status: number } | null>(null);
+  const [closedNote, setClosedNote] = useState(false);
+  const [loadError, setLoadError] = useState<{ text: string; status: number } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const alive = useRef(true);
@@ -43,10 +44,11 @@ export function usePaperAttempt(id: string) {
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const retryTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const adopt = useCallback((a: Attempt) => {
+  /** The server's `now` applies at the middle of the request, so the clock is stamped there. */
+  const adopt = useCallback((a: Attempt, t0 = performance.now()) => {
     attemptRef.current = a;
     setAttempt(a);
-    setClock({ deadlineAt: a.deadlineAt, serverNow: a.now, receivedAt: Date.now() });
+    setClock({ deadlineAt: a.deadlineAt, serverNow: a.now, receivedAt: (t0 + performance.now()) / 2 });
     answersRef.current = a.answers ?? {};
     setAnswers(answersRef.current);
     savedSeq.current = editSeq.current;
@@ -55,13 +57,20 @@ export function usePaperAttempt(id: string) {
 
   const load = useCallback(async () => {
     setLoadError(null);
+    const t0 = performance.now();
     try {
       const a = await getAttempt(id);
-      if (alive.current) adopt(a);
+      if (alive.current) adopt(a, t0);
     } catch (e) {
-      if (alive.current) setLoadError(paperError(e, 'open this attempt'));
+      if (alive.current) setLoadError(errorOf(e, 'open this attempt'));
     }
   }, [id, adopt]);
+
+  /** The server closed the attempt: say so if typing is about to be replaced by its copy, then re-read. */
+  const closedOnServer = useCallback(async () => {
+    if (savedSeq.current !== editSeq.current) setClosedNote(true);
+    await load();
+  }, [load]);
 
   const flush = useCallback(async () => {
     clearTimeout(timer.current);
@@ -69,23 +78,24 @@ export function usePaperAttempt(id: string) {
     const seq = editSeq.current;
     inflight.current = true;
     setSaveState('saving');
+    const t0 = performance.now();
     try {
       const s = await saveAnswers(id, answersRef.current);
       if (!alive.current) return;
       savedSeq.current = Math.max(savedSeq.current, seq);
-      setClock({ deadlineAt: s.deadlineAt, serverNow: s.now, receivedAt: Date.now() });
+      setClock({ deadlineAt: s.deadlineAt, serverNow: s.now, receivedAt: (t0 + performance.now()) / 2 });
       setNotice(null);
     } catch (e) {
       if (!alive.current) return;
       if (statusOf(e) === 409) {
         // The server closed the attempt: show what it graded.
-        if (!submitLock.current) void load();
+        if (!submitLock.current) void closedOnServer();
       } else if (retryable(e)) {
         setSaveState('retrying');
         timer.current = setTimeout(() => void flush(), RETRY_MS);
       } else {
         setSaveState('failed');
-        setNotice(paperError(e, 'save your answers'));
+        setNotice(errorOf(e, 'save your answers'));
       }
       return;
     } finally {
@@ -93,10 +103,11 @@ export function usePaperAttempt(id: string) {
     }
     if (savedSeq.current !== editSeq.current) void flush();
     else setSaveState('saved');
-  }, [id, load]);
+  }, [id, closedOnServer]);
 
   const edit = useCallback(
     (qid: string, value: AnswerValue, immediate = false) => {
+      if (submitLock.current) return;
       answersRef.current = { ...answersRef.current, [qid]: value };
       setAnswers(answersRef.current);
       editSeq.current += 1;
@@ -116,24 +127,25 @@ export function usePaperAttempt(id: string) {
       clearTimeout(retryTimer.current);
       setSubmitting(true);
       setNotice(null);
+      const t0 = performance.now();
       try {
         const body = answersPayload(current.paper.questions, answersRef.current);
         const a = await submitAttempt(id, body);
-        if (alive.current) adopt(a);
+        if (alive.current) adopt(a, t0);
       } catch (e) {
         if (!alive.current) return;
         if (statusOf(e) === 409) {
-          await load();
+          await closedOnServer();
           return;
         }
         submitLock.current = false;
-        setNotice(paperError(e, 'hand in'));
+        setNotice(errorOf(e, 'hand in'));
         if (auto && retryable(e)) retryTimer.current = setTimeout(() => void submit(true), RETRY_MS);
       } finally {
         if (alive.current) setSubmitting(false);
       }
     },
-    [id, adopt, load]
+    [id, adopt, closedOnServer]
   );
 
   useEffect(() => {
@@ -149,6 +161,8 @@ export function usePaperAttempt(id: string) {
     window.addEventListener('pagehide', leave);
     window.addEventListener('online', onOnline);
     return () => {
+      // Leaving inside the app: send what was typed since the last save.
+      leave();
       alive.current = false;
       clearTimeout(timer.current);
       clearTimeout(retryTimer.current);
@@ -158,5 +172,5 @@ export function usePaperAttempt(id: string) {
     };
   }, [id, load, flush]);
 
-  return { attempt, answers, clock, saveState, notice, loadError, submitting, edit, flush, submit, reload: load, adopt };
+  return { attempt, answers, clock, saveState, notice, loadError, submitting, closedNote, dismissClosedNote: () => setClosedNote(false), edit, flush, submit, reload: load, adopt };
 }

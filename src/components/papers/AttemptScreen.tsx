@@ -19,24 +19,41 @@ export default function AttemptScreen({ id }: { id: string }) {
   if (run.loadError)
     return (
       <Page>
-        <LoadFailed message={run.loadError} onRetry={() => void run.reload()} />
+        <LoadFailed message={run.loadError.text} status={run.loadError.status} onRetry={() => void run.reload()} />
         <BackLink href={ROUTES.CHART_PYQS}>Back to past papers</BackLink>
       </Page>
     );
   if (!attempt || !clock) return <Page><Skeleton /></Page>;
 
+  const note = run.closedNote && (
+    <p role="status" className="mb-3 text-[13px] font-bold text-[var(--ink)]">
+      This attempt was already handed in. Text typed after the last save was not kept.
+    </p>
+  );
   const step = view === 'auto' ? attemptStep(attempt) : attempt.status === 'IN_PROGRESS' ? 'run' : view;
   if (step === 'run') return <AttemptRun run={run} attempt={attempt} clock={clock} />;
   if (step === 'mark')
     return (
+      <>
+      {note}
       <MarkStep
         attempt={attempt}
         onDone={(a) => {
           run.adopt(a);
+          run.dismissClosedNote();
           setView('review');
         }}
-        onSkip={() => setView('review')}
+        onSkip={() => {
+          run.dismissClosedNote();
+          setView('review');
+        }}
       />
+      </>
     );
-  return <ReviewStep attempt={attempt} onMark={() => setView('mark')} />;
+  return (
+    <>
+      {note}
+      <ReviewStep attempt={attempt} onMark={() => { run.dismissClosedNote(); setView('mark'); }} />
+    </>
+  );
 }
