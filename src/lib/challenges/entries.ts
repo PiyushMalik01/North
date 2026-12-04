@@ -9,6 +9,7 @@ export async function submit(userId: string, slug: string, input: SubmissionInpu
   return prisma.$transaction(async (tx) => {
     const viewer = await loadViewer(userId, tx);
     const c = await lockedVisible(tx, viewer, slug);
+    if (c.postedById === userId) throw forbidden('You posted this challenge'); // the poster judges
     if (!canEnter(viewer, c)) throw forbidden('Only verified members of this college can enter');
     const now = new Date();
     if (c.judgedAt || now < c.opensAt || now >= c.closesAt) throw conflict('This challenge is not open');
@@ -41,6 +42,7 @@ async function ballot(userId: string, submissionId: string, cast: boolean) {
     const c = await lockedVisible(tx, viewer, slug);
     const s = await tx.challengeSubmission.findUnique({ where: { id: submissionId }, select: { userId: true } });
     if (!s || !canSee(viewer, c)) throw notFound('Submission not found');
+    if (c.postedById === userId) throw forbidden('You posted this challenge');
     if (!canVote(viewer, c)) throw forbidden('Only verified members can vote');
     if (s.userId === userId) throw forbidden('You cannot vote on your own submission');
     if (c.judgedAt || new Date() < c.closesAt) throw conflict('Voting is open only during judging');

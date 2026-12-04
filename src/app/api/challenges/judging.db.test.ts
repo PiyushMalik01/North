@@ -40,9 +40,16 @@ describe('review', () => {
     expect((await mark(s.sb.id, { status: 'ACCEPTED' })).status).toBe(403);
     const other = await createCollege('k.edu.in');
     signInAs(await addMember(other.id, 'COLLEGE_ADMIN'));
-    expect((await mark(s.sb.id, { status: 'ACCEPTED' })).status).toBe(403);
+    expect((await mark(s.sb.id, { status: 'ACCEPTED' })).status).toBe(404);
     signInAs(await createUser('ADMIN'));
     expect((await mark(s.sb.id, { status: 'ACCEPTED' })).status).toBe(200);
+  });
+
+  it('refuses a poster-admin judging their own entry', async () => {
+    const s = await setup();
+    signInAs(s.admin);
+    const own = await createSubmission(s.c.id, s.admin.id);
+    expect((await mark(own.id, { status: 'ACCEPTED' })).status).toBe(403);
   });
 
   it('clears the winner flag on reject and never keeps winner without ACCEPTED', async () => {

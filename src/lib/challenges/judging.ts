@@ -1,4 +1,4 @@
-import { conflict, notFound } from '@/lib/api/errors';
+import { conflict, forbidden, notFound } from '@/lib/api/errors';
 import { prisma } from '@/lib/prisma';
 import { slugOfSubmission } from './entries';
 import { posterTarget } from './manage';
@@ -8,10 +8,11 @@ import type { ReviewInput } from './schemas';
 export async function review(userId: string, submissionId: string, input: ReviewInput) {
   const slug = await slugOfSubmission(submissionId);
   return prisma.$transaction(async (tx) => {
-    const c = await posterTarget(tx, userId, slug, false);
+    const c = await posterTarget(tx, userId, slug);
     if (new Date() < c.closesAt || c.judgedAt) throw conflict('Submissions can be judged only after the deadline, until judging closes');
-    const s = await tx.challengeSubmission.findUnique({ where: { id: submissionId }, select: { id: true } });
+    const s = await tx.challengeSubmission.findUnique({ where: { id: submissionId }, select: { userId: true } });
     if (!s) throw notFound('Submission not found');
+    if (s.userId === userId) throw forbidden('You cannot judge your own submission');
     return tx.challengeSubmission.update({
       where: { id: submissionId },
       data: {

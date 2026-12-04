@@ -30,18 +30,18 @@ describe('visibility and entry', () => {
     expect((await see(c.slug)).status).toBe(200);
     expect((await enter(c.slug)).status).toBe(200);
     const body = await (await list(getRequest('/api/challenges'), NO_PARAMS)).json();
-    expect(body.items[0]).toMatchObject({ slug: c.slug, state: 'open', submissionCount: 1, mySubmission: 'SUBMITTED', college: null });
+    expect(body.items[0]).toMatchObject({ slug: c.slug, state: 'open', submissionCount: null, mySubmission: 'SUBMITTED', college: null });
   });
 
-  it('hides a college challenge from outsiders, lets pending members look but not enter', async () => {
+  it('hides a college challenge from outsiders and pending members', async () => {
     const college = await createCollege('a.edu.in');
     const c = await createChallenge(college.id);
     signInAs(await createUser());
     expect((await see(c.slug)).status).toBe(404);
     expect((await (await list(getRequest('/api/challenges'), NO_PARAMS)).json()).items).toHaveLength(0);
     signInAs(await addPending(college.id));
-    expect((await see(c.slug)).status).toBe(200);
-    expect((await enter(c.slug)).status).toBe(403);
+    expect((await see(c.slug)).status).toBe(404);
+    expect((await enter(c.slug)).status).toBe(404);
     signInAs(await addMember(college.id));
     expect((await enter(c.slug)).status).toBe(200);
     signInAs(await createUser('ADMIN'));
@@ -157,10 +157,66 @@ describe('voting phases', () => {
     expect(body.submissions).toHaveLength(1);
     expect(body.submissions[0]).toMatchObject({ votes: null, iVoted: true, repoUrl: 'https://github.com/a/b' });
     signInAs(await addPending(college.id));
-    expect((await (await see(c.slug)).json()).submissions).toHaveLength(0);
+    expect((await see(c.slug)).status).toBe(404);
     signInAs(await createUser('ADMIN'));
     body = await (await see(c.slug)).json();
     expect(body.submissions[0].votes).toBe(1);
+  });
+});
+
+describe('poster rules and counts', () => {
+  it('keeps the poster out of their own challenge', async () => {
+    const poster = await createUser('ADMIN');
+    const c = await createChallenge(null, 'judging');
+    await prisma.challenge.update({ where: { id: c.id }, data: { postedById: poster.id } });
+    const sub = await createSubmission(c.id, (await createUser()).id);
+    const college = await createCollege('r.edu.in');
+    await addMember(college.id, 'STUDENT', poster.id);
+    signInAs(poster);
+    expect((await ballot(sub.id)).status).toBe(403);
+    const open = await createChallenge(null, 'open');
+    await prisma.challenge.update({ where: { id: open.id }, data: { postedById: poster.id } });
+    expect((await enter(open.slug)).status).toBe(403);
+  });
+
+  it('hides the entry count while open, except from the poster and admins', async () => {
+    const c = await createChallenge(null, 'open');
+    const j = await createChallenge(null, 'judging');
+    await createSubmission(c.id, (await createUser()).id);
+    await createSubmission(j.id, (await createUser()).id);
+    const counts = async () =>
+      Object.fromEntries((await (await list(getRequest('/api/challenges'), NO_PARAMS)).json()).items.map((i: { slug: string; submissionCount: number | null }) => [i.slug, i.submissionCount]));
+    signInAs(await createUser());
+    expect(await counts()).toMatchObject({ [c.slug]: null, [j.slug]: 1 });
+    signInAs(await createUser('ADMIN'));
+    expect(await counts()).toMatchObject({ [c.slug]: 1, [j.slug]: 1 });
+  });
+
+  it('limits proofs to what the asker can see, except for the owner', async () => {
+    const college = await createCollege('s.edu.in');
+    const owner = await addMember(college.id);
+    const plat = await createChallenge(null, 'closed');
+    const priv = await createChallenge(college.id, 'closed');
+    for (const ch of [plat, priv]) {
+      const s = await createSubmission(ch.id, owner.id, 'ACCEPTED');
+      await prisma.challengeSubmission.update({ where: { id: s.id }, data: { reviewedAt: new Date() } });
+    }
+    const ask = async () => (await (await proofs(getRequest(`/api/challenges/proofs?userId=${owner.id}`), NO_PARAMS)).json()).proofs;
+    signInAs(await createUser());
+    expect(await ask()).toHaveLength(1);
+    signInAs(await addMember(college.id));
+    expect(await ask()).toHaveLength(2);
+    signInAs(owner);
+    expect(await ask()).toHaveLength(2);
+  });
+
+  it('gives a non-poster the same 403 whether the college slug exists or not', async () => {
+    const college = await createCollege('t.edu.in');
+    signInAs(await createUser());
+    const body = (collegeSlug: string) => ({ title: 'T T', brief: 'b', collegeSlug, closesAt: new Date(Date.now() + HOUR).toISOString() });
+    const r = (b: unknown) => postChallenge(jsonRequest('/api/challenges', b), NO_PARAMS);
+    expect((await r(body(college.slug))).status).toBe(403);
+    expect((await r(body('nope'))).status).toBe(403);
   });
 });
 

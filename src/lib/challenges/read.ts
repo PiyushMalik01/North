@@ -22,17 +22,18 @@ export async function listChallenges(viewerId: string, q: { state?: 'open' | 'ju
     take: PAGE + 1,
     ...(q.cursor ? { cursor: { id: q.cursor }, skip: 1 } : {}),
     select: {
-      slug: true, id: true, title: true, brief: true, sponsor: true, prize: true, college: collegeSelect,
+      slug: true, id: true, collegeId: true, title: true, brief: true, sponsor: true, prize: true, college: collegeSelect,
       opensAt: true, closesAt: true, judgedAt: true, _count: { select: { submissions: true } },
       submissions: { where: { userId: viewerId }, select: { status: true } },
     },
   });
   const page = rows.slice(0, PAGE);
   return {
-    items: page.map(({ _count, submissions, ...c }) => ({
+    items: page.map(({ _count, submissions, collegeId, ...c }) => ({
       ...c,
       state: deriveState(c, now),
-      submissionCount: _count.submissions,
+      // Entry counts would show the field before judging: hidden from entrants while it is open.
+      submissionCount: ['upcoming', 'open'].includes(deriveState(c, now)) && !isPoster(viewer, { collegeId }) ? null : _count.submissions,
       mySubmission: submissions[0]?.status ?? null,
     })),
     nextCursor: rows.length > PAGE ? page[page.length - 1].id : null,
@@ -73,9 +74,11 @@ export async function getChallenge(viewerId: string, slug: string) {
 }
 
 /** Accepted work with the date it was accepted. Public by design: no links, no notes. */
-export async function proofOfWork(userId: string) {
+export async function proofOfWork(userId: string, viewerId: string) {
+  // The owner sees all; others see platform challenges and the college challenges they can see.
+  const visible = userId === viewerId ? {} : visibleWhere(await loadViewer(viewerId));
   const rows = await prisma.challengeSubmission.findMany({
-    where: { userId, status: 'ACCEPTED', reviewedAt: { not: null }, challenge: { judgedAt: { not: null } } },
+    where: { userId, status: 'ACCEPTED', reviewedAt: { not: null }, challenge: { judgedAt: { not: null }, ...visible } },
     orderBy: { reviewedAt: 'desc' },
     select: { winner: true, reviewedAt: true, challenge: { select: { title: true, slug: true, college: collegeSelect } } },
   });

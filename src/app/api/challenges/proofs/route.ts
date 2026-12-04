@@ -10,5 +10,5 @@ export const dynamic = 'force-dynamic';
 export const GET = route(async (req: Request) => {
   const user = await requireUser();
   const q = proofsQuerySchema.parse(Object.fromEntries(new URL(req.url).searchParams));
-  return NextResponse.json({ proofs: await proofOfWork(q.userId ?? user.id) });
+  return NextResponse.json({ proofs: await proofOfWork(q.userId ?? user.id, user.id) });
 });

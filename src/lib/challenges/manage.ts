@@ -1,6 +1,6 @@
 import { badRequest, conflict, forbidden } from '@/lib/api/errors';
 import { prisma } from '@/lib/prisma';
-import { isPoster, loadViewer, lockedAny, lockedVisible, type Db } from './access';
+import { isPoster, loadViewer, lockedVisible, type Db } from './access';
 import type { ChallengeInput, ChallengePatch } from './schemas';
 
 function slugify(title: string): string {
@@ -17,6 +17,9 @@ export async function postChallenge(userId: string, input: ChallengeInput) {
   return prisma.$transaction(async (tx) => {
     const viewer = await loadViewer(userId, tx);
     let collegeId: string | null = null;
+    // Before any lookup, so a non-poster gets the same 403 whether the slug exists or not.
+    const mayPostForACollege = viewer.member?.status === 'ACTIVE' && viewer.member.role === 'COLLEGE_ADMIN';
+    if (!viewer.isAdmin && !(input.collegeSlug && mayPostForACollege)) throw forbidden('Only admins can post a challenge');
     if (input.collegeSlug) {
       const college = await tx.college.findUnique({ where: { slug: input.collegeSlug } });
       if (!college || college.status !== 'APPROVED') throw badRequest('Unknown college');
@@ -27,7 +30,7 @@ export async function postChallenge(userId: string, input: ChallengeInput) {
     const opensAt = input.opensAt ?? now;
     checkDates(opensAt, input.closesAt, now);
 
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('challenge:create'))`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('challenges:create'))`;
     const base = slugify(input.title);
     let slug = base;
     for (let n = 2; await tx.challenge.findUnique({ where: { slug }, select: { id: true } }); n++) slug = `${base}-${n}`;
@@ -42,10 +45,9 @@ export async function postChallenge(userId: string, input: ChallengeInput) {
 }
 
 /** A visible challenge the viewer may change (404 if invisible, 403 if not the poster), locked. */
-export async function posterTarget(tx: Db, userId: string, slug: string, hideInvisible = true) {
+export async function posterTarget(tx: Db, userId: string, slug: string) {
   const viewer = await loadViewer(userId, tx);
-  // Reached by an unguessable submission id: a stranger gets 403 rather than a 404.
-  const c = hideInvisible ? await lockedVisible(tx, viewer, slug) : await lockedAny(tx, slug);
+  const c = await lockedVisible(tx, viewer, slug);
   if (!isPoster(viewer, c)) throw forbidden('Only the poster can do that');
   return c;
 }

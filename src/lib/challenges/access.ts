@@ -28,9 +28,9 @@ export async function loadViewer(userId: string, db: Db | typeof prisma = prisma
   return { id: userId, isAdmin: user.role === 'ADMIN', member: user.collegeMembership };
 }
 
-/** Platform challenges are public; a college challenge is for that college's members and platform admins. */
+/** Platform challenges are public; a college challenge is for that college's ACTIVE members and platform admins. */
 export const canSee = (v: Viewer, c: Pick<Scoped, 'collegeId'>) =>
-  c.collegeId === null || v.isAdmin || v.member?.collegeId === c.collegeId;
+  c.collegeId === null || v.isAdmin || (v.member?.status === 'ACTIVE' && v.member.collegeId === c.collegeId);
 
 export const canEnter = (v: Viewer, c: Pick<Scoped, 'collegeId'>) =>
   c.collegeId === null || (v.member?.collegeId === c.collegeId && v.member.status === 'ACTIVE');
@@ -45,7 +45,7 @@ export const isPoster = (v: Viewer, c: Pick<Scoped, 'collegeId'>) =>
 
 /** The SQL filter for what a viewer may see in a list. */
 export const visibleWhere = (v: Viewer): Prisma.ChallengeWhereInput =>
-  v.isAdmin ? {} : { OR: [{ collegeId: null }, ...(v.member ? [{ collegeId: v.member.collegeId }] : [])] };
+  v.isAdmin ? {} : { OR: [{ collegeId: null }, ...(v.member?.status === 'ACTIVE' ? [{ collegeId: v.member.collegeId }] : [])] };
 
 /** Serialize every write on one challenge (submit, vote, review, close, edit) so the clock checks cannot race. */
 export async function lockChallenge(tx: Db, slug: string) {
@@ -58,11 +58,6 @@ export async function lockedVisible(tx: Db, viewer: Viewer, slug: string) {
   const c = await tx.challenge.findUnique({ where: { slug } });
   if (!c || !canSee(viewer, c)) throw notFound('Challenge not found');
   return c;
-}
-
-export async function lockedAny(tx: Db, slug: string) {
-  await lockChallenge(tx, slug);
-  return tx.challenge.findUniqueOrThrow({ where: { slug } });
 }
 
 /** A verified (ACTIVE) member; for a college challenge, of that college. */
