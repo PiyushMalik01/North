@@ -48,7 +48,8 @@ export function Pills({
 }: PillsProps) {
   const pad = size === 'md' ? 'px-4 py-2 text-[13px]' : 'px-3 py-1.5 text-[12px]';
   // Hit area grows to 44px with an overlay, so the visual size and layout stay as they were.
-  const reach = size === 'md' ? 'after:-inset-y-1' : 'after:-inset-y-[7px]';
+  // The tab's negative margin cancels the list's padding, so the overlay fits inside the scroller.
+  const reach = size === 'md' ? '-my-1 after:-inset-y-1' : '-my-[7px] after:-inset-y-[7px]';
   const ref = useRef<HTMLDivElement>(null);
   // The selected tab is the only tab stop; with no match the first one stays reachable.
   const stop = Math.max(0, options.findIndex((o) => o.value === value));
@@ -59,6 +60,12 @@ export function Pills({
     const tabs = Array.from(ref.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []);
     const at = tabs.indexOf(document.activeElement as HTMLElement);
     if (at < 0) return;
+    // A link does not answer Space on its own; a tab must.
+    if (e.key === ' ' && tabs[at] instanceof HTMLAnchorElement) {
+      e.preventDefault();
+      tabs[at].click();
+      return;
+    }
     const to =
       e.key === 'ArrowRight' ? (at + 1) % tabs.length
       : e.key === 'ArrowLeft' ? (at - 1 + tabs.length) % tabs.length
@@ -78,8 +85,8 @@ export function Pills({
       onKeyDown={onKeyDown}
       className={cn(
         'no-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1',
-        // Room for the enlarged hit area inside the scroller, cancelled out so layout is unchanged.
-        size === 'md' ? 'py-1 -my-1' : 'py-[7px] -my-[7px]',
+        // Room for the enlarged hit area; the tabs' negative margins keep the height as it was.
+        size === 'md' ? 'py-1' : 'py-[7px]',
         className,
       )}
     >
