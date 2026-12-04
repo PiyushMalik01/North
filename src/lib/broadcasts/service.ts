@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { conflict, forbidden, notFound } from '@/lib/api/errors';
 import { decodeCursor, encodeCursor } from '@/lib/doubts/cursor';
 import { fanOut } from './fanout';
+import { receiptsFor } from './receipts';
 import type { BroadcastInput } from './schemas';
 
 export interface Actor {
@@ -13,7 +14,10 @@ export interface Actor {
 export const PAGE = 20;
 
 export async function collegeIdOf(slug: string): Promise<string> {
-  const college = await prisma.college.findFirst({ where: { slug: slug.slice(0, 100), status: 'APPROVED' }, select: { id: true } });
+  const college = await prisma.college.findFirst({
+    where: { slug: slug.slice(0, 100), status: 'APPROVED' },
+    select: { id: true },
+  });
   if (!college) throw notFound('College not found');
   return college.id;
 }
@@ -35,12 +39,25 @@ export async function createBroadcast(actor: Actor, collegeId: string, input: Br
   const row = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${'broadcast:post:' + actor.id}))`;
     const dup = await tx.broadcast.findFirst({
-      where: { authorId: actor.id, collegeId, title: input.title, body: input.body, createdAt: { gt: new Date(Date.now() - 60_000) } },
+      where: {
+        authorId: actor.id,
+        collegeId,
+        title: input.title,
+        body: input.body,
+        createdAt: { gt: new Date(Date.now() - 60_000) },
+      },
       select: { id: true },
     });
     if (dup) throw conflict('You just posted this');
     return tx.broadcast.create({
-      data: { collegeId, authorId: actor.id, kind: input.kind, title: input.title, body: input.body, remindAt: input.remindAt ?? null },
+      data: {
+        collegeId,
+        authorId: actor.id,
+        kind: input.kind,
+        title: input.title,
+        body: input.body,
+        remindAt: input.remindAt ?? null,
+      },
     });
   });
   try {
@@ -60,7 +77,9 @@ export async function listBroadcasts(actor: Actor, collegeId: string, cursor?: s
   const rows = await prisma.broadcast.findMany({
     where: {
       collegeId,
-      ...(at ? { OR: [{ createdAt: { lt: at.at } }, { createdAt: at.at, id: { lt: at.id } }] } : {}),
+      ...(at
+        ? { OR: [{ createdAt: { lt: at.at } }, { createdAt: at.at, id: { lt: at.id } }] }
+        : {}),
     },
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     take: PAGE + 1,
@@ -78,18 +97,33 @@ export async function listBroadcasts(actor: Actor, collegeId: string, cursor?: s
   });
   const page = rows.slice(0, PAGE);
   const last = page[page.length - 1];
+  // Read receipts are for the people who post: platform and college admins see
+  // them on every broadcast, a teacher on their own.
+  const staff = s.platform || s.role === 'COLLEGE_ADMIN';
+  const counted = page.filter((b) => staff || b.authorId === actor.id).map((b) => b.id);
+  const receipts = await receiptsFor(counted);
   return {
-    items: page.map(({ author, ...b }) => ({ ...b, authorName: author?.name ?? null, authorImage: author?.image ?? null })),
-    nextCursor: rows.length > PAGE && last ? encodeCursor({ at: last.createdAt, id: last.id }) : null,
+    items: page.map(({ author, ...b }) => ({
+      ...b,
+      authorName: author?.name ?? null,
+      authorImage: author?.image ?? null,
+      receipt: counted.includes(b.id) ? (receipts.get(b.id) ?? { sent: 0, read: 0 }) : null,
+    })),
+    nextCursor:
+      rows.length > PAGE && last ? encodeCursor({ at: last.createdAt, id: last.id }) : null,
   };
 }
 
 /** The author, the college's admin, or a platform admin. Messages already sent stay in inboxes. */
 export async function deleteBroadcast(actor: Actor, collegeId: string, id: string) {
-  const b = await prisma.broadcast.findFirst({ where: { id, collegeId }, select: { authorId: true } });
+  const b = await prisma.broadcast.findFirst({
+    where: { id, collegeId },
+    select: { authorId: true },
+  });
   const s = await standing(actor, collegeId);
   if (!b || (!s.platform && !s.role)) throw notFound('Broadcast not found');
-  if (!s.platform && s.role !== 'COLLEGE_ADMIN' && b.authorId !== actor.id) throw forbidden('Only the author or a college admin can delete this');
+  if (!s.platform && s.role !== 'COLLEGE_ADMIN' && b.authorId !== actor.id)
+    throw forbidden('Only the author or a college admin can delete this');
   await prisma.broadcast.deleteMany({ where: { id } });
 }
 
@@ -120,7 +154,10 @@ export async function runBroadcastJobs(now: Date = new Date()) {
     if (finished >= PER_RUN) break;
     finished += await guarded(`finish:${b.id}`, 0, async () => {
       await fanOut(b);
-      await prisma.broadcast.updateMany({ where: { id: b.id, sentAt: null }, data: { sentAt: new Date() } });
+      await prisma.broadcast.updateMany({
+        where: { id: b.id, sentAt: null },
+        data: { sentAt: new Date() },
+      });
       return 1;
     });
   }

@@ -50,13 +50,13 @@ const NODE_COURSES: Record<string, string[]> = {
   typescript: ['FSO-EXT'],
 };
 
-const DIFFICULTY: Record<CurriculumSkill['difficulty'], Difficulty> = {
+export const DIFFICULTY: Record<CurriculumSkill['difficulty'], Difficulty> = {
   beginner: 'BEGINNER',
   intermediate: 'INTERMEDIATE',
   advanced: 'ADVANCED',
 };
 
-const CONTENT_TYPE: Record<LessonKind, ContentType> = {
+export const CONTENT_TYPE: Record<LessonKind, ContentType> = {
   read: 'ARTICLE',
   watch: 'VIDEO',
   doc: 'RESOURCE',

@@ -7,6 +7,8 @@ import { describe, useLoad } from '@/components/perch/api';
 import { LoadFailed, Skeleton } from '@/components/perch/parts';
 import ApplicationsPanel from './ApplicationsPanel';
 import ContentLink from '@/components/college-content/ContentLink';
+import AnalyticsLink from '@/components/college-analytics/AnalyticsLink';
+import LibraryLink from '@/components/college-library/LibraryLink';
 import BroadcastsPanel from './BroadcastsPanel';
 import FindCollege from './FindCollege';
 import MemberCard from './MemberCard';
@@ -62,6 +64,8 @@ export default function CollegeView() {
           {member && (
             <div className="flex min-w-0 flex-col gap-3.5">
               <MemberCard member={member} notice={notice} onChange={changed} onLeft={() => setLeft(true)} />
+              {member.status === 'ACTIVE' && <LibraryLink />}
+              {member.status === 'ACTIVE' && <AnalyticsLink staff={member.role === 'TEACHER' || isAdmin} />}
               {member.status === 'ACTIVE' && <MentorBoard slug={member.college.slug} />}
               {member.status === 'ACTIVE' && <BroadcastsPanel slug={member.college.slug} role={member.role} />}
               {member.status === 'ACTIVE' && (member.role === 'TEACHER' || isAdmin) && <ContentLink />}

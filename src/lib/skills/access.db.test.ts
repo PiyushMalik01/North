@@ -36,8 +36,10 @@ describe('a node slug shared by two trees', () => {
     expect((await readNode(null, 'first')).id).toBe(primary.first.id);
   });
 
-  it('never falls back to another tree when the primary tree lacks the slug', async () => {
+  it('never guesses between other trees when the primary tree lacks the slug', async () => {
+    // A slug exactly one other skill track has does resolve: see find-node.db.test.ts.
     const user = await createUser();
+    await createSkillTree();
     await createSkillTree();
     expect(await findNode(user.id, 'first')).toBeNull();
   });

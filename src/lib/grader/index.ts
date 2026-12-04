@@ -6,6 +6,7 @@ import type { CodingChallenge, Grader } from './types';
 import type { Language } from './languages';
 import { pistonGrader } from './piston';
 import { CHALLENGES, findChallenge } from './testbank';
+import { PRIMARY_TREE_SLUG } from '@/lib/skills/primary';
 
 /** The active grader: submitted code runs in the Piston runner, never in this process. */
 export const grader: Grader = pistonGrader;
@@ -39,8 +40,13 @@ export function listChallengesPublic(): PublicChallenge[] {
 }
 
 /** Just the id and title of the challenges that belong to a skill, for links. */
-export function challengesForSkill(slug: string): { id: string; title: string }[] {
-  return CHALLENGES.filter((c) => c.skill === slug).map(({ id, title }) => ({ id, title }));
+export function challengesForSkill(
+  slug: string,
+  tree: string = PRIMARY_TREE_SLUG
+): { id: string; title: string }[] {
+  return CHALLENGES.filter((c) => c.skill === slug && (c.tree ?? PRIMARY_TREE_SLUG) === tree).map(
+    ({ id, title }) => ({ id, title })
+  );
 }
 
 export function getChallengePublic(id: string): PublicChallenge | null {

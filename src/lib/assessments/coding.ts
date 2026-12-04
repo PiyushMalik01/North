@@ -13,9 +13,11 @@ import type { CodeVerdict } from '@/lib/assessments/types';
  * has nothing for the skill.
  */
 export function drawChallenge(node: { slug: string; treeSlug: string }): CodingChallenge | null {
-  // The test bank is keyed by slugs of the primary skill tree; a node of another tree has none.
-  if (!graderEnabled() || node.treeSlug !== PRIMARY_TREE_SLUG) return null;
-  const pool = CHALLENGES.filter((c) => c.skill === node.slug);
+  if (!graderEnabled()) return null;
+  // A challenge names its skill by slug within a tree, the primary tree unless it says otherwise.
+  const pool = CHALLENGES.filter(
+    (c) => c.skill === node.slug && (c.tree ?? PRIMARY_TREE_SLUG) === node.treeSlug
+  );
   return pool[Math.floor(Math.random() * pool.length)] ?? null;
 }
 

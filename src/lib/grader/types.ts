@@ -40,6 +40,8 @@ export interface CodingChallenge {
   timeoutMs?: number;
   /** Slug of the skill node this challenge belongs to. */
   skill: string;
+  /** Slug of the tree that skill is in. Defaults to the primary (web development) tree. */
+  tree?: string;
   /** XP awarded on a full pass. */
   xp?: number;
 }

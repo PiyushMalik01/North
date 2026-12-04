@@ -43,6 +43,7 @@ model User {
   sessions        Session[]
   passwordResets  PasswordReset[]
   socialPointDays SocialPointDay[]
+  credentials     Credential[]
 
   profile          UserProfile?
   skillProgress    UserSkillProgress[]
@@ -391,6 +392,7 @@ model SkillNode {
 
   progress         UserSkillProgress[]
   assessments      Assessment[]
+  credentials      Credential[]
   questions        Question[]
   content          LearningContent[]
   courses          SkillNodeCourse[]
@@ -594,6 +596,39 @@ model AssessmentSection {
 }
 
 /// One sitting. Questions are drawn when it starts and fixed for the attempt.
+/// The key North signs credentials with (Ed25519). The private half is stored
+/// encrypted with `SECRETS_ENCRYPTION_KEY`; a retired key still verifies what it signed.
+model IssuerKey {
+  id            String    @id
+  publicKeyPem  String
+  privateKeyEnc String
+  createdAt     DateTime  @default(now())
+  retiredAt     DateTime?
+}
+
+/// A signed, verifiable record that a learner passed a skill test
+/// (W3C Verifiable Credential 2.0 shaped as an Open Badges 3.0 credential).
+/// The signed document is kept verbatim so it verifies byte for byte later.
+model Credential {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  skillId      String
+  skill        SkillNode @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  /// The passing attempt it was issued from.
+  attemptId    String    @unique
+  scorePercent Int
+  /// The full signed credential, proof included.
+  document     Json
+  keyId        String
+  issuedAt     DateTime  @default(now())
+  revokedAt    DateTime?
+  revokeReason String?
+
+  @@unique([userId, skillId])
+  @@index([skillId])
+}
+
 model AssessmentAttempt {
   id           String        @id @default(cuid())
   userId       String
@@ -1205,6 +1240,8 @@ model Course {
   certAvailable Boolean   @default(false)
   thumbnailUrl  String?
   externalUrl   String? // canonical page on the provider's site
+  /// North's own study notes (Markdown). Read on demand, never in the catalog payload.
+  notes         String?
 
   materials Material[]
   steps     RoadmapStep[]
@@ -1675,6 +1712,8 @@ model College {
   doubts              Doubt[]
   broadcasts          Broadcast[]
   papers              Paper[]
+  placementSeasons    PlacementSeason[]
+  academicSubjects    AcademicSubject[]
 
   @@index([status])
 }
@@ -1907,20 +1946,153 @@ enum BroadcastKind {
 
 /// Written by college admins and teachers. Delivered through Section 9's
 /// notifications; `sentAt` stays null until that layer exists.
-model Broadcast {
-  id        String        @id @default(cuid())
-  collegeId String
-  college   College       @relation(fields: [collegeId], references: [id], onDelete: Cascade)
-  authorId  String?
-  author    User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
-  kind      BroadcastKind @default(ANNOUNCEMENT)
+// ─── College analytics: campus placement records ─────────────────────────
+
+/// How an offer was made, as the placement cell reports it.
+enum PlacementKind {
+  INTERN
+  FTE
+  INTERN_FTE
+  PPO
+  OTHER
+}
+
+/// One placement season of one college, imported from the college's placement
+/// records. Aggregates only: no student is named anywhere in these tables.
+model PlacementSeason {
+  id              String    @id @default(cuid())
+  collegeId       String
+  college         College   @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  /// e.g. "2025-26"
+  session         String
+  /// Where the records came from.
+  source          String?
+  /// When the source last changed, as the source says.
+  sourceUpdatedAt DateTime?
+  /// The headline figures exactly as the placement cell publishes them.
+  summary         Json
+  importedAt      DateTime  @default(now())
+
+  companies PlacementCompany[]
+  branches  PlacementBranchStat[]
+
+  @@unique([collegeId, session])
+}
+
+model PlacementCompany {
+  id       String           @id @default(cuid())
+  seasonId String
+  season   PlacementSeason  @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  name     String
+  offers   PlacementOffer[]
+
+  @@unique([seasonId, name])
+}
+
+/// One role a company offered in a season, with how many were selected.
+model PlacementOffer {
+  id               String           @id @default(cuid())
+  companyId        String
+  company          PlacementCompany @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  role             String
+  kind             PlacementKind
+  /// The type as the source wrote it.
+  kindLabel        String
+  noticeDate       DateTime?
+  /// Cost to company in lakh per year; the upper end of a range.
+  ctcLPA           Float?
+  ctcLabel         String?
+  stipendPerMonth  Int?
+  stipendLabel     String?
+  eligibleBranches String[]         @default([])
+  cgpaCutoff       Float?
+  /// Null while results are pending.
+  selected         Int?
+  /// Selected counts per branch code, when the source gives them.
+  selectedByBranch Json?
+  location         String?
+
+  @@index([companyId])
+}
+
+/// Offers per branch against the branch's batch size. Offers, not students:
+/// one student can hold more than one.
+model PlacementBranchStat {
+  seasonId      String
+  season        PlacementSeason @relation(fields: [seasonId], references: [id], onDelete: Cascade)
+  branch        String
+  offers        Int
+  batchStrength Int?
+
+  @@id([seasonId, branch])
+}
+
+/// What a study link is. PYQ = a past exam paper (exam and year set when known).
+enum AcademicResourceKind {
+  SYLLABUS
+  NOTES
+  SLIDES
+  PYQ
+  TUTORIAL
+  SOLUTION
+  BOOK
+  LAB
+  ASSIGNMENT
+  QUIZ
+  PLAYLIST
+  COURSE_SITE
+  OTHER
+}
+
+/// A subject in a college's own syllabus, with links to study material hosted
+/// elsewhere (usually Google Drive). North links to it, never re-hosts it.
+model AcademicSubject {
+  id           String             @id @default(cuid())
+  collegeId    String
+  college      College            @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  slug         String
+  code         String?
+  name         String
+  year         Int
+  semester     Int?
+  branches     String[]
+  electiveType String?
+  sourceUrl    String?
+  resources    AcademicResource[]
+  importedAt   DateTime           @default(now())
+
+  @@unique([collegeId, slug])
+  @@index([collegeId, year])
+}
+
+model AcademicResource {
+  id        String               @id @default(cuid())
+  subjectId String
+  subject   AcademicSubject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  kind      AcademicResourceKind
   title     String
-  body      String
-  remindAt  DateTime?
-  sentAt    DateTime?
+  exam      String?
+  examYear  Int?
+  url       String
+  sortOrder Int                  @default(0)
+
+  @@index([subjectId, kind, sortOrder])
+}
+
+model Broadcast {
+  id         String        @id @default(cuid())
+  collegeId  String
+  college    College       @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  authorId   String?
+  author     User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  kind       BroadcastKind @default(ANNOUNCEMENT)
+  title      String
+  body       String
+  remindAt   DateTime?
+  sentAt     DateTime?
   /// Set once the reminder fan-out has reached everyone.
   remindedAt DateTime?
-  createdAt DateTime      @default(now())
+  createdAt  DateTime      @default(now())
 
   @@index([collegeId, createdAt])
 }
@@ -1954,6 +2126,8 @@ model Notification {
 
   @@unique([userId, key])
   @@index([userId, createdAt])
+  /// Read receipts count a broadcast's rows by key across every member.
+  @@index([key])
 }
 
 /// A message to every learner. Stored once; read state is per learner in AnnouncementRead.

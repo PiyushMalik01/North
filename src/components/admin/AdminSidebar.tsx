@@ -20,6 +20,7 @@ import {
   Newspaper,
   FileText,
   Sparkles,
+  Copy,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ROUTES } from '@/constants';
@@ -29,6 +30,7 @@ const NAV = [
   { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/moderation', label: 'Moderation', icon: ShieldAlert },
   { href: '/admin/reviews', label: 'Reviews', icon: ClipboardCheck },
+  { href: '/admin/similarity', label: 'Similarity', icon: Copy },
   { href: '/admin/colleges', label: 'Colleges', icon: Building2 },
   { href: '/admin/teachers', label: 'Teachers', icon: GraduationCap },
   { href: '/admin/lessons', label: 'Lessons', icon: BookOpenCheck },
@@ -39,7 +41,12 @@ const NAV = [
   { href: '/admin/market', label: 'Careers data', icon: Briefcase },
   { href: '/admin/newsletter', label: 'Newsletter', icon: Newspaper },
   { href: '/recruit', label: 'Find learners', icon: UserSearch },
-  { href: ROUTES.ADMIN_PAPERS, label: 'Past papers', icon: FileText, except: ROUTES.ADMIN_PAPER_DRAFTS },
+  {
+    href: ROUTES.ADMIN_PAPERS,
+    label: 'Past papers',
+    icon: FileText,
+    except: ROUTES.ADMIN_PAPER_DRAFTS,
+  },
   { href: ROUTES.ADMIN_PAPER_DRAFTS, label: 'Paper drafts', icon: Sparkles },
 ];
 
@@ -60,7 +67,9 @@ export function AdminSidebar() {
 
       <nav className="flex-1 space-y-1 p-3">
         {NAV.map(({ href, label, icon: Icon, exact, except }) => {
-          const active = (exact ? pathname === href : pathname.startsWith(href)) && !(except && pathname.startsWith(except));
+          const active =
+            (exact ? pathname === href : pathname.startsWith(href)) &&
+            !(except && pathname.startsWith(except));
           return (
             <Link
               key={href}
@@ -69,7 +78,7 @@ export function AdminSidebar() {
                 'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                 active
                   ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
               )}
             >
               <Icon className="size-4" />
@@ -111,14 +120,16 @@ export function AdminMobileNav() {
               aria-current={active ? 'page' : undefined}
               className={cn(
                 'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
-                active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                active
+                  ? 'bg-primary text-primary-foreground'
+                  : 'text-muted-foreground hover:bg-muted hover:text-foreground'
               )}
             >
               <Icon className="size-3.5" />
               {label}
             </Link>
           );
-        },
+        }
       )}
     </nav>
   );

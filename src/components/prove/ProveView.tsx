@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { Code2, ShieldCheck } from 'lucide-react';
 import { ROUTES } from '@/constants';
 import { useSnapshot } from '@/lib/dashboard/metrics';
-import { useSkillStore, primaryTree } from '@/store/skillStore';
+import { useSkillStore, activeTree } from '@/store/skillStore';
+import { TrackPicker } from '@/components/trace/TrackPicker';
 import { Page } from '@/components/app/ui/Page';
 import { PageHeader } from '@/components/app/ui/PageHeader';
 import { Pills, type PillOption } from '@/components/app/ui/Pills';
@@ -29,7 +30,7 @@ const FILTERS: { value: string; label: string; match: (s: TestState) => boolean 
 ];
 
 export default function ProveView() {
-  const tree = useSkillStore((s) => primaryTree(s.trees));
+  const tree = useSkillStore((s) => activeTree(s.trees, s.track));
   const loadFailed = useSkillStore((s) => s.loadFailed);
   const snap = useSnapshot();
   const [filter, setFilter] = useState('all');
@@ -69,6 +70,7 @@ export default function ProveView() {
         lead="Each skill has a test: a short quiz, a timed rapid-fire round and a written explanation in your own words. Passing it is what marks the skill as done and pays its XP."
       />
 
+      <TrackPicker className="mb-3" />
       <Pills
         options={options}
         value={filter}

@@ -1,7 +1,8 @@
 'use client';
 
 import { Compass, WifiOff } from 'lucide-react';
-import { useSkillStore, primaryTree } from '@/store/skillStore';
+import { useSkillStore, activeTree } from '@/store/skillStore';
+import { TrackPicker } from './TrackPicker';
 import { EmptyState } from '@/components/app/ui/EmptyState';
 import { Explain } from '@/components/app/ui/Explain';
 import { Meter } from '@/components/app/ui/Meter';
@@ -24,7 +25,7 @@ import { SkillMapNode } from './SkillMapNode';
 const BRANCH_HUES: PastelKey[] = ['blue', 'purple', 'mint', 'peach', 'pink', 'green'];
 
 export function SkillMap() {
-  const tree = useSkillStore((s) => primaryTree(s.trees));
+  const tree = useSkillStore((s) => activeTree(s.trees, s.track));
   const hydrated = useSkillStore((s) => s.hydrated);
   const loadFailed = useSkillStore((s) => s.loadFailed);
   const { bosses, reload } = useBosses();
@@ -56,6 +57,7 @@ export function SkillMap() {
 
   return (
     <div>
+      <TrackPicker className="mb-4" />
       <div className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-2">
         <Legend swatch="var(--active)" label="Proven" />
         <Legend swatch={PASTEL.mint.fill} label="In progress" />

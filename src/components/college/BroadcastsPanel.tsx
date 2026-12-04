@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { Chip } from '@/components/app/ui/Chip';
 import { Panel } from '@/components/app/ui/Panel';
@@ -19,6 +19,8 @@ interface Item {
   createdAt: string;
   authorId: string | null;
   authorName: string | null;
+  /** Shown to admins, and to a teacher on their own posts. */
+  receipt: { sent: number; read: number } | null;
 }
 interface Page {
   items: Item[];
@@ -72,6 +74,20 @@ export default function BroadcastsPanel({ slug, role }: { slug: string; role: Co
     }
   };
 
+  // Seeing a broadcast here counts as reading it, for the author's read receipt.
+  const seen = useRef(new Set<string>());
+  const shownIds = items.map((b) => b.id).join(',');
+  useEffect(() => {
+    const fresh = shownIds.split(',').filter((id) => id && !seen.current.has(id));
+    if (fresh.length === 0) return;
+    fresh.forEach((id) => seen.current.add(id));
+    void fetch(`${base}/read`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids: fresh.slice(0, 40) }),
+    }).catch(() => undefined);
+  }, [shownIds, base]);
+
   const canPost = role === 'COLLEGE_ADMIN' || role === 'TEACHER';
   const remove = async (id: string) => {
     const ok = await del.run('delete this post', `${base}/${id}`, 'DELETE');
@@ -101,6 +117,13 @@ export default function BroadcastsPanel({ slug, role }: { slug: string; role: Co
                 <p className="break-words text-[14px] font-semibold">{b.title}</p>
                 <p className="whitespace-pre-wrap break-words text-[13px] leading-[1.55]">{b.body}</p>
                 {b.remindAt && <p className="text-[12px] text-[var(--ink-2)]">Reminder: {when(b.remindAt)}</p>}
+                {b.receipt && (
+                  <p className="text-[12px] text-[var(--ink-2)]">
+                    {b.receipt.sent === 0
+                      ? 'Not delivered to anyone yet'
+                      : `Read by ${b.receipt.read} of ${b.receipt.sent} (${Math.round((b.receipt.read / b.receipt.sent) * 100)}%)`}
+                  </p>
+                )}
                 {(role === 'COLLEGE_ADMIN' || b.authorId === me) && (
                   <div>
                     <button

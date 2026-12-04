@@ -14,7 +14,17 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import { type CourseLevel, type MaterialType } from '@prisma/client';
-import { contentSeed } from '../src/data/platform/content';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import {
+  contentSeed,
+  type Course,
+  type CourseModule,
+  type Material,
+  type Provider,
+  type Roadmap,
+  type Topic,
+} from '../src/data/platform/content';
 
 const LEVEL: Record<string, CourseLevel> = {
   beginner: 'BEGINNER',
@@ -31,9 +41,37 @@ const MTYPE: Record<string, MaterialType> = {
 };
 
 /** Tables added for the catalog; every other public table already has RLS on. */
-const CATALOG_TABLES = ['Provider', 'SkillTag', 'CourseModule', 'CourseSkill', 'CoursePrerequisite'];
+const CATALOG_TABLES = [
+  'Provider',
+  'SkillTag',
+  'CourseModule',
+  'CourseSkill',
+  'CoursePrerequisite',
+];
 
-const { providers, topics, skills, courses, modules, materials, roadmaps } = contentSeed;
+/**
+ * Free courses with North's own study notes, one file so the catalog module the
+ * app imports stays small. Built from verified links; see prisma/seeds/data/README.md.
+ */
+interface FreeCourses {
+  providers: Provider[];
+  topics: Topic[];
+  courses: (Course & { notes?: string })[];
+  modules: CourseModule[];
+  materials: Material[];
+  roadmaps: Roadmap[];
+}
+const free = JSON.parse(
+  readFileSync(join(__dirname, 'seeds', 'data', 'free-courses.json'), 'utf8')
+) as FreeCourses;
+
+const providers = [...contentSeed.providers, ...free.providers];
+const topics = [...contentSeed.topics, ...free.topics];
+const skills = contentSeed.skills;
+const courses: (Course & { notes?: string })[] = [...contentSeed.courses, ...free.courses];
+const modules = [...contentSeed.modules, ...free.modules];
+const materials = [...contentSeed.materials, ...free.materials];
+const roadmaps = [...contentSeed.roadmaps, ...free.roadmaps];
 
 async function enableRowLevelSecurity(prisma: PrismaClient): Promise<void> {
   for (const table of CATALOG_TABLES) {
@@ -102,6 +140,7 @@ export async function seedCatalog(prisma: PrismaClient): Promise<void> {
       certAvailable: c.certAvailable ?? false,
       thumbnailUrl: c.thumbnailUrl ?? null,
       externalUrl: c.externalUrl ?? null,
+      notes: c.notes ?? null,
     };
     await prisma.course.upsert({
       where: { id: c.id },
@@ -141,7 +180,7 @@ export async function seedCatalog(prisma: PrismaClient): Promise<void> {
             estimatedHours: m.estimatedHours,
             url: m.url ?? null,
           },
-        }),
+        })
       ),
       // materials
       ...courseMaterials.map((m, i) =>
@@ -164,7 +203,7 @@ export async function seedCatalog(prisma: PrismaClient): Promise<void> {
             minutes: m.minutes,
             sortOrder: i,
           },
-        }),
+        })
       ),
       // skill links (replace the set so removed tags disappear)
       prisma.courseSkill.deleteMany({ where: { courseId: c.id, skillId: { notIn: skillIds } } }),
@@ -173,7 +212,7 @@ export async function seedCatalog(prisma: PrismaClient): Promise<void> {
           where: { courseId_skillId: { courseId: c.id, skillId } },
           update: {},
           create: { courseId: c.id, skillId },
-        }),
+        })
       ),
       // prerequisite edges
       prisma.coursePrerequisite.deleteMany({
@@ -184,7 +223,7 @@ export async function seedCatalog(prisma: PrismaClient): Promise<void> {
           where: { courseId_prereqId: { courseId: c.id, prereqId } },
           update: {},
           create: { courseId: c.id, prereqId },
-        }),
+        })
       ),
     ]);
   }
@@ -202,7 +241,7 @@ export async function seedCatalog(prisma: PrismaClient): Promise<void> {
       ...r.steps.map((s, i) =>
         prisma.roadmapStep.create({
           data: { roadmapId: r.id, courseId: s.courseId, note: s.note ?? null, order: i },
-        }),
+        })
       ),
     ]);
   }
@@ -219,13 +258,21 @@ export async function seedCatalog(prisma: PrismaClient): Promise<void> {
     roadmaps: roadmaps.map((r) => r.id),
   };
 
-  const removedRoadmaps = await prisma.roadmap.deleteMany({ where: { id: { notIn: keep.roadmaps } } });
-  const removedMaterials = await prisma.material.deleteMany({ where: { id: { notIn: keep.materials } } });
-  const removedModules = await prisma.courseModule.deleteMany({ where: { id: { notIn: keep.modules } } });
+  const removedRoadmaps = await prisma.roadmap.deleteMany({
+    where: { id: { notIn: keep.roadmaps } },
+  });
+  const removedMaterials = await prisma.material.deleteMany({
+    where: { id: { notIn: keep.materials } },
+  });
+  const removedModules = await prisma.courseModule.deleteMany({
+    where: { id: { notIn: keep.modules } },
+  });
   const removedCourses = await prisma.course.deleteMany({ where: { id: { notIn: keep.courses } } });
   const removedTopics = await prisma.topic.deleteMany({ where: { id: { notIn: keep.topics } } });
   const removedSkills = await prisma.skillTag.deleteMany({ where: { id: { notIn: keep.skills } } });
-  const removedProviders = await prisma.provider.deleteMany({ where: { id: { notIn: keep.providers } } });
+  const removedProviders = await prisma.provider.deleteMany({
+    where: { id: { notIn: keep.providers } },
+  });
 
   const pruned =
     removedRoadmaps.count +
@@ -264,6 +311,6 @@ export async function seedCatalog(prisma: PrismaClient): Promise<void> {
   console.log(
     `\nSeeded ${dbCourses} courses, ${dbModules} modules, ${dbSkills} skill tags, ` +
       `${dbLinks} course-skill links, ${dbPrereqs} prerequisites, ${dbMaterials} materials, ` +
-      `${dbRoadmaps} roadmaps across ${dbProviders} providers.`,
+      `${dbRoadmaps} roadmaps across ${dbProviders} providers.`
   );
 }

@@ -4,6 +4,7 @@ import { seedUsers } from './seeds/users';
 import { seedCatalog } from './catalog-seeder';
 import { seedSkills } from './seeds/skills';
 import { seedQuestions } from './seeds/questions';
+import { seedTracks } from './seeds/tracks';
 import { seedSubjects } from './seeds/subjects';
 import { seedCommunities } from './seeds/community';
 import { seedFlags } from './seeds/flags';
@@ -11,6 +12,8 @@ import { seedQuests } from './seeds/quests';
 import { seedDemoProgress } from './seeds/demo-progress';
 import { seedEvents } from './seeds/events';
 import { seedMarket } from './seeds/market';
+import { seedThapar } from './seeds/thapar';
+import { seedAcademics } from './seeds/academics';
 import { seedPapers } from './seeds/papers';
 import { papers } from './seeds/data/papers';
 
@@ -36,6 +39,7 @@ async function main(): Promise<void> {
     await seedCatalog(ctx.prisma);
     await seedSkills(ctx.prisma);
     await seedQuestions(ctx.prisma);
+    await seedTracks(ctx.prisma);
     await seedSubjects(ctx.prisma);
     await seedPapers(ctx.prisma, papers);
     await seedCommunities(ctx.prisma, users, ctx.demo);
@@ -44,6 +48,8 @@ async function main(): Promise<void> {
     await seedDemoProgress(ctx.prisma, ctx.demo);
     await seedEvents(ctx.prisma, ctx.demo);
     await seedMarket(ctx.prisma);
+    const thaparId = await seedThapar(ctx.prisma, ctx.demo);
+    await seedAcademics(ctx.prisma, thaparId, 'thapar-academics.json');
     console.log('Done.');
   } finally {
     await ctx.close();

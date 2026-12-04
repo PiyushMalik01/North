@@ -7,6 +7,11 @@ import { ReportView } from '@/components/profile-public/ReportView';
 import { readReportByUsername } from '@/lib/careers/report';
 import { proofOfWork } from '@/lib/challenges/read';
 import { USERNAME_RE } from '@/lib/careers/username';
+import { CredentialList } from '@/components/credentials/CredentialList';
+import { ProfileQr } from '@/components/profile-public/ProfileQr';
+import { siteUrl } from '@/lib/site-url';
+import { syncCredentials } from '@/lib/credentials/issue';
+import { prisma } from '@/lib/prisma';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,11 +41,23 @@ export default async function PublicProfilePage({ params }: Props) {
   const { report } = found;
   // A stranger sees accepted work on platform challenges only; college challenges stay with the college.
   const proofs = await proofOfWork(found.userId, null);
+  // Owed credentials are issued on first view, so a pass shows here without a visit to settings.
+  await syncCredentials(found.userId);
+  const credentials = await prisma.credential.findMany({
+    where: { userId: found.userId, revokedAt: null },
+    orderBy: { issuedAt: 'desc' },
+    select: { id: true, scorePercent: true, issuedAt: true, skill: { select: { name: true } } },
+  });
   return (
     <PublicShell>
       <ReportView
         report={report}
-        challenges={proofs.map((p) => ({ title: p.title, slug: p.slug, winner: p.winner, at: p.reviewedAt?.toISOString() ?? '' }))}
+        challenges={proofs.map((p) => ({
+          title: p.title,
+          slug: p.slug,
+          winner: p.winner,
+          at: p.reviewedAt?.toISOString() ?? '',
+        }))}
         actions={
           <Link
             href={`/u/${report.username}/resume`}
@@ -50,6 +67,15 @@ export default async function PublicProfilePage({ params }: Props) {
           </Link>
         }
       />
+      <CredentialList
+        items={credentials.map((c) => ({
+          id: c.id,
+          skillName: c.skill.name,
+          scorePercent: c.scorePercent,
+          issuedAt: c.issuedAt.toISOString(),
+        }))}
+      />
+      <ProfileQr url={`${siteUrl()}/u/${report.username}`} />
     </PublicShell>
   );
 }

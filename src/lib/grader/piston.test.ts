@@ -188,16 +188,25 @@ describe('normalize', () => {
 });
 
 describe('the language table and the test bank', () => {
-  it('offers every challenge in every language in the table, and no other', () => {
+  it('offers every challenge only in languages in the table, and always in JavaScript and Python', () => {
     for (const c of CHALLENGES) {
-      expect(Object.keys(c.starters).sort()).toEqual(Object.keys(LANGUAGES).sort());
+      for (const l of Object.keys(c.starters)) expect(Object.keys(LANGUAGES)).toContain(l);
+      expect(c.starters.javascript).toBeDefined();
+      expect(c.starters.python).toBeDefined();
     }
   });
 
   it('keeps every challenge gradeable', () => {
     for (const c of CHALLENGES) {
-      expect(c.tests).toHaveLength(5);
+      expect(c.tests.length).toBeGreaterThanOrEqual(5);
       expect(c.tests.filter((t) => t.sample)).toHaveLength(2);
+    }
+  });
+
+  it('gives every challenge a unique id, and a skill in a known tree', () => {
+    expect(new Set(CHALLENGES.map((c) => c.id)).size).toBe(CHALLENGES.length);
+    for (const c of CHALLENGES) {
+      expect(['web-development', 'python-data-science']).toContain(c.tree ?? 'web-development');
     }
   });
 
@@ -206,7 +215,7 @@ describe('the language table and the test bank', () => {
   });
 
   it('puts the Java entry point in a class called Main', () => {
-    for (const c of CHALLENGES) expect(c.starters.java).toContain('public class Main');
+    for (const c of CHALLENGES) if (c.starters.java) expect(c.starters.java).toContain('public class Main');
   });
 
   it('never reveals a hidden test to the client', () => {

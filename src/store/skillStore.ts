@@ -29,6 +29,9 @@ interface SkillState {
    *  showing an empty path as if it were the real one. */
   loadFailed: boolean;
 
+  /** The skill track the map and the tests are showing; the primary tree until the learner picks another. */
+  track: string;
+  setTrack: (slug: string) => void;
   /** Load the trees for `userId`, dropping any that belong to someone else. */
   load: (userId: string) => Promise<void>;
   /** Re-read for the current account after a write. */
@@ -56,6 +59,8 @@ export const useSkillStore = create<SkillState>()(
       return {
         ownerId: null,
         ...EMPTY,
+        track: PRIMARY_TREE_SLUG,
+        setTrack: (track) => set({ track }),
 
         load: async (userId) => {
           if (get().ownerId !== userId) set({ ownerId: userId, ...EMPTY });
@@ -82,4 +87,25 @@ export const useSkillStore = create<SkillState>()(
 export function primaryTree(trees: SkillTreeDTO[]): SkillTreeDTO | null {
   const skills = trees.filter((t) => t.kind === 'skill');
   return skills.find((t) => t.slug === PRIMARY_TREE_SLUG) ?? skills[0] ?? null;
+}
+
+/** The skill trees (never a subject tree), primary first. */
+export function skillTrees(trees: SkillTreeDTO[]): SkillTreeDTO[] {
+  const skills = trees.filter((t) => t.kind === 'skill');
+  return [...skills].sort(
+    (a, b) => Number(b.slug === PRIMARY_TREE_SLUG) - Number(a.slug === PRIMARY_TREE_SLUG)
+  );
+}
+
+/** The track the learner picked, or the primary tree when that track is not there. */
+export function activeTree(trees: SkillTreeDTO[], track: string): SkillTreeDTO | null {
+  return skillTrees(trees).find((t) => t.slug === track) ?? primaryTree(trees);
+}
+
+/** The skill tree a node ref (id, or slug) is in: the primary tree first, then any other. */
+export function treeOfNode(trees: SkillTreeDTO[], ref: string): SkillTreeDTO | null {
+  const has = (t: SkillTreeDTO) => t.nodes.some((n) => n.id === ref || n.slug === ref);
+  const primary = primaryTree(trees);
+  if (primary && has(primary)) return primary;
+  return skillTrees(trees).find(has) ?? primary;
 }
