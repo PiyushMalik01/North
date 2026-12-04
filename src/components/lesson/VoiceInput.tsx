@@ -34,7 +34,6 @@ export function VoiceInput({
 
   useEffect(() => {
     onListening(listening);
-    if (!listening) setHeld(false);
   }, [listening, onListening]);
 
   useEffect(() => {
