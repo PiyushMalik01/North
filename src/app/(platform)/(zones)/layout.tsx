@@ -32,7 +32,8 @@ export default async function ZonesLayout({ children }: { children: React.ReactN
     isOnboarded(session),
   ]);
 
-  const isAdmin = (session?.user as { role?: string } | undefined)?.role === 'ADMIN';
+  const role = (session?.user as { role?: string } | undefined)?.role;
+  const isAdmin = role === 'ADMIN';
   const pathname = headerList.get('x-pathname') ?? '';
 
   if (flags[MAINTENANCE_FLAG] && !isAdmin) return <MaintenanceNotice />;
@@ -41,7 +42,8 @@ export default async function ZonesLayout({ children }: { children: React.ReactN
   if (zone && flags[zone] === false && !isAdmin) redirect('/dashboard');
 
   // /onboarding sits outside this layout, so there is no redirect loop.
-  if (!onboarded) redirect('/onboarding');
+  // A recruiter never onboards as a student; their home is recruiter search.
+  if (!onboarded) redirect(role === 'RECRUITER' ? '/recruit' : '/onboarding');
 
   return <AppShell>{children}</AppShell>;
 }

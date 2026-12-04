@@ -1,13 +1,6 @@
 /** One newsletter issue as an email. Pure: no database, no environment. */
+import { escapeHtml as esc } from '@/lib/email/html';
 import type { IssueItem } from './types';
-
-const esc = (s: string) =>
-  s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
 
 export interface RenderInput {
   title: string;

@@ -179,7 +179,7 @@ On a database that still holds the earlier 17-node tree, the rows are renamed in
 Three layers, each of which checks independently:
 
 1. **`src/proxy.ts`** is deny-by-default.
-   Public: `/`, `/login`, `/signup`, `/intro`, `/blog`, `/skills/*`, robots and sitemap.
+   Public: `/`, `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/intro`, `/blog`, `/skills/*`, `/u/*`, robots and sitemap.
    Everything else redirects to `/login?callbackUrl=...`.
    `/admin` requires the `ADMIN` role.
    It does not cover `/api`; handlers guard themselves.
@@ -187,7 +187,19 @@ Three layers, each of which checks independently:
 3. **Every handler** calls `requireUser()` or `requireAdmin()` from `src/lib/api/guard.ts`.
 
 Role and suspension are re-read from the database at most every 60 seconds, so a suspended or demoted account stops working without waiting for the token to expire.
-After login, `/after-login` sends admins to `/admin` and everyone else to `/dashboard`, honouring a safe `callbackUrl`.
+After login, `/after-login` sends admins to `/admin`, recruiters to `/recruit` and everyone else to `/dashboard`, honouring a safe `callbackUrl`.
+A recruiter who opens a zone page without a student profile is sent to `/recruit`, never to student onboarding.
+
+Forgot password (2026-12-04):
+- "Forgot?" on the login form opens `/forgot-password`, which posts to `POST /api/auth/forgot`.
+- The answer is the same whether or not the email has an account, and the email is sent after the response with `after()`, so neither the body nor the timing shows which emails are registered.
+- Limits: 5 requests an hour per caller (429), and 3 emails an hour per address, dropped silently.
+- `PasswordReset` stores only a SHA-256 of the token; a link works once, for 30 minutes, and asking again replaces the earlier link.
+- The link is built from `siteUrl()`, never from the request's Host header, so a forged Host cannot point a reset email at another site.
+- `/reset-password?token=` posts to `POST /api/auth/reset` (10 tries per 15 minutes per caller), which claims the link and sets the password in one transaction, so a link raced from two tabs works once.
+- Setting the password records `User.passwordChangedAt`; the jwt callback drops any session issued before it within 60 seconds, so a reset signs out whoever else had the account.
+- A Google-only account can use the same flow to add a password, since opening the link proves the inbox.
+- Email goes through `src/lib/email/transport.ts`: with no provider set it is only logged, and on a developer's machine the log prints the body so the link can be followed.
 
 Handler conventions: wrap in `route()` for one error envelope, validate with Zod, rate-limit with `enforce()`, and never accept an XP amount from the client.
 
@@ -197,7 +209,7 @@ Handler conventions: wrap in `route()` for one error envelope, validate with Zod
 
 | Area | Endpoints | Notes |
 |---|---|---|
-| Auth | `auth/[...nextauth]`, `auth/register` | Register is limited to 5 per hour per IP. |
+| Auth | `auth/[...nextauth]`, `auth/register`, `auth/forgot`, `auth/reset` (POST) | Register is limited to 5 per hour per IP. Forgot and reset are public; see section 5. |
 | Learner | `progress`, `activity`, `profile` (GET, PATCH), `onboarding`, `content` (GET), `grade`, `grade/history` (GET), `grade/history/[id]` (GET) | `content` GET is public. `grade` takes a language, answers 503 unless `PISTON_URL` is set, and is limited to 20 a minute per learner. The two history routes return the caller's own rows only and work while the runner is off. `PATCH profile` takes the optional details, the avatar and the weekly hours, each validated; writes are limited to 20 a minute. |
 | Recommender | `recommendations` (GET), `recommendations/track` (PUT), `recommendations/plan` (GET) | All need a session. The track is the learner's own ordered list of skill ids; the server refuses a skill that is retired or not in a published tree. |
 | Known skills | `skills/known` (GET, PUT), `skills/[id]/placement` (POST) | All need a session. `PUT` replaces the whole set of claims. `placement` starts a check, or submits one with the signed token the start returned. |
@@ -1878,7 +1890,7 @@ The public profile, both resumes and recruiter search all read from it, so they 
 | `/recruit` | RECRUITER, ADMIN | The search screen. It sits outside the learner app so recruiters skip student onboarding; admins reach it from the admin sidebar. |
 
 The switches are in Settings under "Public profile".
-Known gap: a recruiter who signs in still lands on `/dashboard`, which sends them to onboarding; they open `/recruit` directly for now.
+A recruiter who signs in lands on `/recruit` (section 5).
 
 ## 24. Section 13: theme customisation (lane B, 2026-12-04)
 

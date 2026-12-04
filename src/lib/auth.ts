@@ -3,6 +3,7 @@ import { PrismaAdapter } from '@auth/prisma-adapter';
 import Credentials from 'next-auth/providers/credentials';
 import Google from 'next-auth/providers/google';
 import bcrypt from 'bcryptjs';
+import { issuedBeforePasswordChange } from '@/lib/auth/sessionAge';
 import { prisma } from '@/lib/prisma';
 import { authBaseConfig } from '@/lib/auth.config';
 import { verifyCollegeOnSignIn } from '@/lib/colleges/membership';
@@ -90,11 +91,14 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
       const dbUser = await prisma.user.findUnique({
         where: { id: token.id as string },
-        select: { role: true, status: true },
+        select: { role: true, status: true, passwordChangedAt: true },
       });
 
       // Deleted or suspended - drop the session entirely.
       if (!dbUser || dbUser.status === 'SUSPENDED') return null;
+      // Signed in before the password was reset - drop it, so a reset locks out
+      // whoever else had the account.
+      if (issuedBeforePasswordChange(token.iat, dbUser.passwordChangedAt)) return null;
 
       token.role = dbUser.role;
       token.claimsCheckedAt = Date.now();

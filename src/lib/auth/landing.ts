@@ -7,6 +7,7 @@
 
 const STUDENT_HOME = '/dashboard';
 const ADMIN_HOME = '/admin';
+const RECRUITER_HOME = '/recruit';
 
 /**
  * A `callbackUrl` is only honoured when it is a same-origin, single-slash path.
@@ -29,7 +30,10 @@ export function safeInternalPath(value: string | null | undefined): string | nul
 
 /** The default home for a role, used when there is no usable `callbackUrl`. */
 export function homeForRole(role: string | null | undefined): string {
-  return role === 'ADMIN' ? ADMIN_HOME : STUDENT_HOME;
+  if (role === 'ADMIN') return ADMIN_HOME;
+  // A recruiter has no student journey: the student home would send them into onboarding.
+  if (role === 'RECRUITER') return RECRUITER_HOME;
+  return STUDENT_HOME;
 }
 
 /**
