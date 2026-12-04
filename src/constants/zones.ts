@@ -89,6 +89,8 @@ export const ZONES: NavZone[] = [
       { label: 'rooms', href: '/huddle' },
       { label: 'chat', href: '/huddle/chat' },
       { label: 'flock', href: '/huddle/flock' },
+      { label: 'college', href: '/huddle/college' },
+      { label: 'doubts', href: '/huddle/doubts' },
     ],
   },
   {

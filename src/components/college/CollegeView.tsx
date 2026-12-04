@@ -1,0 +1,77 @@
+'use client';
+
+import { useCallback, useState } from 'react';
+import { Page } from '@/components/app/ui/Page';
+import { PageHeader } from '@/components/app/ui/PageHeader';
+import { describe, useLoad } from '@/components/perch/api';
+import { LoadFailed, Skeleton } from '@/components/perch/parts';
+import ApplicationsPanel from './ApplicationsPanel';
+import FindCollege from './FindCollege';
+import MemberCard from './MemberCard';
+import MembersPanel from './MembersPanel';
+import MentorBoard from './MentorBoard';
+import RequestCollege from './RequestCollege';
+import TeachApply from './TeachApply';
+import type { MyCollege } from './shared';
+
+/** The college hub: what you see depends on whether you belong, are waiting, or run the place. */
+export default function CollegeView() {
+  const me = useLoad<MyCollege>('/api/colleges/me');
+  const [notice, setNotice] = useState<string | null>(null);
+  const [adminKey, setAdminKey] = useState(0);
+  const { reload } = me;
+  const changed = useCallback(() => {
+    setNotice(null);
+    reload();
+  }, [reload]);
+  const joined = (name: string, status: string) => {
+    setNotice(
+      status === 'ACTIVE'
+        ? `You joined ${name} and are verified, because your Google sign-in matches the college email.`
+        : `You asked to join ${name}. A college admin has to approve you.`
+    );
+    reload();
+  };
+
+  const { member, application } = me.data ?? { member: null, application: null };
+  const isAdmin = member?.status === 'ACTIVE' && member.role === 'COLLEGE_ADMIN';
+  const canApply = member?.status === 'ACTIVE' && member.role !== 'TEACHER' && !isAdmin;
+
+  return (
+    <Page>
+      <PageHeader
+        zone="huddle"
+        title="Your college"
+        lead="Join your college to ask doubts, answer them and climb its mentor board."
+      />
+      {me.loading && <Skeleton />}
+      {me.error && !me.data && <LoadFailed text={describe(me.error, 'load your college')} onRetry={me.reload} />}
+      {me.data && (
+        <div className="grid min-w-0 gap-3.5 lg:grid-cols-2">
+          {!member && (
+            <>
+              <FindCollege onJoined={joined} />
+              <div className="flex min-w-0 flex-col gap-3.5">
+                <RequestCollege />
+                <TeachApply collegeId={null} application={application} onChange={changed} />
+              </div>
+            </>
+          )}
+          {member && (
+            <div className="flex min-w-0 flex-col gap-3.5">
+              <MemberCard member={member} notice={notice} onChange={changed} />
+              {member.status === 'ACTIVE' && <MentorBoard slug={member.college.slug} />}
+              {canApply && <TeachApply collegeId={member.college.id} application={application} onChange={changed} />}
+            </div>
+          )}
+          {isAdmin && member && (
+            <div className="flex min-w-0 flex-col gap-3.5">
+              <MembersPanel slug={member.college.slug} refreshKey={adminKey} />
+              <ApplicationsPanel collegeId={member.college.id} onDecided={() => setAdminKey((k) => k + 1)} />
+            </div>
+          )}
+        </div>
+      )}
+    </Page>
+  );
+}

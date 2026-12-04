@@ -494,3 +494,48 @@ export async function dimPassedSkill(
     return { name: node.name, slug: node.slug };
   });
 }
+
+export interface TestCollege {
+  id: string;
+  slug: string;
+  name: string;
+}
+
+/** An APPROVED college for one test, with one email domain. `forgetColleges` removes it with its members and doubts. */
+export async function seedCollege(tag: string): Promise<TestCollege> {
+  const college = { id: `e2e-college-${tag}`, slug: `e2e-${tag}-college`, name: `E2E ${tag} College` };
+  await withDb(async (db) => {
+    await db.query(`INSERT INTO "College" (id, slug, name, city, status) VALUES ($1, $2, $3, 'Testville', 'APPROVED')`, [
+      college.id,
+      college.slug,
+      college.name,
+    ]);
+    await db.query(`INSERT INTO "CollegeDomain" (id, "collegeId", domain) VALUES ($1, $2, $3)`, [
+      `e2e-domain-${tag}`,
+      college.id,
+      `e2e${tag}.test.example.org`,
+    ]);
+  });
+  return college;
+}
+
+/** Makes a learner a member of a seeded college. */
+export async function seedMember(
+  learner: Learner,
+  college: TestCollege,
+  role: 'STUDENT' | 'TEACHER' | 'COLLEGE_ADMIN',
+  status: 'ACTIVE' | 'PENDING' = 'ACTIVE'
+): Promise<void> {
+  await withDb((db) =>
+    db.query(
+      `INSERT INTO "CollegeMember" (id, "collegeId", "userId", role, status, "verifiedBy", "verifiedAt")
+       VALUES ($1, $2, $3, $4::"CollegeRole", $5::"MemberStatus", CASE WHEN $5 = 'ACTIVE' THEN 'PLATFORM_ADMIN'::"MemberVerification" END, CASE WHEN $5 = 'ACTIVE' THEN now() END)`,
+      [`e2e-member-${learner.id}`, college.id, learner.id, role, status]
+    )
+  );
+}
+
+/** Removes every college a browser test made for this tag, including one requested through the screen. */
+export async function forgetColleges(tag: string): Promise<void> {
+  await withDb((db) => db.query('DELETE FROM "College" WHERE slug LIKE $1', [`e2e-${tag}-%`]));
+}
