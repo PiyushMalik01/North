@@ -91,7 +91,7 @@ test('the paper list and the AI question queue load', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'AI question queue' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pending' })).toHaveAttribute('aria-pressed', 'true');
   // No draft is made here: AI is not connected in CI, so the queue is empty unless a draft was left behind.
-  await expect(page.getByText('Nothing pending here.').or(page.getByRole('button', { name: 'Reject' }).first())).toBeVisible();
+  await expect(page.getByText('Nothing pending here.').or(page.getByRole('button', { name: 'Reject', exact: true }).first())).toBeVisible();
   await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);
 });

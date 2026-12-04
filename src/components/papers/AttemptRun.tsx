@@ -90,7 +90,7 @@ export function AttemptRun({ run, attempt, clock }: { run: Run; attempt: Attempt
         ))}
       </nav>
       <fieldset disabled={run.submitting} className="min-w-0 border-0 p-0">
-      <ol className="flex flex-col gap-3.5">
+      <ol aria-label="Questions" className="flex flex-col gap-3.5">
         {qs.map((q, i) => (
           <QuestionField
             key={q.id}

@@ -62,7 +62,7 @@ test('a followed subject lists its topics by unit and links to its past papers',
   await expectNoSidewaysScroll(page);
 
   await panel.getByRole('link', { name: `Past papers for ${SUBJECT.name}` }).click();
-  await expect(page).toHaveURL(new RegExp(`/chart/pyqs\?tree=${SUBJECT.slug}$`));
+  await expect(page).toHaveURL(new RegExp(`/chart/pyqs\\?tree=${SUBJECT.slug}$`));
   await expect(page.getByLabel('Subject')).toHaveValue(SUBJECT.slug);
   await expect(page.getByRole('link', { name: /^Open: North practice paper: Data Structures/ })).toBeVisible();
 });

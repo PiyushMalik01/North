@@ -46,7 +46,7 @@ test('an attempt keeps its answers over a reload, is handed in, marked and revie
   await startAttempt(page);
 
   const radios = page.getByRole('radio');
-  const essay = page.getByRole('textbox').first();
+  const essay = page.getByRole('list', { name: 'Questions' }).getByRole('textbox').first();
   // Question 1 is keyed B and question 2 is keyed D: two right answers.
   await radios.nth(1).check();
   await radios.nth(7).check();
@@ -61,7 +61,7 @@ test('an attempt keeps its answers over a reload, is handed in, marked and revie
   await page.reload();
   await expect(page.getByRole('radio').nth(1)).toBeChecked();
   await expect(page.getByRole('radio').nth(7)).toBeChecked();
-  await expect(page.getByRole('textbox').first()).toHaveValue(NOTE);
+  await expect(page.getByRole('list', { name: 'Questions' }).getByRole('textbox').first()).toHaveValue(NOTE);
 
   await page.getByRole('button', { name: 'Hand in', exact: true }).click();
   await expect(page.getByRole('group', { name: 'Confirm hand in' })).toContainText('unanswered');

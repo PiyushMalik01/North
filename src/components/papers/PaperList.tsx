@@ -31,9 +31,12 @@ function PaperCard({ p }: { p: PaperRow }) {
           {paperStatusLine(p)}
         </p>
       </div>
-      <Link href={href} className={p.runningAttemptId ? BUTTON_PRIMARY : BUTTON_QUIET}>
+      <Link
+        href={href}
+        aria-label={`${p.runningAttemptId ? 'Resume' : 'Open'}: ${p.title}`}
+        className={p.runningAttemptId ? BUTTON_PRIMARY : BUTTON_QUIET}
+      >
         {p.runningAttemptId ? 'Resume' : 'Open'}
-        <span className="sr-only">{`: ${p.title}`}</span>
       </Link>
     </Panel>
   );
