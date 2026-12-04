@@ -1237,7 +1237,7 @@ This chapter grows with each layer.
 
 ### Inbox (layer a)
 
-**Tables** (migration `20261213000000_notifications`).
+**Tables** (migration `20261214000000_notifications`).
 
 - `Notification`: one message for one learner, with a `NotificationKind` (`SYSTEM`, `SOCIAL`, `STREAK`, `ACHIEVEMENT`, `EVENT`, `REMINDER`), title, body, an optional in-app `link`, an optional dedupe `key` and `readAt`.
   Unique on (`userId`, `key`), so a second message with the same key is a no-op; a null key never collides.
@@ -1276,7 +1276,7 @@ Admins publish and withdraw announcements at `/admin/announcements`.
 
 ### Timetable and life planner (layer b)
 
-**Tables** (migration `20261213000100_study_planner`).
+**Tables** (migration `20261214000100_study_planner`).
 
 - `UserProfile.studyMinutes`: seven weekday budgets in minutes, Monday first, 0 to 600, or empty when not set.
   When empty the week is spread from `weeklyHours` (or the plan's default of 6 hours) by `spreadWeekly`, and the screen says so.
@@ -1327,7 +1327,7 @@ With `RESEND_API_KEY` and `EMAIL_FROM` set it posts to Resend's HTTP API over `f
 Without them it runs in log mode: nothing is sent, one masked log line per message, and the last 50 kept in memory for tests.
 Another provider is one more `EmailTransport` and one more branch in `transportFromEnv`.
 
-**Newsletter** (migration `20261213000500_newsletter`, `src/lib/newsletter/`).
+**Newsletter** (migration `20261214000500_newsletter`, `src/lib/newsletter/`).
 Learners follow skills at `/ping/newsletter` (the ping zone now has inbox and newsletter tabs).
 An admin writes an issue at `/admin/newsletter`: a skill, a title, up to 20 curated links with notes, and a summary, which "Draft from the links with AI" can fill through the existing AI connection for the admin to edit.
 Sending is final: the issue freezes, every follower gets one inbox notification (key `newsletter:<issueId>`), and the first email batch goes out at once.
@@ -1352,7 +1352,7 @@ They are not in `vercel.json` yet: adding them needs the owner's go-ahead, and t
 
 ### Careers dataset and the field zone (layers a and b)
 
-**Tables** (migration `20261213000200_careers_market`).
+**Tables** (migration `20261214000200_careers_market`).
 
 - `MarketRole`: a kind of job with a summary, `demand` (0 to 100, how often it appears in postings), a `MarketTrend`, a yearly pay band for a fresher in India in lakh rupees (either end may be null), `source`, optional `sourceUrl`, `asOf` (the day checked), `published` and `sortOrder`.
 - `MarketRoleSkill`: the skills a role needs, weight 3 core, 2 useful, 1 a plus.
@@ -1390,7 +1390,7 @@ Admins edit the dataset at `/admin/market`.
 
 ### Public profile, resume and recruiter search (layer c)
 
-**Consent** (migration `20261213000300_public_profile`).
+**Consent** (migration `20261214000300_public_profile`).
 `UserProfile.username` is the public handle: 3 to 24 lower case letters, digits or underscores, unique, with a reserved list in `src/lib/careers/username.ts`.
 `publicProfile` and `recruiterVisible` both start off.
 The rules live in `src/lib/careers/sharing.ts`: going public needs a handle, recruiter visibility needs the public profile, and going private (or clearing the handle) also leaves recruiter search.
@@ -1415,7 +1415,7 @@ Known gap: a recruiter who signs in still lands on `/dashboard`, which sends the
 
 ## 23. Section 13: theme customisation (lane B, 2026-12-04)
 
-The signed-in app now has a dark theme and six accents, chosen in Settings under "Appearance" and stored on the profile (migration `20261213000400_app_theme`), so the choice follows the learner to another device.
+The signed-in app now has a dark theme and six accents, chosen in Settings under "Appearance" and stored on the profile (migration `20261214000400_app_theme`), so the choice follows the learner to another device.
 Light and `ink` are the defaults, which is the cream look the app always had.
 
 **How it applies.**
