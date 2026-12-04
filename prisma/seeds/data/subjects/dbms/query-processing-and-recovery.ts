@@ -78,7 +78,7 @@ export const topic: SubjectTopic = {
       key: 'dbms:query-processing-and-recovery:q06',
       kind: 'QUIZ',
       prompt:
-        'R has 50 blocks and S has 30. A partitioned hash join with no recursive partitioning costs how many block transfers, ignoring the output?',
+        'R has 50 blocks and S has 30. A partitioned hash join with no recursive partitioning costs how many block transfers, ignoring the output and ignoring partially filled partition blocks?',
       options: ['80', '160', '1500', '240'],
       answer: 3,
       explanation: 'Reading both inputs and writing partitions costs 2 * 80, and reading the partitions again costs 80, so 3 * 80 = 240.',
@@ -155,7 +155,7 @@ export const topic: SubjectTopic = {
       options: [
         'Each join has a base relation as its left input',
         'All joins sit at the same level',
-        'Only one relation is joined at a time',
+        'Every join takes two intermediate results as inputs',
         'Each join has a base relation as its right input',
       ],
       answer: 3,
@@ -191,10 +191,10 @@ export const topic: SubjectTopic = {
       key: 'dbms:query-processing-and-recovery:p01',
       kind: 'QUIZ',
       prompt:
-        'A 100-page file is sorted with 5 buffer pages. How many passes are needed in total, counting the pass that creates sorted runs?',
-      options: ['3', '4', '5', '6'],
+        'A 1000-page file is sorted by external merge sort with 10 buffer pages. Assume pass 0 fills every buffer page with data and sorts it as one run. How many sorted runs does pass 0 produce?',
+      options: ['112', '100', '10', '990'],
       answer: 1,
-      explanation: 'The first pass makes 20 runs, and merging 4 at a time takes 20 to 5 to 2 to 1, which is 3 more passes.',
+      explanation: 'Each run is 10 pages long, so pass 0 makes ceil(1000 / 10) = 100 runs.',
     },
     {
       key: 'dbms:query-processing-and-recovery:p02',
@@ -209,10 +209,10 @@ export const topic: SubjectTopic = {
       key: 'dbms:query-processing-and-recovery:p03',
       kind: 'QUIZ',
       prompt:
-        'An immediate-update log reads <T1 start>, <T1, X, 1, 2>, <T2 start>, <T2, Y, 3, 4>, <T2 commit>, <T3 start>, <T3, Z, 5, 6>, then a crash. Which transactions are undone?',
-      options: ['T1 and T3', 'T2 only', 'T3 only', 'T1 and T2'],
+        'A simple checkpoint flushes all dirty pages and the log to disk while no transaction is running. After a later crash, recovery can ignore which transactions?',
+      options: ['Those committed before the checkpoint', 'Those committed after the checkpoint', 'Those active at the crash', 'Those aborted after the checkpoint'],
       answer: 0,
-      explanation: 'T1 and T3 have no commit record, so their writes are undone, while T2 committed and is redone.',
+      explanation: 'Everything committed before the checkpoint is already on disk, so it needs no redo, while later transactions still need undo or redo.',
     },
     {
       key: 'dbms:query-processing-and-recovery:p04',

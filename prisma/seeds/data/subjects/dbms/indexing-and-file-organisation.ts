@@ -149,7 +149,7 @@ export const topic: SubjectTopic = {
       prompt:
         'Distinguish primary, clustering and secondary indexes, and dense and sparse indexes. For a sorted file of 10,000 records with 20 records per block, give the number of entries in a dense index and in a sparse primary index.',
       rubric: [
-        'Defines a primary index as on the ordering key, a clustering index as on a non-key ordering field and a secondary index as on a non-ordering field',
+        'In the Elmasri and Navathe sense, defines a primary index as on the ordering key, a clustering index as on a non-key ordering field and a secondary index as on a non-ordering field',
         'Defines dense as one entry per record and sparse as one entry per block',
         'Says a secondary index on a non-ordering field must be dense',
         'Computes 10,000 entries for a dense index and 500 for a sparse index, since 10,000 / 20 = 500 blocks',
@@ -187,7 +187,7 @@ export const topic: SubjectTopic = {
     {
       key: 'dbms:indexing-and-file-organisation:p04',
       kind: 'RAPID_FIRE',
-      prompt: 'An index on a non-key field that orders the file is called',
+      prompt: 'In the Elmasri and Navathe terminology, an index on a non-key field that orders the file is called',
       options: ['A primary index', 'A secondary index', 'A hash index', 'A clustering index'],
       answer: 3,
       explanation: 'An index on a non-key ordering field is a clustering index, since equal values sit together.',

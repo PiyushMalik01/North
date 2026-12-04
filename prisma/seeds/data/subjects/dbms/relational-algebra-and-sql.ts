@@ -10,7 +10,7 @@ export const topic: SubjectTopic = {
   difficulty: 'intermediate',
   estimatedHours: 10,
   syllabus: [
-    'Selection, projection, rename, union, difference and Cartesian product',
+    'Selection, projection, rename, union, intersection, difference and Cartesian product',
     'Joins: theta, natural, left, right and full outer',
     'SELECT, WHERE, ORDER BY and duplicates with DISTINCT',
     'Aggregates, GROUP BY and HAVING',
@@ -204,7 +204,7 @@ export const topic: SubjectTopic = {
     {
       key: 'dbms:relational-algebra-and-sql:p04',
       kind: 'RAPID_FIRE',
-      prompt: 'In logical evaluation order, which clause is processed first?',
+      prompt: 'Of these clauses, which is processed first?',
       options: ['SELECT', 'HAVING', 'GROUP BY', 'WHERE'],
       answer: 3,
       explanation: 'Rows are filtered by WHERE before they are grouped, filtered again by HAVING and finally projected by SELECT.',

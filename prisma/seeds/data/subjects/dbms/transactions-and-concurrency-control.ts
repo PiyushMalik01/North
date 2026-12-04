@@ -24,7 +24,7 @@ export const topic: SubjectTopic = {
       key: 'dbms:transactions-and-concurrency-control:q01',
       kind: 'QUIZ',
       prompt:
-        'A crash leaves a money transfer with the debit stored but the credit lost. Which ACID property failed?',
+        'A crash leaves a money transfer with the debit stored but the credit lost. The transfer program itself was correct. Which ACID property did the system fail to provide?',
       options: ['Consistency', 'Isolation', 'Durability', 'Atomicity'],
       answer: 3,
       explanation: 'Atomicity demands that all of a transaction happens or none of it, and only half of the transfer took effect.',
