@@ -6,6 +6,8 @@ import { EmptyState } from '@/components/app/ui/EmptyState';
 import { Explain } from '@/components/app/ui/Explain';
 import { Meter } from '@/components/app/ui/Meter';
 import { PASTEL, type PastelKey } from '@/components/app/ui/palette';
+import { useBosses } from '@/lib/assessments/client';
+import { BranchBoss } from './BranchBoss';
 import { SkillMapNode } from './SkillMapNode';
 
 /**
@@ -25,6 +27,7 @@ export function SkillMap() {
   const tree = useSkillStore((s) => primaryTree(s.trees));
   const hydrated = useSkillStore((s) => s.hydrated);
   const loadFailed = useSkillStore((s) => s.loadFailed);
+  const { bosses, reload } = useBosses();
 
   if (!tree) {
     if (loadFailed) {
@@ -100,6 +103,11 @@ export function SkillMap() {
                   caption={`${done} of ${nodes.length} proven`}
                 />
               </div>
+
+              {(() => {
+                const boss = bosses.find((b) => b.branch.slug === branch.slug && b.tree === tree.slug);
+                return boss && <BranchBoss entry={boss} onChanged={reload} />;
+              })()}
 
               <ol className="mt-4 flex flex-col">
                 {nodes.map((node, i) => (

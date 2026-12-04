@@ -16,6 +16,8 @@ interface SectionSpec {
 }
 
 export interface AssessmentSummary {
+  /** The node's name, for a title when the node is not in the learner's main tree (a subject topic). */
+  name: string;
   hasTest: boolean;
   passPercent: number;
   sections: SectionSpec[];

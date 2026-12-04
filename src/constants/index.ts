@@ -57,6 +57,15 @@ export const ROUTES = {
   RECRUIT: '/recruit',
   PING_NEWSLETTER: '/ping/newsletter',
   ADMIN_NEWSLETTER: '/admin/newsletter',
+  CHART: '/chart',
+  CHART_PYQS: '/chart/pyqs',
+  CHART_PYQ_ATTEMPT: '/chart/pyqs/attempt',
+  CHART_MOCK: '/chart/mock',
+  CHART_MOCK_ATTEMPT: '/chart/mock/attempt',
+  CHART_SPRINT_MISSES: '/chart/mock/sprint',
+  ADMIN_PAPERS: '/admin/papers',
+  ADMIN_PAPER_DRAFTS: '/admin/papers/drafts',
+  HUDDLE_COLLEGE_CONTENT: '/huddle/college/content',
 } as const;
 
 export type Route = (typeof ROUTES)[keyof typeof ROUTES];

@@ -1,9 +1,14 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { ChartView } from '@/components/chart/ChartView';
+import PaperList from '@/components/papers/PaperList';
 
 export const metadata: Metadata = { title: 'past papers - chart - North' };
 
-/** Renders the zone view; it reads the pathname to pick the right section. */
 export default function Page() {
-  return <ChartView />;
+  // PaperList reads ?tree with useSearchParams; the boundary keeps the rest prerendered.
+  return (
+    <Suspense>
+      <PaperList />
+    </Suspense>
+  );
 }

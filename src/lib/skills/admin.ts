@@ -108,8 +108,10 @@ const TO_CONTENT = {
 
 const lower = <T extends string>(value: T) => value.toLowerCase() as Lowercase<T>;
 
-export async function readAdminTrees(): Promise<AdminTree[]> {
+/** `where` narrows the trees, for a college that edits only its own. */
+export async function readAdminTrees(where?: Prisma.SkillTreeWhereInput): Promise<AdminTree[]> {
   const trees = await prisma.skillTree.findMany({
+    where,
     orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     take: 200,
     include: {
@@ -194,7 +196,7 @@ async function assertBranchInTree(branchId: string | null | undefined, treeId: s
  * changing: two admins cannot each add half of a loop, or link to a skill in
  * the moment it is retired.
  */
-async function lockTree(tx: Prisma.TransactionClient, treeId: string): Promise<void> {
+export async function lockTree(tx: Prisma.TransactionClient, treeId: string): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`skill-tree:${treeId}`}))`;
 }
 

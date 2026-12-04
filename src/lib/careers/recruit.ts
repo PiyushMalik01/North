@@ -37,6 +37,9 @@ export interface RecruitPayload {
   skills: { slug: string; name: string }[];
 }
 
+/** A college's own skill nodes are never shown to a recruiter. */
+const PLATFORM_TREE = { ownerType: 'PLATFORM' } as const;
+
 export async function searchRecruits(input: z.infer<typeof recruitQuery>): Promise<RecruitPayload> {
   const q = input.q || undefined;
   const where: Prisma.UserProfileWhereInput = {
@@ -53,7 +56,7 @@ export async function searchRecruits(input: z.infer<typeof recruitQuery>): Promi
       }),
       ...(input.skill && {
         assessments: {
-          some: { passed: true, assessment: { type: 'SKILL', skill: { slug: input.skill } } },
+          some: { passed: true, assessment: { type: 'SKILL', skill: { slug: input.skill, tree: PLATFORM_TREE } } },
         },
       }),
     },
@@ -75,7 +78,7 @@ export async function searchRecruits(input: z.infer<typeof recruitQuery>): Promi
             college: true,
             year: true,
             assessments: {
-              where: { passed: true, assessment: { type: 'SKILL' } },
+              where: { passed: true, assessment: { type: 'SKILL', skill: { tree: PLATFORM_TREE } } },
               select: {
                 score: true,
                 maxScore: true,
@@ -87,7 +90,7 @@ export async function searchRecruits(input: z.infer<typeof recruitQuery>): Promi
         },
       },
     }),
-    prisma.skillNode.findMany({ select: { slug: true, name: true }, orderBy: { name: 'asc' } }),
+    prisma.skillNode.findMany({ where: { tree: PLATFORM_TREE }, select: { slug: true, name: true }, orderBy: { name: 'asc' } }),
   ]);
 
   return {

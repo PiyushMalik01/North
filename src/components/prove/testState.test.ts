@@ -3,6 +3,7 @@ import type { AssessmentSummary } from '@/lib/assessments/types';
 import { actionLabel, stateLine, testState } from './testState';
 
 const summary = (over: Partial<AssessmentSummary> = {}): AssessmentSummary => ({
+  name: 'Arrays',
   hasTest: true,
   passPercent: 70,
   sections: [],

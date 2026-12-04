@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 
 import { LANGUAGES, type Language } from '@/lib/grader/languages';
 import { timeAgo } from '@/lib/huddle/time';
+import { RoastPanel } from './RoastPanel';
 import { fetchCodeHistory, fetchCodeSubmission, type CodeSubmissionRow } from '@/lib/platform/sync';
 
 /** The language a row can be loaded into, or null when this challenge has no starter for it. */
@@ -45,6 +46,8 @@ export function CodeHistory({
   const [rows, setRows] = useState<CodeSubmissionRow[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  // One roast at a time: the row whose roast is open.
+  const [roasting, setRoasting] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -83,7 +86,7 @@ export function CodeHistory({
           {rows?.map((row) => {
             const target = loadable(row, offered);
             return (
-              <li key={row.id} className="flex items-center gap-3 py-1.5">
+              <li key={row.id} className="flex flex-wrap items-center gap-3 py-1.5">
                 <span className="min-w-0 flex-1 truncate">
                   <span className="font-semibold text-[var(--ink)]">
                     {name(row)}
@@ -109,6 +112,18 @@ export function CodeHistory({
                 >
                   Load
                 </button>
+                {row.passed && row.language === 'javascript' && (
+                  <button
+                    type="button"
+                    aria-expanded={roasting === row.id}
+                    onClick={() => setRoasting(row.id)}
+                    disabled={roasting === row.id}
+                    className="min-h-11 rounded-full border border-[var(--line)] px-3 py-1 text-[12px] font-semibold text-[var(--ink)] transition hover:bg-[var(--panel-2)] disabled:opacity-50"
+                  >
+                    Roast my code
+                  </button>
+                )}
+                {roasting === row.id && <RoastPanel submissionId={row.id} onClose={() => setRoasting(null)} />}
               </li>
             );
           })}

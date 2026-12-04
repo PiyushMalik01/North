@@ -32,24 +32,54 @@ export async function listAdminPapers(collegeId?: string) {
 export async function readAdminPaper(id: string, collegeId?: string) {
   const paper = await prisma.paper.findFirst({
     where: { id, ...scope(collegeId) },
-    select: { ...adminSelect, questions: { select: { ...questionSelect, skillId: true }, orderBy: { position: 'asc' } } },
+    select: {
+      ...adminSelect,
+      questions: { select: { ...questionSelect, skillId: true }, orderBy: { position: 'asc' } },
+      _count: { select: { attempts: true } },
+    },
   });
   if (!paper) throw notFound('Paper not found');
-  return paper;
+  const { _count, ...rest } = paper;
+  return { ...rest, attempts: _count.attempts };
 }
 
 /** Always created unpublished: it is published by an update, once it has questions. */
+export const MAX_COLLEGE_PAPERS = 200;
+
 export async function createPaper(input: PaperCreateInput, createdById: string, collegeId?: string) {
   const { treeSlug, ...fields } = input;
+  // A college files its own exam papers, on a published subject of the platform or of its own.
   const tree = await prisma.skillTree.findFirst({
-    where: { slug: treeSlug, kind: 'SUBJECT' },
+    where: {
+      slug: treeSlug,
+      kind: 'SUBJECT',
+      ...(collegeId !== undefined && {
+        published: true,
+        OR: [{ ownerType: 'PLATFORM' }, { ownerType: 'COLLEGE', collegeId }],
+      }),
+    },
     select: { id: true },
   });
-  if (!tree) throw badRequest('Subject not found');
-  if (await prisma.paper.count({ where: { slug: input.slug } })) throw conflict('That slug is taken');
-  const made = await prisma.paper.create({
-    data: { ...fields, treeId: tree.id, collegeId: collegeId ?? null, createdById, published: false },
-    select: { id: true },
+  if (!tree) throw collegeId === undefined ? badRequest('Subject not found') : notFound('Subject not found');
+  const made = await prisma.$transaction(async (tx) => {
+    if (collegeId !== undefined) {
+      // Count inside the lock, so two requests at once cannot both pass the cap.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`college-papers:${collegeId}`}))`;
+      if ((await tx.paper.count({ where: { collegeId } })) >= MAX_COLLEGE_PAPERS)
+        throw conflict(`A college can keep at most ${MAX_COLLEGE_PAPERS} papers.`);
+    }
+    if (await tx.paper.count({ where: { slug: input.slug } })) throw conflict('That slug is taken');
+    return tx.paper.create({
+      data: {
+        ...fields,
+        ...(collegeId !== undefined && { source: 'COLLEGE_EXAM' as const }),
+        treeId: tree.id,
+        collegeId: collegeId ?? null,
+        createdById,
+        published: false,
+      },
+      select: { id: true },
+    });
   });
   return readAdminPaper(made.id, collegeId);
 }
@@ -94,7 +124,10 @@ export async function updatePaper(id: string, input: PaperUpdateInput, collegeId
       if (q.id) await tx.paperQuestion.update({ where: { id: q.id }, data });
       else await tx.paperQuestion.create({ data: { ...data, paperId: id } });
     }
-    await tx.paper.update({ where: { id }, data: fields });
+    await tx.paper.update({
+      where: { id },
+      data: { ...fields, ...(collegeId !== undefined && { source: 'COLLEGE_EXAM' as const }) },
+    });
   });
   return readAdminPaper(id, collegeId);
 }

@@ -4,6 +4,7 @@ import { listPublicSlugs, readNode } from './service';
 import { PRIMARY_TREE_SLUG } from './primary';
 import { createSkillTree, createUser } from '@/test/db/helpers';
 import { signInAs } from '@/test/db/session';
+import { createCollege } from '@/test/db/college-members';
 import { POST as postLesson } from '@/app/api/skills/[id]/lessons/route';
 import { jsonRequest } from '@/test/db/helpers';
 
@@ -48,9 +49,10 @@ describe('listPublicSlugs', () => {
     await createSkillTree({ published: false });
     await createSkillTree();
     const college = await createSkillTree();
+    const owner = await createCollege(`slugs${Date.now()}.edu`);
     await prisma.skillTree.update({
       where: { id: college.tree.id },
-      data: { ownerType: 'COLLEGE' },
+      data: { ownerType: 'COLLEGE', collegeId: owner.id },
     });
     await prisma.skillNode.update({
       where: { id: shown.second.id },

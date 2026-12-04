@@ -8,6 +8,7 @@ import { OptionList } from './OptionList';
 import { PrimaryButton } from './PrimaryButton';
 import { isTimeUp } from './deadline';
 import { useCountdown } from './useCountdown';
+import { seedAnswers } from './seedAnswers';
 import { answersKey, useStoredState } from './useStoredState';
 
 type Answers = (number | null)[];
@@ -19,14 +20,16 @@ interface QuestionSectionProps {
   offsetMs: number;
   /** Resolves true when the server took the answers. */
   onSubmit: (answers: Answers) => Promise<boolean>;
+  /** Timed sittings only: told of every change the learner makes (never on load). */
+  onChange?: (answers: Answers) => void;
 }
 
 /** A quiz or a rapid-fire round: every question on one page, answers kept across a refresh. */
-export function QuestionSection({ attemptId, section, offsetMs, onSubmit }: QuestionSectionProps) {
+export function QuestionSection({ attemptId, section, offsetMs, onSubmit, onChange }: QuestionSectionProps) {
   const n = section.questions.length;
   const [answers, setAnswers] = useStoredState<Answers>(
     answersKey(attemptId, section.kind),
-    Array<null>(n).fill(null),
+    seedAnswers(section.saved, n),
     (v): v is Answers =>
       Array.isArray(v) && v.length === n && v.every((x) => x === null || Number.isInteger(x))
   );
@@ -53,7 +56,12 @@ export function QuestionSection({ attemptId, section, offsetMs, onSubmit }: Ques
     }
   }, [timeUp]);
 
-  const choose = (i: number, j: number) => setAnswers(answers.map((a, k) => (k === i ? j : a)));
+  const choose = (i: number, j: number) => {
+    const next = answers.map((a, k) => (k === i ? j : a));
+    setAnswers(next);
+    onChange?.(next);
+  };
+
 
   return (
     <div className="space-y-4">

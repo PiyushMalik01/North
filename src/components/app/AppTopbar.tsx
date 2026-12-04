@@ -67,7 +67,7 @@ export function AppTopbar() {
   const open = focused && query.trim().length > 0;
 
   return (
-    <div className="flex items-center gap-3 px-1 pb-3.5">
+    <div className="flex items-center gap-3 px-1 pb-3.5 print:hidden">
       <button
         type="button"
         onClick={() => inputRef.current?.focus()}

@@ -1,9 +1,13 @@
+import { Suspense } from 'react';
 import type { Metadata } from 'next';
-import { ChartView } from '@/components/chart/ChartView';
+import MockView from '@/components/mock/MockView';
 
 export const metadata: Metadata = { title: 'mock exams - chart - North' };
 
-/** Renders the zone view; it reads the pathname to pick the right section. */
 export default function Page() {
-  return <ChartView />;
+  return (
+    <Suspense fallback={null}>
+      <MockView />
+    </Suspense>
+  );
 }

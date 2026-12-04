@@ -1,10 +1,10 @@
 import type { Metadata } from 'next';
-import { ChartView } from '@/components/chart/ChartView';
+import SubjectsView from '@/components/chart/SubjectsView';
 
 export const metadata: Metadata = {
   title: 'chart - North',
 };
 
 export default function ChartPage() {
-  return <ChartView />;
+  return <SubjectsView />;
 }
