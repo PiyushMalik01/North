@@ -101,7 +101,7 @@ export const topic: SubjectTopic = {
       key: 'cn:medium-access-lans:q10',
       kind: 'RAPID_FIRE',
       prompt: 'A CSMA/CD station sees a collision while it is sending. What does it do?',
-      options: ['Sends a jam signal and backs off', 'Keeps sending the frame', 'Switches to ALOHA', 'Waits a fixed 51.2 us'],
+      options: ['Sends jam, then backs off', 'Keeps on sending the frame', 'Switches over to ALOHA', 'Waits a fixed 51.2 us'],
       answer: 0,
       explanation: 'It sends a short jam signal so everyone notices, stops, and retries after a random backoff.',
     },

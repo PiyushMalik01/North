@@ -188,7 +188,7 @@ export const topic: SubjectTopic = {
       key: 'cn:network-layer-ip:p06',
       kind: 'RAPID_FIRE',
       prompt: 'Which tool depends on ICMP time exceeded replies to list the routers on a path?',
-      options: ['arp', 'nslookup', 'netstat', 'traceroute'],
+      options: ['arp -a', 'nslookup', 'netstat -r', 'traceroute'],
       answer: 3,
       explanation: 'Traceroute sends probes with increasing TTL, and each router that drops one returns a time exceeded message.',
     },

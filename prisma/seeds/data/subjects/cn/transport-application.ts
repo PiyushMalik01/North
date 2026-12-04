@@ -169,7 +169,7 @@ export const topic: SubjectTopic = {
       kind: 'QUIZ',
       prompt:
         'A page has 1 base HTML file and 5 images on one server. With non-persistent HTTP, one connection per object, no parallel connections and transmission time ignored, how many round trip times are needed? (Count 1 RTT for the handshake and 1 RTT for each request and response.)',
-      options: ['7', '6', '2', '12'],
+      options: ['7 RTTs', '6 RTTs', '2 RTTs', '12 RTTs'],
       answer: 3,
       explanation: 'Each of the 6 objects needs 2 RTTs, one to open the connection and one to fetch the object, so 12.',
     },

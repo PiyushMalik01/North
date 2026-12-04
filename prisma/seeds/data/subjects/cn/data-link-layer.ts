@@ -156,7 +156,7 @@ export const topic: SubjectTopic = {
       kind: 'QUIZ',
       prompt:
         'A sliding window link has a frame transmission time of 2 ms and a one-way propagation delay of 9 ms. What is the least window size, in frames, that keeps the link fully used?',
-      options: ['9', '5', '10', '19'],
+      options: ['9 frames', '5 frames', '10 frames', '19 frames'],
       answer: 2,
       explanation: 'The window needed is 1 + 2 * Tp / Tt = 1 + 18 / 2 = 10 frames.',
     },
