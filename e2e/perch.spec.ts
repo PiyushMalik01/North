@@ -98,12 +98,19 @@ test('pill rows follow the tabs keyboard pattern and keep a 44px hit area', asyn
   expect(hit).toBeGreaterThanOrEqual(44);
   // The larger hit area must not make the row taller or scroll it up and down.
   const list = page.getByRole('tablist', { name: 'Who to compare with' });
-  const box = await list.evaluate((el) => ({
-    grew: el.getBoundingClientRect().height - el.querySelector('[role="tab"]')!.getBoundingClientRect().height,
-    scrolls: el.scrollHeight - el.clientHeight,
-  }));
+  const box = await list.evaluate((el) => {
+    const tab = el.querySelector('[role="tab"]')!;
+    const at = tab.getBoundingClientRect();
+    return {
+      grew: el.parentElement!.getBoundingClientRect().height - at.height,
+      scrolls: el.scrollHeight - el.clientHeight,
+      // A tap just above the pill still lands on it: the overlay is not clipped.
+      above: document.elementFromPoint(at.left + at.width / 2, at.top - 3)?.closest('[role="tab"]') === tab,
+    };
+  });
   expect(Math.abs(box.grew)).toBeLessThan(1);
   expect(box.scrolls).toBeLessThanOrEqual(0);
+  expect(box.above).toBe(true);
 });
 
 test('a new learner sees the alone, no college and not opted in states', async ({ page }, info) => {

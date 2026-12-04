@@ -47,9 +47,10 @@ export function Pills({
   className,
 }: PillsProps) {
   const pad = size === 'md' ? 'px-4 py-2 text-[13px]' : 'px-3 py-1.5 text-[12px]';
-  // Hit area grows to 44px with an overlay, so the visual size and layout stay as they were.
-  // The tab's negative margin cancels the list's padding, so the overlay fits inside the scroller.
-  const reach = size === 'md' ? '-my-1 after:-inset-y-1' : '-my-[7px] after:-inset-y-[7px]';
+  // Hit area: a 44px overlay centred on each tab. The list pads itself so the scroller does
+  // not clip the overlay, and its negative margin hands that room back, so the wrapper (which
+  // takes the caller's classes) stays exactly as tall as a pill.
+  const room = size === 'md' ? '-my-[5px] py-[5px]' : '-my-[7px] py-[7px]';
   const ref = useRef<HTMLDivElement>(null);
   // The selected tab is the only tab stop; with no match the first one stays reachable.
   const stop = Math.max(0, options.findIndex((o) => o.value === value));
@@ -78,85 +79,81 @@ export function Pills({
   }
 
   return (
-    <div
-      ref={ref}
-      role="tablist"
-      aria-label={ariaLabel}
-      onKeyDown={onKeyDown}
-      className={cn(
-        'no-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1',
-        // Room for the enlarged hit area; the tabs' negative margins keep the height as it was.
-        size === 'md' ? 'py-1' : 'py-[7px]',
-        className,
-      )}
-    >
-      {options.map((opt, i) => {
-        const active = opt.value === value;
-        const Icon = opt.icon;
-        const inner = (
-          <>
-            {active && (
-              <motion.span
-                layoutId={layoutId}
-                className="absolute inset-0 rounded-full"
-                style={{ background: 'var(--active)' }}
-                transition={springIndicator}
-              />
-            )}
-            {!active && (
-              <span
-                className="absolute inset-0 rounded-full"
-                style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
-              />
-            )}
-            {Icon && <Icon size={14} strokeWidth={2} className="relative z-[1]" />}
-            <span className="relative z-[1]">{opt.label}</span>
-            {opt.count != null && (
-              <span
-                className="relative z-[1] text-[11px] font-semibold tabular-nums"
-                style={{ opacity: 0.6 }}
-              >
-                {opt.count}
-              </span>
-            )}
-          </>
-        );
+    <div className={cn('flow-root min-w-0 max-w-full', className)}>
+      <div
+        ref={ref}
+        role="tablist"
+        aria-label={ariaLabel}
+        onKeyDown={onKeyDown}
+        className={cn('no-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1', room)}
+      >
+        {options.map((opt, i) => {
+          const active = opt.value === value;
+          const Icon = opt.icon;
+          const inner = (
+            <>
+              {active && (
+                <motion.span
+                  layoutId={layoutId}
+                  className="absolute inset-0 rounded-full"
+                  style={{ background: 'var(--active)' }}
+                  transition={springIndicator}
+                />
+              )}
+              {!active && (
+                <span
+                  className="absolute inset-0 rounded-full"
+                  style={{ background: 'var(--panel)', border: '1px solid var(--line)' }}
+                />
+              )}
+              {Icon && <Icon size={14} strokeWidth={2} className="relative z-[1]" />}
+              <span className="relative z-[1]">{opt.label}</span>
+              {opt.count != null && (
+                <span
+                  className="relative z-[1] text-[11px] font-semibold tabular-nums"
+                  style={{ opacity: 0.6 }}
+                >
+                  {opt.count}
+                </span>
+              )}
+            </>
+          );
 
-        const classes = cn(
-          'relative flex shrink-0 items-center gap-1.5 rounded-full font-semibold transition-colors',
-          'after:absolute after:inset-x-0 after:content-[""]',
-          reach,
-          pad,
-        );
-        const style = { color: active ? 'var(--active-fg)' : 'var(--ink)' };
+          const classes = cn(
+            'relative flex shrink-0 items-center gap-1.5 rounded-full font-semibold transition-colors',
+            'after:absolute after:inset-x-0 after:top-1/2 after:h-11 after:-translate-y-1/2 after:content-[""]',
+            pad,
+          );
+          const style = { color: active ? 'var(--active-fg)' : 'var(--ink)' };
 
-        return opt.href ? (
-          <Link
-            key={opt.value}
-            href={opt.href}
-            role="tab"
-            aria-selected={active}
-            tabIndex={i === stop ? 0 : -1}
-            className={classes}
-            style={style}
-          >
-            {inner}
-          </Link>
-        ) : (
-          <button
-            key={opt.value}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            tabIndex={i === stop ? 0 : -1}
-            onClick={() => onChange?.(opt.value)}
-            className={classes}
-            style={style}
-          >
-            {inner}
-          </button>
-        );
-      })}
+          return opt.href ? (
+            <Link
+              key={opt.value}
+              href={opt.href}
+              role="tab"
+              aria-selected={active}
+              tabIndex={i === stop ? 0 : -1}
+              className={classes}
+              style={style}
+            >
+              {inner}
+            </Link>
+          ) : (
+            <button
+              key={opt.value}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={i === stop ? 0 : -1}
+              onClick={() => onChange?.(opt.value)}
+              className={classes}
+              style={style}
+            >
+              {inner}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
