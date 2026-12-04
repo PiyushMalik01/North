@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 export const GET = route(async (req: Request) => {
   const user = await requireUser();
   const query = listQuerySchema.parse(Object.fromEntries(new URL(req.url).searchParams));
-  return NextResponse.json(await listEvents(user.id, query));
+  return NextResponse.json(await listEvents(user.id, query, user.role === 'ADMIN'));
 });
 
 export const POST = route(async (req: Request) => {

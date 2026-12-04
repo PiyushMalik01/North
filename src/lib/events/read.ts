@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
-import { notFound } from '@/lib/api/errors';
+import { badRequest, notFound } from '@/lib/api/errors';
 import { spotsLeft, visibleTo } from '@/lib/events/helpers';
 import type { ListQuery } from '@/lib/events/schemas';
 
@@ -23,17 +23,42 @@ export function toItem({ _count, registrations, ...e }: Row) {
   return { ...e, spotsLeft: spotsLeft(e.capacity, _count.registrations), registered: registrations.length > 0, registrationCount: _count.registrations };
 }
 
-export async function listEvents(viewerId: string, q: Partial<ListQuery> = {}) {
+const encodeCursor = (e: { startsAt: Date; id: string }) => Buffer.from(JSON.stringify([e.startsAt.toISOString(), e.id])).toString('base64url');
+
+function decodeCursor(c: string): { startsAt: Date; id: string } {
+  try {
+    const [at, id] = JSON.parse(Buffer.from(c, 'base64url').toString('utf8')) as unknown[];
+    const startsAt = new Date(String(at));
+    if (typeof at === 'string' && typeof id === 'string' && id.length > 0 && id.length <= 64 && !Number.isNaN(startsAt.getTime())) return { startsAt, id };
+  } catch {
+    // falls through to the 400
+  }
+  throw badRequest('Invalid cursor');
+}
+
+/** Upcoming means not yet ended: the end, or the start when there is no end, is still ahead. */
+function scopeWhere(upcoming: boolean, now: Date): Prisma.EventWhereInput {
+  return upcoming
+    ? { OR: [{ endsAt: { gte: now } }, { endsAt: null, startsAt: { gte: now } }] }
+    : { OR: [{ endsAt: { lt: now } }, { endsAt: null, startsAt: { lt: now } }] };
+}
+
+export async function listEvents(viewerId: string, q: Partial<ListQuery> = {}, admin = false) {
   const upcoming = (q.scope ?? 'upcoming') === 'upcoming';
+  const after = q.cursor ? decodeCursor(q.cursor) : null;
+  // Keyset position (startsAt, id): the id breaks ties in the same direction for both scopes.
+  const keyset: Prisma.EventWhereInput = after
+    ? { OR: [{ startsAt: upcoming ? { gt: after.startsAt } : { lt: after.startsAt } }, { startsAt: after.startsAt, id: { gt: after.id } }] }
+    : {};
   const rows = await prisma.event.findMany({
-    where: { AND: [visibleTo(viewerId), { startsAt: upcoming ? { gte: new Date() } : { lt: new Date() } }, q.kind ? { kind: q.kind } : {}] },
-    orderBy: [{ startsAt: upcoming ? 'asc' : 'desc' }, { slug: 'asc' }],
+    where: { AND: [visibleTo(viewerId, admin), scopeWhere(upcoming, new Date()), q.kind ? { kind: q.kind } : {}, keyset] },
+    orderBy: [{ startsAt: upcoming ? 'asc' : 'desc' }, { id: 'asc' }],
     take: PAGE + 1,
-    ...(q.cursor ? { cursor: { slug: q.cursor }, skip: 1 } : {}),
-    select: itemSelect(viewerId),
+    select: { id: true, ...itemSelect(viewerId) },
   });
   const page = rows.slice(0, PAGE);
-  return { events: page.map(toItem), nextCursor: rows.length > PAGE ? page[page.length - 1].slug : null };
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the id only feeds the cursor
+  return { events: page.map(({ id: _id, ...r }) => toItem(r)), nextCursor: rows.length > PAGE ? encodeCursor(page[page.length - 1]) : null };
 }
 
 export async function getEvent(viewerId: string, slug: string, admin = false) {

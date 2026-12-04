@@ -5,8 +5,8 @@ import { log } from './context';
  * Demo events (hackathons, contests, workshops, meetups).
  *
  * They are invented, so they only run with `SEED_DEMO_CONTENT=true`; production
- * must not get them. Upserts by slug, with dates a few days after the run so the
- * list is never stale. Registrations are never touched.
+ * must not get them. Creates an event only when its slug is free; an existing row is never touched.
+ * Dates fall a few days after the run.
  */
 
 const DAY = 86_400_000;
@@ -109,7 +109,8 @@ export async function seedEvents(prisma: PrismaClient, demo: boolean): Promise<v
   for (const { inDays, ...e } of EVENTS) {
     const startsAt = new Date(Date.now() + inDays * DAY);
     const data = { ...e, startsAt, endsAt: new Date(startsAt.getTime() + 3 * 3_600_000), audience: 'PUBLIC' as const };
-    await prisma.event.upsert({ where: { slug: e.slug }, update: data, create: data });
+    if (await prisma.event.findUnique({ where: { slug: e.slug }, select: { id: true } })) continue;
+    await prisma.event.create({ data });
   }
   log(`events: ${EVENTS.length} demo events`);
 }

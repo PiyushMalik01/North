@@ -6,6 +6,7 @@ import { addMember, addPending, createCollege } from '@/test/db/college-members'
 import { inDays, makeCommunity, makeEvent } from '@/test/db/events';
 import { signInAs, signOut } from '@/test/db/session';
 import { prisma } from '@/lib/prisma';
+import { listEvents } from '@/lib/events/read';
 
 const list = async (qs = '') => (await GET(getRequest(`/api/events${qs}`), NO_PARAMS)).json();
 const slugs = async (qs = '') => (await list(qs)).events.map((e: { slug: string }) => e.slug) as string[];
@@ -130,7 +131,7 @@ describe('POST /api/events permissions', () => {
     const res = await post(input);
     expect(res.status).toBe(201);
     expect((await res.json()).event).toMatchObject({ audience: 'COMMUNITY', community: { slug: community.slug } });
-    expect((await post(body({ audience: 'COMMUNITY', communitySlug: 'nope' }))).status).toBe(404);
+    expect((await post(body({ audience: 'COMMUNITY', communitySlug: 'nope' }))).status).toBe(403);
   });
 
   it('validates the input and suffixes a colliding slug', async () => {
@@ -194,5 +195,47 @@ describe('PATCH and DELETE /api/events/[slug]', () => {
     expect((await patch(ev.slug, { capacity: 2 })).status).toBe(200);
     expect((await patch(ev.slug, { startsAt: inDays(-1).toISOString() })).status).toBe(400);
     expect((await patch(ev.slug, { endsAt: inDays(-1).toISOString() })).status).toBe(400);
+  });
+});
+
+describe('event lifecycle and listing details', () => {
+  it('refuses to edit an event that has started', async () => {
+    const ev = await makeEvent({ startsAt: inDays(-1), endsAt: inDays(1) });
+    signInAs(await createUser('ADMIN'));
+    expect((await patch(ev.slug, { title: 'Late' })).status).toBe(409);
+  });
+
+  it('keeps an event upcoming until it ends, but registration closed at the start', async () => {
+    const running = await makeEvent({ startsAt: new Date(Date.now() - 3_600_000), endsAt: new Date(Date.now() + 3_600_000) });
+    const over = await makeEvent({ startsAt: inDays(-2), endsAt: inDays(-1) });
+    const noEnd = await makeEvent({ startsAt: new Date(Date.now() - 3_600_000) });
+    signInAs(await createUser());
+    expect(await slugs()).toEqual([running.slug]);
+    expect((await slugs('?scope=past')).sort()).toEqual([over.slug, noEnd.slug].sort());
+  });
+
+  it('rejects a malformed cursor and treats an invisible event cursor as a plain position', async () => {
+    const college = await createCollege('cur.edu.in');
+    const hidden = await makeEvent({ audience: 'COLLEGE', collegeId: college.id, startsAt: inDays(1) });
+    const a = await makeEvent({ startsAt: inDays(2) });
+    const b = await makeEvent({ startsAt: inDays(3) });
+    const u = await createUser();
+    signInAs(u);
+    for (const c of ['%%%', 'abc', Buffer.from('{}').toString('base64url'), Buffer.from('[1,2]').toString('base64url'), Buffer.from('["x","y"]').toString('base64url')]) {
+      expect((await GET(getRequest('/api/events?cursor=' + c), NO_PARAMS)).status).toBe(400);
+    }
+    const at = (e: { startsAt: Date; id: string }) => Buffer.from(JSON.stringify([e.startsAt.toISOString(), e.id])).toString('base64url');
+    expect(await slugs('?cursor=' + at(hidden))).toEqual([a.slug, b.slug]);
+    expect(await slugs('?cursor=' + at({ startsAt: inDays(1), id: 'does-not-exist' }))).toEqual([a.slug, b.slug]);
+    expect(await slugs('?cursor=' + at(a))).toEqual([b.slug]);
+  });
+
+  it('lists every event for a platform admin', async () => {
+    const college = await createCollege('adm.edu.in');
+    const ev = await makeEvent({ audience: 'COLLEGE', collegeId: college.id });
+    const admin = await createUser('ADMIN');
+    expect((await listEvents(admin.id, {}, true)).events.map((e) => e.slug)).toEqual([ev.slug]);
+    signInAs(admin);
+    expect(await slugs()).toEqual([ev.slug]);
   });
 });

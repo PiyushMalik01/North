@@ -60,4 +60,22 @@ describe('/api/events/[slug]/registration', () => {
     await prisma.event.delete({ where: { id: hidden.id } });
     expect((await reg(hidden.slug)).status).toBe(404);
   });
+
+  it('lets someone who lost access still free their seat, with a generic 404 otherwise', async () => {
+    const college = await createCollege('left.edu.in');
+    const ev = await makeEvent({ audience: 'COLLEGE', collegeId: college.id });
+    const member = await addMember(college.id);
+    signInAs(member);
+    expect((await reg(ev.slug)).status).toBe(201);
+    await prisma.collegeMember.delete({ where: { userId: member.id } });
+    expect((await reg(ev.slug)).status).toBe(404);
+    expect((await unreg(ev.slug)).status).toBe(200);
+    expect(await prisma.eventRegistration.count()).toBe(0);
+    const stranger = await createUser();
+    signInAs(stranger);
+    const hidden = await unreg(ev.slug);
+    const missing = await unreg('no-such-event');
+    expect([hidden.status, missing.status]).toEqual([404, 404]);
+    expect(await hidden.json()).toEqual(await missing.json());
+  });
 });

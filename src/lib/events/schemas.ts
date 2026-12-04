@@ -50,6 +50,6 @@ export type UpdateEventInput = z.infer<typeof updateEventSchema>;
 export const listQuerySchema = z.object({
   kind: z.enum(KINDS).optional(),
   scope: z.enum(['upcoming', 'past']).default('upcoming'),
-  cursor: z.string().max(64).optional(),
+  cursor: z.string().max(200).optional(),
 });
 export type ListQuery = z.infer<typeof listQuerySchema>;

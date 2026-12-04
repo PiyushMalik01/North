@@ -1,11 +1,13 @@
 import type { Prisma, Role } from '@prisma/client';
 
 import { prisma } from '@/lib/prisma';
-import { badRequest, conflict, forbidden, notFound } from '@/lib/api/errors';
+import { badRequest, conflict, forbidden } from '@/lib/api/errors';
 import { assertTimes, eventSlug } from '@/lib/events/helpers';
 import { lockedEvent } from '@/lib/events/lock';
 import { getEvent } from '@/lib/events/read';
 import type { CreateEventInput, UpdateEventInput } from '@/lib/events/schemas';
+
+const NOT_HOST = 'You cannot host this event';
 
 export interface Actor {
   id: string;
@@ -34,16 +36,16 @@ async function hostFor(tx: Prisma.TransactionClient, actor: Actor, input: Create
     const college = input.collegeSlug
       ? await tx.college.findUnique({ where: { slug: input.collegeSlug }, select: { id: true, status: true } })
       : member && { id: member.collegeId, status: 'APPROVED' };
-    if (!college) throw (input.collegeSlug ? notFound('College not found') : forbidden('You cannot host this event'));
-    if (college.status !== 'APPROVED') throw notFound('College not found');
+    if (!college) throw forbidden(NOT_HOST);
+    if (college.status !== 'APPROVED') throw forbidden(NOT_HOST);
     collegeId = college.id;
   } else if (input.audience === 'COMMUNITY') {
     const community = await tx.community.findUnique({ where: { slug: input.communitySlug }, select: { id: true } });
-    if (!community) throw notFound('Community not found');
+    if (!community) throw forbidden(NOT_HOST);
     communityId = community.id;
   }
   const fixed = { audience: input.audience, collegeId, communityId, createdById: actor.id };
-  if (!(await canManage(tx, actor, fixed))) throw forbidden('You cannot host this event');
+  if (!(await canManage(tx, actor, fixed))) throw forbidden(NOT_HOST);
   if (input.featured && actor.role !== 'ADMIN') throw forbidden('Only a platform admin can feature an event');
   return fixed;
 }
@@ -68,6 +70,7 @@ export async function updateEvent(actor: Actor, slug: string, input: UpdateEvent
   const next = await prisma.$transaction(async (tx) => {
     const event = await lockedEvent(tx, actor.id, slug, actor.role === 'ADMIN');
     if (!(await canManage(tx, actor, event))) throw forbidden('You cannot change this event');
+    if (event.startsAt <= new Date()) throw conflict('This event has already started');
     if (input.featured !== undefined && actor.role !== 'ADMIN') throw forbidden('Only a platform admin can feature an event');
     if (input.startsAt && input.startsAt <= new Date()) throw badRequest('The event must start in the future');
     assertTimes(input.startsAt ?? event.startsAt, input.endsAt === undefined ? event.endsAt : input.endsAt);
