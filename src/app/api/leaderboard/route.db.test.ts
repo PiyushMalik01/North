@@ -6,6 +6,7 @@ import { NO_PARAMS, createSkillTree, createUser, getRequest } from '@/test/db/he
 import { signInAs } from '@/test/db/session';
 import { auraOf } from '@/lib/play/rules';
 import { pairOf } from '@/lib/friends/service';
+import { addMember, createCollege } from '@/test/db/college-members';
 
 interface Row {
   id: string;
@@ -153,6 +154,33 @@ describe('GET /api/leaderboard', () => {
       expect(ids(body.rows)).toEqual([same.id, me.id]);
       expect(ids(body.rows)).not.toEqual(expect.arrayContaining([other.id, none.id, shy.id]));
       expect(body).toMatchObject({ college: 'Nova College', verified: false });
+    });
+
+    it('uses a verified membership over the typed label, and lists only active members of that college', async () => {
+      const college = await createCollege('nova.edu.in');
+      const elsewhere = await createCollege('other.edu.in');
+      const me = await learner({ optIn: true, points: 1, college: 'Typed Elsewhere' });
+      const mate = await learner({ optIn: true, points: 4, college: 'Something else' });
+      const pending = await learner({ optIn: true, points: 9, college: college.name });
+      const labelOnly = await learner({ optIn: true, points: 9, college: college.name });
+      const foreign = await learner({ optIn: true, points: 9 });
+      await addMember(college.id, 'STUDENT', me.id);
+      await addMember(college.id, 'TEACHER', mate.id);
+      await addMember(elsewhere.id, 'STUDENT', foreign.id);
+      await prisma.collegeMember.create({ data: { userId: pending.id, collegeId: college.id } });
+
+      const body = await board(me, '?scope=college&metric=contribution&range=all');
+      expect(ids(body.rows)).toEqual([mate.id, me.id]);
+      expect(ids(body.rows)).not.toEqual(expect.arrayContaining([pending.id, labelOnly.id, foreign.id]));
+      expect(body).toMatchObject({ college: college.name, verified: true });
+    });
+
+    it('keeps a viewer whose membership is still pending on the unverified label board', async () => {
+      const college = await createCollege('pending.edu.in');
+      const me = await learner({ optIn: true, points: 1, college: 'Typed Label' });
+      await prisma.collegeMember.create({ data: { userId: me.id, collegeId: college.id } });
+      const body = await board(me, '?scope=college&metric=contribution&range=all');
+      expect(body).toMatchObject({ college: 'Typed Label', verified: false });
     });
 
     it('gives a viewer with no college an empty college board', async () => {

@@ -31,10 +31,10 @@ export interface BoardResponse {
   me: BoardRow | null;
   /** False when the viewer has not opted in, so a screen can offer the switch. */
   optedIn: boolean;
-  /** The viewer's own college label, as typed. */
+  /** The viewer's verified college name, or else their profile label as typed. */
   college: string | null;
-  /** The college is free text until a later section verifies it. */
-  verified: false;
+  /** True when the board is the viewer's verified college membership. */
+  verified: boolean;
 }
 
 const IST = Prisma.sql`interval '5 hours 30 minutes'`;
@@ -125,12 +125,18 @@ export async function readBoard(
 ): Promise<BoardResponse> {
   const viewer = await prisma.user.findUnique({
     where: { id: viewerId },
-    select: { college: true, profile: { select: { leaderboardOptIn: true } } },
+    select: {
+      college: true,
+      profile: { select: { leaderboardOptIn: true } },
+      collegeMembership: { select: { status: true, collegeId: true, college: { select: { name: true } } } },
+    },
   });
   const optedIn = viewer?.profile?.leaderboardOptIn ?? false;
-  const label = viewer?.college?.trim() || null;
+  // A verified membership wins; otherwise the profile label, marked unverified.
+  const member = viewer?.collegeMembership?.status === 'ACTIVE' ? viewer.collegeMembership : null;
+  const label = member?.college.name ?? (viewer?.college?.trim() || null);
   const college = label?.toLowerCase() ?? null;
-  const base = { scope, metric, range, optedIn, college: label, verified: false } as const;
+  const base = { scope, metric, range, optedIn, college: label, verified: member !== null };
 
   let pool: Prisma.Sql;
   if (scope === 'friends') {
@@ -140,9 +146,12 @@ export async function readBoard(
     return { ...base, rows: [], me: null };
   } else {
     const sameCollege =
-      scope === 'college' && college
-        ? Prisma.sql`AND lower(regexp_replace(u.college, '^\\s+|\\s+$', '', 'g')) = ${college}`
-        : Prisma.empty;
+      scope !== 'college'
+        ? Prisma.empty
+        : member
+          ? Prisma.sql`AND EXISTS (SELECT 1 FROM "CollegeMember" m
+              WHERE m."userId" = u.id AND m."collegeId" = ${member.collegeId} AND m.status = 'ACTIVE')`
+          : Prisma.sql`AND lower(regexp_replace(u.college, '^\\s+|\\s+$', '', 'g')) = ${college}`;
     pool = Prisma.sql`
       SELECT u.id FROM "User" u JOIN "UserProfile" p ON p."userId" = u.id
       WHERE u.status = 'ACTIVE' AND p."leaderboardOptIn" ${sameCollege}
