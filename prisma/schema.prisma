@@ -1874,6 +1874,8 @@ model Broadcast {
   body      String
   remindAt  DateTime?
   sentAt    DateTime?
+  /// Set once the reminder fan-out has reached everyone.
+  remindedAt DateTime?
   createdAt DateTime      @default(now())
 
   @@index([collegeId, createdAt])

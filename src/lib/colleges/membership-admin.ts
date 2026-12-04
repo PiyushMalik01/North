@@ -1,6 +1,7 @@
 import type { CollegeRole, MemberStatus, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { conflict, forbidden, notFound } from '@/lib/api/errors';
+import { notifySafe } from '@/lib/notifications/safe';
 import { lockCollege, lockUserMembership } from '@/lib/colleges/membership';
 
 type Db = Prisma.TransactionClient;
@@ -28,7 +29,7 @@ export async function collegeAdminAccess(
 }
 
 export async function approveMember(actorId: string, collegeId: string, userId: string) {
-  await prisma.$transaction(async (tx) => {
+  const changed = await prisma.$transaction(async (tx) => {
     // User lock before college lock, the same order as leaving.
     await lockUserMembership(tx, userId);
     await lockCollege(tx, collegeId);
@@ -42,10 +43,19 @@ export async function approveMember(actorId: string, collegeId: string, userId: 
         verifiedAt: new Date(),
       },
     });
-    if (count > 0) return;
+    if (count > 0) return true;
     const member = await tx.collegeMember.findUnique({ where: { userId } });
     if (member?.collegeId !== collegeId) throw notFound('Member not found');
     throw conflict('Already approved');
+  });
+  if (!changed) return;
+  const college = await prisma.college.findUnique({ where: { id: collegeId }, select: { name: true } });
+  await notifySafe(userId, {
+    kind: 'SYSTEM',
+    title: `You are verified at ${college?.name ?? 'your college'}`,
+    body: 'Your membership was approved. Your college page is open to you now.',
+    link: '/huddle/college',
+    key: `member:approved:${collegeId}:${userId}`,
   });
 }
 

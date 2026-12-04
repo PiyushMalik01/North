@@ -13,7 +13,7 @@ Audit and remaining work: `docs/audit/2026-08-22-audit-and-fix-plan.md` (this fi
 
 ---
 
-## Current State (August 2026, updated 2026-12-04 after the code runner, the coding section, Sections 4, 5, 8 and 14)
+## Current State (August 2026, updated 2026-12-04 after the code runner, the coding section, Sections 4, 5, 8, 10 and 14)
 
 The foundation is no longer missing.
 North runs on a real Postgres database behind Prisma with a versioned migration history, Auth.js sessions, a deny-by-default route gate, 66 API route handler files, and a signed-in product of 30+ pages across 13 zones on one design system.
@@ -36,8 +36,10 @@ CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Pist
 - [x] Assessment engine: server-graded skill tests, a passing score completes the skill node, XP scaled by score; written answers marked by the AI or by an admin at `/admin/reviews`
 - [x] Quests counted and paid on the server (`src/lib/quests/`, `/api/quests`)
 - [x] Self-hosted fonts (`src/app/fonts`)
-- [ ] The drift feed, events, notifications, the job market and the leaderboard page
+- [ ] The drift feed, notifications, the job market and the leaderboard page
       still read from static modules in `src/data/platform/`
+- [x] Section 10 - colleges, teachers, events, challenges (2026-12-04): verified college membership (Google sign-in on an approved domain, else a college admin), college roles, teacher applications, events and sponsored challenges in the database with proof of work, doubts with mentor points, college broadcasts, and the verified college board; see chapter 25 of `docs/NORTH-KNOWLEDGE.md`
+- [ ] Not built in Section 10: College SSO (designed only), emailed membership codes, edit and delete screens for events and challenges, and the cron entry in `vercel.json` that broadcast reminders need
 - [x] One skill-tree dataset - the database tree is the single source of truth (merged 2026-12-03, pull requests #14 to #19); `trace.ts` is deleted and `curriculum.ts` is seed data only
 - [x] Rate limits stored in Postgres (`RateLimitWindow`)
 - [x] Section 4, feature 2a - optional personal details (location, gender, pronouns, field of study, weekly hours) saved from Settings (merged 2026-12-03, #36)
@@ -61,7 +63,7 @@ CI runs `Verify`, `Browser tests` and `Runner tests` (the last needs a real Pist
 - [ ] Coding challenges for skills other than `js-modern`
 - [ ] A browser test for the coding section of a skill test (the browser CI job has no runner)
 
-**Biggest remaining gap**: the drift feed, events, the job market and the leaderboard page still
+**Biggest remaining gap**: the drift feed, the job market and the leaderboard page still
 read from static modules rather than the database, and production has no code runner.
 See Milestone 4, 9 and 10.
 
@@ -370,10 +372,31 @@ The screens (layer 3) are built too: perch, halo, relight, the daily bug, Ranked
 - [x] Admin panel: `/admin` with users, content, moderation, system and AI sections
 - [x] Admin surface gated behind the `ADMIN` role, plus per-handler checks
 - [x] Account suspension enforced at the gate
-- [ ] Teacher registration flow and a teacher dashboard
-- [ ] Broadcast system
-- [ ] College admin panel
-- [ ] Event creation - the flare zone lists events and remembers who is attending, but nothing creates them
+- [x] Teacher registration flow: apply, then a college admin or a platform admin decides (see 9.1)
+- [x] Broadcast system (see 9.1)
+- [x] College admin panel (see 9.1)
+- [x] Event creation, in the database (see 9.1)
+- [ ] A teacher dashboard beyond the doubts and broadcasts screens
+
+### 9.1 - Colleges, teachers, events, challenges (Section 10, 2026-12-04)
+Described in chapter 25 of `docs/NORTH-KNOWLEDGE.md`.
+- [x] Colleges: anyone signed in requests one with its domains, a platform admin approves, and a platform admin can add one directly
+- [x] Verified membership: a Google sign-in with a verified email on an approved domain or subdomain, else a college admin approves
+- [x] College roles on `CollegeMember` (student, teacher, college admin, club owner) and `requireCollegeRole`
+- [x] Teacher applications, decided by a college admin or, with no college, a platform admin
+- [x] Events in the database with public, college and community audiences, capacity, registration and no XP; the old events seed only with `SEED_DEMO_CONTENT=true`
+- [x] Sponsored challenges: link entries, voting during judging, the poster judges, dated proof-of-work badges on halo and the public profile (platform challenges only there)
+- [x] Doubts within a college, with 5 mentor points once per helpful answer and a mentor board
+- [x] College broadcasts (announcements and research help) with inbox notifications and reminders
+- [x] The college board ranks verified members
+- [x] Screens: `/huddle/college`, `/huddle/doubts`, `/flare`, `/flare/challenges`, `/admin/colleges`, `/admin/teachers`, with browser tests
+- [ ] Add the broadcast cron to `vercel.json` and set `CRON_SECRET` (recommended every 10 minutes; Hobby allows only daily); until then reminders do nothing
+- [ ] Emailed membership codes, waiting for an email provider
+- [ ] College SSO, designed only; it needs a college that offers an OIDC or SAML provider
+- [ ] Edit and delete screens for events and challenges (the routes exist)
+- [ ] A real Google sign-in tried against a college address
+- [ ] Member and application lists are capped at 500 and 200 with no paging
+- [ ] Play wave 3: the college league, squads and the Duel Hour
 
 ---
 
@@ -414,6 +437,12 @@ Track major technical decisions here so we remember why.
 | 2026-12-04 | The Ranked Set is per learner | One set per learner per IST week with a personal rating, and friends see only each other's tier. |
 | 2026-12-04 | Friendship is the consent for the friends board | A friend is a person the learner chose to share with, so the friends board needs no extra switch, while the college and all boards do. |
 | 2026-12-04 | The all-learner board stays, opt-in only | Only learners who turned the switch on appear, and only the top 25 with a value above zero are listed. |
+| 2026-12-04 | College roles live on `CollegeMember`, one college per person | A teacher in one college has no site-wide power, and nobody sits on two college boards. |
+| 2026-12-04 | A Google sign-in on an approved domain verifies; otherwise a college admin approves | Google is the only provider that proves an email today; emailed codes wait for an email provider. |
+| 2026-12-04 | Only a platform admin grants `COLLEGE_ADMIN`; nobody becomes a teacher alone | A college cannot capture itself, and teachers earn points, so each is approved. |
+| 2026-12-04 | Events and challenges pay no XP; entries are links and the poster judges | No upload cost, no XP to farm, and the poster is accountable. Votes are only a signal. |
+| 2026-12-04 | Mentor points are 5, once per doubt, with no unmark | Points cannot be swung by marking and unmarking. |
+| 2026-12-04 | College SSO is designed only | No college has offered a provider, and Google already covers Workspace colleges. |
 
 ---
 

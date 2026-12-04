@@ -29,8 +29,8 @@ const YEARS = [
 /**
  * Account settings.
  *
- * `/settings` is linked from the icon rail and the topbar — on every internal
- * screen — and did not exist, so both gears 404'd. It is also the only place
+ * `/settings` is linked from the icon rail and the topbar - on every internal
+ * screen - and did not exist, so both gears 404'd. It is also the only place
  * with a sign-out control: the one `signOut` call in the codebase lived in a
  * component nothing rendered.
  */
@@ -52,7 +52,7 @@ export function SettingsView({ profile }: { profile: UserProfileView }) {
     form.year !== (saved.year ?? 0) ||
     form.goal !== (saved.goal ?? '');
 
-  /** Written immediately — a privacy switch that needs a separate Save is a
+  /** Written immediately - a privacy switch that needs a separate Save is a
    *  switch people believe they have flipped when they have not. */
   async function toggleLeaderboard() {
     const next = !saved.leaderboardOptIn;

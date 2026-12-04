@@ -71,7 +71,7 @@ export function WelcomeStep({ onNext }: WelcomeStepProps) {
           />
         </h1>
 
-        {/* Input + button — fade in after typing */}
+        {/* Input + button - fade in after typing */}
         <AnimatePresence>
           {typingDone && (
             <motion.div

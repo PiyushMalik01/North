@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Award, Code2, Flame, Sparkles } from 'lucide-react';
+import { Award, Code2, Flame, Sparkles, Trophy } from 'lucide-react';
 import { BuiltAvatar } from '@/components/avatar/BuiltAvatar';
 import { Panel } from '@/components/app/ui/Panel';
 import { Stat } from '@/components/app/ui/Stat';
@@ -17,9 +17,12 @@ export const yearLabel = (y: number | null) => (y ? `Year ${y}` : null);
 export function ReportView({
   report,
   actions,
+  challenges = [],
 }: {
   report: StudentReport;
   actions?: React.ReactNode;
+  /** Accepted challenge work, dated by the day it was accepted. */
+  challenges?: { title: string; slug: string; winner: boolean; at: string }[];
 }) {
   const line = [report.college, yearLabel(report.year), report.branch].filter(Boolean).join(' · ');
   return (
@@ -106,6 +109,26 @@ export function ReportView({
           </ul>
         )}
       </Panel>
+
+      {challenges.length > 0 && (
+        <Panel tone="white" radius={24}>
+          <h2 className="flex items-center gap-2 text-[16px] font-bold text-[var(--ink)]">
+            <Trophy size={17} aria-hidden /> Challenge work
+          </h2>
+          <p className="mt-1 text-[12px] text-[var(--ink-3)]">Entries to public North challenges that the poster accepted.</p>
+          <ul className="mt-4 flex flex-col divide-y divide-[var(--line)]">
+            {challenges.map((c) => (
+              <li key={c.slug} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-[13px]">
+                <span className="min-w-0 break-words font-semibold text-[var(--ink)]">{c.title}</span>
+                <span className="text-[var(--ink-3)]">
+                  {c.winner ? 'Winner · ' : ''}
+                  {monthYear(c.at)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      )}
 
       <p className="flex items-center justify-center gap-1.5 pb-6 text-[11.5px] text-[var(--ink-3)]">
         <Sparkles size={12} aria-hidden /> On North since {monthYear(report.memberSince)} ·{' '}
