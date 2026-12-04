@@ -1,6 +1,6 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Page } from '@/components/app/ui/Page';
 import { useSnapshot, formatMinutes } from '@/lib/dashboard/metrics';
@@ -8,7 +8,9 @@ import { greetingFor, useIdentity } from '@/lib/app/identity';
 import { StatTiles } from './StatTiles';
 import { CourseShelf } from './CourseShelf';
 import { ProfileRail } from './ProfileRail';
-import { NextStep } from './NextStep';
+import { NextStep, NextStepPlaceholder } from './NextStep';
+import { BranchList } from './BranchList';
+import { YourNorth } from './YourNorth';
 import { TodayPanel } from './TodayPanel';
 import { RunPanel } from './RunPanel';
 import { FirstRun } from './FirstRun';
@@ -31,6 +33,8 @@ export function NestDashboard() {
   const snap = useSnapshot();
   const { greetName } = useIdentity();
   const reduce = useReducedMotion();
+  // The painting and the rail's branch list name the same regions, so one id lights both.
+  const [activeBranch, setActiveBranch] = useState<string | null>(null);
 
   // Time of day is client-only, so the server renders a stable greeting and the
   // client settles to the real one. `useSyncExternalStore` is how the rest of
@@ -38,22 +42,31 @@ export function NestDashboard() {
   const greeting = useSyncExternalStore(subscribeNever, greetingFor, greetingOnServer);
 
   return (
-    <Page rail={<ProfileRail snap={snap} />}>
+    <Page rail={<ProfileRail snap={snap} activeBranch={activeBranch} onBranch={setActiveBranch} />}>
       <motion.div
         initial={reduce ? false : { y: 14, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.45, ease: [0.21, 0.6, 0.35, 1] }}
       >
-        <h1 className="text-[26px] font-extrabold leading-[1.12] tracking-[-0.02em] text-[var(--ink)] sm:text-[30px]">
+        <h1 className="text-[28px] font-extrabold leading-[1.1] tracking-[-0.025em] text-[var(--ink)] sm:text-[32px]">
           {greeting}, {greetName}
         </h1>
-        <p className="mt-2 max-w-[62ch] text-[13.5px] leading-[1.55] text-[var(--ink-2)]">
+        <p className="mt-2 max-w-[62ch] text-[14px] leading-[1.55] text-[var(--ink-2)]">
           {summarise(snap)}
         </p>
       </motion.div>
 
-      {/* Its fallback is a first-run guess, wrong for a learner whose progress is not here yet. */}
-      {snap.status === 'ready' && <NextStep snap={snap} />}
+      {/* The card's fallback is a first-run guess, wrong for a learner whose progress is not here yet. */}
+      <YourNorth snap={snap} active={activeBranch} onActive={setActiveBranch}>
+        {snap.status === 'ready' ? <NextStep snap={snap} /> : <NextStepPlaceholder failed={snap.status === 'failed'} />}
+      </YourNorth>
+
+      {snap.status === 'ready' && (
+        <section aria-label="Your branches" className="xl:hidden">
+          <h2 className="mt-4 text-[14px] font-bold text-[var(--ink)]">Your branches</h2>
+          <BranchList branches={snap.branches} active={activeBranch} onActive={setActiveBranch} />
+        </section>
+      )}
 
       {snap.status === 'failed' && <ProgressFailed />}
 
@@ -89,7 +102,7 @@ function summarise(snap: ReturnType<typeof useSnapshot>): string {
       : 'No streak running yet',
   );
   parts.push(
-    `${snap.nodes.done} of ${snap.nodes.total} skills proven`,
+    `${snap.nodes.done} of ${snap.nodes.total} skills proven by passing their test`,
   );
   if (snap.weekTotal.minutes > 0) {
     parts.push(`${formatMinutes(snap.weekTotal.minutes)} studied this week`);
