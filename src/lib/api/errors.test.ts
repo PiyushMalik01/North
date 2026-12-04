@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { HttpError, badRequest, errorResponse, forbidden, route, unauthorized } from './errors';
+import { HttpError, badRequest, errorResponse, forbidden, readJson, readOptionalJson, route, unauthorized } from './errors';
 
 async function body(res: Response) {
   return (await res.json()) as { ok: false; error: string; fields?: Record<string, string[]>; ref?: string };
@@ -93,5 +93,26 @@ describe('HttpError helpers', () => {
     expect(unauthorized().status).toBe(401);
     expect(forbidden().status).toBe(403);
     expect(badRequest().status).toBe(400);
+  });
+});
+
+describe('readJson and readOptionalJson', () => {
+  const req = (body: string) => new Request('http://x/', { method: 'POST', body });
+
+  it('parse a valid body', async () => {
+    await expect(readJson(req('{"a":["b"]}'))).resolves.toEqual({ a: ['b'] });
+    await expect(readOptionalJson(req('  '))).resolves.toEqual({});
+  });
+
+  it('refuse malformed JSON and an empty required body with a 400', async () => {
+    await expect(readJson(req('{'))).rejects.toMatchObject({ status: 400 });
+    await expect(readJson(req(''))).rejects.toMatchObject({ status: 400 });
+  });
+
+  it('refuse a NUL character in any string or key, however deep', async () => {
+    for (const body of ['{"t":"a\u0000b"}', '{"a":{"b":["x","\u0000"]}}', '{"k\u0000":1}']) {
+      await expect(readJson(req(body))).rejects.toMatchObject({ status: 400 });
+      await expect(readOptionalJson(req(body))).rejects.toMatchObject({ status: 400 });
+    }
   });
 });

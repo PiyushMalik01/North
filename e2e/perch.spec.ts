@@ -258,7 +258,7 @@ test('college and everyone boards list two opted-in learners from one college in
   }
   await expect(board(page).getByText(`E2E College ${t}`)).toHaveCount(0);
   await tab(page, 'College').click();
-  await expect(board(page).getByText(`College on your profile: E2E College ${t}`)).toBeVisible();
+  await expect(board(page).getByText(`College on your profile (unverified): E2E College ${t}`)).toBeVisible();
   await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
