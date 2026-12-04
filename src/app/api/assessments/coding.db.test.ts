@@ -1,4 +1,5 @@
 import type { AssessmentSectionKind } from '@prisma/client';
+import { PRIMARY_TREE_SLUG } from '@/lib/skills/primary';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/prisma';
 import { reviewSection } from '@/lib/assessments/grading';
@@ -83,7 +84,8 @@ const code = (action: 'run' | 'submit', source: string, language = 'python') => 
 
 /** A skill whose test has the four-section shape: 15 / 15 / 30 / 40. */
 async function seed(options: { slug?: string; coding?: boolean } = {}) {
-  const { first } = await createSkillTree();
+  // The test bank keys challenges by slugs of the primary skill tree.
+  const { first } = await createSkillTree({ slug: PRIMARY_TREE_SLUG });
   await prisma.skillNode.update({
     where: { id: first.id },
     data: { slug: options.slug ?? 'js-modern' },

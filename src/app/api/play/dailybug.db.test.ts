@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PRIMARY_TREE_SLUG } from '@/lib/skills/primary';
 import { prisma } from '@/lib/prisma';
 import { GET as getBug } from './dailybug/route';
 import { GET as getBoard } from './speedboard/route';
@@ -175,13 +176,11 @@ describe('the daily bug', () => {
   });
 });
 
-let slugs = 0;
 /** A learner with an open `js-modern` node, so the arcade and the Stack can deal bug hunt cards. */
 async function bugLearner() {
-  slugs += 1;
   const user = await createUser();
   const tree = await prisma.skillTree.create({
-    data: { slug: `bt-${slugs}-${Date.now()}`, name: 'T', description: 'T', category: 'Test', published: true },
+    data: { slug: PRIMARY_TREE_SLUG, name: 'T', description: 'T', category: 'Test', published: true },
   });
   await prisma.skillNode.create({
     data: { slug: 'js-modern', name: 'js', description: 'd', estimatedHours: 1, difficulty: 'BEGINNER', treeId: tree.id },

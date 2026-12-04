@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PRIMARY_TREE_SLUG } from '@/lib/skills/primary';
 import { prisma } from '@/lib/prisma';
 import { GET as getToday } from './today/route';
 import { POST as postIssue } from './prompts/route';
@@ -33,13 +34,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-let counter = 0;
 /** A tree with a `js-modern` node, open or locked behind an unfinished node. */
 async function jsNode(locked = false) {
-  counter += 1;
   const tree = await prisma.skillTree.create({
     data: {
-      slug: `t-${counter}-${Date.now()}`,
+      // Play items name slugs of the primary skill tree.
+      slug: PRIMARY_TREE_SLUG,
       name: 'T',
       description: 'T',
       category: 'Test',

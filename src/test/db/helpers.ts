@@ -48,11 +48,11 @@ export async function createCourse(options: { materials: number; xp?: number }) 
  * A small tree: `first` (two lessons) -> `second` (one lesson) -> `third` (one
  * lesson). Returns the rows so a test can refer to them by name.
  */
-export async function createSkillTree(options: { published?: boolean } = {}) {
+export async function createSkillTree(options: { published?: boolean; slug?: string } = {}) {
   counter += 1;
   const tree = await prisma.skillTree.create({
     data: {
-      slug: `tree-${counter}-${Date.now()}`,
+      slug: options.slug ?? `tree-${counter}-${Date.now()}`,
       name: `Tree ${counter}`,
       description: 'Test tree',
       category: 'Test',
