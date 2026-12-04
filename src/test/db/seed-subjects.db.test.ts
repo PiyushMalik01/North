@@ -65,8 +65,8 @@ describe('subject seed', () => {
       for (const kind of kinds) {
         for (const practice of [false, true]) {
           const expected = topics.reduce((n, t) => {
-            const set = kind === 'REASONING' ? (practice ? [] : t.reasoning) : practice ? t.practice : t.choice;
-            return n + set.filter((q) => q.kind === kind).length;
+            if (kind === 'REASONING') return n + (practice ? 0 : t.reasoning.length);
+            return n + (practice ? t.practice : t.choice).filter((q) => q.kind === kind).length;
           }, 0);
           const actual = await prisma.question.count({ where: { skill: { tree: { slug } }, kind, practice } });
           expect(actual, `${slug} ${kind} practice=${practice}`).toBe(expected);
