@@ -11,6 +11,8 @@ import { seedQuests } from './seeds/quests';
 import { seedDemoProgress } from './seeds/demo-progress';
 import { seedEvents } from './seeds/events';
 import { seedMarket } from './seeds/market';
+import { seedPapers } from './seeds/papers';
+import type { SeedPaper } from './seeds/data/papers/types';
 
 /**
  * The one seed entrypoint. `npm run db:seed`, or `prisma db seed`.
@@ -35,6 +37,13 @@ async function main(): Promise<void> {
     await seedSkills(ctx.prisma);
     await seedQuestions(ctx.prisma);
     await seedSubjects(ctx.prisma);
+    // Dynamic and guarded: the paper data lands on another branch, so the seed still runs without it.
+    const dataPath = './seeds/data/papers';
+    const data = (await import(dataPath).catch((err: { code?: string }) => {
+      if (err.code === 'MODULE_NOT_FOUND' || err.code === 'ERR_MODULE_NOT_FOUND') return null;
+      throw err;
+    })) as { papers: SeedPaper[] } | null;
+    if (data) await seedPapers(ctx.prisma, data.papers);
     await seedCommunities(ctx.prisma, users, ctx.demo);
     await seedFlags(ctx.prisma);
     await seedQuests(ctx.prisma);
