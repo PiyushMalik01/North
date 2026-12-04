@@ -71,7 +71,7 @@ export async function settleIfExpired(userId: string, attemptId: string): Promis
   };
   if (!(await prisma.assessmentAttempt.count({ where: due }))) return;
   const tree = await readableTrees(userId);
-  const readable = { ...due, assessment: { OR: [{ skill: { tree } }, { tree }] } };
+  const readable = { ...due, assessment: { OR: [{ skill: { tree } }, { tree }, { branch: { tree } }] } };
   if (!(await prisma.assessmentAttempt.count({ where: readable }))) return;
   await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);

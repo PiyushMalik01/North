@@ -115,3 +115,32 @@ export interface RegexItem {
   strings: { text: string; match: boolean }[];
   explanation: string;
 }
+
+export interface DuetItem {
+  key: string;
+  skill: string;
+  /** One-line task both versions solve. */
+  task: string;
+  /** At most 12 lines each. */
+  a: string;
+  b: string;
+  /** The version a reviewer would merge. */
+  merge: 'a' | 'b';
+  /** Exactly one is the real reason: `reason` is its index here. */
+  reasons: [string, string, string];
+  reason: 0 | 1 | 2;
+  explanation: string;
+}
+
+export interface StitchItem {
+  key: string;
+  skill: string;
+  /** What Nor says, confidently wrong. */
+  take: string;
+  /** Four scripted replies; `correct` is the index of the one that corrects it properly. */
+  replies: [string, string, string, string];
+  correct: 0 | 1 | 2 | 3;
+  /** 2 to 3 points a typed correction must make. */
+  rubric: string[];
+  explanation: string;
+}

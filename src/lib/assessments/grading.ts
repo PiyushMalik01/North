@@ -5,6 +5,8 @@ import { applyActivity, ensureProfile, lockUser } from '@/lib/progress/service';
 import { refreshAttributes } from '@/lib/progress/attributes';
 import { awardPractice } from '@/lib/play/xp';
 import { scorePercent, xpOwed } from '@/lib/assessments/scoring';
+import { BOSS_DEFAULTS, isSitting } from '@/lib/assessments/defaults';
+import { scheduleEchoes } from '@/lib/assessments/sprint-misses';
 
 type Tx = Prisma.TransactionClient;
 
@@ -12,7 +14,7 @@ type Tx = Prisma.TransactionClient;
  * Score a finished attempt, keep the learner's best, pay XP and complete the
  * node on a first pass. Safe to call twice: a graded attempt is left alone.
  * Call it inside a transaction; it takes the learner's lock itself.
- * A mock is scored and nothing else: see `gradeMock`.
+ * A timed sitting (mock, boss, sprint) is scored without a result row or node; a first boss defeat pays XP.
  */
 export async function gradeAttempt(
   tx: Tx,
@@ -51,17 +53,42 @@ export async function gradeAttempt(
   const now = new Date();
   const submittedAt = attempt.submittedAt ?? now;
 
-  if (attempt.assessment.type === 'MOCK') {
-    // Practice: a score, no pass, no XP, no result row, no node.
+  const { type } = attempt.assessment;
+  if (isSitting(type)) {
+    // Practice: a score, no result row, no node. Only a first boss defeat pays XP.
+    const boss = type === 'BOSS';
+    const defeated = boss && percent >= BOSS_DEFAULTS.passPercent;
+    const earlier = defeated
+      ? await tx.assessmentAttempt.count({
+          where: { userId, assessmentId: attempt.assessmentId, passed: true, id: { not: attempt.id } },
+        })
+      : 1;
+    const xp = defeated && earlier === 0 ? BOSS_DEFAULTS.xp : 0;
     await tx.assessmentAttempt.update({
       where: { id: attempt.id },
-      data: { status: 'GRADED', gradedAt: now, submittedAt, scorePercent: percent, xpAwarded: 0 },
+      data: {
+        status: 'GRADED',
+        gradedAt: now,
+        submittedAt,
+        scorePercent: percent,
+        xpAwarded: xp,
+        ...(boss ? { passed: defeated } : {}),
+      },
     });
+    if (xp > 0) {
+      await ensureProfile(tx, userId);
+      await applyActivity(tx, userId, {
+        action: 'boss.defeated',
+        xp,
+        details: { assessmentId: attempt.assessmentId, scorePercent: percent },
+      });
+    }
+    if (type === 'SPRINT') await scheduleEchoes(tx, userId, attempt.id, now);
     // Handed in counts as a play day, like any answered practice item. A lazy close
-    // can run days later, so a mock the clock ran out on does not credit today.
-    if (!opts.timedOut) {
+    // can run days later, so a sitting the clock ran out on does not credit today.
+    if (!boss && !opts.timedOut) {
       await awardPractice(tx, userId, {
-        action: 'play.mock',
+        action: type === 'SPRINT' ? 'play.sprint' : 'play.mock',
         xp: 0,
         details: { assessmentId: attempt.assessmentId, scorePercent: percent },
       });

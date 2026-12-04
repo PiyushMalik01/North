@@ -5,6 +5,7 @@ import { quizCard, echoCard } from '@/lib/play/choice';
 import { bugHuntCard, parsonsCard, predictCard, waitForItCard } from '@/lib/play/cards-code';
 import { swipeSortCard, eventLoopCard } from '@/lib/play/cards-sort';
 import { bigOCard, regexCard } from '@/lib/play/cards-judge';
+import { duetCard, stitchCard } from '@/lib/play/cards-nor';
 
 /** Who a card is drawn for. */
 export interface Learner {
@@ -65,4 +66,6 @@ export const CARDS: Partial<Record<PlayKind, CardDef>> = {
   EVENT_LOOP: eventLoopCard,
   BIG_O: bigOCard,
   REGEX: regexCard,
+  DUET: duetCard,
+  STITCH: stitchCard,
 };

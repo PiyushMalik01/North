@@ -27,8 +27,18 @@ export interface CheckpointResultDTO {
 
 /** XP for a first sentence the AI marks as a pass. Replaces, never adds to, the 2 XP self-check. */
 export const EXPLAIN_AI_XP = 5;
-const AI_PASS_SCORE = 70;
-const AI_PASS_CONFIDENCE = 0.7;
+export const AI_PASS_SCORE = 70;
+export const AI_PASS_CONFIDENCE = 0.7;
+
+/**
+ * Length of a Say it straight answer, in characters. A spoken answer (about 20 seconds,
+ * 30 to 50 words) is longer than a typed sentence, so voice has its own maximum.
+ * The minimum is the same: the browser sends the transcript, never audio.
+ */
+export const EXPLAIN_MIN_TEXT = 1;
+export const EXPLAIN_MAX_TEXT = 200;
+export const EXPLAIN_MIN_VOICE = 1;
+export const EXPLAIN_MAX_VOICE = 400;
 
 export interface ExplainResultDTO {
   modelAnswer: string;
@@ -124,11 +134,12 @@ export async function submitCheckpoint(
 export async function submitExplanation(
   userId: string,
   contentId: string,
-  input: { text: string; gotIt: boolean }
+  input: { text: string; gotIt: boolean; via?: 'voice' | 'text' }
 ): Promise<ExplainResultDTO> {
   const lesson = await requireVisibleLesson(userId, contentId);
   if (!lesson.modelAnswer) throw notFound('This lesson has no explain prompt');
   const { text, gotIt } = input;
+  const via = input.via ?? 'text';
 
   const { xp: selfXp, created } = await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
@@ -155,13 +166,14 @@ export async function submitExplanation(
     await applyActivity(tx, userId, {
       action: 'lesson.explain',
       xp: EXPLAIN_XP,
-      details: { skillId: lesson.skill.id, contentId },
+      details: { skillId: lesson.skill.id, contentId, via },
     });
     return { xp: EXPLAIN_XP, created: false };
   });
 
   // Only the creating reveal post (gotIt false) is marked; the learner lock made it unique.
-  const aiXp = created && !gotIt && lesson.explainPrompt ? await markFirstSentence(userId, lesson, text) : 0;
+  const aiXp =
+    created && !gotIt && lesson.explainPrompt ? await markFirstSentence(userId, lesson, text, via) : 0;
   const xp = selfXp + aiXp;
   const mark = await prisma.lessonExplanation.findUnique({
     where: { userId_contentId: { userId, contentId } },
@@ -185,7 +197,8 @@ export async function submitExplanation(
 async function markFirstSentence(
   userId: string,
   lesson: Awaited<ReturnType<typeof requireVisibleLesson>>,
-  text: string
+  text: string,
+  via: 'voice' | 'text'
 ): Promise<number> {
   const verdict = await scoreReasoning({
     prompt: lesson.explainPrompt ?? '',
@@ -220,7 +233,7 @@ async function markFirstSentence(
     await applyActivity(tx, userId, {
       action: 'lesson.explain.ai',
       xp: EXPLAIN_AI_XP,
-      details: { skillId: lesson.skill.id, contentId: lesson.id },
+      details: { skillId: lesson.skill.id, contentId: lesson.id, via },
     });
     return EXPLAIN_AI_XP;
   });

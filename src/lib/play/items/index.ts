@@ -7,3 +7,5 @@ export { SWIPE_LINES } from './swipe';
 export { EVENT_LOOP_ITEMS } from './eventloop';
 export { BIG_O_ITEMS } from './bigo';
 export { REGEX_ITEMS } from './regex';
+export { DUET_ITEMS } from './duet';
+export { STITCH_ITEMS } from './stitch';

@@ -4,12 +4,15 @@ import { seedUsers } from './seeds/users';
 import { seedCatalog } from './catalog-seeder';
 import { seedSkills } from './seeds/skills';
 import { seedQuestions } from './seeds/questions';
+import { seedSubjects } from './seeds/subjects';
 import { seedCommunities } from './seeds/community';
 import { seedFlags } from './seeds/flags';
 import { seedQuests } from './seeds/quests';
 import { seedDemoProgress } from './seeds/demo-progress';
 import { seedEvents } from './seeds/events';
 import { seedMarket } from './seeds/market';
+import { seedPapers } from './seeds/papers';
+import { papers } from './seeds/data/papers';
 
 /**
  * The one seed entrypoint. `npm run db:seed`, or `prisma db seed`.
@@ -33,6 +36,8 @@ async function main(): Promise<void> {
     await seedCatalog(ctx.prisma);
     await seedSkills(ctx.prisma);
     await seedQuestions(ctx.prisma);
+    await seedSubjects(ctx.prisma);
+    await seedPapers(ctx.prisma, papers);
     await seedCommunities(ctx.prisma, users, ctx.demo);
     await seedFlags(ctx.prisma);
     await seedQuests(ctx.prisma);

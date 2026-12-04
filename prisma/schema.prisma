@@ -107,6 +107,7 @@ model User {
   doubtAnswers         DoubtAnswer[]
   broadcasts           Broadcast[]
   subjects             UserSubject[]
+  paperAttempts        PaperAttempt[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -301,11 +302,12 @@ model SkillTree {
   /// Unpublished trees are visible to admins only.
   published Boolean   @default(true)
 
-  nodes    SkillNode[]
-  branches SkillBranch[]
+  nodes       SkillNode[]
+  branches    SkillBranch[]
   /// Section 11: mock exams that span the whole tree, and the learners following it
   assessments Assessment[]
   learners    UserSubject[]
+  papers      Paper[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -322,7 +324,9 @@ model SkillBranch {
   treeId String
   tree   SkillTree @relation(fields: [treeId], references: [id], onDelete: Cascade)
 
-  nodes SkillNode[]
+  nodes       SkillNode[]
+  /// Section 11: the branch boss
+  assessments Assessment[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -376,6 +380,8 @@ model SkillNode {
   doubts           Doubt[]
   studySessions    StudySession[]
   marketRoles      MarketRoleSkill[]
+  paperQuestions   PaperQuestion[]
+  questionDrafts   QuestionDraft[]
   newsletterSubs   NewsletterSubscription[]
   newsletterIssues NewsletterIssue[]
 
@@ -457,6 +463,10 @@ enum AssessmentType {
   SKILL
   /// A timed practice sitting. It never proves a node and never pays XP.
   MOCK
+  /// Branch boss: the timed multi-phase test a learner may sit once every node of a branch is proven.
+  BOSS
+  /// Kal exam hai: one timed sprint on the most repeated past-paper topics of a subject tree.
+  SPRINT
 }
 
 enum AssessmentSectionKind {
@@ -477,12 +487,15 @@ model Assessment {
   type        AssessmentType
   title       String
   description String
-  /// Exactly one of `skillId` and `treeId` is set (CHECK in the migration)
+  /// Exactly one of `skillId`, `treeId` and `branchId` is set (CHECK in the migration)
   skillId     String?
   skill       SkillNode?     @relation(fields: [skillId], references: [id], onDelete: Cascade)
   /// Set on a mock exam that draws from every topic of a subject tree
   treeId      String?
   tree        SkillTree?     @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  /// Set on a branch boss
+  branchId    String?
+  branch      SkillBranch?   @relation(fields: [branchId], references: [id], onDelete: Cascade)
 
   difficulty Difficulty
   /// Whole-attempt limit in minutes; null means untimed
@@ -497,6 +510,7 @@ model Assessment {
   updatedAt DateTime @updatedAt
 
   @@index([treeId, type])
+  @@index([branchId, type])
 }
 
 model AssessmentResult {
@@ -1360,6 +1374,10 @@ enum PlayKind {
   EVENT_LOOP
   BIG_O
   REGEX
+  /// Two versions of a snippet: pick the one to merge, and the reason.
+  DUET
+  /// A confident wrong take from Nor to correct.
+  STITCH
 }
 
 /// One card shown to one learner. The answer key is stored before anything is shown.
@@ -1595,6 +1613,7 @@ model College {
   challenges          Challenge[]
   doubts              Doubt[]
   broadcasts          Broadcast[]
+  papers              Paper[]
 
   @@index([status])
 }
@@ -2115,4 +2134,135 @@ model UserSubject {
 
   @@unique([userId, treeId])
   @@index([treeId])
+}
+
+enum PaperSource {
+  /// Written by North as practice. Never presented as a real exam paper.
+  NORTH_PRACTICE
+  /// A real paper typed in from a college exam.
+  COLLEGE_EXAM
+}
+
+enum PaperQuestionKind {
+  CHOICE
+  WRITTEN
+}
+
+/// Section 11: a past paper or a practice paper for one subject tree. The
+/// questions are typed in; North stores no file, only an optional link.
+model Paper {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  treeId      String
+  tree        SkillTree   @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  /// Set on a paper only the members of one college may read; null for a platform paper.
+  collegeId   String?
+  college     College?    @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  title       String
+  source      PaperSource @default(NORTH_PRACTICE)
+  /// The exam year of a real paper
+  year        Int?
+  /// For example "End semester"
+  term        String?
+  /// Optional link to the original file
+  sourceUrl   String?
+  /// Time allowed for an online attempt, in minutes
+  minutes     Int
+  published   Boolean     @default(false)
+  /// Plain column: who added it
+  createdById String?
+
+  questions PaperQuestion[]
+  attempts  PaperAttempt[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([treeId, published])
+  @@index([collegeId])
+}
+
+/// One question of a paper, tagged with the topic it tests.
+model PaperQuestion {
+  id          String            @id @default(cuid())
+  paperId     String
+  paper       Paper             @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  position    Int
+  skillId     String?
+  skill       SkillNode?        @relation(fields: [skillId], references: [id], onDelete: SetNull)
+  kind        PaperQuestionKind
+  prompt      String            @db.Text
+  /// CHOICE only
+  options     String[]
+  /// CHOICE only
+  answerIndex Int?
+  /// CHOICE: why the answer is right. WRITTEN: the model answer.
+  explanation String?           @db.Text
+  /// WRITTEN only: the marking points
+  rubric      String[]
+  marks       Int               @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([paperId, position])
+  @@index([skillId])
+}
+
+/// One timed online attempt at a paper. It pays no XP and proves nothing.
+model PaperAttempt {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paperId     String
+  paper       Paper         @relation(fields: [paperId], references: [id], onDelete: Cascade)
+  status      AttemptStatus @default(IN_PROGRESS)
+  startedAt   DateTime      @default(now())
+  /// Fixed by the server at the start
+  deadlineAt  DateTime
+  submittedAt DateTime?
+  /// True when the clock closed it, not the learner
+  timedOut    Boolean       @default(false)
+  /// `{ [questionId]: choice index or written text }`, saved as the learner goes
+  answers     Json          @default("{}")
+  /// `{ [questionId]: marks }`: the learner's own marking of their written answers. Never a score North vouches for.
+  selfMarks   Json          @default("{}")
+  /// Marks from the choice questions, decided by the server at hand-in
+  score       Int?
+  maxScore    Int?
+
+  @@index([userId, paperId])
+  @@index([paperId])
+}
+
+enum DraftStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// An AI-written practice question waiting for an admin. No learner query reads
+/// this table; approving a draft creates a practice `Question`.
+model QuestionDraft {
+  id           String      @id @default(cuid())
+  skillId      String
+  skill        SkillNode   @relation(fields: [skillId], references: [id], onDelete: Cascade)
+  /// Plain columns: the paper question it was written from
+  paperId      String?
+  sourceId     String?
+  prompt       String      @db.Text
+  options      String[]
+  answerIndex  Int
+  explanation  String?     @db.Text
+  status       DraftStatus @default(PENDING)
+  /// Plain column: the practice Question created on approval
+  questionId   String?
+  /// Plain columns: who asked for it and who decided
+  createdById  String?
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime    @default(now())
+
+  @@index([status, createdAt])
+  @@index([skillId])
 }
