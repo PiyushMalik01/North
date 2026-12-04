@@ -2,6 +2,7 @@
 
 import { useState, useRef, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useSession } from 'next-auth/react';
 import { Search, CornerDownLeft, Zap } from 'lucide-react';
 import { useContentStore } from '@/store/contentStore';
 import { useProgressStore } from '@/store/progressStore';
@@ -23,6 +24,7 @@ import { StatusPill, StreakPill } from './StatusPill';
  */
 export function AppTopbar() {
   const router = useRouter();
+  const { data: session } = useSession();
   const courses = useContentStore((s) => s.courses);
   const roadmaps = useContentStore((s) => s.roadmaps);
   const xp = useProgressStore((s) => s.xp);
@@ -201,6 +203,7 @@ export function AppTopbar() {
       </div>
 
       {/* live status - the two numbers worth carrying on every screen */}
+      {session?.user && (
       <div className="hidden shrink-0 items-center gap-2 sm:flex">
         <StreakPill />
         <StatusPill
@@ -211,6 +214,7 @@ export function AppTopbar() {
           icon={<Zap size={14} strokeWidth={2.2} />}
         />
       </div>
+      )}
     </div>
   );
 }

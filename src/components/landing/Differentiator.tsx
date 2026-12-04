@@ -3,6 +3,8 @@
 import { cn } from '@/lib/utils';
 import { useGsapReveal } from '@/hooks/useGsapReveal';
 import { useStaggerReveal } from '@/hooks/useStaggerReveal';
+import { PixelMosaic } from '@/components/shared/mosaic/PixelMosaic';
+import { STORY } from '@/data/storyScript';
 
 const rows = [
   { old: 'Random YouTube tutorials', north: 'Prerequisite-mapped skill trees' },
@@ -14,45 +16,53 @@ const rows = [
 
 export const Differentiator = () => {
   const headingRef = useGsapReveal<HTMLDivElement>();
-  const tableRef = useStaggerReveal<HTMLDivElement>({ stagger: 0.06 });
+  const tableRef = useStaggerReveal<HTMLDivElement>({ stagger: 0.07 });
 
   return (
-    <section className="py-16 lg:py-24 relative">
-      <div className="absolute inset-0 gradient-glow" />
-      <div className="relative z-10 max-w-[720px] mx-auto px-6 md:px-12">
-        <div ref={headingRef} className="text-center mb-10 lg:mb-14 opacity-0">
-          <p className="text-xs font-medium uppercase tracking-[0.08em] text-[var(--text-muted)] mb-3">
+    <section className="scene-dark relative scroll-mt-24 overflow-hidden bg-[var(--background)] py-20 lg:py-36">
+      {/* Resolution is the argument: the old way is coarse, grey and noisy; North is sharp. */}
+      <PixelMosaic
+        src={STORY[0].src}
+        alt={STORY[0].alt}
+        cell={1}
+        reducedCell={1}
+        focus={{ x: 0.4, y: 0.5 }}
+        split={{ at: 0.5, cell: 28 }}
+        grain={0.2}
+      />
+      <div className="pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-[var(--background)]/55 backdrop-grayscale" />
+      <div className="pointer-events-none absolute inset-y-0 right-0 w-1/2 bg-[var(--background)]/40" />
+      <div className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-[var(--accent)]/60" />
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-[var(--background)] to-transparent" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[var(--background)] to-transparent" />
+
+      <div className="relative z-10 mx-auto max-w-[1280px] px-6 md:px-12">
+        <div ref={headingRef} className="mb-12 text-center lg:mb-20">
+          <p className="mb-4 text-sm font-medium uppercase tracking-[0.1em] text-[var(--text-primary)]/80">
             Why North is different
           </p>
           <h2 className={cn(
-            'font-semibold text-[var(--text-primary)]',
-            'text-[clamp(1.75rem,2.5vw+0.75rem,2.5rem)] leading-[1.15] tracking-[-0.02em]'
+            'font-bold text-[var(--text-primary)] [text-shadow:0_2px_30px_var(--background)]',
+            'text-[clamp(2.5rem,5.2vw+0.75rem,5.25rem)] leading-[0.98] tracking-[-0.04em]'
           )}>
-            Not another course platform.
+            Not another
+            <br />
+            course platform.
           </h2>
         </div>
 
-        <div ref={tableRef} className="space-y-2">
+        <div ref={tableRef}>
           {rows.map((r) => (
             <div
               key={r.old}
-              className={cn(
-                'grid grid-cols-[1fr_auto_1fr] items-center gap-4 group',
-                'p-3.5 lg:p-4 rounded-lg',
-                'bg-[var(--surface-1)] border border-[var(--border-color)]',
-                'transition-all duration-200',
-                'hover:border-[var(--border-hover)] hover:bg-[var(--surface-2)]'
-              )}
+              className="grid grid-cols-2 border-t border-[var(--text-primary)]/20 py-5 lg:py-7"
             >
-              <span className="text-sm text-[var(--text-muted)] line-through decoration-[var(--text-muted)]/30">
+              <p className="pr-4 text-base font-medium leading-snug text-[var(--text-primary)]/70 line-through decoration-[var(--text-primary)]/40 [text-shadow:0_1px_14px_var(--background)] sm:text-xl lg:pr-12 lg:text-3xl">
                 {r.old}
-              </span>
-              <svg className="w-4 h-4 text-[var(--text-muted)] transition-colors duration-200 group-hover:text-[var(--accent-text)] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
-              </svg>
-              <span className="text-sm font-medium text-[var(--text-primary)]">
+              </p>
+              <p className="pl-4 text-base font-bold leading-snug text-[var(--text-primary)] [text-shadow:0_1px_16px_var(--background)] sm:text-xl lg:pl-12 lg:text-3xl">
                 {r.north}
-              </span>
+              </p>
             </div>
           ))}
         </div>

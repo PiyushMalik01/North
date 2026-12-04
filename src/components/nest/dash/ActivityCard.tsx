@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Explain } from '@/components/app/ui/Explain';
 import { PASTEL } from '@/components/app/ui/palette';
-import { activeCount, dayOf, lastDays, total } from '@/lib/platform/activity';
+import { activeCount, dayOf, lastDays, total, weekdayOf } from '@/lib/platform/activity';
 import { useActivityLog } from '@/lib/activity/useActivity';
 
 /**
@@ -21,6 +21,8 @@ const RANGES = [
   { key: '30', label: '30 days', days: 30 },
 ] as const;
 
+const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
 export function ActivityCard() {
   const { activity, today, loading, failed } = useActivityLog();
   // Not a real zero until the server has answered.
@@ -36,7 +38,7 @@ export function ActivityCard() {
   const empty = !pending && sum.xp === 0;
 
   return (
-    <div className="rounded-[20px] p-[18px]" style={{ background: 'var(--panel)' }}>
+    <div className="rounded-[20px] p-[18px] shadow-[0_1px_2px_rgba(27,25,23,0.04)]" style={{ background: 'var(--panel)' }}>
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--ink)]">
           XP per day
@@ -108,6 +110,22 @@ export function ActivityCard() {
             />
           );
         })}
+      </div>
+
+      {/* a name under each of 7 bars; 30 bars only have room for the ends */}
+      <div className="mt-1 flex justify-between gap-[3px] text-[10px] font-bold text-[var(--ink-3)]" aria-hidden>
+        {range.days === 7 ? (
+          keys.map((key) => (
+            <span key={key} className="min-w-0 flex-1 text-center">
+              {key === today ? 'Today' : DAY_NAMES[weekdayOf(key)]}
+            </span>
+          ))
+        ) : (
+          <>
+            <span>30 days ago</span>
+            <span>Today</span>
+          </>
+        )}
       </div>
 
       <p className="mt-2.5 text-[11.5px] font-medium leading-[1.45] text-[var(--ink-2)]">
