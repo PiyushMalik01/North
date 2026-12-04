@@ -67,7 +67,7 @@ export function SkillMapNode({ node, hue, last, blockedBy }: SkillMapNodeProps) 
         >
           {node.name}
         </span>
-        <span className="mt-0.5 block text-[11.5px] leading-[1.4] text-[var(--ink-2)]">
+        <span className={cn('mt-0.5 block text-[11.5px] leading-[1.4]', dim ? 'text-[var(--ink)]' : 'text-[var(--ink-2)]')}>
           {caption(node, blockedBy)}
         </span>
       </span>

@@ -75,7 +75,7 @@ test('a dim node is drawn dim but still proven, on the map and on its page', asy
   });
   expect(ratio).toBeGreaterThanOrEqual(4.5);
   await expectNoSidewaysScroll(page);
-  await shot(page, 'map', info.project.name);
+  await node.screenshot({ path: `test-results/dim/${info.project.name}-map.png` });
 
   await page.goto(`/skills/${slug}`);
   const notice = page.getByRole('region', { name: 'This skill is dim' });
