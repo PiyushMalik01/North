@@ -17,6 +17,7 @@ const COMMUNITIES = [
   { slug: 'web-dev', name: 'Web Dev', description: 'Everything frontend, backend, and the stack in between.' },
   { slug: 'placement-prep', name: 'Placement Prep', description: 'DSA, OAs, interviews, and landing the offer.' },
   { slug: 'react', name: 'React', description: 'Hooks, server components, and the React ecosystem.' },
+  { slug: 'daily-bug', name: 'Daily Bug', description: 'Talk about the day’s bug once you have had your try.' },
 ];
 
 const minsAgo = (m: number) => new Date(Date.now() - m * 60_000);

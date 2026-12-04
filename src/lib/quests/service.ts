@@ -2,6 +2,8 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { conflict, notFound } from '@/lib/api/errors';
 import { applyActivity, ensureProfile, lockUser } from '@/lib/progress/service';
+import { playDay } from '@/lib/play/rules';
+import { runDays } from '@/lib/play/run';
 import {
   QUEST_RULES,
   periodBounds,
@@ -32,7 +34,7 @@ async function measure(
   period: QuestPeriod,
   now: Date
 ): Promise<number> {
-  const since = periodBounds(period, now).start;
+  const { start: since, end } = periodBounds(period, now);
   switch (metric) {
     case 'lessons': {
       // Ticks still standing, not events: un-ticking an old lesson must not cancel a new one.
@@ -49,13 +51,31 @@ async function measure(
       return count(tx, userId, ['assessment.passed'], since);
     case 'activeDays': {
       const rows = await tx.$queryRaw<{ n: bigint }[]>`
-        SELECT COUNT(DISTINCT date_trunc('day', "createdAt"))::bigint AS n
+        SELECT COUNT(DISTINCT date_trunc('day', "createdAt" + interval '5 hours 30 minutes'))::bigint AS n
         FROM "ActivityLog"
         WHERE "userId" = ${userId} AND action = ANY(${ACTIVE}) AND "createdAt" >= ${since}`;
       return Number(rows[0]?.n ?? 0);
     }
     case 'skillsProven':
       return tx.userSkillProgress.count({ where: { userId, completedAt: { not: null } } });
+    case 'runs':
+      return runDays(tx, userId, now);
+    case 'echoesRight': {
+      // Sunday relight cards were not due, so they do not count. Raw, because a JSON NOT filter drops rows without the key.
+      const rows = await tx.$queryRaw<{ n: bigint }[]>`
+        SELECT COUNT(*)::bigint AS n FROM "PlayPrompt"
+        WHERE "userId" = ${userId} AND kind = 'ECHO' AND correct = true AND "answeredAt" >= ${since}
+          AND answer->>'relight' IS DISTINCT FROM 'true'`;
+      return Number(rows[0]?.n ?? 0);
+    }
+    case 'oneShotsSolved':
+      return tx.dailyPuzzleAttempt.count({
+        where: {
+          userId,
+          solved: true,
+          puzzle: { kind: 'PREDICT', day: { gte: playDay(since!), lt: playDay(end!) } },
+        },
+      });
   }
 }
 

@@ -1,6 +1,8 @@
 export interface SSEFrame {
   content?: string;
   error?: string;
+  /** Nor's mode, sent once at the start of the stream. */
+  mode?: string;
 }
 
 function frameOf(line: string): SSEFrame | null {

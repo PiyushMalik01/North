@@ -14,6 +14,12 @@ describe('scoreReasoning', () => {
     ai.isAIConnected.mockResolvedValue(true);
   });
 
+  it('does not expand $ patterns in rubric text', async () => {
+    reply({ scorePercent: 1, confidence: 1, feedback: 'x' });
+    await scoreReasoning({ ...input, rubric: ['costs $& and $1'] });
+    expect(ai.createJsonCompletion.mock.calls[0][0]).toContain('1. costs $& and $1');
+  });
+
   it('parses a valid verdict and keeps the answer in the user message only', async () => {
     reply({ scorePercent: 80, confidence: 0.9, feedback: 'Good.' });
     expect(await scoreReasoning(input)).toEqual({

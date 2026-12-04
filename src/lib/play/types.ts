@@ -41,6 +41,27 @@ export interface PlayToday {
   stack: { total: number; answered: number; finished: boolean } | null;
   echoesDue: number;
   oneShot: { number: number; state: OneShotState; tries: number };
+  /** Passed nodes that went dim after two lapses in a row. They stay done. */
+  dim: DimNode[];
+  /** Sundays (IST): a dim node may be relit with `{ kind: 'ECHO', skill, relight: true }`. */
+  relightOpen: boolean;
+  aura: number;
+  titles: Title[];
+}
+
+export interface DimNode {
+  skillId: string;
+  slug: string;
+  name: string;
+  dimmedAt: string;
+  /** Right answers in a row; three relight the node. */
+  rightInARow: number;
+}
+
+export interface Title {
+  id: string;
+  name: string;
+  earned: boolean;
 }
 
 export interface StackRecap {

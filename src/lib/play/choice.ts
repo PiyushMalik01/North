@@ -4,7 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { notFound } from '@/lib/api/errors';
 import { shuffle } from '@/lib/assessments/scoring';
 import type { CardDef, Learner } from '@/lib/play/cards';
-import { echoAfter, ECHO_LAPSE_MS, firstEchoes, seeded } from '@/lib/play/rules';
+import { dimAfter, echoAfter, firstEchoes, isRelightDay, lapses, seeded } from '@/lib/play/rules';
 import type { ChoiceReveal, EchoResponse, QuizResponse } from '@/lib/play/types';
 
 /** QUIZ and ECHO: one multiple-choice question from the bank. */
@@ -12,7 +12,7 @@ import type { ChoiceReveal, EchoResponse, QuizResponse } from '@/lib/play/types'
 const WINDOW_MS = 30_000;
 
 /** A live multiple-choice question on a live, published node. */
-const choiceWhere = {
+export const choiceWhere = {
   kind: { in: ['QUIZ', 'RAPID_FIRE'] },
   retiredAt: null,
   answerIndex: { not: null },
@@ -91,7 +91,7 @@ export const quizCard: CardDef<QuizResponse> = {
  * Bring the learner's echo rows up to date: one per passed node (first due a day
  * after the pass, an old backlog spread out so creating a row never counts a
  * lapse), and one lapse for each echo left more than 48 hours past due, counted
- * once per due date. The row stays due.
+ * once per due date, which can dim the node. The row stays due.
  */
 export async function syncMemory(userId: string, now: Date): Promise<void> {
   const missing = await prisma.userSkillProgress.findMany({
@@ -113,12 +113,24 @@ export async function syncMemory(userId: string, now: Date): Promise<void> {
       skipDuplicates: true,
     });
   }
-  await prisma.$executeRaw`
-    UPDATE "NodeMemory"
-    SET "lapses" = "lapses" + 1, "lapseCountedFor" = "dueAt", "updatedAt" = ${now}
-    WHERE "userId" = ${userId}
-      AND "dueAt" < ${new Date(now.getTime() - ECHO_LAPSE_MS)}
-      AND "lapseCountedFor" IS DISTINCT FROM "dueAt"`;
+  const overdue = await prisma.nodeMemory.findMany({
+    where: { userId, dueAt: { lt: now } },
+    select: { id: true, dueAt: true, lapses: true, lapseCountedFor: true, rightInARow: true, dimmedAt: true },
+  });
+  const counted = overdue.filter((m) => lapses(m, false, now));
+  // The dueAt guard makes a racing second read (or an answer that moved the date) a no-op.
+  await prisma.$transaction(
+    counted.map((m) =>
+      prisma.nodeMemory.updateMany({
+        where: {
+          id: m.id,
+          dueAt: m.dueAt,
+          OR: [{ lapseCountedFor: null }, { lapseCountedFor: { not: m.dueAt } }],
+        },
+        data: { lapses: { increment: 1 }, lapseCountedFor: m.dueAt, ...dimAfter(m, 'lapse', now) },
+      })
+    )
+  );
 }
 
 /** Due nodes, oldest due first, each with the question shown least recently in play. */
@@ -134,15 +146,23 @@ async function dueEchoes(learner: Learner) {
     select: { skillId: true },
   });
   if (due.length === 0) return [];
+  return leastRecent(
+    learner.userId,
+    due.map((d) => d.skillId)
+  );
+}
+
+/** For each node, its question the learner was shown least recently in play. */
+export async function leastRecent(userId: string, skillIds: string[]) {
   const questions = await prisma.question.findMany({
-    where: { ...choiceWhere, skillId: { in: due.map((d) => d.skillId) } },
+    where: { ...choiceWhere, skillId: { in: skillIds } },
     select: { id: true, skillId: true },
     orderBy: { id: 'asc' },
   });
   const shown = await prisma.playPrompt.groupBy({
     by: ['ref'],
     where: {
-      userId: learner.userId,
+      userId,
       ref: { in: questions.map((q) => q.id) },
       issuedAt: { not: null },
     },
@@ -150,7 +170,7 @@ async function dueEchoes(learner: Learner) {
   });
   const lastShown = new Map(shown.map((s) => [s.ref, s._max.issuedAt?.getTime() ?? 0]));
   const out: { ref: string; skillId: string }[] = [];
-  for (const { skillId } of due) {
+  for (const skillId of skillIds) {
     const pick = questions
       .filter((q) => q.skillId === skillId)
       .sort((a, b) => (lastShown.get(a.id) ?? 0) - (lastShown.get(b.id) ?? 0))[0];
@@ -167,17 +187,30 @@ export const echoCard: CardDef<EchoResponse> = {
   grade,
 };
 
-/** Move the node's echo schedule after an answer, if it is still due (a second card for it changes nothing). */
+/**
+ * Move the node's echo schedule after an answer, if it is still due (a second card for it changes nothing).
+ * A relight answer (a dim node, on a Sunday) moves only the run and the dim mark: it was not due, so it counts no lapse.
+ */
 export async function recordEcho(
   tx: Prisma.TransactionClient,
   userId: string,
   skillId: string,
   response: unknown,
   correct: boolean,
-  now: Date
+  now: Date,
+  relight = false
 ): Promise<void> {
   const mem = await tx.nodeMemory.findUnique({ where: { userId_skillId: { userId, skillId } } });
-  if (!mem || mem.dueAt > now) return;
+  if (!mem) return;
+  if (relight) {
+    if (!mem.dimmedAt || !isRelightDay(now)) return;
+    await tx.nodeMemory.update({
+      where: { id: mem.id },
+      data: { ...dimAfter(mem, correct ? 'right' : 'wrong', now), ...(correct ? { lastRecalledAt: now } : {}) },
+    });
+    return;
+  }
+  if (mem.dueAt > now) return;
   const { confidence } = echoResponse.parse(response);
   await tx.nodeMemory.update({
     where: { id: mem.id },

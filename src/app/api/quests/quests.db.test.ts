@@ -46,7 +46,7 @@ describe('quests API', () => {
       data: { key: 'stray', type: 'SKILL', title: 'Stray', description: 'No rule', reward: 5 },
     });
     const { quests } = await list();
-    expect(quests).toHaveLength(7);
+    expect(quests).toHaveLength(10);
     expect(quests.find((q) => q.key === 'stray')).toBeUndefined();
     expect(quests.every((q) => q.state === 'open' && q.progress === 0)).toBe(true);
   });

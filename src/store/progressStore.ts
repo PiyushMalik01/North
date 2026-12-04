@@ -36,6 +36,8 @@ interface ServerProgress {
   xpIntoLevel: number;
   rank: string;
   streakDays: number;
+  longestStreak: number;
+  streakFreezes: number;
   goal: string | null;
   onboardingCompleted: boolean;
   attributes: Attributes;
@@ -49,6 +51,8 @@ const EMPTY_SERVER: ServerProgress = {
   xpIntoLevel: 0,
   rank: 'Newcomer',
   streakDays: 0,
+  longestStreak: 0,
+  streakFreezes: 0,
   goal: null,
   onboardingCompleted: false,
   attributes: { ...NEUTRAL_ATTRIBUTES },
@@ -100,6 +104,8 @@ function applySnapshot(snapshot: ProgressResponse): ServerProgress {
     xpIntoLevel: snapshot.xpIntoLevel,
     rank: snapshot.rank,
     streakDays: snapshot.streakDays,
+    longestStreak: snapshot.longestStreak,
+    streakFreezes: snapshot.streakFreezes,
     goal: snapshot.goal,
     onboardingCompleted: snapshot.onboardingCompleted,
     attributes: snapshot.attributes,

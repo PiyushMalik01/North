@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { badRequest, conflict, notFound } from '@/lib/api/errors';
 import { enforce } from '@/lib/api/rate-limit';
 import { lockUser } from '@/lib/progress/service';
+import { refreshAttributes } from '@/lib/progress/attributes';
 import { assertUnlocked } from '@/lib/skills/service';
 import { DEFAULT_SECTIONS } from '@/lib/assessments/defaults';
 import {
@@ -215,7 +216,7 @@ export async function submitSection(
   const written: { id?: string; questionId?: string; answer?: string } = {};
   if (body.kind === 'CODING' && body.action !== 'submit') throw badRequest('Not a submission.');
   const coded = body.kind === 'CODING' ? await gradeSubmission(userId, attemptId, body) : null;
-  await prisma.$transaction(async (tx) => {
+  const graded = await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     const attempt = await loadOwned(tx, userId, attemptId);
     const section = sittable(attempt, kind);
@@ -277,18 +278,22 @@ export async function submitSection(
     const left = await tx.attemptSection.count({
       where: { attemptId, submittedAt: null },
     });
-    if (left > 0) return;
+    if (left > 0) return false;
     const waiting = await tx.attemptSection.count({ where: { attemptId, needsReview: true } });
     if (waiting > 0) {
       await tx.assessmentAttempt.update({
         where: { id: attemptId },
         data: { status: 'PENDING_REVIEW', submittedAt: now },
       });
+      return false;
     } else {
       await tx.assessmentAttempt.update({ where: { id: attemptId }, data: { submittedAt: now } });
       await gradeAttempt(tx, attemptId);
+      return true;
     }
   });
+  // After the commit, so the reads do not hold the learner lock. Never throws.
+  if (graded) await refreshAttributes(userId, new Date(), { force: true });
   // After the commit: the model call must not hold a transaction open.
   if (written.id) await aiFirstPass(written.id, written.questionId, written.answer).catch((err: unknown) => {
       // A failed AI mark leaves the answer for a human reviewer; log it, never return it.

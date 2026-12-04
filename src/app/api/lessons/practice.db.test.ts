@@ -1,10 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { isAIConnected } from '@/lib/ai/openai-client';
+import { scoreReasoning } from '@/lib/assessments/rubric';
 import { prisma } from '@/lib/prisma';
 import { readNode } from '@/lib/skills/service';
 import { createSkillTree, createUser } from '@/test/db/helpers';
 import { signInAs, signOut } from '@/test/db/session';
 import * as checkpointRoute from './[id]/checkpoint/route';
 import * as explainRoute from './[id]/explain/route';
+
+vi.mock('@/lib/assessments/rubric', () => ({ scoreReasoning: vi.fn() }));
+vi.mock('@/lib/ai/openai-client', () => ({ isAIConnected: vi.fn() }));
+const mark = vi.mocked(scoreReasoning);
+beforeEach(() => {
+  mark.mockReset().mockResolvedValue(null);
+  vi.mocked(isAIConnected).mockReset().mockResolvedValue(false);
+});
 
 const ctx = (id: string) => ({ params: Promise.resolve({ id }) });
 const post = (handler: typeof checkpointRoute.POST, id: string, body: unknown) =>
@@ -179,5 +189,119 @@ describe('POST /api/lessons/[id]/explain', () => {
     expect((await (await explain(id, { text: 'x', gotIt: false })).json()).xp).toBe(0);
     expect(await xpOf(user.id)).toBe(0);
     expect((await (await explain(id, { text: 'x', gotIt: true })).json()).xp).toBe(2);
+  });
+});
+
+describe('AI-marked Say it straight', () => {
+  const verdict = (scorePercent: number, confidence: number) => ({
+    scorePercent,
+    confidence,
+    feedback: 'Close.',
+  });
+
+  it('pays 5 on a pass, once, and the self-check then pays nothing', async () => {
+    const { user, id } = await setup();
+    mark.mockResolvedValue(verdict(80, 0.9));
+    const first = await (await explain(id, { text: 'mine', gotIt: false })).json();
+    expect(first).toMatchObject({ xp: 5, modelAnswer: 'The model answer', ai: { score: 80, passed: true, feedback: 'Close.' } });
+    expect(mark.mock.calls[0][0]).toMatchObject({
+      prompt: 'Explain it',
+      rubric: ['Says the same as: The model answer'],
+      answer: 'mine',
+    });
+    const later = await (await explain(id, { text: 'again', gotIt: true })).json();
+    expect(later).toMatchObject({ xp: 0, ai: { passed: true } });
+    expect(mark).toHaveBeenCalledTimes(1);
+    expect(await xpOf(user.id)).toBe(5);
+  });
+
+  it('uses the lesson rubric when it has one', async () => {
+    const { id } = await setup();
+    await prisma.learningContent.update({ where: { id }, data: { explainRubric: ['point a'] } });
+    mark.mockResolvedValue(verdict(10, 0.9));
+    await explain(id, { text: 'x', gotIt: false });
+    expect(mark.mock.calls[0][0].rubric).toEqual(['point a']);
+  });
+
+  it('a fail and an unsure pass both fall back to the 2 XP self-check', async () => {
+    for (const v of [verdict(40, 0.9), verdict(90, 0.6)]) {
+      const { user, id } = await setup();
+      mark.mockResolvedValue(v);
+      const first = await (await explain(id, { text: 'x', gotIt: false })).json();
+      expect(first).toMatchObject({ xp: 0, modelAnswer: 'The model answer', ai: { passed: false } });
+      const second = await (await explain(id, { text: 'changed', gotIt: true })).json();
+      expect(second.xp).toBe(2);
+      expect(second.text).toBe('x');
+      expect(await xpOf(user.id)).toBe(2);
+    }
+  });
+
+  it('behaves as before when the marker returns nothing', async () => {
+    const { user, id } = await setup();
+    const first = await (await explain(id, { text: 'x', gotIt: false })).json();
+    expect(first.ai).toBeUndefined();
+    expect((await (await explain(id, { text: 'x', gotIt: true })).json()).xp).toBe(2);
+    expect(await xpOf(user.id)).toBe(2);
+  });
+
+  it('marks only the creating post, even when the first mark was null', async () => {
+    const { id } = await setup();
+    await explain(id, { text: 'x', gotIt: false });
+    mark.mockResolvedValue(verdict(90, 0.9));
+    await explain(id, { text: 'y', gotIt: false });
+    expect(mark).toHaveBeenCalledTimes(1);
+  });
+
+  it('calls the marker once and pays at most 5 for concurrent first posts', async () => {
+    const { user, id } = await setup();
+    mark.mockResolvedValue(verdict(90, 0.9));
+    await Promise.all([1, 2, 3].map(() => explain(id, { text: 'x', gotIt: false })));
+    expect(mark).toHaveBeenCalledTimes(1);
+    expect(await xpOf(user.id)).toBe(5);
+  });
+
+  it('pays only the 2 XP self-check when "I got it" lands while the mark is pending', async () => {
+    const { user, id } = await setup();
+    let release: (v: ReturnType<typeof verdict>) => void = () => undefined;
+    mark.mockReturnValue(new Promise((r) => (release = r)));
+    const first = explain(id, { text: 'x', gotIt: false });
+    await vi.waitFor(async () => expect(await prisma.lessonExplanation.count({ where: { userId: user.id } })).toBe(1));
+    await explain(id, { text: 'x', gotIt: true });
+    release(verdict(90, 0.9));
+    await first;
+    expect(await xpOf(user.id)).toBe(2);
+  });
+
+  it('keeps a marked sentence when the learner posts different words', async () => {
+    const { user, id } = await setup();
+    mark.mockResolvedValue(verdict(90, 0.9));
+    await explain(id, { text: 'A', gotIt: false });
+    await explain(id, { text: 'B', gotIt: false });
+    const row = await prisma.lessonExplanation.findFirstOrThrow({ where: { userId: user.id } });
+    expect(row.text).toBe('A');
+  });
+
+  it('does not mark a first post that already says "got it"', async () => {
+    await setup().then(({ id }) => explain(id, { text: 'x', gotIt: true }));
+    expect(mark).not.toHaveBeenCalled();
+  });
+
+  it('limits only markable posts: 429 on the 11th with AI on, never with AI off', async () => {
+    const { id } = await setup();
+    for (let i = 0; i < 11; i++) expect((await explain(id, { text: 'x', gotIt: false })).status).toBe(200);
+    vi.mocked(isAIConnected).mockResolvedValue(true);
+    const statuses: number[] = [];
+    for (let i = 0; i < 11; i++) statuses.push((await explain(id, { text: 'x', gotIt: false })).status);
+    expect(statuses.slice(0, 10).every((s) => s === 200)).toBe(true);
+    expect(statuses[10]).toBe(429);
+    expect(mark).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a locked node before marking', async () => {
+    const { tree } = await setup();
+    const locked = tree.second.content[0];
+    await prisma.learningContent.update({ where: { id: locked.id }, data: { modelAnswer: 'm', explainPrompt: 'p' } });
+    expect((await explain(locked.id, { text: 'x', gotIt: false })).status).toBe(409);
+    expect(mark).not.toHaveBeenCalled();
   });
 });

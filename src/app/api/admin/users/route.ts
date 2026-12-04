@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { prisma } from '@/lib/prisma';
 import { requireAdmin } from '@/lib/api/guard';
 import { route, readJson, badRequest, notFound, forbidden } from '@/lib/api/errors';
-import { levelFromXp } from '@/lib/progress/service';
+import { displayStreak, levelFromXp } from '@/lib/progress/service';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,10 +40,13 @@ export const GET = route(async (req: Request) => {
       role: true,
       status: true,
       createdAt: true,
-      profile: { select: { xp: true, dayStreak: true, rank: true } },
+      profile: {
+        select: { xp: true, dayStreak: true, streakFreezes: true, lastActiveDate: true, rank: true },
+      },
     },
   });
 
+  const now = new Date();
   const hasMore = rows.length > PAGE;
   const slice = hasMore ? rows.slice(0, PAGE) : rows;
 
@@ -57,7 +60,12 @@ export const GET = route(async (req: Request) => {
       xp: u.profile?.xp ?? 0,
       level: levelFromXp(u.profile?.xp ?? 0),
       rank: u.profile?.rank ?? 'Newcomer',
-      streak: u.profile?.dayStreak ?? 0,
+      streak: u.profile
+        ? displayStreak(
+            { streak: u.profile.dayStreak, freezes: u.profile.streakFreezes, lastActive: u.profile.lastActiveDate },
+            now
+          )
+        : 0,
       joined: u.createdAt.toISOString(),
     })),
     nextCursor: hasMore ? slice[slice.length - 1].id : null,

@@ -194,6 +194,7 @@ export async function seedSkills(prisma: PrismaClient): Promise<void> {
       sortOrder: base,
       explainPrompt: explain.prompt,
       modelAnswer: explain.modelAnswer,
+      explainRubric: explain.rubric,
     });
     extraCount += 1;
     for (const [i, v] of extra.videos.entries()) {

@@ -271,7 +271,7 @@ A failed content fetch keeps what is already on screen rather than blanking the 
 - [x] Review queue at `/admin/lessons`: drafts, and published lessons with 2 or more "not helpful" marks since the last review
 - [x] Seeded content: 25 North notes, 21 YouTube videos and 119 checkpoints
 - [ ] Timers on the lesson page (calm mode now exists, so they are unblocked, but they are not built)
-- [ ] AI marking of Say it straight (waits for Section 6)
+- [x] AI marking of Say it straight (Section 6, 2026-12-04): scored against a rubric per lesson, a pass pays 5 XP in place of the 2 XP self-check
 - [ ] The other wave 2 mechanics
 
 ---
@@ -283,17 +283,17 @@ A failed content fetch keeps what is already on screen rather than blanking the 
 - [x] Provider configuration through `AIConfig` and the `/admin/ai` panel
 - [x] Chat API route with streaming (`POST /api/ai/chat`, `text/event-stream`)
 - [x] Connection lifecycle routes (`ai/connect`, `ai/disconnect`, `ai/status`, `ai/poll`)
-- [ ] `ChatMessage` table - AI turns are not persisted
-- [ ] System prompt carrying full student context
+- [x] Stored history - `NorMessage` (latest 100 per learner, cleared on request)
+- [x] System prompt carrying student context, the skill tree, the page and the editor code
 
 ### 6.2 - Chat UI
 - [x] Chat panel component - `NorDock` and `NorPanel` on every signed-in page, plus `NorStep.tsx` in onboarding
-- [ ] Message bubbles with markdown rendering
+- [x] Message bubbles with markdown rendering
 - [x] Streaming response display
-- [ ] Context indicator
-- [ ] Two modes: Assist and Assessment
+- [x] Context indicator - "Include my code" switch and the test chip
+- [x] Two modes: Assist and Assessment (hints only while a skill test is open)
 
-**Status**: Nor is available on every signed-in page and in onboarding; turns are not persisted and there is no markdown rendering.
+**Status**: Nor is available on every signed-in page and in onboarding; turns are stored, replies are Markdown, and hints only apply while a test is open (Section 6, 2026-12-04).
 
 ---
 

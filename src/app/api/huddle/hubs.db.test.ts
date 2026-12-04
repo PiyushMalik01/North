@@ -88,6 +88,22 @@ describe('hub board', () => {
     expect(body.team).toEqual({ xp: 150, testsPassed: 1, sharing: 1, total: 2 });
   });
 
+  it('shows a lapsed streak as 0 and one covered by a freeze as held', async () => {
+    const { owner, others, id } = await hub();
+    const old = new Date(Date.now() - 2 * 86_400_000);
+    await prisma.userProfile.create({
+      data: { userId: owner.id, dayStreak: 9, streakFreezes: 0, lastActiveDate: new Date(Date.now() - 30 * 86_400_000) },
+    });
+    await prisma.userProfile.create({
+      data: { userId: others[0].id, dayStreak: 6, streakFreezes: 1, lastActiveDate: old },
+    });
+    signInAs(others[0]);
+    expect((await share(id, true)).status).toBe(200);
+    const body = await (await getBoard(id)).json();
+    const streak = (uid: string) => body.members.find((m: { id: string }) => m.id === uid).streak;
+    expect([streak(owner.id), streak(others[0].id)]).toEqual([0, 6]);
+  });
+
   it('adds a member to the team line once they share', async () => {
     const { others, id } = await hub();
     await profile(others[0], 2);

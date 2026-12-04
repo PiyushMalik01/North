@@ -81,6 +81,14 @@ model User {
   stackDeals          StackDeal[]
   dailyPuzzleAttempts DailyPuzzleAttempt[]
   nodeMemories        NodeMemory[]
+  norMessages         NorMessage[]
+
+  // friends (one row per pair, see Friendship)
+  friendshipsLow  Friendship[] @relation("friendLow")
+  friendshipsHigh Friendship[] @relation("friendHigh")
+
+  // ranked sets
+  rankedEntries RankedEntry[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -218,21 +226,27 @@ model UserProfile {
   /// Hours the student can give per week, 1 to 80 (CHECK in the migration).
   weeklyHours      Int?
   /// Ordered skill node ids of a saved custom track (a later pull request).
-  track            String[] @default([])
+  track            String[]  @default([])
   /// Triples every play answer window. Snapshotted onto a prompt when it opens.
-  calmMode         Boolean  @default(false)
+  calmMode         Boolean   @default(false)
+  /// Longest day streak ever reached. Never falls.
+  longestStreak    Int       @default(0)
+  /// Streak freezes held, 0 to 2 (CHECK in the migration).
+  streakFreezes    Int       @default(0)
+  /// When the five attributes were last derived from real signals.
+  attributesAt     DateTime?
   /// Minutes the learner can study on each weekday, Monday first (7 values, 0 to 600). Empty means not set.
-  studyMinutes     Int[]    @default([])
+  studyMinutes     Int[]     @default([])
   /// Section 12: the public handle for /u/[username]. Lower case letters, digits and underscores.
-  username         String?  @unique
+  username         String?   @unique
   /// The public profile is off until the learner switches it on.
-  publicProfile    Boolean  @default(false)
+  publicProfile    Boolean   @default(false)
   /// Listed in recruiter search. Needs publicProfile as well.
-  recruiterVisible Boolean  @default(false)
+  recruiterVisible Boolean   @default(false)
   /// Section 13: the signed-in app's own theme, kept on the profile so it follows the learner across devices.
-  appTheme         AppTheme @default(LIGHT)
+  appTheme         AppTheme  @default(LIGHT)
   /// Section 13: the accent for buttons and the active lens. One of APP_ACCENTS in src/lib/theme/accents.ts.
-  accent           String   @default("ink")
+  accent           String    @default("ink")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -674,10 +688,12 @@ model LearningContent {
   modelAnswer   String?       @db.Text
   reviewedAt    DateTime?
 
-  progress     UserContentProgress[]
-  checkpoint   LessonCheckpoint?
-  feedback     LessonFeedback[]
-  explanations LessonExplanation[]
+  progress      UserContentProgress[]
+  checkpoint    LessonCheckpoint?
+  feedback      LessonFeedback[]
+  explanations  LessonExplanation[]
+  /// Say it straight rubric points for the AI mark. Empty: the model answer is the only point.
+  explainRubric String[]              @default([])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -747,14 +763,19 @@ model LessonFeedback {
 
 /// A learner's own-words explanation. The latest attempt overwrites the last.
 model LessonExplanation {
-  id        String          @id @default(cuid())
-  userId    String
-  contentId String
-  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
-  content   LearningContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
-  text      String          @db.Text
-  gotIt     Boolean
-  xpAwarded Boolean         @default(false)
+  id         String          @id @default(cuid())
+  userId     String
+  contentId  String
+  user       User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  content    LearningContent @relation(fields: [contentId], references: [id], onDelete: Cascade)
+  text       String          @db.Text
+  gotIt      Boolean
+  xpAwarded  Boolean         @default(false)
+  /// The one AI mark, made before the model answer is shown. Null: no usable mark.
+  aiScore    Int?
+  aiFeedback String?         @db.Text
+  aiPassed   Boolean?
+  aiMarkedAt DateTime?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1337,6 +1358,7 @@ model PlayPrompt {
 
   @@index([userId, day])
   @@index([dealId, position])
+  @@index([userId, answeredAt])
 }
 
 /// The day's Stack: one per learner per play day.
@@ -1378,6 +1400,7 @@ model DailyPuzzleAttempt {
   createdAt  DateTime    @default(now())
 
   @@unique([puzzleId, userId])
+  @@index([userId, createdAt])
 }
 
 /// Spaced recall for a passed node (Echo).
@@ -1393,11 +1416,91 @@ model NodeMemory {
   lastRecalledAt  DateTime?
   /// The dueAt a 48 hour lapse was already counted for.
   lapseCountedFor DateTime?
+  /// Set when missed echoes dim the node, cleared by three right in a row.
+  /// A dim node keeps its proven status.
+  dimmedAt        DateTime?
+  rightInARow     Int       @default(0)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
   @@unique([userId, skillId])
   @@index([userId, dueAt])
+}
+
+enum NorRole {
+  USER
+  ASSISTANT
+}
+
+enum NorMode {
+  ASSIST
+  ASSESSMENT
+}
+
+/// One learner's running conversation with Nor. The latest 100 are kept until
+/// the learner clears them; admins have no reader for it.
+model NorMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      NorRole
+  content   String   @db.Text
+  mode      NorMode  @default(ASSIST)
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+// ─── Friends ────────────────────────────────────────────────
+
+enum FriendStatus {
+  PENDING
+  ACCEPTED
+}
+
+/// One row per pair of learners. The pair is stored in id order (lowId < highId,
+/// CHECK in the migration), so "one row per pair" is a plain unique index.
+model Friendship {
+  id           String       @id @default(cuid())
+  lowId        String
+  highId       String
+  low          User         @relation("friendLow", fields: [lowId], references: [id], onDelete: Cascade)
+  high         User         @relation("friendHigh", fields: [highId], references: [id], onDelete: Cascade)
+  /// Who asked. Always lowId or highId (CHECK in the migration).
+  requesterId  String
+  status       FriendStatus @default(PENDING)
+  /// Duo streak between the two: who invited, and the play day it began once accepted.
+  duoInvitedBy String?
+  duoSince     DateTime?    @db.Date
+  createdAt    DateTime     @default(now())
+  acceptedAt   DateTime?
+
+  @@unique([lowId, highId])
+  @@index([highId])
+}
+
+// ─── Ranked Sets ────────────────────────────────────────────
+
+/// One Ranked Set per learner per IST week: ten practice questions, one attempt,
+/// and a predicted score first (Call your shot). Rank is not XP: a set pays none.
+model RankedEntry {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The Monday (IST play day) the week starts on.
+  week         DateTime  @db.Date
+  /// The score the learner called before the first question, 0 to 100 (CHECK in the migration).
+  predicted    Int
+  /// The ten stored prompts, in order.
+  promptIds    String[]
+  ratingBefore Int
+  /// Null until the set is finished: all answered, or the week ended.
+  score        Int?
+  ratingAfter  Int?
+  startedAt    DateTime  @default(now())
+  finishedAt   DateTime?
+
+  @@unique([userId, week])
 }
 
 // ─── Section 9: notifications ─────────────────────────────

@@ -74,6 +74,9 @@ describe('skill tree seed', () => {
       });
       expect(note.explainPrompt).toBeTruthy();
       expect(note.modelAnswer).toBeTruthy();
+      expect(note.explainRubric.length).toBeGreaterThanOrEqual(2);
+      expect(note.explainRubric.length).toBeLessThanOrEqual(4);
+      for (const point of note.explainRubric) expect(point.length).toBeLessThan(120);
     }
     expect(
       await prisma.learningContent.count({

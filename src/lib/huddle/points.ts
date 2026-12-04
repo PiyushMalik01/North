@@ -6,5 +6,5 @@ export const REPORT_UPHELD = 10;
 /** Points the receiver gains for one award. */
 export const AWARD_POINTS = 5;
 
-/** Awards one learner may give in one UTC day. */
+/** Awards one learner may give in one IST day. */
 export const AWARDS_PER_DAY = 3;
