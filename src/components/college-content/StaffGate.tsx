@@ -42,7 +42,7 @@ export function StaffGate({ children }: { children: (c: { college: StaffCollege;
       {gate.s === 'loading' && <div role="status" aria-label="Loading" className="h-40 animate-pulse rounded-[24px] bg-[var(--panel-2)]" />}
       {gate.s === 'out' && <EmptyState icon={Lock} title="Sign in to continue" body="You were signed out." action={{ label: 'Sign in', href: ROUTES.LOGIN }} />}
       {gate.s === 'denied' && (
-        <EmptyState icon={Lock} title="This page is for college staff" body="Only teachers and college admins of a verified college can manage its subjects and past papers." action={{ label: 'Back to huddle', href: ROUTES.HUDDLE }} />
+        <EmptyState icon={Lock} title="This page is for college staff" body="Only teachers and college admins of a verified college can manage its subjects and past papers." action={{ label: 'Back to the college page', href: ROUTES.HUDDLE_COLLEGE }} />
       )}
       {gate.s === 'error' && <EmptyState icon={Lock} title="This did not load" body={gate.message} action={{ label: 'Try again', onClick: () => { setGate({ s: 'loading' }); setTries((n) => n + 1); } }} />}
     </Page>
