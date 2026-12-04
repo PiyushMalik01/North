@@ -25,7 +25,7 @@ export const topic: SubjectTopic = {
       kind: 'QUIZ',
       prompt:
         'R(A, B, C, D) has exactly two candidate keys: {A} and {B, C}. How many superkeys does R have?',
-      options: ['8', '10', '12', '6'],
+      options: ['9', '10', '11', '12'],
       answer: 1,
       explanation:
         'Supersets of {A} number 2^3 = 8; the only supersets of {B, C} without A are {B, C} and {B, C, D}, giving 10 in all.',
@@ -136,10 +136,10 @@ export const topic: SubjectTopic = {
     {
       key: 'dbms:er-and-relational-model:q10',
       kind: 'RAPID_FIRE',
-      prompt: 'The number of tuples in a relation is its',
-      options: ['Degree', 'Domain', 'Cardinality', 'Arity'],
+      prompt: 'The number of attributes in a relation is its',
+      options: ['Cardinality', 'Schema', 'Degree', 'Domain'],
       answer: 2,
-      explanation: 'Cardinality counts tuples, while degree or arity counts attributes.',
+      explanation: 'Degree counts attributes, while cardinality counts tuples.',
     },
     {
       key: 'dbms:er-and-relational-model:q11',
