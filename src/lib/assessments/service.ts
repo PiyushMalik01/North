@@ -5,7 +5,7 @@ import { enforce } from '@/lib/api/rate-limit';
 import { lockUser } from '@/lib/progress/service';
 import { refreshAttributes } from '@/lib/progress/attributes';
 import { assertUnlocked } from '@/lib/skills/service';
-import { DEFAULT_SECTIONS } from '@/lib/assessments/defaults';
+import { DEFAULT_SECTIONS, isSitting } from '@/lib/assessments/defaults';
 import {
   dealtChallenge,
   drawChallenge,
@@ -180,7 +180,7 @@ export async function openSection(
     ...(kind === 'CODING'
       ? { challenge: getChallengePublic(dealtChallenge(section).id) ?? undefined }
       : {}),
-    ...(attempt.assessment.type === 'MOCK'
+    ...(isSitting(attempt.assessment.type)
       ? {
           deadlineAt: attempt.deadlineAt?.toISOString() ?? null,
           ...(kind === 'CODING'
