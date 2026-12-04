@@ -81,7 +81,7 @@ export const topic: SubjectTopic = {
       prompt: 'Which length unit is relative to the font size of the root element?',
       options: ['rem unit', 'em unit', 'vh unit', 'ch unit'],
       answer: 0,
-      explanation: 'The rem unit is relative to the root font size, while em is relative to the font size of the element itself.',
+      explanation: "The rem unit is relative to the root font size, while em is relative to the element's own font size, except on the font-size property, where it refers to the parent's font size.",
     },
     {
       key: 'web-tech:css:q08',

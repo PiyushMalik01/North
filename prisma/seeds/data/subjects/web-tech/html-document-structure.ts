@@ -91,7 +91,7 @@ export const topic: SubjectTopic = {
       prompt: 'Which input type masks the characters as the user types?',
       options: ['text', 'password', 'hidden', 'protected'],
       answer: 1,
-      explanation: 'A password field shows dots or asterisks; a hidden field is not displayed at all, and secret is not a valid type.',
+      explanation: 'A password field shows dots or asterisks; a hidden field is not displayed at all, and protected is not a valid type.',
     },
     {
       key: 'web-tech:html-document-structure:q09',

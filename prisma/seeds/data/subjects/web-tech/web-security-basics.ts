@@ -135,7 +135,7 @@ export const topic: SubjectTopic = {
       kind: 'RAPID_FIRE',
       prompt: 'What makes stored cross-site scripting different from the reflected kind?',
       options: [
-        'It works only against the attacker own browser',
+        "It works only against the attacker's own browser",
         'It needs the victim to click a crafted link each time',
         'The script is saved by the server and sent to later visitors',
         'It cannot be stopped by output encoding',
@@ -174,7 +174,7 @@ export const topic: SubjectTopic = {
         'Explains that untrusted comment text is inserted into the page as markup, so a script runs in other visitors browsers',
         'Names a realistic harm such as stealing a session, acting as the user or altering the page',
         'Gives output encoding for the right context as the main defence',
-        'Gives a second defence such as a content security policy, HttpOnly cookies or input sanitising with a vetted library',
+        'Gives a second defence or mitigation such as a content security policy, input sanitising with a vetted library, or HttpOnly cookies named as limiting theft rather than preventing injection',
         'Says that the script runs with the origin of the site, which is why the same-origin policy does not stop it',
       ],
     },
@@ -242,10 +242,10 @@ export const topic: SubjectTopic = {
     {
       key: 'web-tech:web-security-basics:p05',
       kind: 'RAPID_FIRE',
-      prompt: 'Which attack makes a victim browser send an unwanted request that carries the victim session cookie?',
-      options: ['SQL injection', 'Buffer overflow', 'Port scanning', 'Request forgery'],
+      prompt: 'Which SameSite value withholds the cookie from every cross-site request, even a top-level link click?',
+      options: ['Lax', 'None', 'Secure', 'Strict'],
       answer: 3,
-      explanation: 'Request forgery abuses the automatic sending of cookies to make the browser act for the victim.',
+      explanation: 'Strict sends the cookie only on same-site requests. Lax still sends it on top-level navigations such as link clicks, and None sends it everywhere.',
     },
     {
       key: 'web-tech:web-security-basics:p06',

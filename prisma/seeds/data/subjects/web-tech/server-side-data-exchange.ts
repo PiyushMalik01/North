@@ -10,7 +10,7 @@ export const topic: SubjectTopic = {
   estimatedHours: 9,
   syllabus: [
     'Static against dynamic pages, and how server code builds a response',
-    'REST: resources, URLs, methods and status codes',
+    'REST: resources, URLs, methods (including PATCH for partial updates) and status codes',
     'JSON and XML: syntax, valid and well-formed documents, and media types',
     'Handling form data on the server: GET against POST, parsing and the post-redirect-get pattern',
     'Validating input on the server and why client checks are not enough',
@@ -144,7 +144,7 @@ export const topic: SubjectTopic = {
     {
       key: 'web-tech:server-side-data-exchange:r01',
       prompt:
-        'Design a REST API for a library with books and members. List the URLs and methods for listing books, adding a book, borrowing a book and removing a member, and give the status codes you would return on success and on a missing item.',
+        'Design a REST API for a library with books and members. List the URLs and methods for listing books, adding a book, borrowing a book and removing a member, and give the status codes you would return on success and on a missing item. Also say what it means that the server keeps no client state between requests.',
       rubric: [
         'Uses nouns for resources, such as /books and /members/{id}, rather than verbs in the URL',
         'Chooses suitable methods: GET to list, POST to add, DELETE to remove',
