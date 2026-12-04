@@ -5,7 +5,7 @@ import { POST as answerPost } from '@/app/api/doubts/[id]/answers/route';
 import { DELETE as ansDelete, PATCH as ansPatch } from '@/app/api/doubts/answers/[id]/route';
 import { POST as helpfulPost } from '@/app/api/doubts/answers/[id]/helpful/route';
 import { GET as mentorsGet } from '@/app/api/colleges/[slug]/mentors/route';
-import { NO_PARAMS, createUser, getRequest, jsonRequest } from '@/test/db/helpers';
+import { NO_PARAMS, createSkillTree, createUser, getRequest, jsonRequest } from '@/test/db/helpers';
 import { addMember, addPending, createCollege } from '@/test/db/college-members';
 import { signInAs } from '@/test/db/session';
 import { prisma } from '@/lib/prisma';
@@ -48,6 +48,19 @@ describe('asking', () => {
     expect((await ask(asker, 'x')).status).toBe(400);
     expect((await ask(asker, 'ok title', 'nope')).status).toBe(400);
     expect((await ask(asker)).status).toBe(201);
+  });
+
+  it('attaches only a node from a tree the asker may read, and answers the rest like a missing node', async () => {
+    const { asker } = await setup();
+    const open = await createSkillTree();
+    const hidden = await createSkillTree({ published: false });
+    const other = await createSkillTree();
+    const c2 = await createCollege('c.edu.in');
+    await prisma.skillTree.update({ where: { id: other.tree.id }, data: { ownerType: 'COLLEGE', collegeId: c2.id } });
+    expect((await ask(asker, 'ok title', open.first.id)).status).toBe(201);
+    const refused = [await ask(asker, 'ok title', hidden.first.id), await ask(asker, 'ok title', other.first.id), await ask(asker, 'ok title', 'nope')];
+    expect(refused.map((r) => r.status)).toEqual([400, 400, 400]);
+    expect(new Set(await Promise.all(refused.map((r) => r.text()))).size).toBe(1);
   });
 
   it('rate limits at 10 a day', async () => {

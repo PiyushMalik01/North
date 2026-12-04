@@ -3,7 +3,7 @@
 /**
  * Everything the app knows about one learner, derived in one place.
  *
- * Before this existed the dashboard hardcoded its figures — "12 proven / 25
+ * Before this existed the dashboard hardcoded its figures - "12 proven / 25
  * total" while the skill tree held 11 nodes, "540 xp this week" with no notion
  * of a week, "274 in your flock" with no flock. Every tile, chart and sentence
  * now reads from this snapshot, so two screens can never disagree and nothing
@@ -316,7 +316,7 @@ export function useSnapshot(): Snapshot & { status: LoadStatus } {
   return useMemo(() => ({ ...snap, status }), [snap, status]);
 }
 
-/** Pure builder — exported so it can be tested without React. */
+/** Pure builder - exported so it can be tested without React. */
 export function buildSnapshot(input: {
   xp: number;
   activity: ActivityLog;

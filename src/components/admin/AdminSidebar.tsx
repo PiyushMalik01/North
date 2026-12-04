@@ -7,6 +7,8 @@ import {
   Users,
   ShieldAlert,
   ClipboardCheck,
+  Building2,
+  GraduationCap,
   BookOpenCheck,
   Layers,
   Bot,
@@ -24,6 +26,8 @@ const NAV = [
   { href: '/admin/users', label: 'Users', icon: Users },
   { href: '/admin/moderation', label: 'Moderation', icon: ShieldAlert },
   { href: '/admin/reviews', label: 'Reviews', icon: ClipboardCheck },
+  { href: '/admin/colleges', label: 'Colleges', icon: Building2 },
+  { href: '/admin/teachers', label: 'Teachers', icon: GraduationCap },
   { href: '/admin/lessons', label: 'Lessons', icon: BookOpenCheck },
   { href: '/admin/content', label: 'Content', icon: Layers },
   { href: '/admin/ai', label: 'nor · AI', icon: Bot },
@@ -80,5 +84,37 @@ export function AdminSidebar() {
         </Link>
       </div>
     </aside>
+  );
+}
+
+/** The same links as a scrolling row for phones, where the sidebar is hidden. */
+export function AdminMobileNav() {
+  const pathname = usePathname();
+
+  return (
+    <nav
+      aria-label="Admin sections"
+      className="sticky top-0 z-10 flex gap-1 overflow-x-auto border-b border-border bg-card px-3 py-2 md:hidden"
+    >
+      {[...NAV, { href: '/dashboard', label: 'back to app', icon: ArrowLeft, exact: true }].map(
+        ({ href, label, icon: Icon, exact }) => {
+          const active = exact ? pathname === href : pathname.startsWith(href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? 'page' : undefined}
+              className={cn(
+                'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors',
+                active ? 'bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+              )}
+            >
+              <Icon className="size-3.5" />
+              {label}
+            </Link>
+          );
+        },
+      )}
+    </nav>
   );
 }

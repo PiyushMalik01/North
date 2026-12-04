@@ -74,9 +74,10 @@ export async function getChallenge(viewerId: string, slug: string) {
 }
 
 /** Accepted work with the date it was accepted. Public by design: no links, no notes. */
-export async function proofOfWork(userId: string, viewerId: string) {
-  // The owner sees all; others see platform challenges and the college challenges they can see.
-  const visible = userId === viewerId ? {} : visibleWhere(await loadViewer(viewerId));
+export async function proofOfWork(userId: string, viewerId: string | null) {
+  // The owner sees all; others see platform challenges and the college challenges they can see;
+  // no viewer (the public profile) sees platform challenges only.
+  const visible = userId === viewerId ? {} : viewerId === null ? { collegeId: null } : visibleWhere(await loadViewer(viewerId));
   const rows = await prisma.challengeSubmission.findMany({
     where: { userId, status: 'ACCEPTED', reviewedAt: { not: null }, challenge: { judgedAt: { not: null }, ...visible } },
     orderBy: { reviewedAt: 'desc' },

@@ -89,6 +89,8 @@ export const ZONES: NavZone[] = [
       { label: 'rooms', href: '/huddle' },
       { label: 'chat', href: '/huddle/chat' },
       { label: 'flock', href: '/huddle/flock' },
+      { label: 'college', href: '/huddle/college' },
+      { label: 'doubts', href: '/huddle/doubts' },
     ],
   },
   {
@@ -97,6 +99,10 @@ export const ZONES: NavZone[] = [
     href: '/flare',
     group: 'main',
     hint: 'live events - hackathons, contests, and college challenges.',
+    subs: [
+      { label: 'events', href: '/flare' },
+      { label: 'challenges', href: '/flare/challenges' },
+    ],
   },
   {
     id: 'perch',

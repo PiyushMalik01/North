@@ -16,7 +16,7 @@ export const dynamic = 'force-dynamic';
  *
  * `/profile` used to render "Student Name / student@college.edu / Current
  * Streak: 3 days" as literal JSX, with a note saying editing would arrive
- * "once authentication is connected" — which it already was.
+ * "once authentication is connected" - which it already was.
  */
 /** An empty string from a form clears the field. */
 const optionalText = (max: number) =>

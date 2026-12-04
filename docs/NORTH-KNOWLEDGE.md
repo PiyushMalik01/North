@@ -1902,3 +1902,285 @@ It is applied in the halo gleams, the skill map's open nodes, the chart timetabl
 Any new screen that puts themed text on a pastel block needs the same class.
 
 The public pages and the Monaco editors keep their own dark and light switch, saved on the device; it sits under the app theme in the same panel.
+
+## 25. Section 10: colleges, teachers, events, challenges (2026-12-04)
+
+This section adds verified colleges, college-scoped roles, teachers, events in the database, sponsored challenges with proof of work, doubts with mentor points, and college broadcasts.
+It was built in four layers: the schema and engine, the logic and its routes, the screens, and broadcasts.
+Two migrations carry the schema: `20261213000000_colleges` and `20261215000200_broadcast_reminded`.
+Every route uses `route()` and `requireUser()` (or `requireCollegeRole()`), so an error body is `{ ok: false, error }` with a status: 400 for bad input, 401, 403, 404, 409 for a refused state, 429 for a rate limit.
+
+### What each person can do
+
+**A learner** (any signed-in account):
+
+- Request a new college with its email domains, three requests a day (`POST /api/colleges`).
+- Join an approved college, one college per person.
+  The membership is verified at once when a linked Google account proves a college domain, otherwise it waits for a college admin.
+- Once verified: see college events and challenges, enter challenges, vote during judging, ask doubts (10 a day), and read the broadcasts and the verified college board.
+- Mark one answer to their own doubt as helpful.
+- Register for events and see proof of work on their halo page and public profile.
+
+**A teacher** is a verified member with the role `TEACHER`, or a person whose site-wide `Role` is `TEACHER`.
+A college teacher answers doubts of their college, earns mentor points, and posts research-help broadcasts.
+Nobody becomes a teacher on their own: they apply (`POST /api/teachers/applications`), and a college admin (for a college application) or a platform admin (for an application with no college) decides.
+
+**A college admin** is a verified member with the role `COLLEGE_ADMIN`.
+They approve pending members, set the roles `STUDENT`, `TEACHER` and `CLUB_OWNER`, remove members, decide teacher applications of their college, host college events, post college challenges and judge them, answer doubts, and post both kinds of broadcast.
+A college admin cannot touch another college admin.
+
+**A platform admin** (site-wide `ADMIN`) approves or rejects college requests, adds colleges directly, appoints and removes college admins, decides teacher applications that name no college, features events, and passes the college checks for managing members, applications, events, challenges and broadcasts without being a member.
+Answering doubts still needs an `ACTIVE` teacher or college admin role in that college.
+The pages are `/admin/colleges` and `/admin/teachers`.
+
+### How verification works
+
+A membership is `PENDING` or `ACTIVE`, and `verifiedBy` records how it was proven: `GOOGLE_DOMAIN`, `EMAIL_CODE`, `COLLEGE_ADMIN` or `PLATFORM_ADMIN`.
+Only `ACTIVE` counts anywhere: every read and write checks `status` as well as the college.
+
+- **Google sign-in.**
+  `verifyCollegeOnSignIn` (`src/lib/colleges/membership.ts`) runs on the NextAuth `events.signIn` hook.
+  It acts only for the `google` provider, and only when Google reports `email_verified` as true.
+  `collegeForEmail` (`src/lib/colleges/domains.ts`) matches the email against the domain of an approved college or any parent of it, so `cs.college.edu` matches a college registered as `college.edu`, and the most specific domain wins.
+  The result is an `ACTIVE` membership.
+  An existing `ACTIVE` membership is left alone, a `PENDING` one is promoted or replaced, and the role is never touched.
+  The handler never throws, so it can never block a sign-in.
+- **Join.**
+  `requestJoin` makes the membership `ACTIVE` at once only when the person has a linked Google account and their account email is on a domain of that college; otherwise it is `PENDING`.
+- **A college admin approves.**
+  A pending member is approved by hand (`verifiedBy` is `COLLEGE_ADMIN`, or `PLATFORM_ADMIN` when a platform admin does it) and gets a notification.
+- **Emailed codes are not built.**
+  The enum value `EMAIL_CODE` exists, but nothing sends or checks a code, because there is no email provider wired to this path yet.
+
+A credentials account (email and password) is never treated as proof, because its email is unproven.
+Public mail providers (`BLOCKED_DOMAINS` in `src/lib/colleges/catalog.ts`) and bare suffixes such as `ac.in` are refused as college domains, and a domain belongs to one college.
+A rejected college request frees its domains.
+
+### Roles and who grants them
+
+The college role lives on `CollegeMember`, not on the site-wide `Role`.
+One person belongs to one college (`CollegeMember.userId` is unique).
+
+| Role | Granted by |
+|---|---|
+| `STUDENT` | The default when a person joins. |
+| `TEACHER` | A college admin approving a teacher application, or setting the role by hand. A platform admin approving an application with no college sets the site-wide `Role` to `TEACHER` (never lowering an `ADMIN`). |
+| `CLUB_OWNER` | A college admin. The role exists and can be assigned, but no rule gives it any extra right yet. |
+| `COLLEGE_ADMIN` | A platform admin only. The first college admin of a college is appointed by a platform admin. |
+
+`requireCollegeRole(collegeId, roles)` in `src/lib/api/guard.ts` is the guard: it needs an `ACTIVE` membership of that college with one of the roles, and a platform admin always passes.
+The last college admin cannot leave a college; a platform admin hands over first.
+Member lists show names only, never emails, except to platform admins on teacher applications.
+
+### Events
+
+Code: `src/lib/events/` (`read.ts`, `write.ts`, `registration.ts`, `helpers.ts`, `soon.ts`), routes under `src/app/api/events/`, screen `src/components/flare/` on `/flare`.
+An event has a kind (`HACKATHON`, `CONTEST`, `WORKSHOP`, `MEETUP`), a start and optional end, a location or link, an optional capacity, a plain-text prize, and an audience.
+
+- **Audiences.**
+  `PUBLIC` is seen by everyone signed in.
+  `COLLEGE` is seen by `ACTIVE` members of that college.
+  `COMMUNITY` is seen by the owner and members of that community.
+  A platform admin sees all.
+  A CHECK in the migration requires `collegeId` for `COLLEGE` and `communityId` for `COMMUNITY`.
+- **Who hosts.**
+  A platform admin, a college admin of an approved college (for a college event), or the owner of a community (for a community event).
+  Only a platform admin can feature an event.
+- **Registration.**
+  `POST` and `DELETE /api/events/[slug]/registration`.
+  The write takes an advisory lock per event, so the capacity check cannot race.
+  A full event answers 409 "This event is full", registering twice answers 409, and both registering and cancelling answer 409 once the event has started.
+  A person who lost access can still cancel their registration.
+- **No XP.**
+  Events pay nothing: XP stays with proofs and practice.
+  The prize is text and North pays none of it.
+- **Demo-only seed.**
+  `prisma/seeds/events.ts` creates the 7 old demo events only when `SEED_DEMO_CONTENT=true`, because they are invented.
+  It never touches an existing row.
+- **Reminders.**
+  `sendEventsSoon` (`src/lib/events/soon.ts`) tells each registrant of an event that starts within 24 hours, once, with the key `event:soon:<eventId>`.
+
+### Challenges
+
+Code: `src/lib/challenges/` (`access.ts`, `manage.ts`, `entries.ts`, `judging.ts`, `read.ts`, `state.ts`), routes under `src/app/api/challenges/`, screens on `/flare/challenges`.
+A platform admin posts a platform challenge; a college admin posts a challenge for their own college.
+Platform challenges are public; a college challenge is seen and entered only by `ACTIVE` members of that college (and platform admins see all).
+
+The phase is derived from the clock by `deriveState`, never stored:
+
+| Phase | When | What is allowed |
+|---|---|---|
+| `upcoming` | before `opensAt` | Nothing but reading. |
+| `open` | from `opensAt` until `closesAt` | Entering. |
+| `judging` | after `closesAt`, before the poster closes it | Voting, and the poster reviewing entries. |
+| `closed` | `judgedAt` is set | Nothing changes. |
+
+- **Entry.**
+  One submission per learner, a repository link, a demo link or both (a CHECK needs at least one), plus a note.
+  No file uploads.
+  A learner may edit it while the challenge is open, and an edit sets the status back to `SUBMITTED`.
+  The poster cannot enter their own challenge.
+  Entering is limited to 20 a day.
+- **Voting.**
+  A verified member (of the college, for a college challenge) votes once per submission, only during judging, never on their own entry and never as the poster.
+  A vote is a signal for the poster and does not decide anything.
+- **Judging.**
+  The poster (or a platform admin) marks each submission `ACCEPTED` or `REJECTED` and may mark winners, after the deadline and before judging closes.
+  Closing (`POST /api/challenges/[slug]/close`) needs every submission decided, sets `judgedAt`, and sends each entrant one result notification.
+- **Proof of work.**
+  An `ACCEPTED` submission with `reviewedAt` on a closed challenge is a dated proof-of-work badge.
+  It is shown on the halo page (`ProofPanel`, fed by `GET /api/challenges/proofs`) with the college name when there is one, and on the public profile `/u/[username]`.
+  Proofs carry the title, the date and whether it was a win, never the links or the note.
+  The owner sees all of their own proofs; another signed-in viewer sees platform proofs and the college proofs they may see; the public profile shows platform challenges only, so a college challenge never leaks to a stranger.
+- **Not deleted away.**
+  A college that has challenges cannot be deleted (`onDelete: Restrict`), because the submissions are proof of work.
+
+### Doubts and mentor points
+
+Code: `src/lib/doubts/`, routes under `src/app/api/doubts/`, screens `src/components/doubts/` on `/huddle/doubts`.
+A verified member asks a doubt in their own college, optionally tied to a skill node.
+Only `ACTIVE` members of that college and platform admins can read it; anyone else gets the same 404 as a missing doubt.
+Teachers and college admins of that college answer, never their own doubt and never once it is resolved.
+
+The asker marks one answer helpful (`POST /api/doubts/answers/[id]/helpful`).
+That sets `helpfulAt`, resolves the doubt, and adds 5 mentor points (`MENTOR_POINTS`) to the author's `UserProfile.mentorPoints`, once per doubt.
+There is no unmark: it is irreversible by design, so points are never paid twice or taken back.
+A partial unique index allows one helpful answer per doubt, behind an advisory lock.
+If an admin deletes the helpful answer, the doubt reopens and the points already paid stay.
+The college mentor board (`GET /api/colleges/[slug]/mentors`) lists the top 25 teachers and college admins of a college by mentor points.
+
+### Broadcasts and notifications
+
+Code: `src/lib/broadcasts/` (`service.ts`, `fanout.ts`, `schemas.ts`), routes under `src/app/api/colleges/[slug]/broadcasts/`, screens in `src/components/college/`.
+A broadcast is an `ANNOUNCEMENT` or `RESEARCH_HELP`.
+College admins (and platform admins) post either kind; teachers post research help only.
+The title is 3 to 140 characters and the body 10 to 2000.
+An optional `remindAt` must lie in the next 60 days.
+Posting the same text twice within a minute answers 409.
+Members and platform admins read the list; the author, a college admin or a platform admin deletes.
+
+Posting sends an inbox message to every `ACTIVE` member except the author through `notify()` in batches of 100, and then sets `sentAt`.
+`ANNOUNCEMENT` is delivered as kind `SYSTEM`, `RESEARCH_HELP` as `SOCIAL`, and a reminder as `REMINDER`.
+Fan-out skips anyone who already holds the key, so a repeat or a racing run is harmless.
+
+Notifications this section sends, with their dedupe keys (`notify()` returns null on a repeated key):
+
+| Message | Kind | Key |
+|---|---|---|
+| A broadcast | `SYSTEM` or `SOCIAL` | `broadcast:<id>` |
+| A broadcast reminder | `REMINDER` | `broadcast-remind:<id>` |
+| Event starts within 24 hours | `EVENT` | `event:soon:<eventId>` |
+| College request decided | `SYSTEM` | `college:decided:<collegeId>` |
+| Membership approved by hand | `SYSTEM` | `member:approved:<collegeId>:<userId>` |
+| Teacher application decided | `SYSTEM` | `teacher:decided:<applicationId>` |
+| A doubt was answered | `SOCIAL` | `doubt:answered:<answerId>` |
+| An answer was marked helpful | `ACHIEVEMENT` | `doubt:helpful:<doubtId>` |
+| Challenge result | `ACHIEVEMENT` or `SYSTEM` | `challenge:result:<challengeId>` |
+
+Every message except the broadcasts goes through `notifySafe` (`src/lib/notifications/safe.ts`), which logs and swallows a failure, because the action has already committed.
+
+### The cron route
+
+`GET /api/cron/broadcasts` (`src/app/api/cron/broadcasts/route.ts`) does three jobs:
+
+- finishes broadcasts that were saved but never fully delivered (`sentAt` still null after 2 minutes), at most 5 a run;
+- sends due broadcast reminders (`remindAt` passed, `remindedAt` still null), at most 5 a run, then sets `remindedAt`;
+- sends the "starting soon" event reminders.
+
+Each section is guarded, so one failure is logged and the next still runs, and a rerun is harmless.
+It needs `Authorization: Bearer $CRON_SECRET` (`requireCron` in `src/lib/api/cron.ts`) and answers 503 while `CRON_SECRET` is unset, 401 for a wrong value.
+It is inert until two things exist: the `CRON_SECRET` value in the environment, and a `crons` entry for `/api/cron/broadcasts` in `vercel.json`, which has none today.
+The recommended schedule is every 10 minutes.
+The Hobby plan allows only daily cron jobs, so there the reminders and the repair of stuck broadcasts run at most once a day; a broadcast that was delivered when it was posted is not affected.
+Adding the entry needs the owner's go-ahead.
+
+### The verified college board
+
+`src/lib/progress/boards.ts` ranks the `college` scope by `CollegeMember` rows with status `ACTIVE` in the viewer's college.
+A viewer with no verified membership falls back to the old behaviour: the profile's free-text college label, shown as unverified.
+Both versions still need the learner's leaderboard opt-in switch, and blocks hide a pair either way.
+The result carries `verified: true` only for the membership board.
+
+### Where things live
+
+| What | Where |
+|---|---|
+| Schema | `prisma/schema.prisma`, after `// ─── Colleges (Section 10)` |
+| Colleges, domains, membership, teachers | `src/lib/colleges/` (`catalog.ts`, `domains.ts`, `membership.ts`, `membership-admin.ts`, `teachers.ts`) |
+| Events, challenges, doubts, broadcasts | `src/lib/events/`, `src/lib/challenges/`, `src/lib/doubts/`, `src/lib/broadcasts/` |
+| Routes | `src/app/api/{colleges,admin/colleges,teachers,events,challenges,doubts}` and `src/app/api/cron/broadcasts` |
+| Learner screens | `/huddle/college` (`src/components/college/`), `/huddle/doubts` (`src/components/doubts/`), `/flare` and `/flare/challenges` (`src/components/flare/`) |
+| Admin screens | `/admin/colleges` and `/admin/teachers` (`CollegesManager`, `CollegeCard`, `CollegeMembersDialog`, `AddCollegeDialog`, `TeacherApplications` in `src/components/admin/`) |
+| Browser tests | `e2e/college.spec.ts`, `e2e/doubts.spec.ts`, `e2e/admin-colleges.spec.ts`, `e2e/flare.spec.ts`, `e2e/challenges.spec.ts` |
+| Unit and database tests | `*.test.ts` and `*.db.test.ts` beside each lib folder |
+
+The route paths are in `src/constants/index.ts` (`HUDDLE_COLLEGE`, `HUDDLE_DOUBTS`, `FLARE`, `FLARE_CHALLENGES`, `ADMIN_COLLEGES`, `ADMIN_TEACHERS`).
+`readJson` (`src/lib/api/errors.ts`) now refuses a body with a NUL character, in a key or a value, with a 400, because Postgres text cannot hold one and it would otherwise fail later as a 500.
+This was a shared fix found while building doubts and it covers every route.
+
+### Migrations
+
+- `20261213000000_colleges`: all the tables above, their enums and CHECKs (lowercase domains, one college per person, `ACTIVE` only when verified, the event audience, a challenge entry link, one helpful answer per doubt, non-negative `mentorPoints`), `UserProfile.mentorPoints`, and RLS on every new table.
+- `20261215000200_broadcast_reminded`: `Broadcast.remindedAt` and a partial index on `remindAt` for broadcasts not yet reminded.
+
+Both are additive and guarded.
+`SkillTree.collegeId` stays a plain column with no foreign key.
+
+### Decisions and reasons
+
+- **A college request waits for a platform admin.**
+  Anyone signed in can ask, but a college is a trust boundary, so nobody grants themselves one.
+- **Membership is verified by a Google sign-in on an approved domain, else by a college admin.**
+  Google is the one provider that proves an email today; emailed codes wait for an email provider.
+- **Roles live on `CollegeMember`, not on the site-wide `Role`.**
+  A person can be a teacher in one college without any site-wide power.
+  The site-wide `TEACHER` stays for teachers who have no college.
+- **One college per person.**
+  A second membership would let one person appear on two college boards and vote in two colleges.
+- **Nobody becomes a teacher on their own.**
+  Teachers can earn points and answer students, so someone responsible approves each one.
+- **Only a platform admin grants `COLLEGE_ADMIN`.**
+  A college admin therefore cannot capture a college, and the last admin cannot be removed by the college itself.
+- **Events pay no XP, and challenges pay nothing but proof.**
+  XP stays with proofs and practice, so a hosted event cannot be farmed.
+- **A challenge entry is a link, and the poster judges.**
+  No uploads keeps the cost at zero; the poster is the person accountable for the result, and votes are only a signal.
+- **The challenge phase is derived from the clock.**
+  There is no job to run and no state that can drift; only `judgedAt` is stored.
+- **Mentor points are 5, once per doubt, never taken back.**
+  An asker cannot swing points by marking and unmarking.
+- **The public profile shows platform challenges only.**
+  A college challenge is meant for that college's members, so it is not shown to a visitor who is not signed in.
+- **Every write that checks a clock, a cap or a count takes an advisory lock.**
+  Events, challenges, doubts, members and broadcasts each lock on one key, so two quick requests cannot both pass a check.
+- **Notifications use keys and `notifySafe`.**
+  A rerun or a double click never sends twice, and a failing inbox never undoes the action.
+
+### Known gaps
+
+- College SSO is designed only (see below); it needs a college that offers a provider.
+- Emailed membership codes are not built; they wait for an email provider.
+- The member list is capped at 500 and the teacher application list at 200 (`shortcut:` comments in `membership-admin.ts` and `teachers.ts`); there is no paging.
+- The challenge result notice reaches the first 5,000 entrants of a challenge only.
+- There is no screen to edit or delete an event or a challenge; the `PATCH` and `DELETE` routes exist.
+- A real Google sign-in has not been tried against a real college address; the handler is tested directly.
+- The cron route is not in `vercel.json`, so reminders and the repair of stuck broadcasts do nothing until it is added with `CRON_SECRET`.
+- The `CLUB_OWNER` role has no extra rights yet.
+- Play wave 3 is not built: the college league, squads and the Duel Hour.
+  The college league needs the verified membership this section adds.
+
+### College SSO design
+
+Nothing here is built.
+The idea is to add one row per college that names an identity provider, over OIDC or SAML, and to verify membership on sign-in the same way the Google path does.
+
+- **Where it plugs in.**
+  A table such as `CollegeIdentityProvider` (college, protocol, issuer, client id, an encrypted secret through `src/lib/crypto/secrets.ts`, and the claim that carries the email or staff and student status) would sit beside `CollegeDomain`.
+  The sign-in event would call a sibling of `verifyFromGoogle` that checks the provider's signed assertion, then creates or promotes an `ACTIVE` `CollegeMember` with a new `verifiedBy` value such as `COLLEGE_SSO`.
+- **Same rules as Google.**
+  The assertion must say the email is verified, the email must be on one of the college's domains, an existing `ACTIVE` membership is left alone, and the role is never lowered.
+  A college could also map a claim to `TEACHER`, but only if its admin switches that on, since teachers are otherwise approved by hand.
+- **What it needs from a college.**
+  A college that runs an OIDC or SAML provider, an administrator on their side who registers North as a client with a callback address, the issuer and keys, and the name of the claim that carries the email.
+- **Why not now.**
+  No pilot college has offered a provider, and the Google path already verifies any college whose email runs on Google Workspace.

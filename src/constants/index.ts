@@ -28,6 +28,10 @@ export const ROUTES = {
   SPARK_ARCADE: '/spark/arcade',
   SPARK_DAILY: '/spark/daily',
   SKILL_MAP: '/trace/map',
+  HUDDLE_COLLEGE: '/huddle/college',
+  HUDDLE_DOUBTS: '/huddle/doubts',
+  FLARE: '/flare',
+  FLARE_CHALLENGES: '/flare/challenges',
 
   // admin
   ADMIN: '/admin',
@@ -35,6 +39,8 @@ export const ROUTES = {
   ADMIN_CONTENT: '/admin/content',
   ADMIN_MODERATION: '/admin/moderation',
   ADMIN_REVIEWS: '/admin/reviews',
+  ADMIN_COLLEGES: '/admin/colleges',
+  ADMIN_TEACHERS: '/admin/teachers',
   ADMIN_LESSONS: '/admin/lessons',
   ADMIN_SYSTEM: '/admin/system',
   ADMIN_AI: '/admin/ai',
