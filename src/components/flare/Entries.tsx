@@ -56,7 +56,11 @@ export function Entries({ c, me, onChanged }: Props) {
       </div>
       {shown.length === 0 ? (
         <p className="mt-3 text-[13px] text-[var(--ink-2)]">
-          {c.state === 'closed' ? 'No entries were accepted.' : 'No entries yet.'}
+          {c.state === 'closed'
+            ? 'No entries were accepted.'
+            : judging && !c.isPoster
+              ? 'Entries are visible to verified members of the college until results are out.'
+              : 'No entries yet.'}
         </p>
       ) : (
         <ul className="mt-3 flex flex-col gap-2.5">
@@ -65,7 +69,7 @@ export function Entries({ c, me, onChanged }: Props) {
           ))}
         </ul>
       )}
-      {judging && !c.isPoster && others.length === 0 && (
+      {judging && !c.isPoster && others.length === 0 && shown.length > 0 && (
         <p className="mt-3 text-[12.5px] leading-[1.5] text-[var(--ink-3)]">
           You see your own entry here. Verified members of this challenge&apos;s audience see every entry during judging and can vote.
         </p>

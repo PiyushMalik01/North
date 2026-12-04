@@ -58,9 +58,9 @@ export const when = (iso: string) =>
   new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 /** What the phase means for whoever is reading. */
-export function phaseText(c: Pick<ChallengeFull, 'state' | 'opensAt' | 'closesAt' | 'judgedAt'>): string {
+export function phaseText(c: Pick<ChallengeFull, 'state' | 'opensAt' | 'closesAt' | 'judgedAt' | 'isPoster'>): string {
   if (c.state === 'upcoming') return `Opens ${when(c.opensAt)}. Entries are taken until ${when(c.closesAt)}.`;
-  if (c.state === 'open') return `Taking entries until ${when(c.closesAt)}. Other entrants cannot see your entry, and you cannot see theirs, until judging starts.`;
+  if (c.state === 'open') return `Taking entries until ${when(c.closesAt)}. ${c.isPoster ? 'You see every entry as it arrives.' : 'You see only your own entry until judging starts.'}`;
   if (c.state === 'judging') return 'Entries are closed. Verified members vote, and the poster decides which entries are accepted and which win.';
   return `Judging finished ${c.judgedAt ? when(c.judgedAt) : ''}. Accepted entries are dated proof of work on the entrant's record.`;
 }

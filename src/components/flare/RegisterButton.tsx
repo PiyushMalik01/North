@@ -1,10 +1,9 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { ConfirmDialog, type Confirm } from '@/components/perch/ConfirmDialog';
-import { INK } from '@/components/app/ui/palette';
 import { ErrorLine } from '@/components/perch/parts';
 import { PerchError, describe, perchRequest } from '@/components/perch/api';
 import type { EventItem } from './types';
@@ -25,6 +24,14 @@ export function RegisterButton({ ev, tone = 'card', onChange }: Props) {
   const [asking, setAsking] = useState<Confirm | null>(null);
   const running = useRef(false);
   const fallback = useRef<HTMLDivElement>(null);
+  const registerBtn = useRef<HTMLButtonElement>(null);
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (refocus.current && !ev.registered) {
+      refocus.current = false;
+      registerBtn.current?.focus();
+    }
+  }, [ev.registered]);
   const [now] = useState(() => Date.now());
   const started = new Date(ev.startsAt).getTime() <= now;
   const full = ev.spotsLeft === 0 && !ev.registered;
@@ -36,6 +43,7 @@ export function RegisterButton({ ev, tone = 'card', onChange }: Props) {
     setError(null);
     try {
       onChange(await perchRequest<Outcome>(`/api/events/${ev.slug}/registration`, { method }));
+      refocus.current = method === 'DELETE';
     } catch (e) {
       setError(describe(e, method === 'POST' ? 'register' : 'cancel your registration'));
       // The server has the truth (full, started, already in, gone): show it.
@@ -50,10 +58,9 @@ export function RegisterButton({ ev, tone = 'card', onChange }: Props) {
 
   const base = 'w-full rounded-full text-[12.5px] font-bold transition-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-60 enabled:hover:scale-[1.02] min-h-10 px-4';
   const hero = tone === 'hero';
-  const quiet = hero ? '' : 'bg-[var(--panel-2)] text-[var(--ink)]';
-  const solid = hero ? '' : 'bg-[var(--active)] text-[var(--active-fg)]';
-  // On the pastel hero the colours are fixed (dark text), as in the rest of the hero.
-  const heroStyle = (on: boolean) => (hero ? (on ? { background: 'rgba(255,255,255,0.8)', color: INK } : { background: INK, color: '#fff' }) : undefined);
+  // Inside `.on-pastel` the ink and active tokens are already the dark pair, so one set of classes serves both themes.
+  const quiet = hero ? 'border-2 border-[var(--active)] text-[var(--ink)]' : 'bg-[var(--panel-2)] text-[var(--ink)]';
+  const solid = 'bg-[var(--active)] text-[var(--active-fg)]';
 
   return (
     <div ref={fallback}>
@@ -62,7 +69,6 @@ export function RegisterButton({ ev, tone = 'card', onChange }: Props) {
           type="button"
           disabled={busy || started}
           className={cn(base, quiet)}
-          style={heroStyle(true)}
           onClick={() =>
             setAsking({
               title: 'Cancel your registration?',
@@ -77,7 +83,7 @@ export function RegisterButton({ ev, tone = 'card', onChange }: Props) {
           </span>
         </button>
       ) : (
-        <button type="button" disabled={busy || full || started} className={cn(base, full || started ? quiet : solid)} style={heroStyle(full || started)} onClick={() => void send('POST')}>
+        <button ref={registerBtn} type="button" disabled={busy || full || started} className={cn(base, full || started ? quiet : solid)} onClick={() => void send('POST')}>
           {busy ? 'Registering...' : full ? 'No places left' : started ? 'Already started' : 'Register'}
         </button>
       )}

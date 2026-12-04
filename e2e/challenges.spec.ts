@@ -73,7 +73,7 @@ test('post, enter, vote in judging, review, close, and the proof shows on halo',
   await expect(annPage.getByRole('listitem').filter({ hasText: 'You' })).not.toContainText('Vote');
   const bobRow = annPage.getByRole('listitem').filter({ hasText: 'bob-demo' });
   await bobRow.getByRole('button', { name: 'Vote', exact: true }).click();
-  await expect(bobRow.getByRole('button', { name: 'Unvote' })).toBeVisible();
+  await expect(bobRow.getByRole('button', { name: 'Vote', exact: true, pressed: true })).toBeVisible();
   await expectNoSidewaysScroll(annPage);
 
   // The poster sees counts, cannot close with undecided entries, then decides and closes.
@@ -82,10 +82,10 @@ test('post, enter, vote in judging, review, close, and the proof shows on halo',
   await expect(page.getByRole('button', { name: 'Close judging' })).toBeDisabled();
   await expect(page.getByText('2 entries still need a decision')).toBeVisible();
   const annRow = page.getByRole('listitem').filter({ hasText: 'ann-second' });
-  await expect(annRow.getByRole('button', { name: 'Mark as winner' })).toHaveCount(0);
+  await expect(annRow.getByRole('button', { name: 'Winner', exact: true })).toHaveCount(0);
   await annRow.getByRole('button', { name: 'Accept' }).click();
-  await annRow.getByRole('button', { name: 'Mark as winner' }).click();
-  await expect(annRow.getByText('Winner', { exact: true })).toBeVisible();
+  await annRow.getByRole('button', { name: 'Winner', exact: true }).click();
+  await expect(annRow.getByRole('button', { name: 'Winner', exact: true, pressed: true })).toBeVisible();
   await page.getByRole('listitem').filter({ hasText: 'bob-demo' }).getByRole('button', { name: 'Reject' }).click();
   await expect(page.getByRole('button', { name: 'Close judging' })).toBeEnabled();
   await page.getByRole('button', { name: 'Close judging' }).click();
@@ -103,10 +103,11 @@ test('post, enter, vote in judging, review, close, and the proof shows on halo',
   await bobPage.goto('/halo');
   await expect(bobPage.getByText('Nothing yet. Enter a')).toBeVisible();
   for (const p of [annPage, bobPage, outPage]) await p.context().close();
-  expect(errors.filter((e) => !/Failed to load resource/.test(e))).toEqual([]);
+  expect(errors).toEqual([]);
 });
 
 test('a student is not offered the poster tools and the list filters by state', async ({ page }) => {
+  const errors = watchErrors(page);
   const t = tag();
   [learners[0]] = await createLearners(t, ['Plain']);
   await signIn(page, learners[0].email);
@@ -117,4 +118,7 @@ test('a student is not offered the poster tools and the list filters by state', 
   await expect(page.getByRole('tab', { name: 'Judging', selected: true })).toBeVisible();
   await page.goto('/flare/challenges/no-such-challenge');
   await expect(page.getByText('This challenge does not exist')).toBeVisible();
+  // The one expected failure: the missing challenge answers 404.
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toContain('404');
 });

@@ -37,12 +37,20 @@ export async function perchRequest<T>(
   return (await res.json()) as T;
 }
 
+const FIELD_LABEL: Record<string, string> = {
+  title: 'Title', brief: 'Brief', repoUrl: 'Repository link', demoUrl: 'Demo link', note: 'Note', closesAt: 'Closes', opensAt: 'Opens',
+  host: 'Run by', blurb: 'What it is', startsAt: 'Starts', endsAt: 'Ends', url: 'Link', location: 'Where', capacity: 'Places', prize: 'Prize',
+  collegeSlug: 'College slug'
+};
+
 /** What to tell the learner. The server's own sentence is used where it is written for people (400, 403, 404, 409). */
 export function describe(error: unknown, what: string): string {
   const status = error instanceof PerchError ? error.status : 0;
   const said = error instanceof PerchError ? error.message : '';
   const field = error instanceof PerchError ? Object.entries(error.fields ?? {})[0] : undefined;
-  if (status === 400 && field) return `${field[0] === '_' ? '' : `${field[0]}: `}${field[1][0]}`;
+  const label = field && FIELD_LABEL[field[0]];
+  if (status === 400 && field?.[0] === '_') return `${said || 'Invalid request'}: ${field[1][0]}`;
+  if (status === 400 && field && label) return `${said || 'Invalid request'}: ${label} - ${field[1][0]}`;
   if (status === 0) return `Could not ${what}: no answer from the server. Check your connection.`;
   if (status === 401) return 'Your session ended. Sign in again to carry on.';
   if (status === 429) return 'Too many requests, try again in a moment.';

@@ -40,8 +40,8 @@ export function EntryRow({ s, c, mine, busy, run }: Props) {
       {(canJudge || canVote) && (
         <div className="flex flex-wrap gap-2">
           {canVote && (
-            <button type="button" disabled={busy} aria-pressed={s.iVoted} className={s.iVoted ? BTN_QUIET : BTN_SOLID} onClick={() => void run(s.iVoted ? 'remove your vote' : 'vote', vote, s.iVoted ? 'DELETE' : 'POST')}>
-              {s.iVoted ? 'Unvote' : 'Vote'}
+            <button type="button" disabled={busy} aria-pressed={s.iVoted} className={s.iVoted ? BTN_SOLID : BTN_QUIET} onClick={() => void run(s.iVoted ? 'remove your vote' : 'vote', vote, s.iVoted ? 'DELETE' : 'POST')}>
+              Vote
             </button>
           )}
           {canJudge && (
@@ -49,8 +49,8 @@ export function EntryRow({ s, c, mine, busy, run }: Props) {
               <button type="button" disabled={busy || s.status === 'ACCEPTED'} className={BTN_SOLID} onClick={() => void review('ACCEPTED', s.winner)}>Accept</button>
               <button type="button" disabled={busy || s.status === 'REJECTED'} className={BTN_QUIET} onClick={() => void review('REJECTED')}>Reject</button>
               {s.status === 'ACCEPTED' && (
-                <button type="button" disabled={busy} aria-pressed={s.winner} className={BTN_QUIET} onClick={() => void review('ACCEPTED', !s.winner)}>
-                  {s.winner ? 'Remove winner mark' : 'Mark as winner'}
+                <button type="button" disabled={busy} aria-pressed={s.winner} className={s.winner ? BTN_SOLID : BTN_QUIET} onClick={() => void review('ACCEPTED', !s.winner)}>
+                  Winner
                 </button>
               )}
             </>

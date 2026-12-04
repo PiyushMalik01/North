@@ -20,8 +20,10 @@ export function usePaged<P, T>(url: string, read: Read<P, T>, keyOf: (item: T) =
   const [busy, setBusy] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
   const current = useRef(url);
+  const fetching = useRef(false);
   useEffect(() => {
     current.current = url;
+    fetching.current = false;
     setBusy(false);
     setMoreError(null);
   }, [url]);
@@ -37,7 +39,8 @@ export function usePaged<P, T>(url: string, read: Read<P, T>, keyOf: (item: T) =
   const next = extra ? extra.next : first.data ? read.next(first.data) : null;
 
   const loadMore = useCallback(async () => {
-    if (!next || busy) return;
+    if (!next || fetching.current) return;
+    fetching.current = true;
     const asked = url;
     setBusy(true);
     setMoreError(null);
@@ -48,10 +51,13 @@ export function usePaged<P, T>(url: string, read: Read<P, T>, keyOf: (item: T) =
     } catch (e) {
       if (current.current === asked) setMoreError(describe(e, 'load more'));
     } finally {
-      if (current.current === asked) setBusy(false);
+      if (current.current === asked) {
+        fetching.current = false;
+        setBusy(false);
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [next, busy, url]);
+  }, [next, url]);
 
   const patch = useCallback(
     (key: string, change: Partial<T>) =>

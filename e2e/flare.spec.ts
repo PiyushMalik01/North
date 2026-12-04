@@ -50,7 +50,7 @@ test('register, reload, then cancel after the confirm', async ({ page }) => {
   await expect(card(page, title).getByRole('button', { name: 'Register', exact: true })).toBeVisible();
   await expect(card(page, title).getByText('5 of 5 places left')).toBeVisible();
   await expectNoSidewaysScroll(page);
-  expect(errors.filter((e) => !/40[49]|Failed to load resource/.test(e))).toEqual([]);
+  expect(errors).toEqual([]);
 });
 
 test('an event that fills up under you shows the server message and no places left', async ({ page }) => {

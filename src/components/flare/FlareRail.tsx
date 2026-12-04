@@ -1,8 +1,14 @@
 import { Flame } from 'lucide-react';
 import { Section } from '@/components/app/ui/Page';
-import { INK, PASTEL, inkAlpha } from '@/components/app/ui/palette';
 import { KIND_META } from './FlareAtoms';
 import { EVENT_KINDS, formatWhen, type EventItem } from './types';
+
+const HUE_BG: Record<string, string> = {
+  purple: 'bg-[var(--c-purple)]',
+  salmon: 'bg-[var(--c-salmon)]',
+  blue: 'bg-[var(--c-blue)]',
+  mint: 'bg-[var(--c-mint)]',
+};
 
 const MEANING: Record<(typeof EVENT_KINDS)[number], string> = {
   HACKATHON: 'build something over a weekend, in a team',
@@ -15,12 +21,12 @@ const MEANING: Record<(typeof EVENT_KINDS)[number], string> = {
 export function FlareRail({ mine }: { mine: EventItem[] | null }) {
   return (
     <>
-      <div className="on-pastel rounded-[24px] p-[18px]" style={{ background: PASTEL.salmon.fill, color: INK }}>
-        <p className="text-[10px] font-bold uppercase tracking-[0.12em]" style={{ color: inkAlpha(0.55) }}>
+      <div className="on-pastel rounded-[24px] bg-[var(--c-salmon)] p-[18px] text-[var(--ink)]">
+        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--ink-3)]">
           You are registered for
         </p>
         {mine === null ? (
-          <p className="mt-2 text-[12.5px]" style={{ color: inkAlpha(0.66) }}>Checking...</p>
+          <p className="mt-2 text-[12.5px] text-[var(--ink-2)]">Checking...</p>
         ) : (
           <>
             <p className="mt-2 text-[26px] font-extrabold leading-none tabular-nums">
@@ -28,7 +34,7 @@ export function FlareRail({ mine }: { mine: EventItem[] | null }) {
               <span className="ml-1.5 text-[14px] font-bold">upcoming event{mine.length === 1 ? '' : 's'}</span>
             </p>
             {mine.length === 0 ? (
-              <p className="mt-2.5 text-[12px] leading-[1.5]" style={{ color: inkAlpha(0.66) }}>
+              <p className="mt-2.5 text-[12px] leading-[1.5] text-[var(--ink-2)]">
                 Nothing yet. Registering is free and you can cancel from the same button.
               </p>
             ) : (
@@ -36,7 +42,7 @@ export function FlareRail({ mine }: { mine: EventItem[] | null }) {
                 {mine.map((e) => (
                   <li key={e.slug} className="flex flex-wrap items-baseline justify-between gap-x-3">
                     <span className="min-w-0 break-words text-[12.5px] font-bold">{e.title}</span>
-                    <span className="shrink-0 text-[11.5px]" style={{ color: inkAlpha(0.6) }}>
+                    <span className="shrink-0 text-[11.5px] text-[var(--ink-2)]">
                       {formatWhen(e.startsAt, null)}
                     </span>
                   </li>
@@ -54,7 +60,7 @@ export function FlareRail({ mine }: { mine: EventItem[] | null }) {
             const Icon = meta.icon;
             return (
               <li key={k} className="flex items-center gap-2.5">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px]" style={{ background: PASTEL[meta.hue].fill, color: INK }}>
+                <span className={`on-pastel flex h-7 w-7 shrink-0 items-center justify-center rounded-[9px] text-[var(--ink)] ${HUE_BG[meta.hue]}`}>
                   <Icon size={13} />
                 </span>
                 <span className="text-[12.5px] text-[var(--ink-2)]">
