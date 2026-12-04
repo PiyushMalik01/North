@@ -1240,6 +1240,8 @@ model Course {
   certAvailable Boolean   @default(false)
   thumbnailUrl  String?
   externalUrl   String? // canonical page on the provider's site
+  /// North's own study notes (Markdown). Read on demand, never in the catalog payload.
+  notes         String?
 
   materials Material[]
   steps     RoadmapStep[]
@@ -1711,6 +1713,7 @@ model College {
   broadcasts          Broadcast[]
   papers              Paper[]
   placementSeasons    PlacementSeason[]
+  academicSubjects    AcademicSubject[]
 
   @@index([status])
 }
@@ -1957,9 +1960,9 @@ enum PlacementKind {
 /// One placement season of one college, imported from the college's placement
 /// records. Aggregates only: no student is named anywhere in these tables.
 model PlacementSeason {
-  id              String                @id @default(cuid())
+  id              String    @id @default(cuid())
   collegeId       String
-  college         College               @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  college         College   @relation(fields: [collegeId], references: [id], onDelete: Cascade)
   /// e.g. "2025-26"
   session         String
   /// Where the records came from.
@@ -1968,7 +1971,7 @@ model PlacementSeason {
   sourceUpdatedAt DateTime?
   /// The headline figures exactly as the placement cell publishes them.
   summary         Json
-  importedAt      DateTime              @default(now())
+  importedAt      DateTime  @default(now())
 
   companies PlacementCompany[]
   branches  PlacementBranchStat[]
@@ -2024,20 +2027,72 @@ model PlacementBranchStat {
   @@id([seasonId, branch])
 }
 
-model Broadcast {
-  id        String        @id @default(cuid())
-  collegeId String
-  college   College       @relation(fields: [collegeId], references: [id], onDelete: Cascade)
-  authorId  String?
-  author    User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
-  kind      BroadcastKind @default(ANNOUNCEMENT)
+/// What a study link is. PYQ = a past exam paper (exam and year set when known).
+enum AcademicResourceKind {
+  SYLLABUS
+  NOTES
+  SLIDES
+  PYQ
+  TUTORIAL
+  SOLUTION
+  BOOK
+  LAB
+  ASSIGNMENT
+  QUIZ
+  PLAYLIST
+  COURSE_SITE
+  OTHER
+}
+
+/// A subject in a college's own syllabus, with links to study material hosted
+/// elsewhere (usually Google Drive). North links to it, never re-hosts it.
+model AcademicSubject {
+  id           String             @id @default(cuid())
+  collegeId    String
+  college      College            @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  slug         String
+  code         String?
+  name         String
+  year         Int
+  semester     Int?
+  branches     String[]
+  electiveType String?
+  sourceUrl    String?
+  resources    AcademicResource[]
+  importedAt   DateTime           @default(now())
+
+  @@unique([collegeId, slug])
+  @@index([collegeId, year])
+}
+
+model AcademicResource {
+  id        String               @id @default(cuid())
+  subjectId String
+  subject   AcademicSubject      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  kind      AcademicResourceKind
   title     String
-  body      String
-  remindAt  DateTime?
-  sentAt    DateTime?
+  exam      String?
+  examYear  Int?
+  url       String
+  sortOrder Int                  @default(0)
+
+  @@index([subjectId, kind, sortOrder])
+}
+
+model Broadcast {
+  id         String        @id @default(cuid())
+  collegeId  String
+  college    College       @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  authorId   String?
+  author     User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  kind       BroadcastKind @default(ANNOUNCEMENT)
+  title      String
+  body       String
+  remindAt   DateTime?
+  sentAt     DateTime?
   /// Set once the reminder fan-out has reached everyone.
   remindedAt DateTime?
-  createdAt DateTime      @default(now())
+  createdAt  DateTime      @default(now())
 
   @@index([collegeId, createdAt])
 }

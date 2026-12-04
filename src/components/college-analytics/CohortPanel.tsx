@@ -9,7 +9,9 @@ export function CohortPanel({ c }: { c: Cohort }) {
     return (
       <Panel>
         <h2 className="text-[15px] font-bold">Your students on North</h2>
-        <p className="mt-1 text-[13px] text-[var(--ink-2)]">No verified students yet. Numbers appear here as students join and verify.</p>
+        <p className="mt-1 text-[13px] text-[var(--ink-2)]">
+          No verified students yet. Numbers appear here as students join and verify.
+        </p>
       </Panel>
     );
   }
@@ -18,9 +20,22 @@ export function CohortPanel({ c }: { c: Cohort }) {
       <Panel tone="mint">
         <h2 className="text-[15px] font-bold tracking-[-0.01em]">Your students on North</h2>
         <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
-          <Stat value={c.students} label="Verified students" hint={`${c.activeRecently} active in the last ${c.activeDays} days`} />
-          <Stat value={c.averageReadiness ?? 'n/a'} unit={c.averageReadiness !== null ? '/ 100' : undefined} label="Average readiness" hint={`Across ${c.scoredStudents} students with enough activity to score. Built from proven depth, working code, consistency, clarity and collaboration.`} />
-          <Stat value={c.passRate !== null ? `${c.passRate}%` : 'n/a'} label="Skill test pass rate" hint={`${c.testsPassed} of ${c.testsTaken} graded skill tests passed`} />
+          <Stat
+            value={c.students}
+            label="Verified students"
+            hint={`${c.activeRecently} active in the last ${c.activeDays} days`}
+          />
+          <Stat
+            value={c.averageReadiness ?? 'n/a'}
+            unit={c.averageReadiness !== null ? '/ 100' : undefined}
+            label="Average readiness"
+            hint={`Across ${c.scoredStudents} students with enough activity to score. Built from proven depth, working code, consistency, clarity and collaboration.`}
+          />
+          <Stat
+            value={c.passRate !== null ? `${c.passRate}%` : 'n/a'}
+            label="Skill test pass rate"
+            hint={`${c.testsPassed} of ${c.testsTaken} graded skill tests passed`}
+          />
           <Stat value={c.skillsProven} label="Skills proven" />
         </div>
       </Panel>
@@ -28,13 +43,23 @@ export function CohortPanel({ c }: { c: Cohort }) {
         <Panel>
           <h3 className="text-[14px] font-bold">Placement readiness</h3>
           <p className="mb-3 mt-1 text-[12px] text-[var(--ink-3)]">Students in each band.</p>
-          <Bars hue="mint" label="Students by readiness band" items={c.readinessBands.map((b) => ({ label: b.label, value: b.count }))} />
+          <Bars
+            hue="mint"
+            label="Students by readiness band"
+            items={c.readinessBands.map((b) => ({ label: b.label, value: b.count }))}
+          />
         </Panel>
         <Panel>
           <h3 className="text-[14px] font-bold">Most proven skills</h3>
-          <p className="mb-3 mt-1 text-[12px] text-[var(--ink-3)]">Students who passed the skill test.</p>
+          <p className="mb-3 mt-1 text-[12px] text-[var(--ink-3)]">
+            Students who passed the skill test.
+          </p>
           {c.topSkills.length ? (
-            <Bars hue="gold" label="Most proven skills" items={c.topSkills.map((s) => ({ label: s.skill, value: s.students }))} />
+            <Bars
+              hue="gold"
+              label="Most proven skills"
+              items={c.topSkills.map((s) => ({ label: s.skill, value: s.students }))}
+            />
           ) : (
             <p className="text-[13px] text-[var(--ink-2)]">No skill tests passed yet.</p>
           )}

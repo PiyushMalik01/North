@@ -32,6 +32,7 @@ import { youtubeVideoId } from '@/lib/media/youtube';
 import VideoEmbed from '@/components/trace/VideoEmbed';
 import { cn } from '@/lib/utils';
 import type { MaterialType } from '@/data/platform/content';
+import { CourseNotes } from './CourseNotes';
 
 const TYPE_LABEL: Record<MaterialType, string> = {
   video: 'Video',
@@ -509,6 +510,8 @@ export function CourseDetail({ id }: { id: string }) {
           </ul>
         </section>
       )}
+
+      <CourseNotes key={course.id} courseId={course.id} />
 
       {course.tags && course.tags.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-1.5">

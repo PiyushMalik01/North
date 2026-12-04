@@ -16,7 +16,12 @@ type State =
   | { s: 'loading' }
   | { s: 'none' }
   | { s: 'error'; message: string }
-  | { s: 'ready'; college: { name: string; slug: string }; admin: boolean; data: AnalyticsResponse };
+  | {
+      s: 'ready';
+      college: { name: string; slug: string };
+      admin: boolean;
+      data: AnalyticsResponse;
+    };
 
 async function getJson<T>(url: string): Promise<{ status: number; data: T | null }> {
   const res = await fetch(url, { cache: 'no-store' });
@@ -38,23 +43,32 @@ export function AnalyticsView() {
       if (!m || m.status !== 'ACTIVE') return live && setState({ s: 'none' });
       const a = await getJson<AnalyticsResponse>(`/api/colleges/${m.college.slug}/analytics`);
       if (!live) return;
-      if (!a.data) return setState({ s: 'error', message: `Could not load the dashboard (${a.status}).` });
+      if (!a.data)
+        return setState({ s: 'error', message: `Could not load the dashboard (${a.status}).` });
       setState({ s: 'ready', college: m.college, admin: m.role === 'COLLEGE_ADMIN', data: a.data });
-    })().catch(() => live && setState({ s: 'error', message: 'Could not reach North. Check your connection.' }));
+    })().catch(
+      () =>
+        live && setState({ s: 'error', message: 'Could not reach North. Check your connection.' })
+    );
     return () => {
       live = false;
     };
   }, []);
 
   const ready = state.s === 'ready' ? state : null;
-  const exportUrl = (kind: string) => `/api/colleges/${ready?.college.slug}/analytics/export?kind=${kind}`;
+  const exportUrl = (kind: string) =>
+    `/api/colleges/${ready?.college.slug}/analytics/export?kind=${kind}`;
 
   return (
     <Page>
       <PageHeader
         zone="huddle"
         title="Placement dashboard"
-        lead={ready ? `${ready.college.name}: how placements went, and how your students are getting ready.` : 'How placements went, and how students are getting ready.'}
+        lead={
+          ready
+            ? `${ready.college.name}: how placements went, and how your students are getting ready.`
+            : 'How placements went, and how students are getting ready.'
+        }
         actions={
           ready && (
             <div className="flex flex-wrap gap-2">
@@ -75,7 +89,10 @@ export function AnalyticsView() {
       <ZoneTabs />
       {state.s === 'loading' && <Panel className="h-40 animate-pulse">{null}</Panel>}
       {state.s === 'none' && (
-        <EmptyState title="Join your college first" body="The dashboard is for verified members of a college. Join yours from the college tab." />
+        <EmptyState
+          title="Join your college first"
+          body="The dashboard is for verified members of a college. Join yours from the college tab."
+        />
       )}
       {state.s === 'error' && <EmptyState title="Something went wrong" body={state.message} />}
       {ready && (
@@ -84,7 +101,10 @@ export function AnalyticsView() {
           {ready.data.placements ? (
             <PlacementsPanel p={ready.data.placements} />
           ) : (
-            <EmptyState title="No placement records yet" body="Placement records appear here once North imports your college's placement data." />
+            <EmptyState
+              title="No placement records yet"
+              body="Placement records appear here once North imports your college's placement data."
+            />
           )}
         </div>
       )}
