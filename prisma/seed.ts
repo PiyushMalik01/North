@@ -11,6 +11,7 @@ import { seedQuests } from './seeds/quests';
 import { seedDemoProgress } from './seeds/demo-progress';
 import { seedEvents } from './seeds/events';
 import { seedMarket } from './seeds/market';
+import { seedThapar } from './seeds/thapar';
 import { seedPapers } from './seeds/papers';
 import { papers } from './seeds/data/papers';
 
@@ -44,6 +45,7 @@ async function main(): Promise<void> {
     await seedDemoProgress(ctx.prisma, ctx.demo);
     await seedEvents(ctx.prisma, ctx.demo);
     await seedMarket(ctx.prisma);
+    await seedThapar(ctx.prisma, ctx.demo);
     console.log('Done.');
   } finally {
     await ctx.close();
