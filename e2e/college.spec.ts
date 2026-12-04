@@ -141,3 +141,69 @@ test('a learner with no college can apply to teach North-wide', async ({ page })
   await expectNoSidewaysScroll(page);
   expect(errors).toEqual([]);
 });
+
+test('broadcasts: an admin posts, members see it and get it in their inbox, roles differ, delete works', async ({ page, browser }) => {
+  const errors = watchErrors(page);
+  const t = tag();
+  tags.push(t);
+  learners = await createLearners(t, ['Jaya', 'Kiran', 'Lata']);
+  const [admin, teacher, student] = learners;
+  const college = await seedCollege(t);
+  await seedMember(admin, college, 'COLLEGE_ADMIN');
+  await seedMember(teacher, college, 'TEACHER');
+  await seedMember(student, college, 'STUDENT');
+  const title = `Library hours ${t}`;
+  const posts = (status: number) =>
+    page.waitForResponse((r) => r.url().includes('/broadcasts') && r.request().method() === 'POST' && r.status() === status);
+
+  await signIn(page, admin.email);
+  await page.goto('/huddle/college');
+  const form = page.getByRole('form', { name: 'New broadcast' });
+  await expect(form.getByText('Every verified member of your college gets this in their inbox.')).toBeVisible();
+  await form.getByRole('radio', { name: 'Announcement' }).check();
+  await form.getByLabel('Title').fill(title);
+  await form.getByLabel('Message').fill('The library stays open late all week.\nBring your ID.');
+  await Promise.all([posts(201), form.getByRole('button', { name: 'Post' }).click()]);
+  const list = page.getByRole('list', { name: 'Broadcasts' });
+  await expect(list.getByText(title)).toBeVisible();
+  await expect(list.getByText('Announcement', { exact: true })).toBeVisible();
+  await expectNoSidewaysScroll(page);
+
+  // The same post again within a minute is refused in the server's words.
+  await form.getByLabel('Title').fill(title);
+  await form.getByLabel('Message').fill('The library stays open late all week.\nBring your ID.');
+  await Promise.all([posts(409), form.getByRole('button', { name: 'Post' }).click()]);
+  await expect(form.getByRole('alert').filter({ hasText: 'You just posted this' })).toBeVisible();
+
+  const studentPage = await learnerPage(browser, page, student.email);
+  await studentPage.goto('/huddle/college');
+  await expect(studentPage.getByRole('list', { name: 'Broadcasts' }).getByText(title)).toBeVisible();
+  await expect(studentPage.getByRole('form', { name: 'New broadcast' })).toHaveCount(0);
+  await expect(studentPage.getByRole('button', { name: `Delete ${title}` })).toHaveCount(0);
+  await expectNoSidewaysScroll(studentPage);
+  await studentPage.goto('/ping');
+  await expect(studentPage.getByText(title).first()).toBeVisible();
+  await expectNoSidewaysScroll(studentPage);
+
+  const teacherPage = await learnerPage(browser, page, teacher.email);
+  await teacherPage.goto('/huddle/college');
+  const tform = teacherPage.getByRole('form', { name: 'New broadcast' });
+  await expect(tform).toBeVisible();
+  await expect(tform.getByRole('radio')).toHaveCount(0);
+  await tform.getByLabel('Title').fill(`Need a reviewer ${t}`);
+  await tform.getByLabel('Message').fill('Looking for someone to read my draft paper.');
+  await tform.getByRole('button', { name: 'Post' }).click();
+  await expect(teacherPage.getByRole('list', { name: 'Broadcasts' }).getByText('Research help', { exact: true })).toBeVisible();
+  await teacherPage.context().close();
+
+  await page.getByRole('button', { name: `Delete ${title}` }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(page.getByRole('list', { name: 'Broadcasts' }).getByText(title)).toHaveCount(0);
+  await studentPage.goto('/huddle/college');
+  await expect(studentPage.getByText(`Need a reviewer ${t}`)).toBeVisible();
+  await expect(studentPage.getByText(title, { exact: true })).toHaveCount(0);
+  await studentPage.context().close();
+
+  expect(errors).toHaveLength(1);
+  expect(errors[0]).toMatch(/status of 409/);
+});
