@@ -63,12 +63,11 @@ async function seedSubject(prisma: PrismaClient, subject: SubjectData, order: nu
         xp: xpForHours(topic.estimatedHours),
         branchId: branch.id,
         sortOrder: sortOrder++,
-        retiredAt: null,
       };
       const node = await prisma.skillNode.upsert({
         where: { treeId_slug: { treeId: tree.id, slug: topic.slug } },
         update: fields,
-        create: { ...fields, slug: topic.slug, treeId: tree.id },
+        create: { ...fields, slug: topic.slug, treeId: tree.id, retiredAt: null },
         select: { id: true },
       });
       nodeIds.set(topic.slug, node.id);
