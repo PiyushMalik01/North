@@ -54,6 +54,7 @@ async function startSet(page: Page, predicted: number) {
   await page.getByRole('slider').fill(String(predicted));
   await page.getByRole('button', { name: 'Start the set' }).click();
   await expect(page.getByText('The prediction cannot be changed and the set cannot be restarted.', { exact: false })).toBeVisible();
+  await shot(page, 'confirm');
   await page.getByRole('button', { name: `Yes, call ${predicted} and start` }).click();
 }
 
@@ -100,7 +101,11 @@ test('a learner calls a shot, plays ten questions, resumes after a reload and se
   }
   await expect(page.getByRole('heading', { name: 'Your set is done' })).toBeVisible();
   await expect(page.getByText('Called it', { exact: true })).toBeVisible();
-  await expect(page.getByText('Your score', { exact: true })).toBeVisible();
+  const done = page.getByRole('heading', { name: 'Your set is done' }).locator('..');
+  await expect(done).toContainText(/70\s*of 100\s*your score/i);
+  await expect(done).toContainText(/70\s*of 100\s*you called/i);
+  await expect(done).toContainText(/moved by \+\d+/);
+  await expect(done).toContainText(/Rating \d+, tier Silver/);
   const week = (await (await page.request.get('/api/play/ranked')).json()).week as string;
   const [y, m, d] = week.split('-').map(Number);
   const next = new Date(Date.UTC(y, m - 1, d + 7)).toLocaleDateString('en-IN', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
@@ -116,16 +121,45 @@ test('a learner calls a shot, plays ten questions, resumes after a reload and se
   expect(errors).toEqual([]);
 });
 
-test('a learner with too few practice questions sees an empty state', async ({ page }) => {
+test('a learner with too few practice questions is told before predicting', async ({ page }) => {
   const [l] = (learners = await createLearners(tag(), ['Fewq']));
   await seedPractice(l, 3);
   await signIn(page, l.email);
-  await startSet(page, 40);
+  await page.goto('/spark/ranked');
   await expect(page.getByText('Not enough practice questions yet')).toBeVisible();
   await expect(page.getByRole('link', { name: 'Open the skill map' })).toBeVisible();
-  await expect(page.getByText('Question 1 of 10')).toHaveCount(0);
+  await expect(page.getByRole('slider')).toHaveCount(0);
   await expectNoSidewaysScroll(page);
   await shot(page, 'too-few');
+
+  // If the count was wrong, the start's own 409 is still shown the same way.
+  await page.route('**/api/play/ranked', async (route) => {
+    if (route.request().method() !== 'GET') return route.continue();
+    const res = await route.fetch();
+    return route.fulfill({ response: res, json: { ...(await res.json()), canStart: true } });
+  });
+  await page.reload();
+  await startSet(page, 40);
+  await expect(page.getByText('Not enough practice questions yet')).toBeVisible();
+  await expect(page.getByText('Question 1 of 10')).toHaveCount(0);
+});
+
+test('an answer after the set was finished elsewhere shows the finished set and a note', async ({ page }) => {
+  const [l] = (learners = await createLearners(tag(), ['Twin']));
+  await seedPractice(l, 12);
+  await signIn(page, l.email);
+  await startSet(page, 30);
+  await expect(card(page)).toBeVisible();
+  await db((c) =>
+    c.query(
+      `UPDATE "RankedEntry" SET score = 0, "ratingAfter" = "ratingBefore", "finishedAt" = now() WHERE "userId" = $1`,
+      [l.id]
+    )
+  );
+  await page.keyboard.press('1');
+  await expect(page.getByText('This set is already finished.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Your set is done' })).toBeVisible();
+  await expectNoSidewaysScroll(page);
 });
 
 test('a friend with a finished set shows a tier and nothing else', async ({ page }) => {
