@@ -110,7 +110,7 @@ export function PixelSignature() {
       <div className="flex flex-col items-center gap-8">
         <div
           ref={containerRef}
-          className="relative cursor-crosshair"
+          className="relative cursor-crosshair max-[340px]:[zoom:0.88]"
           style={{ width: totalW, height: totalH }}
           onMouseMove={handleMouse}
           onMouseLeave={handleLeave}

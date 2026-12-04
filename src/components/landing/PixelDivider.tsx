@@ -17,7 +17,7 @@ interface PixelDividerProps {
 }
 
 export function PixelDivider({
-  color = '#EFC028',
+  color = 'var(--accent)',
   variant = 'wave',
   speed = 1,
 }: PixelDividerProps) {
@@ -32,6 +32,10 @@ export function PixelDivider({
     if (!ctx) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
+    // A token like var(--scene-ice) is resolved once so scene palettes stay in globals.css.
+    const fill = color.startsWith('var(')
+      ? getComputedStyle(canvas).getPropertyValue(color.slice(4, -1).trim()).trim() || '#EFC028'
+      : color;
     let cols = 0;
     let phase = 0;
     let w = 0;
@@ -70,7 +74,7 @@ export function PixelDivider({
           if (alpha < 0.05) continue;
 
           ctx!.globalAlpha = alpha;
-          ctx!.fillStyle = color;
+          ctx!.fillStyle = fill;
           ctx!.fillRect(c * CELL, r * CELL, PIXEL, PIXEL);
         }
       }
@@ -89,7 +93,7 @@ export function PixelDivider({
         if (alpha < 0.05) continue;
 
         ctx!.globalAlpha = alpha;
-        ctx!.fillStyle = color;
+        ctx!.fillStyle = fill;
         ctx!.fillRect(c * CELL, row * CELL, PIXEL, PIXEL);
       }
     }
@@ -108,7 +112,7 @@ export function PixelDivider({
           if (alpha < 0.05) continue;
 
           ctx!.globalAlpha = alpha;
-          ctx!.fillStyle = color;
+          ctx!.fillStyle = fill;
           ctx!.fillRect(c * CELL, r * CELL, PIXEL, PIXEL);
         }
       }

@@ -53,17 +53,17 @@ const stats = [
 
 export const StatsBar = () => {
   return (
-    <section className="py-10 lg:py-14">
-      <div className="max-w-[1100px] mx-auto px-6 md:px-12 grid grid-cols-2 lg:grid-cols-4 gap-6">
+    <section className="py-16 lg:py-28">
+      <div className="max-w-[1280px] mx-auto px-6 md:px-12 grid grid-cols-2 lg:grid-cols-4 gap-y-12 lg:gap-y-0">
         {stats.map((s) => (
-          <div key={s.label} className="text-center">
+          <div key={s.label} className="px-2 text-center lg:border-l lg:border-[var(--border-hover)] lg:first:border-l-0">
             <p className={cn(
-              'text-xl lg:text-2xl font-semibold text-[var(--text-primary)]',
-              'tracking-[-0.02em] tabular-nums'
+              'text-[clamp(2.75rem,5vw+0.5rem,5.5rem)] font-bold leading-none text-[var(--text-primary)]',
+              'tracking-[-0.04em] tabular-nums'
             )}>
               <AnimatedValue value={s.value} suffix={s.suffix} />
             </p>
-            <p className="text-xs lg:text-sm text-[var(--text-muted)] mt-1 tracking-[0.02em]">
+            <p className="mt-3 text-sm text-[var(--text-secondary)] lg:text-base">
               {s.label}
             </p>
           </div>
