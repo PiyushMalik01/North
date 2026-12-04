@@ -6,11 +6,13 @@ import {
   COLLEGE_NODE_XP,
   DEFAULT_PASS_PERCENT,
   MAX_COLLEGE_TREES,
+  MAX_TREE_SLUG,
   collegeSkillMutation,
   collegeTreeCreate,
   type CollegeSkillMutation,
 } from '@/lib/skills/college-schemas';
 import type { z } from 'zod';
+import { namespacedSlug } from '@/lib/skills/college-staff';
 
 /**
  * A college's staff editing that college's own trees. Every query that takes an
@@ -24,19 +26,21 @@ const TREE_NOT_FOUND = 'Tree not found';
 export const listCollegeTrees = (collegeId: string) => readAdminTrees(owned(collegeId));
 
 export async function createCollegeTree(
-  collegeId: string,
+  college: { id: string; slug: string },
   input: z.infer<typeof collegeTreeCreate>
 ) {
+  const collegeId = college.id;
+  const stored = { ...input, slug: namespacedSlug(college.slug, input.slug, MAX_TREE_SLUG) };
   const id = await prisma.$transaction(async (tx) => {
     // Count inside the lock, so two requests at once cannot both pass the cap.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`college-trees:${collegeId}`}))`;
     if ((await tx.skillTree.count({ where: owned(collegeId) })) >= MAX_COLLEGE_TREES)
       throw conflict(`A college can keep at most ${MAX_COLLEGE_TREES} trees.`);
-    if (await tx.skillTree.count({ where: { slug: input.slug } })) throw conflict('That slug is taken.');
+    if (await tx.skillTree.count({ where: { slug: stored.slug } })) throw conflict('That slug is taken.');
     // `published` defaults to true in the schema: a new college tree starts hidden.
     return (
       await tx.skillTree.create({
-        data: { ...input, kind: 'SUBJECT', ownerType: 'COLLEGE', collegeId, published: false },
+        data: { ...stored, kind: 'SUBJECT', ownerType: 'COLLEGE', collegeId, published: false },
         select: { id: true },
       })
     ).id;
@@ -105,7 +109,7 @@ const ALLOWED_OPS = new Set([
 ]);
 
 /** Lesson operations and anything else outside the list are 403, before the shape is read. */
-export function parseCollegeOps(raw: { op: string }[]): CollegeSkillMutation[] {
-  if (raw.some((o) => !ALLOWED_OPS.has(o.op))) throw forbidden('That change is not available to a college.');
-  return raw.map((o) => collegeSkillMutation.parse(o));
+export function parseCollegeOp(raw: { op: string }): CollegeSkillMutation {
+  if (!ALLOWED_OPS.has(raw.op)) throw forbidden('That change is not available to a college.');
+  return collegeSkillMutation.parse(raw);
 }

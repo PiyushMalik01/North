@@ -8,7 +8,6 @@ import { id, nodeFields, slug, text } from '@/lib/skills/admin-schemas';
  */
 
 export const MAX_COLLEGE_TREES = 40;
-export const MAX_OPS = 50;
 /** XP is forced to 0 for a college node, and the pass mark is the platform default. */
 export const COLLEGE_NODE_XP = 0;
 export const DEFAULT_PASS_PERCENT = 70;
@@ -50,7 +49,5 @@ export const collegeSkillMutation = z.discriminatedUnion('op', [
 
 export type CollegeSkillMutation = z.infer<typeof collegeSkillMutation>;
 
-export const collegeTreesBody = z.union([
-  z.strictObject({ action: z.literal('create'), tree: collegeTreeCreate }),
-  z.strictObject({ ops: z.array(z.looseObject({ op: z.string() })).min(1).max(MAX_OPS) }),
-]);
+export const MAX_TREE_SLUG = 64;
+export const collegeTreeCreateBody = z.strictObject({ action: z.literal('create'), tree: collegeTreeCreate });

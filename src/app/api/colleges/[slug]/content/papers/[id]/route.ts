@@ -10,20 +10,20 @@ type Ctx = { params: Promise<{ slug: string; id: string }> };
 
 export const GET = route(async (_req: Request, ctx: Ctx) => {
   const { slug, id } = await ctx.params;
-  const { collegeId } = await requireCollegeStaff(slug, false);
-  return NextResponse.json({ paper: await readAdminPaper(id, collegeId) });
+  const { college } = await requireCollegeStaff(slug, false);
+  return NextResponse.json({ paper: await readAdminPaper(id, college.id) });
 });
 
 export const PUT = route(async (req: Request, ctx: Ctx) => {
   const { slug, id } = await ctx.params;
-  const { collegeId } = await requireCollegeStaff(slug, true);
+  const { college } = await requireCollegeStaff(slug, true);
   const body = paperUpdateBody.parse(asCollegeExam(await readJson(req)));
-  return NextResponse.json({ paper: await updatePaper(id, body, collegeId) });
+  return NextResponse.json({ paper: await updatePaper(id, body, college.id) });
 });
 
 export const DELETE = route(async (_req: Request, ctx: Ctx) => {
   const { slug, id } = await ctx.params;
-  const { collegeId } = await requireCollegeStaff(slug, true);
-  await deletePaper(id, collegeId);
+  const { college } = await requireCollegeStaff(slug, true);
+  await deletePaper(id, college.id);
   return NextResponse.json({ ok: true });
 });

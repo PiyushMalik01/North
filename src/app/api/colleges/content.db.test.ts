@@ -10,6 +10,8 @@ import { signInAs, signOut } from '@/test/db/session';
 import { readableTrees } from '@/lib/skills/access';
 import { searchRecruits } from '@/lib/careers/recruit';
 import { readPublicReport } from '@/lib/careers/report';
+import { listSubjects } from '@/lib/subjects/service';
+import { listPapers } from '@/lib/papers/read';
 
 type Slugs = { slug: string; id?: string };
 const call = (h: (r: Request, c: { params: Promise<Slugs> }) => Promise<Response>, s: Slugs, method: string, body?: unknown) =>
@@ -46,6 +48,16 @@ async function tree(collegeId?: string, over: { kind?: 'SUBJECT'; published?: bo
   });
   const branch = await prisma.skillBranch.findFirstOrThrow({ where: { treeId: made.tree.id } });
   return { ...made, branch };
+}
+
+/** One change per request: send them in order and answer with the last response. */
+async function many(s: Slugs, ops: unknown[]) {
+  let res!: Response;
+  for (const op of ops) {
+    res = await call(postTrees, s, 'POST', op);
+    if (res.status !== 200) return res;
+  }
+  return res;
 }
 
 const node = (treeId: string, extra = {}) => ({
@@ -88,18 +100,19 @@ describe('a teacher builds a tree', () => {
     expect(res.status).toBe(201);
     const { tree: made } = await res.json();
     expect(made.published).toBe(false);
+    expect(made.slug).toMatch(new RegExp(`^${w.a.slug}-limits-`));
     expect(made.kind).toBe('subject');
     const row = await prisma.skillTree.findUniqueOrThrow({ where: { id: made.id } });
     expect([row.ownerType, row.collegeId, row.category]).toEqual(['COLLEGE', w.a.id, 'Maths']);
 
-    expect(await status(call(postTrees, s, 'POST', { ops: [{ op: 'tree.update', id: made.id, data: { published: true } }] }))).toBe(409);
+    expect(await status(call(postTrees, s, 'POST', { op: 'tree.update', id: made.id, data: { published: true } }))).toBe(409);
 
     const ops1 = [
       { op: 'branch.create', data: { treeId: made.id, slug: 'core', name: 'Core', description: 'Core' } },
       { op: 'node.create', data: node(made.id, { xp: 9999, passPercent: 1 }) },
       { op: 'node.create', data: node(made.id, { xp: 9999 }) },
     ];
-    expect(await status(call(postTrees, s, 'POST', { ops: ops1 }))).toBe(200);
+    expect(await status(many(s, ops1))).toBe(200);
     const [first, second] = await prisma.skillNode.findMany({ where: { treeId: made.id }, orderBy: { sortOrder: 'asc' } });
     expect([first.xp, first.passPercent]).toEqual([0, 70]);
     const ops2 = [
@@ -107,7 +120,7 @@ describe('a teacher builds a tree', () => {
       { op: 'node.setPrerequisites', id: second.id, prerequisiteIds: [first.id] },
       { op: 'tree.update', id: made.id, data: { published: true } },
     ];
-    const { trees } = await json(call(postTrees, s, 'POST', { ops: ops2 }));
+    const { trees } = await json(many(s, ops2));
     expect(trees).toHaveLength(1);
     const after = await prisma.skillNode.findUniqueOrThrow({ where: { id: first.id } });
     expect([after.name, after.xp, after.passPercent]).toEqual(['Renamed', 0, 70]);
@@ -121,20 +134,47 @@ describe('a teacher builds a tree', () => {
     expect(await readable(null)).toBe(0);
   });
 
-  it('refuses a taken slug without saying whose, and a 41st tree', async () => {
+  it('namespaces slugs by college, so a clash is only ever with its own content', async () => {
+    const platform = await tree();
+    const create = (c: { slug: string }, slug: string) =>
+      call(postTrees, { slug: c.slug }, 'POST', { action: 'create', tree: { slug, name: 'T', description: 'D', category: 'C' } });
+    signInAs(w.teacherA);
+    const mine = await create(w.a, 'algebra');
+    expect(mine.status).toBe(201);
+    expect((await mine.json()).tree.slug).toBe(`${w.a.slug}-algebra`);
+    expect((await create(w.a, 'algebra')).status).toBe(409);
+    // The platform's slug is not reachable by typing it.
+    const taken = await create(w.a, platform.tree.slug);
+    expect(taken.status).toBe(201);
+    expect((await taken.json()).tree.slug).not.toBe(platform.tree.slug);
+    signInAs(w.teacherB);
+    expect((await create(w.b, 'algebra')).status).toBe(201);
+    signInAs(w.teacherA);
+    expect((await create(w.a, 'x'.repeat(64))).status).toBe(400);
+  });
+
+  it('refuses a 41st tree', async () => {
     signInAs(w.adminA);
-    const other = await tree(w.b.id);
-    const s = { slug: w.a.slug };
-    const create = (slug: string) => call(postTrees, s, 'POST', { action: 'create', tree: { slug, name: 'T', description: 'D', category: 'C' } });
-    const clash = await create(other.tree.slug);
-    expect(clash.status).toBe(409);
-    expect((await clash.json()).error).not.toMatch(/college/i);
     await prisma.skillTree.createMany({
       data: Array.from({ length: 40 }, (_, i) => ({
         slug: `bulk-${i}-${Date.now()}`, name: 'T', description: 'D', category: 'C', ownerType: 'COLLEGE' as const, collegeId: w.a.id,
       })),
     });
-    expect(await status(create('one-too-many'))).toBe(409);
+    const res = await call(postTrees, { slug: w.a.slug }, 'POST', { action: 'create', tree: { slug: 'one-too-many', name: 'T', description: 'D', category: 'C' } });
+    expect(res.status).toBe(409);
+  });
+
+  it('tree.update cannot change slug, kind, owner or college', async () => {
+    signInAs(w.teacherA);
+    const own = await tree(w.a.id);
+    const before = await prisma.skillTree.findUniqueOrThrow({ where: { id: own.tree.id } });
+    const res = await call(postTrees, { slug: w.a.slug }, 'POST', {
+      op: 'tree.update', id: own.tree.id,
+      data: { name: 'New name', slug: 'stolen', kind: 'SUBJECT', ownerType: 'PLATFORM', collegeId: w.b.id },
+    });
+    expect(res.status).toBe(200);
+    const after = await prisma.skillTree.findUniqueOrThrow({ where: { id: own.tree.id } });
+    expect([after.name, after.slug, after.kind, after.ownerType, after.collegeId]).toEqual(['New name', before.slug, before.kind, 'COLLEGE', w.a.id]);
   });
 
   it('a platform admin passes', async () => {
@@ -142,11 +182,24 @@ describe('a teacher builds a tree', () => {
     expect(await status(call(getTrees, { slug: w.a.slug }, 'GET'))).toBe(200);
   });
 
-  it('a college that is not approved is closed to its staff', async () => {
-    await prisma.college.update({ where: { id: w.a.id }, data: { status: 'REJECTED' } });
+  it('hides a college that is not approved from outsiders, and closes it to its own staff', async () => {
+    const get = (slug = w.a.slug) => status(call(getTrees, { slug }, 'GET'));
+    await prisma.college.update({ where: { id: w.a.id }, data: { status: 'PENDING' } });
     signInAs(w.teacherA);
-    expect(await status(call(getTrees, { slug: w.a.slug }, 'GET'))).toBe(403);
-    expect(await status(call(getTrees, { slug: 'no-such-college' }, 'GET'))).toBe(404);
+    expect(await get()).toBe(403);
+    for (const outsider of [w.studentA, w.teacherB, w.studentB]) {
+      signInAs(outsider);
+      expect(await get()).toBe(404);
+    }
+    signOut();
+    expect(await get()).toBe(401);
+    expect(await get('no-such-college')).toBe(401);
+    signInAs(w.teacherA);
+    expect(await get('no-such-college')).toBe(404);
+    await prisma.college.update({ where: { id: w.a.id }, data: { status: 'APPROVED' } });
+    expect(await get()).toBe(200);
+    signInAs(w.teacherB);
+    expect(await get()).toBe(403);
   });
 });
 
@@ -158,7 +211,7 @@ describe('who is refused', () => {
     const s = { slug: w.a.slug, id: paper.id };
     const hits = () => [
       call(getTrees, s, 'GET'),
-      call(postTrees, s, 'POST', { ops: [{ op: 'node.retire', id: 'x', retired: true }] }),
+      call(postTrees, s, 'POST', { op: 'node.retire', id: 'x', retired: true }),
       call(getPapers, s, 'GET'),
       call(postPapers, s, 'POST', paperBody('x')),
       call(getPaper, s, 'GET'),
@@ -188,7 +241,7 @@ describe('a teacher cannot reach a tree that is not the college own', () => {
         { op: 'node.retire', id: foreign.first.id, retired: true },
         { op: 'node.setPrerequisites', id: foreign.third.id, prerequisiteIds: [] },
       ];
-      for (const op of ops) expect(await status(call(postTrees, s, 'POST', { ops: [op] })), op.op).toBe(404);
+      for (const op of ops) expect(await status(call(postTrees, s, 'POST', op)), op.op).toBe(404);
       const row = await prisma.skillTree.findUniqueOrThrow({ where: { id: foreign.tree.id }, include: { nodes: true, branches: true } });
       expect([row.published, row.name, row.nodes.length, row.branches.length]).toEqual([true, foreign.tree.name, 3, 1]);
       expect(row.nodes.every((x) => x.retiredAt === null && x.name !== 'Hijacked')).toBe(true);
@@ -202,17 +255,17 @@ describe('a teacher cannot reach a tree that is not the college own', () => {
     const own = await tree(w.a.id);
     const foreign = await tree(w.b.id);
     const prereq = { op: 'node.setPrerequisites', id: own.first.id, prerequisiteIds: [foreign.first.id] };
-    expect(await status(call(postTrees, s, 'POST', { ops: [prereq] }))).toBe(400);
+    expect(await status(call(postTrees, s, 'POST', prereq))).toBe(400);
     expect(await prisma.skillPrerequisite.count({ where: { skillId: own.first.id } })).toBe(0);
     const branch = { op: 'node.update', id: own.first.id, data: { branchId: foreign.branch.id } };
-    expect(await status(call(postTrees, s, 'POST', { ops: [branch] }))).toBe(400);
+    expect(await status(call(postTrees, s, 'POST', branch))).toBe(400);
     for (const op of [
       { op: 'lesson.create', data: {} },
       { op: 'lesson.delete', id: own.first.content[0].id },
       { op: 'tree.delete', id: own.tree.id },
-    ]) expect(await status(call(postTrees, s, 'POST', { ops: [op] }))).toBe(403);
+    ]) expect(await status(call(postTrees, s, 'POST', op))).toBe(403);
     expect(await prisma.learningContent.count({ where: { skillId: own.first.id } })).toBe(2);
-    expect(await status(call(postTrees, s, 'POST', { ops: [{ op: 'node.retire', id: own.first.id, retired: true }] }))).toBe(200);
+    expect(await status(call(postTrees, s, 'POST', { op: 'node.retire', id: own.first.id, retired: true }))).toBe(200);
   });
 
   it('the migration CHECK rejects a college tree with no college, and a platform tree with one', async () => {
@@ -235,6 +288,7 @@ describe('college papers', () => {
       expect(res.status).toBe(201);
       const { paper } = await res.json();
       expect([paper.source, paper.collegeId, paper.published]).toEqual(['COLLEGE_EXAM', w.a.id, false]);
+      expect(paper.slug.startsWith(`${w.a.slug}-`)).toBe(true);
     }
     for (const t of [other, draft]) expect(await status(call(postPapers, s, 'POST', paperBody(t.tree.slug)))).toBe(404);
     expect(await status(call(postPapers, s, 'POST', paperBody((await tree()).tree.slug)))).toBe(404);
@@ -299,5 +353,44 @@ describe('college content stays out of public views', () => {
     expect((await searchRecruits({ page: 0, skill: 'first' })).results).toHaveLength(1);
     const report = await readPublicReport('learner1');
     expect(report?.skills.map((x) => x.slug)).toEqual([platform.first.slug]);
+  });
+});
+
+describe('unpublished and published college content, as students see it', () => {
+  it('shows a published subject and paper to the college only', async () => {
+    const made = async (published: boolean) => {
+      const t = await tree(w.a.id, { kind: 'SUBJECT', published });
+      const paper = await prisma.paper.create({
+        data: {
+          slug: `v-${n++}-${Date.now()}`, treeId: t.tree.id, collegeId: w.a.id, title: 'P', minutes: 5, published,
+          questions: { create: { position: 0, kind: 'CHOICE', prompt: 'Q', options: ['a', 'b'], answerIndex: 0 } },
+        },
+      });
+      return { t, paper };
+    };
+    const hidden = await made(false);
+    const shown = await made(true);
+    const noCollege = await createUser();
+    const subjects = async (u: User) => (await listSubjects(u.id)).map((x) => x.slug);
+    const papers = async (u: User, slug: string) => {
+      try {
+        return (await listPapers(u.id, slug)).map((p) => p.slug);
+      } catch {
+        return [];
+      }
+    };
+    expect(await subjects(w.studentA)).toEqual(expect.arrayContaining([shown.t.tree.slug]));
+    expect(await subjects(w.studentA)).not.toContain(hidden.t.tree.slug);
+    for (const u of [w.studentB, noCollege]) {
+      const seen = await subjects(u);
+      expect(seen).not.toContain(shown.t.tree.slug);
+      expect(seen).not.toContain(hidden.t.tree.slug);
+      expect(await papers(u, shown.t.tree.slug)).toEqual([]);
+    }
+    expect(await papers(w.studentA, shown.t.tree.slug)).toEqual([shown.paper.slug]);
+    expect(await papers(w.studentA, hidden.t.tree.slug)).toEqual([]);
+    // An unpublished paper on a published tree is hidden too.
+    await prisma.paper.update({ where: { id: shown.paper.id }, data: { published: false } });
+    expect(await papers(w.studentA, shown.t.tree.slug)).toEqual([]);
   });
 });

@@ -12,6 +12,7 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { badRequest, conflict, notFound } from '@/lib/api/errors';
+import { readableTrees } from '@/lib/skills/access';
 import { notify } from '@/lib/notifications/service';
 import { sendEmail, transportFromEnv, type EmailTransport } from '@/lib/email/transport';
 import { renderIssueEmail } from './render';
@@ -48,9 +49,10 @@ const withNode = { node: { select: { name: true, slug: true } } } as const;
 // ── learner ──────────────────────────────────────────────────────────────
 
 export async function readLearnerNewsletter(userId: string): Promise<LearnerNewsletter> {
+  const tree = await readableTrees(userId);
   const [nodes, subs] = await Promise.all([
     prisma.skillNode.findMany({
-      where: { branch: { tree: { published: true } } },
+      where: { branch: { tree } },
       select: { id: true, slug: true, name: true },
       orderBy: { name: 'asc' },
     }),
@@ -85,7 +87,11 @@ export async function setSubscription(
     await prisma.newsletterSubscription.deleteMany({ where: { userId, nodeId } });
     return;
   }
-  const node = await prisma.skillNode.findUnique({ where: { id: nodeId }, select: { id: true } });
+  // A node of a tree this learner may not read answers like a missing one.
+  const node = await prisma.skillNode.findFirst({
+    where: { id: nodeId, tree: await readableTrees(userId) },
+    select: { id: true },
+  });
   if (!node) throw notFound('No such skill');
   await prisma.newsletterSubscription.upsert({
     where: { userId_nodeId: { userId, nodeId } },
