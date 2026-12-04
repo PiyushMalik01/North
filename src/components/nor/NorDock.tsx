@@ -29,7 +29,7 @@ export function NorDock() {
   }, [open]);
 
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-50 flex flex-col items-end gap-3 sm:bottom-5 sm:right-5">
+    <div className="pointer-events-none fixed bottom-4 right-4 z-50 print:hidden flex flex-col items-end gap-3 sm:bottom-5 sm:right-5">
       <AnimatePresence>
         {open && (
           <div className="pointer-events-auto">
