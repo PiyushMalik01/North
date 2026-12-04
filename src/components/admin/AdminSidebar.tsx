@@ -39,8 +39,8 @@ const NAV = [
   { href: '/admin/market', label: 'Careers data', icon: Briefcase },
   { href: '/admin/newsletter', label: 'Newsletter', icon: Newspaper },
   { href: '/recruit', label: 'Find learners', icon: UserSearch },
-  { href: ROUTES.ADMIN_PAPERS, label: 'Past papers', icon: FileText, exact: true },
-  { href: ROUTES.ADMIN_PAPER_DRAFTS, label: 'AI questions', icon: Sparkles },
+  { href: ROUTES.ADMIN_PAPERS, label: 'Past papers', icon: FileText, except: ROUTES.ADMIN_PAPER_DRAFTS },
+  { href: ROUTES.ADMIN_PAPER_DRAFTS, label: 'Paper drafts', icon: Sparkles },
 ];
 
 /** Persistent admin sidebar with active-route highlighting. */
@@ -59,8 +59,8 @@ export function AdminSidebar() {
       </div>
 
       <nav className="flex-1 space-y-1 p-3">
-        {NAV.map(({ href, label, icon: Icon, exact }) => {
-          const active = exact ? pathname === href : pathname.startsWith(href);
+        {NAV.map(({ href, label, icon: Icon, exact, except }) => {
+          const active = (exact ? pathname === href : pathname.startsWith(href)) && !(except && pathname.startsWith(except));
           return (
             <Link
               key={href}

@@ -71,8 +71,8 @@ export function PaperFields({ form, onChange, create, subject }: {
         </>
       )}
       <div className="sm:col-span-2">
-        <Field id="p-url" label="Link to the original file (optional)" hint="Must start with https://">
-          <Input id="p-url" type="url" value={form.sourceUrl} maxLength={500} onChange={(e) => onChange({ sourceUrl: e.target.value })} />
+        <Field id="p-url" label="Link to the original file (optional)" hint="A full https link">
+          <Input id="p-url" type="text" inputMode="url" value={form.sourceUrl} maxLength={500} onChange={(e) => onChange({ sourceUrl: e.target.value })} />
         </Field>
       </div>
       {!create && (

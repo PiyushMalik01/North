@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import { validateDraftEdit } from '@/lib/papers/draft-form';
 import { cn } from '@/lib/utils';
 import { errorBox } from './styles';
 
@@ -29,6 +30,12 @@ export type Decide = (action: 'approve' | 'reject', edit?: Edit) => void;
 /** One AI-written question: where it came from, the draft, and the decision buttons. */
 export function DraftCard({ d, busy, error, onDecide }: { d: DraftRow; busy: boolean; error: string | null; onDecide: Decide }) {
   const [edit, setEdit] = useState<Edit | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+  const approve = () => {
+    const problem = edit ? validateDraftEdit(edit) : null;
+    setEditError(problem);
+    if (!problem) onDecide('approve', edit ?? undefined);
+  };
   const pending = d.status === 'PENDING';
   const show = edit ?? d;
   return (
@@ -80,12 +87,13 @@ export function DraftCard({ d, busy, error, onDecide }: { d: DraftRow; busy: boo
           <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{show.explanation}</p>
         </div>
       )}
+      {editError && edit && <p role="alert" className={errorBox}>{editError}</p>}
       {error && <p role="alert" className={errorBox}>{error}</p>}
       {pending && (
         <div className="flex flex-wrap gap-2">
-          <Button disabled={busy} onClick={() => onDecide('approve', edit ?? undefined)}>{edit ? 'Save and approve' : 'Approve'}</Button>
+          <Button disabled={busy} onClick={approve}>{edit ? 'Save and approve' : 'Approve'}</Button>
           {edit ? (
-            <Button variant="outline" disabled={busy} onClick={() => setEdit(null)}>Cancel edit</Button>
+            <Button variant="outline" disabled={busy} onClick={() => { setEdit(null); setEditError(null); }}>Cancel edit</Button>
           ) : (
             <Button variant="outline" disabled={busy} onClick={() => setEdit({ prompt: d.prompt, options: [...d.options], answerIndex: d.answerIndex, explanation: d.explanation })}>Edit then approve</Button>
           )}

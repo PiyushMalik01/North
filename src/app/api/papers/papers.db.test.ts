@@ -262,7 +262,9 @@ describe('admin papers', () => {
     expect(after.questions[1].id).toBe(q1.id);
     expect(await prisma.paperQuestion.count({ where: { id: q2.id } })).toBe(0);
 
-    expect((await adminGet(getRequest('/x'), ctx({ id }))).status).toBe(200);
+    const read = await adminGet(getRequest('/x'), ctx({ id }));
+    expect(read.status).toBe(200);
+    expect((await json(read)).paper.attempts).toBe(0);
     expect((await json(await adminList(getRequest('/x'), NO_PARAMS))).papers.some((p: { id: string }) => p.id === id)).toBe(true);
     expect((await adminDelete(body('DELETE', '/x'), ctx({ id }))).status).toBe(200);
     expect(await prisma.paper.count({ where: { id } })).toBe(0);

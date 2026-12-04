@@ -61,4 +61,59 @@ describe('paper form', () => {
     expect(isDirty(out.form, out.baseline)).toBe(true);
     expect(isDirty(applySaved(sent, sent, reply).form, applySaved(sent, sent, reply).baseline)).toBe(false);
   });
+
+  it('leaves no key when the keyed option is removed, and blocks the save', () => {
+    const f = fromPaper(saved);
+    f.questions[0] = removeOption({ ...f.questions[0], options: ['a', 'b', 'c'], answerIndex: 1 }, 1);
+    expect(f.questions[0].answerIndex).toBe(-1);
+    expect(validate(f)).toMatch(/mark the correct option/);
+  });
+
+  it('shifts the key down when an earlier option is removed', () => {
+    const q = removeOption({ ...fromPaper(saved).questions[0], options: ['a', 'b', 'c'], answerIndex: 2 }, 0);
+    expect(q.answerIndex).toBe(1);
+  });
+
+  it('applies ids by position when the list was reordered during the save', () => {
+    const sent = addQuestion(fromPaper(saved));
+    const reply: SavedPaper = { ...saved, questions: [...saved.questions, { ...saved.questions[0], id: 'c' }] };
+    const current = moveQuestion(sent, 2, -1);
+    const out = applySaved(current, sent, reply);
+    expect(out.form.questions.map((q) => q.id)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('keeps the form consistent when a new question was removed during the save', () => {
+    const sent = addQuestion(fromPaper(saved));
+    const reply: SavedPaper = { ...saved, questions: [...saved.questions, { ...saved.questions[0], id: 'c' }] };
+    const current = { ...sent, questions: sent.questions.slice(0, 2) };
+    const out = applySaved(current, sent, reply);
+    expect(out.form.questions.map((q) => q.id)).toEqual(['a', 'b']);
+    expect(out.baseline.questions[2].id).toBe('c');
+  });
+
+  it('checks the bounds the schema has', () => {
+    const base = fromPaper(saved);
+    const withOpts = (n: number) => ({ ...base, questions: [{ ...base.questions[0], options: Array.from({ length: n }, (_, i) => `o${i}`), answerIndex: 0 }] });
+    expect(validate(withOpts(2))).toBeNull();
+    expect(validate(withOpts(6))).toBeNull();
+    expect(validate(withOpts(1))).not.toBeNull();
+    const marks = (m: string) => ({ ...base, questions: [{ ...base.questions[0], marks: m }] });
+    expect(validate(marks('0'))).toMatch(/marks/);
+    expect(validate(marks('100'))).toBeNull();
+    expect(validate(marks('101'))).toMatch(/marks/);
+    expect(validate({ ...base, minutes: '0' })).toMatch(/Minutes/);
+    expect(validate({ ...base, minutes: '600' })).toBeNull();
+    expect(validate({ ...base, minutes: '601' })).toMatch(/Minutes/);
+    expect(validate({ ...base, title: '  ' })).toMatch(/title/);
+  });
+
+  it('is clean after load and dirty after one edit', () => {
+    const f = fromPaper(saved);
+    expect(isDirty(f, fromPaper(saved))).toBe(false);
+    expect(isDirty({ ...f, title: 'x' }, fromPaper(saved))).toBe(true);
+  });
+
+  it('sends an empty link as null', () => {
+    expect(toBody({ ...fromPaper(saved), sourceUrl: '  ' }).sourceUrl).toBeNull();
+  });
 });

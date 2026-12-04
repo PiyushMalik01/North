@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants';
+import { validateSlug } from '@/lib/papers/draft-form';
 import { applySaved, emptyPaper, fromPaper, isDirty, validate, toBody, type PForm, type SavedPaper } from '@/lib/papers/form';
 import { call, type PaperRow } from './api';
 import { DeletePaperDialog } from './DeletePaperDialog';
@@ -15,7 +16,7 @@ import { QuestionList } from './QuestionList';
 import { errorBox } from './styles';
 import { useTrees } from './useTrees';
 
-type Paper = SavedPaper & PaperRow;
+type Paper = Omit<PaperRow, 'questions'> & SavedPaper;
 
 /** Create (no id) or edit (id) a paper. Mount it with `key` so a route change starts clean. */
 export function PaperEditor({ id }: { id?: string }) {
@@ -59,7 +60,7 @@ export function PaperEditor({ id }: { id?: string }) {
 
   async function save() {
     if (lock.current) return;
-    const problem = validate(form) ?? (!id && (!slug || !treeSlug) ? 'Choose a subject and give the paper a slug.' : null);
+    const problem = validate(form) ?? (!id && (validateSlug(slug) ?? (!treeSlug ? 'Choose a subject.' : null)));
     if (problem) return setError(problem);
     lock.current = true;
     setSaving(true); setError(null);

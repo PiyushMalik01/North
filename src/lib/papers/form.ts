@@ -104,7 +104,8 @@ export function setKind(q: QForm, kind: Kind): QForm {
 /** Removing an option keeps the marked answer on the same text where possible. */
 export function removeOption(q: QForm, i: number): QForm {
   if (q.options.length <= LIMITS.options[0]) return q;
-  const answerIndex = i < q.answerIndex ? q.answerIndex - 1 : i === q.answerIndex ? 0 : q.answerIndex;
+  // Removing the keyed option leaves no key (-1): the author must mark one again.
+  const answerIndex = i < q.answerIndex ? q.answerIndex - 1 : i === q.answerIndex ? -1 : q.answerIndex;
   return { ...q, options: q.options.filter((_, j) => j !== i), answerIndex };
 }
 
@@ -135,7 +136,7 @@ export function validate(f: PForm): string | null {
   if (!f.title.trim()) return 'Give the paper a title.';
   if (!isInt(f.minutes, 1, 600)) return 'Minutes must be a whole number from 1 to 600.';
   if (f.source === 'COLLEGE_EXAM' && f.year.trim() && !isInt(f.year, 1950, 2100)) return 'The year must be between 1950 and 2100.';
-  if (f.sourceUrl.trim() && !/^https:\/\//i.test(f.sourceUrl.trim())) return 'The link to the original must start with https://.';
+  if (f.sourceUrl.trim() && !/^https:\/\//i.test(f.sourceUrl.trim())) return 'The link to the original must be a full https link.';
   if (f.published && f.questions.length === 0) return 'A paper with no questions cannot be published.';
   for (const [i, q] of f.questions.entries()) {
     const at = `Question ${i + 1}: `;
@@ -143,8 +144,10 @@ export function validate(f: PForm): string | null {
     if (!isInt(q.marks, 1, 100)) return `${at}marks must be a whole number from 1 to 100.`;
     if (q.kind === 'CHOICE') {
       const opts = q.options.map((o) => o.trim());
+      if (q.options.length < LIMITS.options[0] || q.options.length > LIMITS.options[1]) return `${at}use 2 to 6 options.`;
       if (opts.some((o) => !o)) return `${at}fill in every option or remove the empty ones.`;
       if (new Set(opts).size !== opts.length) return `${at}options must be different from each other.`;
+      if (q.answerIndex < 0 || q.answerIndex >= opts.length) return `${at}mark the correct option.`;
     } else {
       if (!q.explanation.trim()) return `${at}add a model explanation.`;
       if (q.rubric.length === 0 || q.rubric.some((r) => !r.trim())) return `${at}add at least one rubric point and fill in each one.`;

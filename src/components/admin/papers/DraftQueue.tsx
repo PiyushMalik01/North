@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { AdminHeader } from '@/components/admin/AdminHeader';
 import { Button } from '@/components/ui/button';
 import { ROUTES } from '@/constants';
+import { DRAFT_DECIDED } from '@/lib/papers/draft-messages';
 import { call } from './api';
 import { DraftCard, type DraftRow, type Edit } from './DraftCard';
 import { errorBox } from './styles';
@@ -66,10 +67,12 @@ export function DraftQueue({ paperId }: { paperId?: string }) {
     setBusy((b) => new Set(b).add(d.id));
     setRowErr((e) => Object.fromEntries(Object.entries(e).filter(([k]) => k !== d.id)));
     const r = await call<{ id: string }>(`/api/admin/papers/drafts/${d.id}`, 'PATCH', { action, ...(edit ? { edit } : {}) });
-    const gone = r.ok || r.status === 404 || r.status === 409;
+    // A 409 for a retired topic leaves the draft pending, so only the already-decided 409 removes the row.
+    const decided = r.status === 409 && r.message === DRAFT_DECIDED;
+    const gone = r.ok || r.status === 404 || decided;
     if (gone) setItems((prev) => (status === 'PENDING' ? (prev ?? []).filter((i) => i.id !== d.id) : prev));
     if (r.ok) toast.success(action === 'approve' ? 'Approved' : 'Rejected');
-    else if (r.status === 409) toast.error(`${r.message} It has been removed from this list.`);
+    else if (decided) toast.error(`${r.message}. It has been removed from this list.`);
     else if (r.status === 404) toast.error('That draft no longer exists.');
     else setRowErr((e) => ({ ...e, [d.id]: r.message }));
     locks.current.delete(d.id);

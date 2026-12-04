@@ -32,10 +32,15 @@ export async function listAdminPapers(collegeId?: string) {
 export async function readAdminPaper(id: string, collegeId?: string) {
   const paper = await prisma.paper.findFirst({
     where: { id, ...scope(collegeId) },
-    select: { ...adminSelect, questions: { select: { ...questionSelect, skillId: true }, orderBy: { position: 'asc' } } },
+    select: {
+      ...adminSelect,
+      questions: { select: { ...questionSelect, skillId: true }, orderBy: { position: 'asc' } },
+      _count: { select: { attempts: true } },
+    },
   });
   if (!paper) throw notFound('Paper not found');
-  return paper;
+  const { _count, ...rest } = paper;
+  return { ...rest, attempts: _count.attempts };
 }
 
 /** Always created unpublished: it is published by an update, once it has questions. */
