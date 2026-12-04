@@ -1,9 +1,11 @@
 'use client';
 
 import { useEffect, useId, useRef, useState } from 'react';
+import Link from 'next/link';
+import { ROUTES } from '@/constants';
 import { Panel, PanelTitle } from '@/components/app/ui/Panel';
-import { BUTTON } from '../PromptBody';
-import { describeError, type PlayError } from '../api';
+import { BUTTON } from '@/components/play/PromptBody';
+import { describeError, type PlayError } from '@/components/play/api';
 import type { RankedState } from '@/lib/play/ranked';
 
 interface Props {
@@ -86,9 +88,12 @@ export function RankedOpen({ ranked, onStart, starting, error }: Props) {
         </div>
       )}
       {fault && (
-        <p role="alert" className="mt-3 text-[13px] font-semibold text-[var(--ink)]">
-          {fault.text}
-        </p>
+        <div role="alert" className="mt-3 text-[13px] font-semibold text-[var(--ink)]">
+          <p>{fault.text}</p>
+          {error?.status === 401 && (
+            <Link href={ROUTES.LOGIN} className={`${BUTTON} inline-flex items-center`}>Sign in</Link>
+          )}
+        </div>
       )}
     </Panel>
   );

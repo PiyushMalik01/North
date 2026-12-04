@@ -22,6 +22,11 @@ const STATE: Record<RunStepState, { text: string; icon: LucideIcon }> = {
   skipped: { text: 'Not needed today', icon: Minus },
 };
 
+const SKIPPED: Partial<Record<RunStepId, string>> = {
+  echoes: 'Nothing due today',
+  lesson: 'Nothing to recommend today',
+};
+
 type Load = { status: 'loading' | 'failed' } | { status: 'ready'; run: RunDTO };
 
 /** Today's run. Its own read, so the rest of the dashboard never waits for it or hides when it fails. */
@@ -70,7 +75,8 @@ export function RunPanel() {
         <>
           <ol className="mt-3 flex flex-col gap-2">
             {load.run.steps.map((step) => {
-              const { text, icon: Icon } = STATE[step.state];
+              const { text: base, icon: Icon } = STATE[step.state];
+              const text = step.state === 'skipped' ? (SKIPPED[step.id] ?? base) : base;
               const next = load.run.next === step.id;
               return (
                 <li key={step.id}>
@@ -94,7 +100,9 @@ export function RunPanel() {
         </>
       )}
       <p className="mt-2 text-[12.5px] leading-[1.5] text-[var(--ink-2)]">
-        Finish three of the four steps to complete today&apos;s run. Each step counts from work you do anywhere in North.
+        {load.status === 'ready' && load.run.steps.filter((x) => x.state !== 'skipped').length < 3
+          ? 'Fewer than three steps are open today, so today does not count as a run.'
+          : "Finish three of the four steps to complete today's run. Each step counts from work you do anywhere in North."}
       </p>
     </Panel>
   );

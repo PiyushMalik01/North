@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Meter } from '@/components/app/ui/Meter';
 import { Panel } from '@/components/app/ui/Panel';
-import { PromptBody } from '../PromptBody';
-import { usePromptSlot } from '../usePromptSlot';
+import { PromptBody } from '@/components/play/PromptBody';
+import { usePromptSlot } from '@/components/play/usePromptSlot';
 import type { RankedState } from '@/lib/play/ranked';
 
 const NO_RETRY = { state: { status: 'idle' } as const, start: () => {} };

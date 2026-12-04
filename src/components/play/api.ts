@@ -55,6 +55,8 @@ export function describeError(
     case 401:
       return { text: 'Your session ended. Sign in again to carry on.', retry: false };
     case 404:
+      if (call === 'ranked' || call === 'rankedStart' || call === 'run')
+        return { text: `Could not ${what}: it was not found.`, retry: true };
       return call === 'load'
         ? { text: 'Could not find your Stack.', retry: true }
         : {
