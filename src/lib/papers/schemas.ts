@@ -49,7 +49,8 @@ const sourceRule = (p: { source: string; year?: number | null }, ctx: z.Refineme
 
 export const paperCreateBody = z
   .object({
-    slug: z.string().regex(SLUG).max(80),
+    // 'attempt' and 'attempts' are path segments beside the paper slug, in the app and the API.
+    slug: z.string().regex(SLUG).max(80).refine((s) => s !== 'attempt' && s !== 'attempts', 'This slug is reserved'),
     treeSlug: z.string().regex(SLUG).max(80),
     ...paperFields,
   })
