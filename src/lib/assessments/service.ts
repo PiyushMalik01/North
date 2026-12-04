@@ -163,7 +163,8 @@ export async function openSection(
   const section = sittable(attempt, kind);
 
   await prisma.attemptSection.updateMany({
-    where: { id: section.id, startedAt: null },
+    // Never stamp a section that a close or a hand-in finished in the meantime.
+    where: { id: section.id, startedAt: null, submittedAt: null, attempt: { status: 'IN_PROGRESS' } },
     data: { startedAt: new Date() },
   });
   const { startedAt } = await prisma.attemptSection.findUniqueOrThrow({
