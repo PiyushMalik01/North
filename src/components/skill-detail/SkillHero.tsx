@@ -22,7 +22,7 @@ interface SkillHeroProps {
 const DIFFICULTY = { beginner: 'Beginner', intermediate: 'Intermediate', advanced: 'Advanced' } as const;
 
 const STATUS: Record<NodeState, { label: string; hint: string; hue: 'blue' | 'gold' | 'green' | 'peach'; icon: typeof Lock }> = {
-  locked: { label: 'Locked for now', hint: 'Finish the skills listed under "Do these first".', hue: 'peach', icon: Lock },
+  locked: { label: 'Locked', hint: 'Finish the skills listed under "Do these first".', hue: 'peach', icon: Lock },
   open: { label: 'Ready to start', hint: 'Nothing is blocking you.', hue: 'blue', icon: Sprout },
   'in-progress': { label: 'In progress', hint: 'You have started the lessons.', hue: 'gold', icon: CircleDashed },
   done: { label: 'Passed', hint: 'You passed the test for this skill.', hue: 'green', icon: Check },
@@ -32,7 +32,7 @@ export function SkillHero({ node, personal, signedOut, starting, onStart }: Skil
   const progress = node.lessonsTotal ? Math.round((node.lessonsDone / node.lessonsTotal) * 100) : 0;
   const showProgress = personal && (node.state === 'in-progress' || node.state === 'done');
   const status = STATUS[node.state];
-  const label = node.state === 'in-progress' && node.cleared ? 'Lessons done, test next' : status.label;
+  const label = node.state === 'in-progress' && node.cleared ? 'Lessons finished' : status.label;
 
   return (
     <Reveal as="section">

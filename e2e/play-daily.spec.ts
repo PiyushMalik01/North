@@ -147,14 +147,14 @@ async function lineNow(page: Page): Promise<RegExp> {
         : oneShot.state === 'failed'
           ? 'missed'
           : `${oneShot.tries} ${oneShot.tries === 1 ? 'guess' : 'guesses'} used`;
-  return new RegExp(`Today's One-Shot: ${text}$`);
+  return new RegExp(`Puzzle of the day: ${text} One puzzle`);
 }
 
 test('a long guess does not widen the page, and the dashboard line follows the state', async ({ page }) => {
   await learner(page);
   await page.goto('/dashboard');
   await expect(page.getByRole('link', { name: await lineNow(page) })).toBeVisible();
-  await page.getByRole('link', { name: /Today's One-Shot/ }).click();
+  await page.getByRole('link', { name: /Puzzle of the day/ }).click();
   await expect(page).toHaveURL(/\/spark\/daily/);
   const answer = await answerOf(page);
 
