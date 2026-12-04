@@ -1137,8 +1137,8 @@ Without them a learner who has passed nothing gets no `QUIZ` card.
 
 - Authored items exist for one skill only: all of them, and the Swipe sort pool, belong to `js-modern`, so a learner who has not opened that node gets no authored cards.
   The practice pool covers all 25 skills.
-- The day streak counts UTC days (`dayIndex` in `src/lib/progress/shared.ts`) while play days, the cap and the One-Shot count IST days, so the two day boundaries differ by 5 hours 30 minutes.
-  This changed in Section 7: the streak now counts IST days too (see chapter 21).
+- The day streak counted UTC days until Section 7, while play days, the cap and the One-Shot counted IST days.
+  Since Section 7 the streak counts the IST day too (see chapter 21).
 - The grade history keeps 30 rows per learner and challenge (`HISTORY_LIMIT`), so the ghost is chosen from at most the last 30 submissions and cannot reach further back.
 - The ghost's times are measured in the browser and sent as `elapsedMs`, and are not verified.
   They are only used for the learner's own replay.
@@ -1235,7 +1235,7 @@ The Markdown reply is trusted for formatting only; it never runs HTML.
 This section adds the streak freeze, friends, duo streaks, dim nodes with Aura, profile attributes, boards, and the wave 2 server side of the play layer: Ranked Sets, the daily bug, the friend speed board and the run.
 It was built in layers.
 Layer 1 (the engine) and layer 2 (play wave 2, server side) are described here.
-The screens are layer 3 and are not in this chapter yet (see Screens at the end).
+The screens are layer 3 and are described under Screens at the end.
 Two migrations carry the schema: `20261212000000_streaks_friends` and `20261212000100_ranked_sets`.
 Every route uses `route()` and `requireUser()`, so an error body is `{ ok: false, error }` with a status: 400 for bad input, 403, 404, 409 for a refused state, and 429 when a rate limit is hit.
 
@@ -1310,9 +1310,9 @@ If you blocked them, you get 403 "Unblock this person first".
 | Route | Purpose |
 |---|---|
 | `GET /api/friends` | `{ friends, incoming, outgoing }`, each a list of `{ id, name, avatar }`. |
-| `POST /api/friends` | Body `{ userId }`. Returns `{ state: "friends" \| "outgoing" }`. Limited to 30 per day per learner. |
-| `PATCH /api/friends/[userId]` | Body `{ action: "accept" }`. Returns `{ ok: true }`. Only the person who was asked can accept. |
-| `DELETE /api/friends/[userId]` | Decline, cancel or unfriend: deletes the row, which also ends a duo. Returns `{ ok: true }`. |
+| `POST /api/friends` | Body `{ userId }`, returns `{ state: "friends" \| "outgoing" }`, limited to 30 per day per learner. |
+| `PATCH /api/friends/[userId]` | Body `{ action: "accept" }`, returns `{ ok: true }`, and only the person who was asked can accept. |
+| `DELETE /api/friends/[userId]` | Decline, cancel or unfriend by deleting the row (which also ends a duo), returns `{ ok: true }`. |
 
 Asking twice is not an error.
 If the other person asked first, asking back accepts, and the state is `friends`.
@@ -1334,21 +1334,29 @@ Today is still open until both have played: it neither adds to the streak nor br
 The look-back is 366 days (`LOOKBACK_DAYS`).
 
 **The repair rule.**
-One missed day can be bridged, once per IST week, when both friends played together on at least 5 of the 7 days before the missed day.
-A repair never covers two days in a row: the day before the gap and the day after it (or today) must both have counted.
-The view returns `repairedDay` (the first repaired day, or null) and `repairAvailable` (this week's repair is unused and the last 7 days qualify).
+`duoState` counts back from the newest day.
+A day on which both did not play counts as repaired only when all of these hold:
+
+- both friends played together on at least 5 of the 7 days before it (days before `duoSince` do not count);
+- no repair was used yet in the same IST week (Monday to Sunday);
+- it is after `duoSince`, and the day before it counted;
+- the day after it counted, or the day after it is today (today is accepted even while it is still open).
+
+A repaired day adds nothing to the streak and never covers two days in a row.
+The view returns `repairedDay` (the most recent repaired day, or null; null when the streak is 0) and `repairAvailable` (this week's repair is unused and the 7 days before today qualify).
 
 **The cap.**
 Each person can have 3 active duos (`MAX_DUOS`).
-Up to 30 invites are listed.
+`listDuos` reads at most `MAX_DUOS + MAX_DUO_INVITES` rows (3 plus 30), active duos first.
 
 | Route | Purpose |
 |---|---|
-| `GET /api/friends/duos` | `{ duos }`. Each has `friend`, `state` (`invited`, `incoming` or `active`), `since`, `streak`, `bothToday`, `meToday`, `friendToday`, `repairedDay` and `repairAvailable`. |
-| `POST /api/friends/[userId]/duo` | Invite a friend, or accept their invite. Returns `{ state: "invited" \| "active" }`. |
-| `DELETE /api/friends/[userId]/duo` | Decline an invite, cancel mine, or end an active duo. Returns `{ ok: true }`. The friendship stays. |
+| `GET /api/friends/duos` | Returns `{ duos }`, each with `friend`, `state` (`invited`, `incoming` or `active`), `since`, `streak`, `bothToday`, `meToday`, `friendToday`, `repairedDay` and `repairAvailable`. |
+| `POST /api/friends/[userId]/duo` | Invite a friend, or accept their invite, and return `{ state: "invited" \| "active" }`. |
+| `DELETE /api/friends/[userId]/duo` | Decline an invite, cancel mine, or end an active duo, and return `{ ok: true }` (the friendship stays). |
 
-Errors: 404 when the two are not accepted, active friends (or there is no duo or invite to end), and 409 "This streak cannot start right now" when either side already has 3 duos.
+Errors: `POST` returns 404 when the friendship row is missing, is not accepted, or either person is not active, and `DELETE` returns 404 when there is no duo or invite to end.
+A `POST` that would start a duo returns 409 "This streak cannot start right now" when either side already has 3 duos.
 Both routes are limited to 60 per minute.
 Starting a duo needs two locks, the pair lock and one per person (`lockPeople`), so two accepts for different friends cannot both pass the cap.
 
@@ -1435,7 +1443,7 @@ Someone who has not opted in is not in the pool of those two boards, and `optedI
 |---|---|---|
 | `mastery` | Proof XP from `assessment.passed` this week, plus 10 for each right scheduled echo answer and minus 10 for each wrong one, never below 0. | Aura, summed in SQL by the same rule as `auraOf`. |
 | `consistency` | Count of distinct IST days with XP above 0 this week (0 to 7). | `UserProfile.longestStreak`. |
-| `contribution` | 5 points (`AWARD_POINTS`) per award received this week, plus net votes from others on the person's own live posts and comments. Never below 0. | `User.socialPoints`, never below 0. |
+| `contribution` | 5 points (`AWARD_POINTS`) per award received this week, plus net votes from others on the person's own live posts and comments, never below 0. | `User.socialPoints`, never below 0. |
 
 **Known limit.**
 `college` and `all` rank the whole opted-in pool on each request (a `// shortcut:` in `boards.ts`).
@@ -1477,8 +1485,8 @@ Before it starts, the learner calls their shot: the score they expect, 0 to 100.
 
 | Route | Purpose |
 |---|---|
-| `GET /api/play/ranked` | `{ week, state ("open", "in_progress" or "done"), predicted, answered, promptIds, score, calledIt, tier, rating, ratingChange, title, friends }`. `promptIds` is filled only while in progress. `friends` lists friends who finished a set this season, with their tier and not their rating. |
-| `POST /api/play/ranked` | Body `{ predicted }`, a whole number from 0 to 100, and no other field. Starts the set and returns the same shape. Limited to 20 per 10 minutes. |
+| `GET /api/play/ranked` | Returns `{ week, state ("open", "in_progress" or "done"), predicted, answered, promptIds, score, calledIt, tier, rating, ratingChange, title, canStart, friends }`, where `promptIds` is filled only while in progress, `canStart` is true once ten eligible practice questions exist (and always once a set has started), and `friends` lists the tier, not the rating, of friends who finished a set this season. |
+| `POST /api/play/ranked` | Body `{ predicted }` (a whole number from 0 to 100, no other field) starts the set and returns the same shape, limited to 20 per 10 minutes. |
 
 ### The daily bug
 
@@ -1585,8 +1593,8 @@ Every `// shortcut:` in the Section 7 files, in one line each:
 - Pending outgoing requests: capped at 30; raise it when asking people stops being spam-prone.
 - Incoming requests: only the newest 100 are shown; add paging when someone has more.
 - Duos: 3 active duos each; raise it when people ask and the list query stays bounded (`src/lib/friends/duo.ts`).
-- Duo invites: only the newest 30 are shown; add paging when someone has more.
-- Duo streaks look back 366 days; store a running count when a streak can pass a year.
+- Duo invites: the list reads at most 3 duos plus 30 invites, active duos first; add paging when someone has more.
+- Duo streaks look back 366 days, and the played-days read starts at the oldest duo and is bounded by that look-back; store a running count when a streak can pass a year.
 - Boards: `college` and `all` rank the whole opted-in pool on each request; use a cached table or materialized view beyond the low thousands (`src/lib/progress/boards.ts`).
 - Ranked Set draw: loads every eligible question id; sample in SQL past thousands (`src/lib/play/ranked.ts`, and `choice.ts` for the same reason).
 - "Called it" reads only the last 52 sets, so the title lapses after a year of only under-predictions (`src/lib/play/ranked.ts`).
@@ -1609,7 +1617,7 @@ Every `// shortcut:` in the Section 7 files, in one line each:
    If it counts activity, use explicit action names and leave out `streak.freeze` and relight cards.
 4. If the value must match a number shown elsewhere (as mastery all-time matches Aura), write the rule once in TypeScript and say in a comment that the SQL repeats it.
 5. Add cases to `src/app/api/leaderboard/route.db.test.ts` for the new metric: a value, a tie, a zero, a blocked pair and a person who has not opted in.
-6. Add the label and the unit to the screen when layer 3 is merged.
+6. Add the label and the unit to `BoardsPanel.tsx` in `src/components/perch/` (the `unit` function and the metric pills).
 
 ### Code and tests
 
@@ -1619,4 +1627,67 @@ Every `// shortcut:` in the Section 7 files, in one line each:
 
 ### Screens
 
-Screens for this section are described after layer 3 merges.
+Layer 3 added the screens, one zone page or panel for each feature above.
+All of them read the server routes described in this chapter and decide no number themselves.
+The app kit in `src/components/app/ui` is used throughout (`Page`, `PageHeader`, `Panel`, `Pills`, `Stat`, `Chip`).
+The new routes are `SPARK_BUG: '/spark/bug'`, `SPARK_RELIGHT: '/spark/relight'` and `SPARK_RANKED: '/spark/ranked'` in `src/constants/index.ts`.
+`src/constants/zones.ts` lists "Daily Bug" and "Relight" as spark sub-routes (Ranked Set is linked from `src/components/spark/SparkRail.tsx`).
+
+**Perch (`/perch`, `src/components/perch/`).**
+`PerchView.tsx` loads `GET /api/friends` and `GET /api/friends/duos`, and any friend or duo change reloads both lists and the board.
+
+- `BoardsPanel.tsx`: three `Pills` groups choose the scope (Friends, College, Everyone), the metric (Mastery, Consistency, Contribution) and the range (This week, All time).
+  The list shows rank, person, shown streak and value, with a line naming what the number counts, and a "Your place" row when the viewer is outside the list.
+  A notice appears when a college board has no college on the profile, or when a shared board is opened without the opt-in.
+  The opt-in switch is not in perch: it is "Show me on the leaderboard" in the Privacy panel of `src/components/settings/SettingsView.tsx`, and the notices link to settings.
+- `FriendsPanel.tsx` and `AddFriend.tsx`: a name search (three letters or more, through `/api/huddle/users`) with an Add button, incoming requests with Accept and Decline, friends with "Duo streak" and Remove, and outgoing requests with Cancel.
+- `DuosPanel.tsx`: active duos with the streak, today's state, a note when a repair was used or is available, and End duo; invites with Accept, Decline or Cancel.
+- Remove and End duo ask first in `ConfirmDialog.tsx`, and a server refusal is shown as its message (`describe` in `api.ts`).
+
+**Halo (`/halo`, `src/components/halo/`).**
+`StreakPanel.tsx` shows the current streak, the longest streak, "Freezes held" as `n of 2`, a one-line note (for example when a freeze covered yesterday), and `StreakGrid.tsx`, the five-week calendar of real IST days with a snowflake on frozen days.
+`AttributesPanel.tsx` shows the five attributes and what moves each one.
+`AuraPanel.tsx` reads `GET /api/play/today` for Aura and titles, shows how to earn each title that is not earned, and a failed read there never touches the rest of halo.
+Nothing shows a zero before its read has answered.
+The streak pill in the top bar is `StreakPill` in `src/components/app/StatusPill.tsx`: it shows the shown streak, a dash while loading, and links to `/halo`.
+
+**Dim nodes and relight.**
+- Map node: `src/components/trace/SkillMapNode.tsx` draws a proven node with `dimmed` as a moon and a softer name, and labels it "proven, needs a recall" while it keeps its XP.
+- Skill page: `DimNotice` (`src/components/skill-detail/DimNotice.tsx`) says the skill stays proven and counts half toward Aura, and shows a Relight link only when `relightOpen` is true.
+- `/spark/relight`: `RelightPlayer.tsx` lists the dim nodes, read-only unless it is Sunday (IST), and `RelightRound.tsx` plays Echo cards with `relight: true` and shows the run as "n of 3 right in a row".
+- Today panel: `DimLink` in `src/components/nest/dash/TodayPanel.tsx` links to `/spark/relight` when any proven skill is dim, and the panel also links to `/spark/bug`.
+
+**The daily bug (`/spark/bug`).**
+`BugPlayer.tsx` shows "Daily bug #n" with one card and its clock (no clock in calm mode), through `useDailyBug.ts` over `GET /api/play/dailybug`.
+After the answer, `BugResult.tsx` shows the verdict, the XP paid, the share text and a "Talk about this bug" link when the thread exists.
+After a 409 (the IST day changed) the page reads again and shows the new bug with a note.
+
+**The speed board.**
+`SpeedBoard.tsx` sits under the Daily One-Shot in `DailyPlayer.tsx` and reads `GET /api/play/speedboard` on its own, so a failure never touches the puzzle.
+Each row shows solves, tries and time, or "Time hidden (calm mode)", and an empty board links to perch to find friends.
+
+**Ranked Set (`/spark/ranked`, `src/components/play/ranked/`).**
+`RankedPlayer.tsx` switches between `RankedOpen.tsx` (the "Call your shot" slider from 0 to 100 in steps of 10, then a confirm step), `RankedSet.tsx` (the ten stored prompts in order, untimed, resuming at the first unanswered one after a reload), and `RankedDone.tsx` (score, "Called it", rating change, the next Monday).
+`RankedFriends.tsx` shows friends' tiers and nothing else.
+`GET /api/play/ranked` also returns `canStart` (`src/lib/play/ranked.ts`): true once ten eligible practice questions exist, and always true once a set has started.
+When it is false, or a start returns 409, the page says "Ranked sets need ten practice questions. Start a few more skills first." instead of the slider.
+
+**The run.**
+`src/components/nest/dash/RunPanel.tsx` is the "Today's run" panel in `NestDashboard.tsx`.
+It reads `GET /api/play/run` on its own, lists the four steps as links with their state and a "Next" chip, shows "Runs this week", and a failed read leaves the rest of the dashboard working with a retry button.
+
+**Browser tests.**
+Each spec is listed with what its tests cover.
+
+- `e2e/halo.spec.ts`: halo loads without errors and shows no zero streak before the data arrives, a frozen day and the longest streak, a new learner's first-day state, and Aura and a title after a proven skill.
+- `e2e/perch.spec.ts`: the three boards and the pills, the alone and not-opted-in states, a friend request through accept, duo and remove, decline and cancel, and a college board with two opted-in learners.
+- `e2e/dim-relight.spec.ts`: a dim node on the map and its page, the relight page read-only off Sunday, and a 409 shown as its message; Sunday is faked by editing the `GET /api/play/today` response.
+- `e2e/play-dailybug.spec.ts`: one card with a clock, a right pick that pays and survives a reload, a wrong pick, calm mode, the midnight 409, and the speed board.
+- `e2e/play-ranked.spec.ts`: call a shot, play ten questions, resume after a reload, too few questions, a set finished elsewhere, a friend's tier, and the run panel.
+
+**Known screen limits.**
+- People search results in perch show no avatar (the search route sends none).
+- The kit's `Pills` are about 35 px tall and have no arrow-key handling.
+- The real Sunday relight flow is covered by the database tests (`src/app/api/play/dim.db.test.ts`), not by the browser spec.
+- The Ranked confirm is an inline group (`role="group"`), not a dialog.
+- Share cards, Wrapped and reminders are not built (reminders wait for Section 9's notification function).
