@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="200" viewBox="0 0 960 200">
+  <title>Recording lesson progress</title>
+  <rect width="960" height="200" fill="#111113"/>
+  <path d="M0 64H280L314 98H565L599 64H960" fill="none" stroke="#3b82f6" stroke-width="5"/>
+  <g stroke="#efc028" fill="#111113" stroke-width="4"><circle cx="143" cy="64" r="15"/><circle cx="445" cy="98" r="15"/><circle cx="769" cy="64" r="15"/></g>
+  <path d="M761 64L767 70L778 58" fill="none" stroke="#efc028" stroke-width="3"/>
+  <g text-anchor="middle" font-family="Arial,sans-serif" font-size="28" fill="#ededef" font-weight="bold">
+    <text x="143" y="122">Roadmap</text><text x="445" y="59">Next.js API</text><text x="769" y="122">PostgreSQL</text>
+  </g>
+  <g text-anchor="middle" font-family="Arial,sans-serif" font-size="23" fill="#bcbcc2">
+    <text x="143" y="159">Complete lesson</text><text x="445" y="159">Update progress</text><text x="769" y="159">Save via Prisma</text>
+  </g>
+</svg>

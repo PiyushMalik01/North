@@ -1,11 +1,10 @@
 # North
 
-**AI-driven skill intelligence and learning platform for college students.**
+![North compass needle settling on a yellow bearing above a plotted route](docs/readme/banner.svg)
 
-North replaces syllabus-driven learning with structured skill paths, real assessments, gamified progress and an AI guide called Nor.
-It is one Next.js application: the pages, the API and the database access all live in this repository.
+North helps college students follow a course roadmap, test code against hidden cases and track progress across sessions. Ask **Nor** for help or compare solutions with classmates in **Huddle**.
 
-For the full picture of what is built, what is mocked and what is next, read [`docs/NORTH-KNOWLEDGE.md`](docs/NORTH-KNOWLEDGE.md).
+[Demo walkthrough](docs/demo/demo-script.md) · [Project map](docs/NORTH-KNOWLEDGE.md) · [Zone names](docs/brand/lexicon.md)
 
 ## What works today
 
@@ -20,7 +19,15 @@ For the full picture of what is built, what is mocked and what is next, read [`d
 Several zones (`spark`, `drift`, `flare`, `field`, `chart`, `ping`, the `prove` quizzes and the `perch` leaderboard) still render authored static content and keep their state in the browser only.
 See the knowledge document for the exact list.
 
-## Tech stack
+## How a lesson is recorded
+
+![Lesson progress travels from the course roadmap through Next.js route handlers to PostgreSQL via Prisma.](docs/readme/progress.svg)
+
+One Next.js app serves the pages and [API routes](src/app/api). The [server](src/lib) computes progress and writes to Postgres through [Prisma](prisma/schema.prisma).
+
+<details>
+<summary>Technology by layer</summary>
+
 
 | Layer | Technology |
 |-------|-----------|
@@ -35,15 +42,14 @@ See the knowledge document for the exact list.
 | Motion | Framer Motion, GSAP |
 | Tests | Vitest |
 
+</details>
+
 ## Getting started
 
-Requires Node.js 20 or newer and Docker (for the local database).
+Use Node.js 22.12+ and Docker. Copy [`.env.example`](.env.example) to `.env`, set a random `AUTH_SECRET` and point **both** `DATABASE_URL` and `DIRECT_URL` at `postgresql://north:north@localhost:5433/north_dev`. Check both URLs before migrating or seeding. Never use the shared database for local work.
 
 ```bash
-git clone https://github.com/PiyushMalik01/North.git
-cd North
 npm install
-cp .env.example .env    # then fill in the values
 npm run db:up           # local Postgres in Docker, on port 5433
 npm run db:deploy       # apply migrations
 npm run db:seed         # demo accounts and the course catalog
@@ -52,10 +58,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-`.env.example` documents every variable.
-The minimum to run is `DATABASE_URL`, `DIRECT_URL` and `AUTH_SECRET`.
-For local work set both database variables to `postgresql://north:north@localhost:5433/north_dev`.
-Develop against this local database, not the shared one: migrations you are still writing must never reach it.
+Run `npm run runner:up` for the local code runner. Google sign-in and AI providers require separate configuration.
 The demo walkthrough, including the seeded accounts, is in [`docs/demo/demo-script.md`](docs/demo/demo-script.md).
 
 ### Scripts
@@ -79,7 +82,9 @@ The demo walkthrough, including the seeded accounts, is in [`docs/demo/demo-scri
 Use `build:no-migrate` when you only want to check that the code compiles.
 On Vercel only the production deployment applies migrations; preview deployments build with `build:no-migrate` (see `vercel.json`).
 
-## Project structure
+<details>
+<summary>Project structure and documentation</summary>
+
 
 ```
 North/
@@ -115,6 +120,8 @@ North/
 | [`docs/demo/demo-script.md`](docs/demo/demo-script.md) | Demo walkthrough |
 | [`docs/brand/lexicon.md`](docs/brand/lexicon.md) | Zone names and product vocabulary |
 | [`docs/superpowers/specs/`](docs/superpowers/specs) | Design specs for onboarding, dashboard, curriculum and nest |
+
+</details>
 
 ## Contributing
 

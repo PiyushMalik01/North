@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="288" viewBox="0 0 960 288">
+  <title>North — finding a bearing</title>
+  <style>
+    @media (prefers-reduced-motion: no-preference) {
+      #needle { transform-origin: 746px 144px; animation: settle 3.2s ease-in-out; }
+      @keyframes settle { from { transform:rotate(-68deg) } 46% { transform:rotate(14deg) } 72% { transform:rotate(-5deg) } }
+    }
+  </style>
+  <defs><pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#222326"/></pattern></defs>
+  <rect width="960" height="288" fill="#0a0a0b"/><rect width="960" height="288" fill="url(#grid)"/>
+  <path d="M396 288L492 192H560L632 120H694L746 68L811 133H878L960 51" stroke="#3b82f6" stroke-width="4" fill="none"/>
+  <g stroke="#3b82f6" stroke-width="4" fill="#0a0a0b"><circle cx="492" cy="192" r="8"/><circle cx="878" cy="133" r="8"/></g>
+  <g fill="none" stroke="#a0a0a8"><circle cx="746" cy="144" r="116"/><circle cx="746" cy="144" r="103" stroke-width="10" stroke-dasharray="2 11.48"/></g>
+  <g id="needle"><path fill="#efc028" d="M746 40L775 165L746 144L717 165Z"/><path fill="#ededef" d="M746 235L723 173L746 157L769 173Z"/></g>
+  <text x="48" y="161" fill="#ededef" font-family="Arial,sans-serif" font-size="136" font-weight="bold" letter-spacing="-6">North</text>
+  <text x="55" y="216" fill="#efc028" font-family="monospace" font-size="24" letter-spacing="3">SKILL ROADMAPS</text>
+</svg>
